@@ -1,0 +1,21 @@
+id = "comments"
+priority = "P0"
+outcome = "Discussions can be followed and answered"
+
+[[criteria]]
+id = "read"
+given = "a thread with replies and mentions"
+when = "the pane opens"
+then = "comments are in order with author, time and readable mentions"
+
+[[criteria]]
+id = "write"
+given = "text with a mention"
+when = "it is sent"
+then = "the mention uses Wrike's markup so the person is notified"
+
+[[criteria]]
+id = "maybe_sent"
+given = "a comment whose sending timed out"
+when = "the user looks"
+then = "they are asked before it is sent again"

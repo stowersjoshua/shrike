@@ -1,0 +1,21 @@
+id = "create_task"
+priority = "P0"
+outcome = "New work is captured without the mouse"
+
+[[criteria]]
+id = "dialog"
+given = "Ctrl+N is pressed"
+when = "title, place, assignee and date are typed and confirmed"
+then = "the task appears in the current view at once"
+
+[[criteria]]
+id = "dates"
+given = "date text such as t, tom, 16, +3d, fri or 2027-01-04"
+when = "it is entered"
+then = "it is understood relative to today"
+
+[[criteria]]
+id = "offline"
+given = "no network"
+when = "a task is created and then edited"
+then = "both reach Wrike later as one task"

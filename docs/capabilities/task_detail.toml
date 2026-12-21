@@ -1,0 +1,21 @@
+id = "task_detail"
+priority = "P0"
+outcome = "Everything about a task is in one pane"
+
+[[criteria]]
+id = "fields"
+given = "a task with every kind of field"
+when = "the pane opens"
+then = "status, assignees, dates, importance, places, parents, subtasks, links and custom fields are shown and editable where Wrike allows"
+
+[[criteria]]
+id = "description"
+given = "a description with headings, lists, checklists, links and tables"
+when = "it is shown"
+then = "nothing is lost, and editing keeps parts that cannot be edited or refuses to edit"
+
+[[criteria]]
+id = "checklist"
+given = "a checklist in a description"
+when = "an item is ticked"
+then = "only that item changes in the stored markup"

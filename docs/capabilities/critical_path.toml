@@ -1,0 +1,9 @@
+id = "critical_path"
+priority = "P1"
+outcome = "The tasks that decide the end date stand out"
+
+[[criteria]]
+id = "path"
+given = "a plan with known slack"
+when = "critical path is turned on"
+then = "exactly the tasks with zero total float in the chain to the latest finish are marked"

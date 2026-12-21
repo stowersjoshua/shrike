@@ -1,0 +1,21 @@
+id = "theming"
+priority = "P0"
+outcome = "The application follows the desktop's look, including a palette generated from the wallpaper"
+
+[[criteria]]
+id = "palette_file"
+given = "a matugen palette written to the user's theme file"
+when = "the file changes while the application runs"
+then = "every widget and canvas uses the new colours within a second, without a restart"
+
+[[criteria]]
+id = "fallback"
+given = "a missing, empty, partial or invalid theme file"
+when = "the application starts or the file changes"
+then = "the system style and accent colour are used for whatever is missing, and nothing fails"
+
+[[criteria]]
+id = "status_colors"
+given = "any palette, light or dark"
+when = "status colours are drawn"
+then = "they keep their hue and stay readable against the background"

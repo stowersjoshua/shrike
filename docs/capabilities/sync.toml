@@ -1,0 +1,27 @@
+id = "sync"
+priority = "P0"
+outcome = "Local data follows Wrike by itself"
+
+[[criteria]]
+id = "delta"
+given = "a change made in Wrike"
+when = "the next check runs"
+then = "it is shown without a full reload"
+
+[[criteria]]
+id = "deletes"
+given = "tasks deleted, moved away or erased in Wrike"
+when = "the checks run"
+then = "they disappear locally, and never because of a failed request"
+
+[[criteria]]
+id = "throttle"
+given = "Wrike answers 429"
+when = "the engine continues"
+then = "it waits, stays under the limit, and user edits go first"
+
+[[criteria]]
+id = "offline"
+given = "the network drops and returns"
+when = "the user keeps working"
+then = "the state is shown and sync resumes by itself"

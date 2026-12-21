@@ -1,0 +1,12 @@
+[package]
+name = "api"
+description = "Typed Wrike requests and responses, HTTP transport and error classes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

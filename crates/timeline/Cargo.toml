@@ -1,0 +1,13 @@
+[package]
+name = "timeline"
+description = "Gantt logic without drawing: rows, scale, bars, links, hit tests, drags."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+
+[lints]
+workspace = true

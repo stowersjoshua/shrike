@@ -1,0 +1,21 @@
+id = "instant_views"
+priority = "P0"
+outcome = "Any view opens from local data without a wait"
+
+[[criteria]]
+id = "offline"
+given = "5,000 cached tasks and no network"
+when = "any folder view is opened"
+then = "its rows are ready in under 100 ms"
+
+[[criteria]]
+id = "no_spinner"
+given = "a sync is running"
+when = "a view with cached tasks is opened"
+then = "cached tasks are shown, never a spinner over them"
+
+[[criteria]]
+id = "patching"
+given = "a view is open and one task changes"
+when = "the change event arrives"
+then = "only that task's row is replaced; scroll position and selection stay"

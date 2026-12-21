@@ -1,0 +1,9 @@
+id = "notifications"
+priority = "P1"
+outcome = "The user hears about what concerns them"
+
+[[criteria]]
+id = "once"
+given = "a new assignment or mention arrives by sync"
+when = "it is stored"
+then = "exactly one desktop notification appears, and none on the first sync"

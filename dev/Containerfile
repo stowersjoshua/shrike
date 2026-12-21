@@ -1,0 +1,14 @@
+# Build and headless-test image. The same image is used locally (./dev/run) and in CI,
+# so a host needs only podman or docker: no -devel packages and no root.
+ARG FEDORA=45
+FROM registry.fedoraproject.org/fedora:${FEDORA}
+RUN dnf -y --setopt=install_weak_deps=False install \
+      rust cargo rustfmt clippy rust-src gcc mold sccache cargo-deny git-core \
+      gtk4-devel libadwaita-devel \
+      adwaita-icon-theme adwaita-sans-fonts adwaita-mono-fonts google-noto-color-emoji-fonts \
+      weston cage wlr-randr grim wtype mesa-dri-drivers mesa-vulkan-drivers dbus-daemon at-spi2-core \
+      desktop-file-utils appstream rpm-build ImageMagick procps-ng \
+    && dnf clean all
+RUN set -e; fetch() { curl -sSfL "$1" -o /tmp/t.tgz; echo "$2  /tmp/t.tgz" | sha256sum -c -; tar -xzf /tmp/t.tgz -C /usr/local/bin "$3"; rm /tmp/t.tgz; }; \
+    fetch https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.154/cargo-nextest-0.9.154-x86_64-unknown-linux-gnu.tar.gz 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31 cargo-nextest; \
+    fetch https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 ./typos

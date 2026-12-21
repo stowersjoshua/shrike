@@ -1,0 +1,33 @@
+id = "gantt_view"
+priority = "P0"
+outcome = "A plan can be read as a timeline"
+
+[[criteria]]
+id = "bars"
+given = "planned tasks, milestones and unscheduled tasks"
+when = "the Gantt opens"
+then = "bars cover whole days from start to due, milestones are diamonds, unscheduled tasks have a row but no bar"
+
+[[criteria]]
+id = "links"
+given = "all four link kinds, forwards and backwards"
+when = "they are drawn"
+then = "each line starts and ends at the correct bar ends and does not cross its own bars"
+
+[[criteria]]
+id = "days_off"
+given = "the user's work calendar"
+when = "the timeline is drawn"
+then = "non-working days are shaded and today is marked"
+
+[[criteria]]
+id = "zoom"
+given = "the pointer is over a date"
+when = "the user zooms"
+then = "that date stays under the pointer"
+
+[[criteria]]
+id = "scale"
+given = "5,000 tasks over three years"
+when = "the user scrolls"
+then = "only visible rows are laid out"

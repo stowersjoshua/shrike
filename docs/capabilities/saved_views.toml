@@ -1,0 +1,9 @@
+id = "saved_views"
+priority = "P1"
+outcome = "A useful arrangement can be kept"
+
+[[criteria]]
+id = "persist"
+given = "a named filter, sort, group and columns"
+when = "the application restarts"
+then = "the view can be opened again"

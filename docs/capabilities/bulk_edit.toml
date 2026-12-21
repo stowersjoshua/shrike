@@ -1,0 +1,9 @@
+id = "bulk_edit"
+priority = "P1"
+outcome = "Many tasks can be changed at once"
+
+[[criteria]]
+id = "apply"
+given = "250 selected tasks"
+when = "a status, assignee, date shift or place is applied"
+then = "all change together as one undo step, and failures are listed"

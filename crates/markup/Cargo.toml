@@ -1,0 +1,12 @@
+[package]
+name = "markup"
+description = "Wrike's HTML dialect to a document tree and back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

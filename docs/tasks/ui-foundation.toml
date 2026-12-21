@@ -1,0 +1,8 @@
+goal = "The window, shared widgets and styles, navigation, and `xtask shot` with golden images"
+capabilities = ["navigation", "adaptive", "theming"]
+owns = ["crates/ui-kit/**", "crates/app/**", "xtask/src/shot*", "tests/golden/**", "data/**"]
+needs = ["demo-backend"]
+out_of_scope = ["The contents of each view; use placeholders"]
+context = ["docs/research/product-ux.md", "docs/research/rust-gtk-stack.md", "docs/design/mockups/mock.html"]
+review = true
+notes = "Theming: load ~/.config/wrike-client/theme.css (libadwaita CSS variables) above the built-in style and watch it. Ship a matugen template in data/matugen/ with a config snippet. Canvases read colours from the same variables through ui-kit, never constants."

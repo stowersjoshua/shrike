@@ -1,0 +1,15 @@
+id = "filter_search"
+priority = "P0"
+outcome = "Anything can be found quickly"
+
+[[criteria]]
+id = "filter"
+given = "assignee, status, date and text conditions"
+when = "they are combined"
+then = "only tasks matching all of them remain, and parents of matches stay visible as context"
+
+[[criteria]]
+id = "search"
+given = "words from a cached description or comment"
+when = "full search is used"
+then = "the task is found with an excerpt"

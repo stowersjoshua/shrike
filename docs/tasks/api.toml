@@ -1,0 +1,8 @@
+goal = "Typed requests, responses, HTTP transport and error classes for every endpoint P0 and P1 need"
+capabilities = ["sync", "sign_in"]
+owns = ["crates/api/**"]
+needs = []
+out_of_scope = ["Rate limiting policy and retries; the engine decides those"]
+context = ["docs/research/wrike-api.md", "docs/research/sync-engine.md"]
+review = true
+notes = "Split wire types and pure request building/response parsing (no I/O, used by sim and sync) from the reqwest transport (feature `http`). Requests are plain data so a simulator can interpret them. Land the wire types first."

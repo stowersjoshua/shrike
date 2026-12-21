@@ -1,0 +1,21 @@
+id = "undo"
+priority = "P0"
+outcome = "Mistakes are cheap"
+
+[[criteria]]
+id = "unsent"
+given = "an edit that has not been sent"
+when = "Ctrl+Z is pressed"
+then = "it disappears and nothing is sent"
+
+[[criteria]]
+id = "sent"
+given = "an edit Wrike has confirmed"
+when = "Ctrl+Z is pressed"
+then = "the old value is restored in Wrike"
+
+[[criteria]]
+id = "batch"
+given = "one action that changed many tasks"
+when = "Ctrl+Z is pressed"
+then = "all of them are reverted together"

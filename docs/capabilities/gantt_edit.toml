@@ -1,0 +1,39 @@
+id = "gantt_edit"
+priority = "P0"
+outcome = "A plan can be changed on the timeline"
+
+[[criteria]]
+id = "move"
+given = "a bar"
+when = "it is dragged"
+then = "it snaps to working days, keeps its working duration, and shows dates while dragging"
+
+[[criteria]]
+id = "resize"
+given = "either edge of a bar"
+when = "it is dragged"
+then = "start or due changes and never crosses the other"
+
+[[criteria]]
+id = "link"
+given = "a bar's end handle"
+when = "it is dragged onto another bar"
+then = "a link of the matching kind is created; a link that would form a cycle is refused"
+
+[[criteria]]
+id = "cancel"
+given = "a drag in progress"
+when = "Escape is pressed"
+then = "nothing changes"
+
+[[criteria]]
+id = "server_dates"
+given = "a moved task with dependents"
+when = "Wrike answers"
+then = "the final dates of all dependents are the server's"
+
+[[criteria]]
+id = "keyboard"
+given = "a focused bar"
+when = "Ctrl+Right is pressed"
+then = "it moves one working day"

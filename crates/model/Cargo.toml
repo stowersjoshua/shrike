@@ -1,0 +1,19 @@
+[package]
+name = "model"
+description = "Shared vocabulary: entities, edits, queries and the Backend trait. No I/O, no GTK."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-channel.workspace = true
+jiff.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

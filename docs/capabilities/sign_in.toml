@@ -1,0 +1,21 @@
+id = "sign_in"
+priority = "P0"
+outcome = "Connecting an account is one short step"
+
+[[criteria]]
+id = "bad_token"
+given = "a wrong token or host"
+when = "Connect is pressed"
+then = "the message names both possible causes"
+
+[[criteria]]
+id = "keyring"
+given = "a valid token"
+when = "it is accepted"
+then = "it is stored only in the system keyring, never in a file or log"
+
+[[criteria]]
+id = "sign_out"
+given = "an account with unsent edits"
+when = "the user signs out"
+then = "they are warned, then all local data and the token are removed"

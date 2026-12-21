@@ -1,0 +1,75 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/stowersjoshua/wrike-client"
+publish = false
+
+# Internal crates. Add a crate here once; members then use `name.workspace = true`.
+[workspace.dependencies]
+model = { path = "crates/model" }
+demo = { path = "crates/demo" }
+api = { path = "crates/api" }
+store = { path = "crates/store" }
+sync = { path = "crates/sync" }
+sim = { path = "crates/sim" }
+runtime = { path = "crates/runtime" }
+timeline = { path = "crates/timeline" }
+markup = { path = "crates/markup" }
+ui-kit = { path = "crates/ui-kit" }
+ui-table = { path = "crates/ui-table" }
+ui-board = { path = "crates/ui-board" }
+ui-gantt = { path = "crates/ui-gantt" }
+ui-detail = { path = "crates/ui-detail" }
+ui-calendar = { path = "crates/ui-calendar" }
+
+# External crates. One version for the whole workspace.
+adw = { package = "libadwaita", version = "0.9.2", features = ["v1_9", "gtk_v4_22"] }
+anyhow = "1.0.105"
+async-channel = "2.5"
+gtk = { package = "gtk4", version = "0.11.5", features = ["gnome_50"] }
+insta = "1.49"
+jiff = { version = "1.1", features = ["serde"] }
+oo7 = { version = "0.7.3" }
+proptest = "1.12"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2", "json", "gzip"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+scraper = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+todo = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

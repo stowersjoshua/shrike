@@ -1,0 +1,27 @@
+id = "board"
+priority = "P0"
+outcome = "Work moves across columns by dragging"
+
+[[criteria]]
+id = "columns"
+given = "tasks from one workflow"
+when = "the board opens"
+then = "there is a column per visible status in workflow order, with a count"
+
+[[criteria]]
+id = "drag"
+given = "a card"
+when = "it is dropped on another column"
+then = "it stays there at once and the status edit is stored"
+
+[[criteria]]
+id = "rejected"
+given = "Wrike refuses the status"
+when = "the answer arrives"
+then = "the card returns and the user is told why"
+
+[[criteria]]
+id = "foreign_status"
+given = "a task whose status belongs to another workflow"
+when = "the board opens"
+then = "the task is still visible in a column of its own status"

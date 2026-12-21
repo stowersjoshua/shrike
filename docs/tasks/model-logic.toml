@@ -1,0 +1,8 @@
+goal = "Filtering, sorting, grouping, working-day arithmetic, date entry and edit replay work as pure functions"
+capabilities = ["filter_search", "table", "my_work", "create_task"]
+owns = ["crates/model/**"]
+needs = []
+out_of_scope = ["Changing existing public types without saying so in the pull request"]
+context = ["docs/research/product-ux.md", "docs/research/sync-engine.md"]
+review = true
+notes = "Add modules `query` (filter, sort, group, search ranking), `calendar` (working days, durations, moving and resizing schedules), `dates_input` (text to date, relative to a given today), `replay` (apply an Edit to a Task) and `conformance` (a feature-gated test suite any Backend can run). Today is always a parameter."

@@ -1,0 +1,15 @@
+id = "attachments"
+priority = "P1"
+outcome = "Files on tasks can be used"
+
+[[criteria]]
+id = "open"
+given = "an attachment"
+when = "it is opened"
+then = "it is downloaded once and opened in the default application"
+
+[[criteria]]
+id = "add"
+given = "a file is chosen, dropped or an image pasted"
+when = "it is added"
+then = "it uploads in the background and shows its state"

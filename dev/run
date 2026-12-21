@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run a command inside the pinned Fedora build image, from any checkout or worktree.
+#   ./dev/run cargo test -p model        ./dev/run            (interactive shell)
+# The host needs only podman or docker. FEDORA=44 ./dev/run ... uses another release.
+set -euo pipefail
+fedora="${FEDORA:-45}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+repo="$(cd "$(git -C "$here" rev-parse --git-common-dir)" && pwd -P)"
+image="wrike-client-dev:${fedora}-$(sha256sum "$here/dev/Containerfile" | cut -c1-12)"
+engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
+if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
+  echo "building $image (first use only)" >&2
+  "$engine" build -q --build-arg "FEDORA=$fedora" -t "$image" "$here/dev" >&2
+fi
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/wrike-client-dev/$fedora"
+mkdir -p "$cache/cargo" "$cache/sccache"
+args=(run --rm --init --security-opt label=disable --network host
+  -v "$here:$here" -v "$repo:$repo" -v "$cache:/cache" -w "$PWD"
+  -e CARGO_HOME=/cache/cargo -e CARGO_TERM_COLOR=never -e HOME=/tmp -e "CARGO_TARGET_DIR=$here/target/fedora$fedora"
+  # Dependencies compile once per machine: sccache is shared, target directories are per worktree.
+  -e RUSTC_WRAPPER=sccache -e SCCACHE_DIR=/cache/sccache -e "SCCACHE_BASEDIRS=$here"
+  -e SCCACHE_SERVER_UDS=/tmp/sccache.sock -e SCCACHE_CACHE_SIZE=8G -e CARGO_INCREMENTAL=0
+  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e 'GIT_CONFIG_VALUE_0=*')
+case "$engine" in *docker) args+=(--user "$(id -u):$(id -g)");; esac
+for v in RUST_LOG RUST_BACKTRACE PROPTEST_CASES CARGO_BUILD_JOBS WRIKE_CLIENT_LAND; do [[ -n "${!v:-}" ]] && args+=(-e "$v"); done
+[[ -t 0 && -t 1 ]] && args+=(-it)
+exec "$engine" "${args[@]}" "$image" "${@:-bash}"

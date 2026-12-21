@@ -1,0 +1,27 @@
+id = "navigation"
+priority = "P0"
+outcome = "Every place is reachable quickly, by mouse or keyboard"
+
+[[criteria]]
+id = "tree"
+given = "folders with several parents and a cycle"
+when = "the sidebar is built"
+then = "each parent lists the folder and nothing loops"
+
+[[criteria]]
+id = "history"
+given = "three places were visited"
+when = "Alt+Left is pressed twice"
+then = "the first place is shown with its view kind and scroll position"
+
+[[criteria]]
+id = "stars"
+given = "a folder is starred"
+when = "the application restarts"
+then = "it is still listed under Starred, labelled as local"
+
+[[criteria]]
+id = "palette"
+given = "the palette is open"
+when = "part of a task, folder or command name is typed"
+then = "matches appear at once, recent items first, and Enter opens the first"

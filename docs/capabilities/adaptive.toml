@@ -1,0 +1,15 @@
+id = "adaptive"
+priority = "P0"
+outcome = "The window works at any size a tiling compositor gives it"
+
+[[criteria]]
+id = "widths"
+given = "window widths of 360, 640, 960, 1280 and 2560 pixels"
+when = "each main view is shown"
+then = "nothing is cut off and every pane can be reached"
+
+[[criteria]]
+id = "styles"
+given = "light, dark and high contrast"
+when = "each main view is shown"
+then = "text and bars stay readable"

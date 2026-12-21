@@ -1,0 +1,27 @@
+id = "table"
+priority = "P0"
+outcome = "Tasks can be read and edited as a dense table"
+
+[[criteria]]
+id = "columns"
+given = "a folder with custom columns"
+when = "the table opens"
+then = "title, status, assignees, dates, importance and the folder's custom fields are available as columns"
+
+[[criteria]]
+id = "sort_group"
+given = "any column"
+when = "the user sorts or groups by it"
+then = "order and groups are correct, with empty values last"
+
+[[criteria]]
+id = "inline_edit"
+given = "a cell is focused"
+when = "F2 is pressed, a value entered and confirmed"
+then = "the row shows the new value at once"
+
+[[criteria]]
+id = "subtasks"
+given = "tasks with subtasks"
+when = "a row is expanded"
+then = "its subtasks appear indented under it"

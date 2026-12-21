@@ -1,0 +1,15 @@
+[package]
+name = "ui-kit"
+description = "Shared widgets, styles and helpers for all views."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+adw.workspace = true
+gtk.workspace = true
+model.workspace = true
+
+[lints]
+workspace = true

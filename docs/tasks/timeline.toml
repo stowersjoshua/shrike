@@ -1,0 +1,7 @@
+goal = "Everything about the Gantt except drawing: rows, scale, bars, link routes, hit tests, drags, critical path"
+capabilities = ["gantt_view", "gantt_edit", "critical_path"]
+owns = ["crates/timeline/**"]
+needs = ["model-logic"]
+out_of_scope = ["Any GTK type"]
+context = ["docs/research/product-ux.md", "docs/design/mockups/mock.html"]
+review = false

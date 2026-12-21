@@ -1,0 +1,27 @@
+id = "offline_edits"
+priority = "P0"
+outcome = "No edit is ever lost or silently overwritten"
+
+[[criteria]]
+id = "restart"
+given = "edits made offline"
+when = "the application is killed and started again"
+then = "they are still shown and are sent when the network returns"
+
+[[criteria]]
+id = "conflict"
+given = "an offline edit to a field that changed in Wrike"
+when = "it is synced"
+then = "both values are offered and neither is lost"
+
+[[criteria]]
+id = "no_duplicates"
+given = "a create request that timed out after Wrike applied it"
+when = "the engine retries"
+then = "there is one task"
+
+[[criteria]]
+id = "converges"
+given = "random edits on both sides with random faults"
+when = "the faults stop"
+then = "local data equals the server's"

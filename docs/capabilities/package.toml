@@ -1,0 +1,9 @@
+id = "package"
+priority = "P0"
+outcome = "It installs like any Fedora application"
+
+[[criteria]]
+id = "rpm"
+given = "a clean Fedora 44 and 45"
+when = "the package is installed"
+then = "it appears in the launcher with an icon and starts"

@@ -1,0 +1,15 @@
+id = "calendar"
+priority = "P1"
+outcome = "Work can be seen by month and week"
+
+[[criteria]]
+id = "month"
+given = "planned tasks and milestones"
+when = "the calendar opens"
+then = "each appears on its days"
+
+[[criteria]]
+id = "drag"
+given = "a task"
+when = "it is dropped on another day"
+then = "it moves by whole days"
