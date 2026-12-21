@@ -1,0 +1,8 @@
+goal = "The Gantt widget: draws what `timeline` lays out and forwards input to it"
+capabilities = ["gantt_view", "gantt_edit", "critical_path"]
+owns = ["crates/ui-gantt/**"]
+needs = ["ui-foundation", "timeline", "demo-backend"]
+out_of_scope = ["Any scheduling rule or geometry; that belongs in timeline"]
+context = ["docs/research/product-ux.md", "docs/research/rust-gtk-stack.md", "docs/design/mockups/mock.html"]
+review = true
+notes = "Render nodes only, cached text layouts, separate overlay widgets for hover, drag preview and the today line. Must hold 360 Hz while scrolling 5,000 tasks: measure snapshot time."

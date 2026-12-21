@@ -1,0 +1,8 @@
+goal = "The task pane: every field, description, links, comments, attachments, approvals, plus the new-task dialog"
+capabilities = ["task_detail", "comments", "create_task", "attachments"]
+owns = ["crates/ui-detail/**"]
+needs = ["ui-foundation", "markup", "demo-backend"]
+out_of_scope = []
+context = ["docs/research/product-ux.md", "docs/design/mockups/mock.html"]
+review = false
+notes = "Read-only rendering by blocks; rich editing only when markup says the text is fully editable. Never lose a half-written comment or description: keep drafts in local state."

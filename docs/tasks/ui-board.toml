@@ -1,0 +1,8 @@
+goal = "The board view: columns, cards, dragging with mouse and keyboard, swimlanes"
+capabilities = ["board"]
+owns = ["crates/ui-board/**"]
+needs = ["ui-foundation", "model-logic", "demo-backend"]
+out_of_scope = []
+context = ["docs/research/product-ux.md", "docs/design/mockups/mock.html"]
+review = false
+notes = "Each column is a virtualised list; a card is one custom-drawn widget. Group by status, assignee, importance or a dropdown field; optional swimlanes."
