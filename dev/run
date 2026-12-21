@@ -10,7 +10,7 @@ image="wrike-client-dev:${fedora}-$(sha256sum "$here/dev/Containerfile" | cut -c
 engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
 if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
   echo "building $image (first use only)" >&2
-  "$engine" build -q --build-arg "FEDORA=$fedora" -t "$image" "$here/dev" >&2
+  "$engine" build -q --build-arg "FEDORA=$fedora" -t "$image" -f "$here/dev/Containerfile" "$here/dev" >&2
 fi
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/wrike-client-dev/$fedora"
 mkdir -p "$cache/cargo" "$cache/sccache"
