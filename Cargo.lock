@@ -2591,8 +2591,14 @@ name = "sync"
 version = "0.1.0"
 dependencies = [
  "api",
+ "jiff",
+ "markup",
  "model",
+ "serde",
+ "serde_json",
+ "sim",
  "store",
+ "tempfile",
 ]
 
 [[package]]
