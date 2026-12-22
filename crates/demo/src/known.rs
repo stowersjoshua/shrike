@@ -81,7 +81,7 @@ pub mod statuses {
     pub const BLOCKED: StatusId = StatusId(5);
     pub const DONE: StatusId = StatusId(6);
     pub const ON_HOLD: StatusId = StatusId(7);
-    pub const CANCELLED: StatusId = StatusId(8);
+    pub const CANCELED: StatusId = StatusId(8);
     /// Hidden and active: old tasks still have it.
     pub const HIDDEN_TRIAGE: StatusId = StatusId(9);
     /// Hidden and completed.
@@ -131,7 +131,7 @@ pub mod fields {
     /// Calculated, so read-only.
     pub const RISK_SCORE: FieldId = FieldId(12);
     /// An ordinary text field the user may not edit.
-    pub const COST_CENTRE: FieldId = FieldId(13);
+    pub const COST_CENTER: FieldId = FieldId(13);
     pub const HOURLY_RATE: FieldId = FieldId(14);
 }
 
@@ -166,7 +166,7 @@ pub mod tasks {
     /// The task open in the mockups: checklist, links both ways, a mention of the user.
     pub const SHORELINE_DRIFT: TaskId = TaskId(109);
     pub const REPLAY_HARNESS: TaskId = TaskId(110);
-    pub const HARBOUR_TRIAL: TaskId = TaskId(111);
+    pub const HARBOR_TRIAL: TaskId = TaskId(111);
     pub const OPERATOR_CONSOLE: TaskId = TaskId(112);
     pub const TRACK_OVERLAY: TaskId = TaskId(113);
     /// Has an unsent edit.

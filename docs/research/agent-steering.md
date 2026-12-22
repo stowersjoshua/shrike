@@ -1,6 +1,6 @@
 # Steering coding agents in this repo
 
-Researched 2026-12-21. Tags: **[M]** measured study, **[R]** practitioner or vendor report, **[V]** official docs or tested here, **[O]** our judgement.
+Researched 2026-12-21. Tags: **[M]** measured study, **[R]** practitioner or vendor report, **[V]** official docs or tested here, **[O]** our judgment.
 
 **Decision:** keep prose tiny, put rules in one Rust binary (`cargo xtask`), derive status instead of writing it down, and land through one local command, because GitHub cannot gate this repo.
 
@@ -11,8 +11,8 @@ Researched 2026-12-21. Tags: **[M]** measured study, **[R]** practitioner or ven
 - [M] Stale prose is obeyed: 90% of choices followed the file over contradicting code. One precedence sentence raised code-following from 4% to 91% ([2610.30571](https://arxiv.org/abs/2610.30571)).
 - [M] 18% of dependency rules in context files were already false when written ([2611.29916](https://arxiv.org/abs/2611.29916)).
 - [R] OpenAI's agent-written product used a ~100-line AGENTS.md as a map, custom lints whose errors teach the fix, and recurring cleanup agents ([post](https://openai.com/index/harness-engineering/)).
-- [R] Cursor's agents held shared locks too long and avoided hard work when self-organising; planners plus workers fixed most of it ([post](https://cursor.com/blog/scaling-agents)).
-- [V] This repo is private on a plan without rulesets (the API returns 403), and [merge queues](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) need an organisation. CI can report but not block.
+- [R] Cursor's agents held shared locks too long and avoided hard work when self-organizing; planners plus workers fixed most of it ([post](https://cursor.com/blog/scaling-agents)).
+- [V] This repo is private on a plan without rulesets (the API returns 403), and [merge queues](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue) need an organization. CI can report but not block.
 
 ## 1. Documents
 
@@ -31,7 +31,7 @@ Every failure prints `what / why / fix / see` in a few lines and logs the rest t
 |---|---|
 | `[workspace.lints]` | deny `unsafe_code`, clippy `all`, `unwrap_used`, `todo`, `dbg_macro`, `print_stdout`, `disallowed_methods`, `disallowed_types`, `allow_attributes`. Exceptions use `#[expect(lint, reason = "…")]`. Not `pedantic` wholesale. |
 | `clippy.toml` | [`disallowed-methods`](https://doc.rust-lang.org/clippy/lint_configuration.html) with `reason` and `replacement`: blocking sleep or I/O, raw clock reads, HTTP outside the API crate |
-| cargo-deny | licences, advisories, duplicate and banned crates |
+| cargo-deny | licenses, advisories, duplicate and banned crates |
 | cargo-shear | unused dependencies, including workspace entries ([docs](https://docs.rs/crate/cargo-shear/latest)) |
 | rustfmt, typos | defaults |
 
@@ -77,15 +77,15 @@ Claude Code hooks: `SessionStart` runs `xtask brief`; `PreToolUse` denies `--no-
 
 **Shared files:** `members = ["crates/*"]`; on a lockfile conflict take `main`'s and regenerate; one file per task, lesson, ADR and capability; slugs instead of numbers, so two machines cannot collide.
 
-**Build cost:** use a target directory per worktree, because a shared one serialises on Cargo's lock. This machine uses btrfs, so try seeding `target/` with `cp --reflink`; measure first.
+**Build cost:** use a target directory per worktree, because a shared one serializes on Cargo's lock. This machine uses btrfs, so try seeding `target/` with `cp --reflink`; measure first.
 
-**Review:** the reviewer gets the capability, task and diff, not the author's summary. Anthropic found a separate sceptical evaluator easier to tune than self-critique, and worth its cost only near the model's limits ([R](https://www.anthropic.com/engineering/harness-design-long-running-apps)). Require it for contracts, writes to Wrike, migrations, goldens and harness changes; sample the rest. The verdict is a PR comment naming the diff's `git patch-id`, which `land` compares, so it survives a clean rebase but not an edit.
+**Review:** the reviewer gets the capability, task and diff, not the author's summary. Anthropic found a separate skeptical evaluator easier to tune than self-critique, and worth its cost only near the model's limits ([R](https://www.anthropic.com/engineering/harness-design-long-running-apps)). Require it for contracts, writes to Wrike, migrations, goldens and harness changes; sample the rest. The verdict is a PR comment naming the diff's `git patch-id`, which `land` compares, so it survives a clean rebase but not an edit.
 
 ## 5. Goal drift
 
 - One task per session, then a fresh start. `brief` re-injects the goal, task, unmet criteria and recent landings.
 - **Workers cannot move the goalposts:** a landing that changes both `docs/capabilities/` and `crates/` fails, so spec changes land alone. A proven criterion that loses its test fails.
-- **Give an honourable exit:** `task release --blocked "<reason>"`. An abort option cut test-cheating from 54% to 9% for GPT-5, with much less effect on Claude Opus 4.1 ([M](https://arxiv.org/html/2510.20270)).
+- **Give an honorable exit:** `task release --blocked "<reason>"`. An abort option cut test-cheating from 54% to 9% for GPT-5, with much less effect on Claude Opus 4.1 ([M](https://arxiv.org/html/2510.20270)).
 - Weekly, the planner deletes tasks that serve no capability.
 
 ## 6. A harness that evolves without bloating

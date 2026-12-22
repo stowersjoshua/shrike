@@ -146,7 +146,7 @@ pub(crate) fn fill(b: &mut Builder, count: usize) {
 fn status(random: &mut Random, due: Option<Date>, today: Date) -> StatusId {
     let past = due.is_some_and(|due| due < today);
     match random.below(100) {
-        0..=2 => s::CANCELLED,
+        0..=2 => s::CANCELED,
         3..=4 => s::ON_HOLD,
         5..=94 if past => s::DONE,
         5..=30 => s::READY,

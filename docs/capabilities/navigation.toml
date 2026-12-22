@@ -18,7 +18,7 @@ then = "the first place is shown with its view kind and scroll position"
 id = "stars"
 given = "a folder is starred"
 when = "the application restarts"
-then = "it is still listed under Starred, labelled as local"
+then = "it is still listed under Starred, labeled as local"
 
 [[criteria]]
 id = "palette"

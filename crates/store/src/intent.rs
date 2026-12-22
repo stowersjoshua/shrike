@@ -115,7 +115,7 @@ pub enum Value {
     Field(Option<FieldValue>),
     /// Whether the person, folder or parent task of the slot is in the list.
     Member(bool),
-    /// The place in the manual order, and a neighbour that can bring the task back to it.
+    /// The place in the manual order, and a neighbor that can bring the task back to it.
     Place {
         rank: String,
         next: Option<(TaskId, Side)>,
@@ -145,7 +145,7 @@ pub enum IntentState {
     /// Changed nothing, or was taken back before it was sent.
     Void,
     /// Undone before it was sent.
-    Cancelled,
+    Canceled,
     /// Given up by the user after a problem.
     Discarded,
 }
@@ -161,7 +161,7 @@ impl IntentState {
             Self::Acknowledged => 5,
             Self::Replaced => 6,
             Self::Void => 7,
-            Self::Cancelled => 8,
+            Self::Canceled => 8,
             Self::Discarded => 9,
         }
     }
@@ -176,7 +176,7 @@ impl IntentState {
             5 => Self::Acknowledged,
             6 => Self::Replaced,
             7 => Self::Void,
-            8 => Self::Cancelled,
+            8 => Self::Canceled,
             9 => Self::Discarded,
             other => return Err(damaged("edit state", other)),
         })
@@ -192,7 +192,7 @@ impl IntentState {
             Self::Acknowledged => "acknowledged",
             Self::Replaced => "replaced",
             Self::Void => "void",
-            Self::Cancelled => "cancelled",
+            Self::Canceled => "canceled",
             Self::Discarded => "discarded",
         }
     }
@@ -243,7 +243,7 @@ pub struct Intent {
     pub edit: Edit,
     /// What Wrike must still have for the edit to go through without asking.
     pub expected: Value,
-    /// What Wrike will have afterwards.
+    /// What Wrike will have afterward.
     pub wanted: Value,
     /// A provisional place in the manual order. For display only, never send it.
     pub rank: Option<String>,
@@ -253,7 +253,7 @@ pub struct Intent {
     /// Do not send it before this time.
     pub next_at: Option<Timestamp>,
     pub created: Timestamp,
-    /// Unique text to put on a created task, so that it can be recognised if the answer is lost.
+    /// Unique text to put on a created task, so that it can be recognized if the answer is lost.
     pub mark: String,
 }
 

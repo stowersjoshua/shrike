@@ -10,6 +10,6 @@ then = "they are grouped into overdue, today, this week, later and no date"
 
 [[criteria]]
 id = "excludes"
-given = "completed, cancelled and unassigned tasks"
+given = "completed, canceled and unassigned tasks"
 when = "My Work opens"
 then = "none of them is listed"

@@ -60,7 +60,7 @@ fn description_with_checklist() {
     check(
         "description_with_checklist",
         "Before we start:<br /><label><input type=\"checkbox\" checked=\"checked\" />Measure the \
-         plot</label><br /><label><input type=\"checkbox\" />Ask the <strong>neighbours</strong>\
+         plot</label><br /><label><input type=\"checkbox\" />Ask the <strong>neighbors</strong>\
          </label><br /><ul class=\"checklist\" style=\"list-style-type: none;\"><li><label><input type=\"checkbox\" /> Order timber\
          </label></li><li><label><input type=\"checkbox\" checked /> Rent a mixer</label></li></ul>",
     );

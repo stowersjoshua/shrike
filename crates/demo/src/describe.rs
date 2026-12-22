@@ -6,7 +6,7 @@ use model::{
 
 use crate::plan::Op;
 
-/// What the operation would set, such as "In Review" or "14 Jan 2027 – 28 Jan 2027".
+/// What the operation would set, such as "In Review" or "Jan 14, 2027 – Jan 28, 2027".
 pub(crate) fn describe(catalog: &Catalog, op: &Op) -> String {
     match op {
         Op::Task(edit) => match edit {
@@ -45,9 +45,9 @@ pub(crate) fn describe(catalog: &Catalog, op: &Op) -> String {
 fn dates(schedule: &Schedule) -> String {
     match schedule.span() {
         None => "No dates".to_owned(),
-        Some((_, due)) if schedule.is_milestone() => due.strftime("%-d %b %Y").to_string(),
+        Some((_, due)) if schedule.is_milestone() => due.strftime("%b %-d, %Y").to_string(),
         Some((start, due)) => {
-            format!("{} – {}", start.strftime("%-d %b %Y"), due.strftime("%-d %b %Y"))
+            format!("{} – {}", start.strftime("%b %-d, %Y"), due.strftime("%b %-d, %Y"))
         }
     }
 }
@@ -61,7 +61,7 @@ fn field(catalog: &Catalog, value: &FieldValue) -> String {
         | FieldValue::Number(text)
         | FieldValue::Choice(text)
         | FieldValue::Raw(text) => text.clone(),
-        FieldValue::Date(date) => date.strftime("%-d %b %Y").to_string(),
+        FieldValue::Date(date) => date.strftime("%b %-d, %Y").to_string(),
         FieldValue::Duration(minutes) => format!("{}:{:02}", minutes / 60, minutes % 60),
         FieldValue::Checkbox(on) => if *on { "Yes" } else { "No" }.to_owned(),
         FieldValue::Choices(all) => all.join(", "),

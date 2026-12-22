@@ -1,4 +1,4 @@
-/* The window around the views. Colours come from ui-kit/src/style.css. */
+/* The window around the views. Colors come from ui-kit/src/style.css. */
 
 /* Header bars: 46 px, as tall as the sidebar's. */
 headerbar.main { min-height: 46px; padding: 0 6px; }

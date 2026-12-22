@@ -76,7 +76,7 @@ open_enum! {
         Pending = "Pending",
         Approved = "Approved",
         Rejected = "Rejected",
-        Cancelled = "Cancelled",
+        Canceled = "Cancelled",
         NotRequired = "NotRequired",
     }
 }

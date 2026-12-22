@@ -1,6 +1,6 @@
 # Rust + GTK stack decisions
 
-Versions checked 2026-12-21 (crates.io, Fedora mdapi, upstream sources). **Measured** marks results from a throwaway app in the Fedora 45 dev container: debug build, software rendering, no GPU. Those numbers show behaviour, not real-hardware speed.
+Versions checked 2026-12-21 (crates.io, Fedora mdapi, upstream sources). **Measured** marks results from a throwaway app in the Fedora 45 dev container: debug build, software rendering, no GPU. Those numbers show behavior, not real-hardware speed.
 
 ## 1. Toolkit
 
@@ -20,7 +20,7 @@ adw = { package = "libadwaita", version = "0.9.2", features = ["v1_9", "gtk_v4_2
 - A misspelt property fails `cargo build`, with line number and suggestion.
 - Editing only the `.blp` triggers a rebuild.
 - A wrong `#[template_child]` name still compiles and is only a runtime `CRITICAL`, so every template needs an instantiation test.
-- In 0.11.5, `file = "..."` resolves from the crate root. The git docs describe newer, file-relative behaviour.
+- In 0.11.5, `file = "..."` resolves from the crate root. The git docs describe newer, file-relative behavior.
 
 **Action: add `blueprint-compiler` to `dev/Containerfile`.**
 
@@ -84,7 +84,7 @@ Search: [FTS5](https://www.sqlite.org/fts5.html) external-content table with the
 
 **360 Hz** allows 2.78 ms per frame. Draw only on change, run tick callbacks only during animation, and animate by frame time rather than frame count. GTK 4.24 [reworked the frame clock](https://gitlab.gnome.org/GNOME/gtk/-/blob/main/NEWS) to drop fewer frames, so expect Fedora 44 to be less smooth.
 
-**Startup.** Open the database and run the first query on a worker while GTK initialises. Embed resources, build pages on first use, and start sync after the first frame.
+**Startup.** Open the database and run the first query on a worker while GTK initializes. Embed resources, build pages on first use, and start sync after the first frame.
 
 **Renderer: don't set `GSK_RENDERER` in the app.** On Wayland GTK tries Vulkan, then GL, then Cairo. Document `GSK_RENDERER=gl` as a user workaround (`ngl` now only warns). Open issues:
 
@@ -106,7 +106,7 @@ If no service exists or the user cancels, keep the token in memory for the sessi
 
 ## 7. Headless testing
 
-**Weston headless + in-process Cairo render.** GTK can't initialise without a display (measured). `mutter --headless`, [used by GTK's CI](https://gitlab.gnome.org/GNOME/gtk/-/blob/gtk-4-24/.gitlab-ci/run-tests.sh), also works, but Weston is already in the image.
+**Weston headless + in-process Cairo render.** GTK can't initialize without a display (measured). `mutter --headless`, [used by GTK's CI](https://gitlab.gnome.org/GNOME/gtk/-/blob/gtk-4-24/.gitlab-ci/run-tests.sh), also works, but Weston is already in the image.
 
 ```sh
 export XDG_RUNTIME_DIR=$(mktemp -d) GSK_RENDERER=cairo GTK_A11Y=none \

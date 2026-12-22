@@ -21,77 +21,77 @@ window 0,0 1280x800
     label "Done 1" 777,126 45x16
     button 273,154 597x28
       label "Airframe" 298,154 492x28
-      label "5 Feb" 806,154 56x28
+      label "Feb 5" 806,154 56x28
     button 273,182 597x28
       label "Machine prototype frame" 316,182 454x28
       img "Theo Brandt" 778,186 20x20
-      label "21 Jan" 806,182 56x28
+      label "Jan 21" 806,182 56x28
     button 273,210 597x28
       label "Water-ingress test" 316,210 454x28
       img "Theo Brandt" 778,214 20x20
-      label "28 Jan" 806,210 56x28
+      label "Jan 28" 806,210 56x28
     button 273,238 597x28
       label "Seal supplier selected" 316,238 454x28
       img "Mara Okafor" 778,242 20x20
-      label "29 Jan" 806,238 56x28
+      label "Jan 29" 806,238 56x28
     button 273,266 597x28
       label "Navigation" 298,266 492x28
-      label "18 Feb" 806,266 56x28
+      label "Feb 18" 806,266 56x28
     button 273,294 597x28
       label "Sonar driver port" 316,294 454x28
       img "Ines Sato" 778,298 20x20
-      label "20 Jan" 806,294 56x28
+      label "Jan 20" 806,294 56x28
     button 273,322 597x28
       label "Depth filter tuning" 334,322 436x28
       img "Ines Sato" 778,326 20x20
-      label "20 Jan" 806,322 56x28
+      label "Jan 20" 806,322 56x28
     button [selected] 273,350 597x28
       label "Shoreline drift model" 316,350 454x28
       img "Ravi Venn" 778,354 20x20
-      label "28 Jan" 806,350 56x28
+      label "Jan 28" 806,350 56x28
     button 273,378 597x28
       label "Replay harness for logs" 316,378 454x28
       img "Ravi Venn" 778,382 20x20
-      label "9 Feb" 806,378 56x28
+      label "Feb 9" 806,378 56x28
     button 273,406 597x28
-      label "Harbour trial dry run" 316,406 454x28
+      label "Harbor trial dry run" 316,406 454x28
       img "Ines Sato" 778,410 20x20
-      label "18 Feb" 806,406 56x28
+      label "Feb 18" 806,406 56x28
     button 273,434 597x28
       label "Operator console" 298,434 492x28
-      label "17 Feb" 806,434 56x28
+      label "Feb 17" 806,434 56x28
     button 273,462 597x28
       label "Live track overlay" 316,462 454x28
       img "Mara Okafor" 778,466 20x20
-      label "22 Jan" 806,462 56x28
+      label "Jan 22" 806,462 56x28
     button 273,490 597x28
       label "Offline chart packs" 316,490 454x28
       img "Ravi Venn" 778,494 20x20
-      label "30 Jan" 806,490 56x28
+      label "Jan 30" 806,490 56x28
     button 273,518 597x28
       label "Alarm acknowledgement flow" 316,518 454x28
       img "Mara Okafor" 778,522 20x20
-      label "7 Feb" 806,518 56x28
+      label "Feb 7" 806,518 56x28
     button 273,546 597x28
       label "Accessibility pass" 316,546 454x28
       img "Mara Okafor" 778,550 20x20
-      label "14 Feb" 806,546 56x28
+      label "Feb 14" 806,546 56x28
     button 273,574 597x28
       label "Pilot readiness review" 298,574 472x28
       img "Theo Brandt" 778,578 20x20
-      label "19 Feb" 806,574 56x28
+      label "Feb 19" 806,574 56x28
     button 273,602 597x28
       label "Certification paperwork" 298,602 472x28
       img "Theo Brandt" 778,606 20x20
-      label "17 Feb" 806,602 56x28
+      label "Feb 17" 806,602 56x28
     button 273,630 597x28
       label "Draft hazard log" 316,630 454x28
       img "Theo Brandt" 778,634 20x20
-      label "10 Feb" 806,630 56x28
+      label "Feb 10" 806,630 56x28
     button 273,658 597x28
       label "Insurance certificate" 316,658 454x28
       img "Theo Brandt" 778,662 20x20
-      label "17 Feb" 806,658 56x28
+      label "Feb 17" 806,658 56x28
   button "Back" #back [focused] 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -118,7 +118,7 @@ window 0,0 1280x800
   group #detail 908,0 372x800
     label "Shoreline drift model" 925,60 339x22
     label "In Review" 941,86 59x16
-    label "14 Jan → 28 Jan · 11 days" 925,106 339x16
+    label "Jan 14 → Jan 28 · 11 days" 925,106 339x16
     label "0 subtasks" 925,126 339x16
     label "3 comments" 925,146 339x16
     label "Linked to Sonar driver port" 925,166 339x16

@@ -50,7 +50,9 @@ only a task that owns it may do so.
 
 ## Style
 
+- American English everywhere: app text, names, comments, documents, commits. Dates read "Jan 28". `typos` checks
+  spelling. Only values fixed by Wrike keep theirs, such as the status group `"Cancelled"` on the wire.
 - Plain words in names, comments and messages. A comment says why, not what.
 - Errors shown to the user say what happened and what to do next.
-- Test behaviour at the crate's public surface. Name capability tests `cap_<capability>__<criterion>_…`.
+- Test behavior at the crate's public surface. Name capability tests `cap_<capability>__<criterion>_…`.
 - UI is written in Rust with builders, no template files (`docs/adr/2026-12-21-ui-in-rust.md`).

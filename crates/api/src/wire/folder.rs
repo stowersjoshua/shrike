@@ -78,7 +78,7 @@ open_enum! {
         Red = "Red",
         Completed = "Completed",
         OnHold = "OnHold",
-        Cancelled = "Cancelled",
+        Canceled = "Cancelled",
         /// See `custom_status_id`.
         Custom = "Custom",
     }

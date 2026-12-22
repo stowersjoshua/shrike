@@ -192,7 +192,7 @@ impl Builder {
         self.records.insert(task.id, Record::new(task));
     }
 
-    /// Descending, with room between neighbours for manual moves.
+    /// Descending, with room between neighbors for manual moves.
     fn rank(&mut self) -> String {
         self.next_rank += 1;
         crate::rank::nth(self.next_rank)

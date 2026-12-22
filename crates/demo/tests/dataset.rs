@@ -131,7 +131,7 @@ fn tasks_have_the_awkward_cases() {
     assert!(title(tasks::MARKUP_IN_TITLE).contains("<b>"));
     assert!(title(tasks::MARKUP_IN_TITLE).contains('&'));
     assert!(title(tasks::RIGHT_TO_LEFT_TITLE).starts_with('ا'));
-    assert!(title(tasks::MIXED_DIRECTION_TITLE).contains("Harbour Office"));
+    assert!(title(tasks::MIXED_DIRECTION_TITLE).contains("Harbor Office"));
     assert!(title(tasks::EMOJI_TITLE).contains("👩🏽‍🔧"));
     assert!(!title(tasks::CJK_TITLE).contains(' '));
 

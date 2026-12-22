@@ -48,7 +48,7 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// Takes in the names of colours. Without them statuses are grey.
+    /// Takes in the names of colors. Without them statuses are gray.
     pub fn apply_colors(&mut self, colors: &[wire::Color]) -> Result<()> {
         let colors: std::collections::BTreeMap<&str, &str> =
             colors.iter().filter_map(|c| Some((c.name.as_str(), c.hex.as_deref()?))).collect();

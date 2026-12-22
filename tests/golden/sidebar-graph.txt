@@ -25,39 +25,39 @@ window 0,0 1440x900
     button 437,176 802x28
       label "Shoreline drift model" 462,176 677x28
       img "Ravi Venn" 1147,180 20x20
-      label "28 Jan" 1175,176 56x28
+      label "Jan 28" 1175,176 56x28
     button 437,204 802x28
       label "Replay harness for logs" 462,204 677x28
       img "Ravi Venn" 1147,208 20x20
-      label "9 Feb" 1175,204 56x28
+      label "Feb 9" 1175,204 56x28
     button 437,232 802x28
       label "Offline chart packs" 462,232 677x28
       img "Ravi Venn" 1147,236 20x20
-      label "30 Jan" 1175,232 56x28
+      label "Jan 30" 1175,232 56x28
     button 437,260 802x28
       label "Survey plan for the spring campaign" 462,260 663x28
       img "Ines Sato, Ravi Venn" 1133,264 34x20
-      label "29 Jan" 1175,260 56x28
+      label "Jan 29" 1175,260 56x28
     button 437,288 802x28
       label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 462,288 677x28
       img "Ravi Venn" 1147,292 20x20
-      label "22 Jan" 1175,288 56x28
+      label "Jan 22" 1175,288 56x28
     button 437,316 802x28
       label "Mapping software" 462,316 677x28
       img "Ravi Venn" 1147,320 20x20
-      label "12 Mar" 1175,316 56x28
+      label "Mar 12" 1175,316 56x28
     button 437,344 802x28
       label "Gridding with uncertainty" 480,344 645x28
       img "Ravi Venn, Odalys Fenn" 1133,348 34x20
-      label "11 Feb" 1175,344 56x28
+      label "Feb 11" 1175,344 56x28
     button 437,372 802x28
       label "Outlier filter" 498,372 641x28
       img "Ravi Venn" 1147,376 20x20
-      label "18 Jan" 1175,372 56x28
+      label "Jan 18" 1175,372 56x28
     button 437,400 802x28
       label "Public map tiles" 462,400 677x28
       img "Ravi Venn" 1147,404 20x20
-      label "30 Apr" 1175,400 56x28
+      label "Apr 30" 1175,400 56x28
     button 437,428 802x28
       label "Shared time source for all sensors" 462,428 663x28
       img "Ravi Venn, Pell Adeyinka" 1133,432 34x20
@@ -65,27 +65,27 @@ window 0,0 1440x900
     button 437,456 802x28
       label "Ingest" 462,456 677x28
       img "Ravi Venn" 1147,460 20x20
-      label "11 Feb" 1175,456 56x28
+      label "Feb 11" 1175,456 56x28
     button 437,484 802x28
       label "Drop duplicate packets at the gateway" 480,484 659x28
       img "Ravi Venn" 1147,488 20x20
-      label "4 Jan" 1175,484 56x28
+      label "Jan 4" 1175,484 56x28
     button 437,512 802x28
       label "Write down the packet format" 480,512 659x28
       img "Ravi Venn" 1147,516 20x20
-      label "18 Jan" 1175,512 56x28
+      label "Jan 18" 1175,512 56x28
     button 437,540 802x28
       label "Alert when a boat stops reporting" 462,540 677x28
       img "Ravi Venn" 1147,544 20x20
-      label "21 Jan" 1175,540 56x28
+      label "Jan 21" 1175,540 56x28
     button 437,568 802x28
       label "Keep raw packets for ninety days" 462,568 677x28
       img "Ravi Venn" 1147,572 20x20
-      label "26 Jan" 1175,568 56x28
+      label "Jan 26" 1175,568 56x28
     button 437,596 802x28
-      label "Answer the harbour office about data access" 462,596 677x28
+      label "Answer the harbor office about data access" 462,596 677x28
       img "Ravi Venn" 1147,600 20x20
-      label "22 Jan" 1175,596 56x28
+      label "Jan 22" 1175,596 56x28
     button 437,624 802x28
       label "Read the paper on tide prediction" 462,624 677x28
       img "Ravi Venn" 1147,628 20x20
@@ -93,35 +93,35 @@ window 0,0 1440x900
     button 437,652 802x28
       label "Telemetry ready for the season" 462,652 677x28
       img "Ravi Venn" 1147,656 20x20
-      label "19 Feb" 1175,652 56x28
+      label "Feb 19" 1175,652 56x28
     button 437,680 802x28
       label "Load test with twenty simulated boats" 462,680 663x28
       img "Cosmo Janda, Ravi Venn" 1133,684 34x20
-      label "10 Feb" 1175,680 56x28
+      label "Feb 10" 1175,680 56x28
     button 437,708 802x28
-      label "🚢 Demo day for the harbour authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 462,708 663x28
+      label "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 462,708 663x28
       img "Mara Okafor, Ravi Venn" 1133,712 34x20
-      label "17 Feb" 1175,708 56x28
+      label "Feb 17" 1175,708 56x28
     button 437,736 802x28
       label "Yearly safety briefing for everybody on site" 462,736 649x28
       img "Mara Okafor, Theo Brandt, Ines Sato, Ravi Venn, Odalys Fenn, Bram Quist, Yuna Halloran, Pell Adeyinka, Noor Castellane, Wilhelmina-Josephine van der Oosterlaken-Montgomery, ليلى المرساوي, 林小舟, Zephyrine, Lotte Weir, Cosmo Janda, Tamsin Groth, Idris Malvern, Åse Fjordholm, Dario Pellucci, Hanne Overbeck, Kofi Trelawny, Saoirse Dunmore, Milo Varga-Reyes, Priya Lindgren, Jonas Achterberg, Efua Winterbourne, Rafael Osei, Greta Nakamura, Tobiah Lune, Çağla Örs" 1119,740 48x20
-      label "28 Jan" 1175,736 56x28
+      label "Jan 28" 1175,736 56x28
     button 437,764 802x28
       label "Candidate A" 462,764 663x28
       img "Theo Brandt, Ravi Venn" 1133,768 34x20
-      label "20 Jan" 1175,764 56x28
+      label "Jan 20" 1175,764 56x28
     button 437,792 802x28
       label "Candidate B" 462,792 677x28
       img "Ravi Venn" 1147,796 20x20
-      label "18 Jan" 1175,792 56x28
+      label "Jan 18" 1175,792 56x28
     button 437,820 802x28
       label "Book the train to the coast" 462,820 677x28
       img "Ravi Venn" 1147,824 20x20
-      label "21 Jan" 1175,820 56x28
+      label "Jan 21" 1175,820 56x28
     button 437,848 802x28
       label "Expenses for December" 462,848 677x28
       img "Ravi Venn" 1147,852 20x20
-      label "15 Jan" 1175,848 56x28
+      label "Jan 15" 1175,848 56x28
     button 437,876 802x28
       label "New rain jacket" 462,876 677x28
       img "Ravi Venn" 1147,880 20x20

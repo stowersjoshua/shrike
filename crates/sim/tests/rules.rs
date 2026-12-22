@@ -20,7 +20,7 @@ use sim::{Access, Entity, Fault, Gone, LastParent, Quirks, RateLimit, Sim, Small
 const SECOND: Duration = Duration::from_secs(1);
 const MINUTE: Duration = Duration::from_secs(60);
 
-/// The small world with one behaviour changed.
+/// The small world with one behavior changed.
 fn small(change: impl FnOnce(&mut Quirks)) -> (Sim, SmallWorld) {
     let (mut sim, ids) = Sim::small();
     change(sim.quirks());
@@ -678,7 +678,7 @@ fn quirk_reorder_renumbers() {
             assert!(priority(&sim, &ids.sand) < priority(&sim, &ids.beans));
             assert!(priority(&sim, &ids.beans) < priority(&sim, &ids.paint));
             assert_eq!(priority(&sim, &ids.sand) != before, on);
-            // The neighbours' new texts are invisible to a delta.
+            // The neighbors' new texts are invisible to a delta.
             assert!(!is_fresh(&sim, &ids.sand) && !is_fresh(&sim, &ids.paint));
         },
     );

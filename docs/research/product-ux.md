@@ -1,6 +1,6 @@
 # Product and UX research
 
-Checked 2026-12-21 against the help centre and API v4 reference. Test claims marked *inferred* or *unverified* in a sandbox. Unlinked design advice is our proposal.
+Checked 2026-12-21 against the help center and API v4 reference. Test claims marked *inferred* or *unverified* in a sandbox. Unlinked design advice is our proposal.
 
 ## 1. Wrike feature inventory
 
@@ -19,7 +19,7 @@ Checked 2026-12-21 against the help centre and API v4 reference. Test claims mar
 
 ### Board
 - **Columns** are statuses of one workflow, or a [select custom field; swimlanes group by assignee or custom field](https://help.wrike.com/hc/en-us/articles/115000193205). The board's workflow [may differ from the folder's](https://help.wrike.com/hc/en-us/articles/1500005126781).
-- **WIP limits:** none found in the help centre.
+- **WIP limits:** none found in the help center.
 - **Depth:** only the [first subtask level](https://help.wrike.com/hc/en-us/articles/1500005225062) is shown.
 - **Card fields:** name, assignees, due date and subitems, plus optional [cover, days in status, location, author, ID, dates, effort and custom fields](https://help.wrike.com/hc/en-us/articles/23603674737303).
 - **Drag rules:** dragging allows only [transitions the workflow suggests](https://help.wrike.com/hc/en-us/articles/1500005122401), even in flexible workflows. Missing [required fields](https://help.wrike.com/hc/en-us/articles/34888674051090) block the change, including through the API.
@@ -33,10 +33,10 @@ Checked 2026-12-21 against the help centre and API v4 reference. Test claims mar
 | Calendar used | [Assignee's schedule if assigned, otherwise the task's](https://help.wrike.com/hc/en-us/articles/30965776592919) |
 | Auto-reschedule | [Future active tasks move forward only when *all* assignees are off; duration is kept](https://help.wrike.com/hc/en-us/articles/1500005120961). Admins can [disable this](https://help.wrike.com/hc/en-us/articles/1500005120981); dependencies still cascade. |
 | Date edits | [Changing duration moves the due date. Clearing the start makes a milestone. Clearing the due date unschedules. Maximum 1,095 days](https://help.wrike.com/hc/en-us/articles/1500005217782) |
-| Create link | [Drag from an end dot to another bar's end, or type `9SS+2d`; a bare number means FS](https://help.wrike.com/hc/en-us/articles/1500005225242). Cancelled and deferred tasks cannot be linked; completed ones only as predecessors. |
+| Create link | [Drag from an end dot to another bar's end, or type `9SS+2d`; a bare number means FS](https://help.wrike.com/hc/en-us/articles/1500005225242). Canceled and deferred tasks cannot be linked; completed ones only as predecessors. |
 | Edit link | [Table only; the timeline can only delete and recreate](https://help.wrike.com/hc/en-us/articles/1500005126921) |
 | Lag | [Table only, in days; dragging never adds lag](https://help.wrike.com/hc/en-us/articles/1500005126941). The API uses [minutes, negative for lead](https://developers.wrike.com/reference/posttaskssingledependencies). |
-| Dependents | [Active dependents move; completed, cancelled and deferred ones do not. With SS and FF together, only FF applies](https://help.wrike.com/hc/en-us/articles/209604229) |
+| Dependents | [Active dependents move; completed, canceled and deferred ones do not. With SS and FF together, only FF applies](https://help.wrike.com/hc/en-us/articles/209604229) |
 | Constraints | [Scheduling a successor later than required silently adds a "start no earlier than" constraint](https://help.wrike.com/hc/en-us/articles/209604249) |
 | Shift-drag | [Moves the whole active chain, milestones included, keeping gaps](https://help.wrike.com/hc/en-us/articles/1500005126961) |
 | Milestones | [Due date only](https://help.wrike.com/hc/en-us/articles/209603689). They [stay put in normal cascades; the conflicting link turns red](https://help.wrike.com/hc/en-us/articles/1500005225262). |
@@ -80,7 +80,7 @@ The Gantt articles do not describe editing progress on bars.
 - Constraints are absent from the task and dependency references. After any date write, refetch the affected chain; never treat our local cascade as the final answer.
 - [Work schedules](https://developers.wrike.com/reference/getworkschedulesempty) and [personal time off](https://developers.wrike.com/reference/getuser_schedule_exclusionsempty) need `am…WorkSchedule` scopes. Without them, use Monday to Friday and say so.
 
-## 2. Prioritised capabilities
+## 2. Prioritized capabilities
 
 **P0: stop using the web app daily**
 
@@ -106,7 +106,7 @@ The Gantt articles do not describe editing progress on bars.
 |---|---|
 | Bulk edit | Changing 250 tasks shows progress and lists each failure. |
 | Chain shift | Shift-drag keeps gaps and moves milestones. |
-| Critical path and float | Matches a hand-calculated fixture; labelled as our calculation. |
+| Critical path and float | Matches a hand-calculated fixture; labeled as our calculation. |
 | Parent roll-up | Toggling it through the [rollups endpoint](https://developers.wrike.com/reference/putfolderssinglerollups) matches Wrike. |
 | Attachments | Upload, preview, download, and paste an image. |
 | Time entries | Add, edit and delete; the total matches Wrike. |
@@ -123,7 +123,7 @@ The Gantt articles do not describe editing progress on bars.
 | Approvals | Shows approvers, files and state; can create and cancel. |
 | Request forms | A supported form [submits](https://developers.wrike.com/reference/postrequest_formssinglesubmit); unsupported fields open the browser. |
 | Local timer | Survives restart and creates one time entry on stop. |
-| Local baseline | Captures dates and shows variance; labelled local. |
+| Local baseline | Captures dates and shows variance; labeled local. |
 | Project links | Create and delete between two projects. |
 | WIP limits | A full column warns but never blocks a drag. |
 
@@ -133,8 +133,8 @@ The [API index](https://developers.wrike.com/llms.txt) lists no endpoint for the
 
 | Feature | Acceptance test for our fallback |
 |---|---|
-| Wrike Inbox and read state | Our feed is labelled "Activity", never "Inbox". |
-| Wrike stars, pins, manual My To-Do entries | Local stars are labelled as local. |
+| Wrike Inbox and read state | Our feed is labeled "Activity", never "Inbox". |
+| Wrike stars, pins, manual My To-Do entries | Local stars are labeled as local. |
 | Saved views and Gantt snapshots | No control implies they sync. |
 | Recurrence editing | Recurring tasks show a badge and a browser link. |
 | Wrike's running timer | The local timer never claims to match it. |
@@ -180,19 +180,19 @@ niri's default presets are [one-third, one-half and two-thirds](https://niri-wm.
 
 - Use `sp` so large text triggers the narrower layout. A window with breakpoints [has no automatic minimum size](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/adaptive-layouts.html); set 360 × 294, the HIG's [phone size](https://developer.gnome.org/hig/guidelines/adaptive.html).
 - At 2560 px widen the timeline or table; cap description lines near 80 characters.
-- Resizing must keep scroll position, selection and the timeline's centre date. Work without client decorations.
+- Resizing must keep scroll position, selection and the timeline's center date. Work without client decorations.
 
 ### Tables and appearance
 - Use [GtkColumnView](https://docs.gtk.org/gtk4/class.ColumnView.html) with `.data-table`, and `.numeric` for dates and durations. Follow the HIG's [sort arrows](https://developer.gnome.org/hig/patterns/containers/list-column-views.html): down means natural order.
 - Follow the system style by default, with [light, dark and system](https://developer.gnome.org/hig/guidelines/ui-styling.html) options.
 - Use [accent variables](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/css-variables.html) for selection and focus only, never for status. Custom drawing must follow accent, dark and high-contrast changes.
-- Statuses need text or shape [as well as colour](https://developer.gnome.org/hig/guidelines/ui-styling.html). Show Wrike status colours as a small swatch, not coloured text.
+- Statuses need text or shape [as well as color](https://developer.gnome.org/hig/guidelines/ui-styling.html). Show Wrike status colors as a small swatch, not colored text.
 - Use [toasts for events](https://developer.gnome.org/hig/patterns/feedback/toasts.html) such as Undo, and [banners for states](https://developer.gnome.org/hig/patterns/feedback/banners.html) such as offline.
 
 ### Accessibility
 - Target 4.5:1 for text and [3:1 for bars, links and focus rings](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 - Every drag needs a [keyboard equivalent](https://developer.gnome.org/hig/guidelines/keyboard.html).
-- A drawn canvas exposes nothing by itself. Make the Gantt's table the accessible version, with start, due, duration and links as columns. Give the canvas a name, visible focus and [announcements](https://docs.gtk.org/gtk4/method.Accessible.announce.html) such as "Design review, 3 to 7 March, two dependents moved". [Virtual accessible children](https://docs.gtk.org/gtk4/iface.Accessible.html) for bars can follow.
+- A drawn canvas exposes nothing by itself. Make the Gantt's table the accessible version, with start, due, duration and links as columns. Give the canvas a name, visible focus and [announcements](https://docs.gtk.org/gtk4/method.Accessible.announce.html) such as "Design review, March 3 to 7, two dependents moved". [Virtual accessible children](https://docs.gtk.org/gtk4/iface.Accessible.html) for bars can follow.
 - Test with Orca, high contrast, 200% text and no mouse.
 
 ### Preferences and first run

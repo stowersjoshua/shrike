@@ -182,7 +182,7 @@ impl Scene {
             "theme-in-place" => Step::Theme(ThemeChange::InPlace(themes.join(first()?))),
             "theme-none" => Step::Theme(ThemeChange::Delete),
             "expect-color" => {
-                let color = rest.get(1).context("which colour?")?;
+                let color = rest.get(1).context("which color?")?;
                 Step::ExpectColor(first()?.to_owned(), format!("#{color}"))
             }
             "open" => Step::Open(first()?.to_owned(), rest.get(1).cloned()),

@@ -1,7 +1,7 @@
-//! The colours of the current style, for everything that is drawn by hand.
+//! The colors of the current style, for everything that is drawn by hand.
 //!
 //! They come from the same CSS variables that style the widgets, so a canvas follows the light and
-//! dark style, high contrast, the accent colour and the user's theme file.
+//! dark style, high contrast, the accent color and the user's theme file.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -13,7 +13,7 @@ use model::Color;
 
 use crate::{Signal, Subscription, color};
 
-/// Colours to draw with. Get it with [`Palette::current`] each time you draw.
+/// Colors to draw with. Get it with [`Palette::current`] each time you draw.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Palette {
     pub dark: bool,
@@ -77,7 +77,7 @@ thread_local! {
 }
 
 impl Palette {
-    /// The colours in use now. Cheap: they are read once per style change.
+    /// The colors in use now. Cheap: they are read once per style change.
     pub fn current() -> Rc<Self> {
         if let Some(palette) = CURRENT.with_borrow(Clone::clone) {
             return palette;
@@ -87,12 +87,12 @@ impl Palette {
         palette
     }
 
-    /// For canvases that cache something made from colours. Redrawing happens by itself.
+    /// For canvases that cache something made from colors. Redrawing happens by itself.
     pub fn on_change(f: impl Fn() + 'static) -> Subscription {
         CHANGED.with(|changed| changed.connect(move |()| f()))
     }
 
-    /// GTK has no way to ask for a CSS variable, but a widget knows its own text colour. An
+    /// GTK has no way to ask for a CSS variable, but a widget knows its own text color. An
     /// unparented widget is a root, so it sees every variable set on `:root`.
     fn read() -> Self {
         let probed: Vec<RGBA> = PROBES
@@ -149,19 +149,19 @@ impl Palette {
         }
     }
 
-    /// The card colour as it looks on top of the view.
+    /// The card color as it looks on top of the view.
     pub fn card_solid(&self) -> RGBA {
         color::over(self.card_bg, self.view_bg)
     }
 
-    /// A status or option colour that keeps its hue and can be told from the background.
+    /// A status or option color that keeps its hue and can be told from the background.
     pub fn status(&self, status: Color) -> RGBA {
         let ratio = if self.high_contrast { 4.5 } else { 3.0 };
         color::readable(color::rgba(status), self.view_bg, ratio)
     }
 }
 
-/// Forgets the colours and redraws everything. Called when any style source changes.
+/// Forgets the colors and redraws everything. Called when any style source changes.
 pub(crate) fn invalidate() {
     CURRENT.set(None);
     // Several sources often change together, for example when the system style is switched.

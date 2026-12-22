@@ -106,7 +106,7 @@ impl Pattern {
         Some(Match { kind: MatchKind::Words, cost })
     }
 
-    /// The parts of the title to emphasise, in order and without overlaps.
+    /// The parts of the title to emphasize, in order and without overlaps.
     pub fn spans(&self, title: &str) -> Vec<Range<usize>> {
         // Folding changes lengths, so remember where every folded byte came from.
         let mut folded = String::new();

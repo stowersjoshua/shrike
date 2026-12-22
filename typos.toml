@@ -1,0 +1,34 @@
+[default]
+locale = "en-us"
+extend-ignore-re = ['"Cancelled"', '`Cancelled`'] # as Wrike spells it
+
+[files]
+extend-exclude = [
+  "Cargo.lock",
+  "tests/golden/*.txt",         # pictures of the demo data
+  "crates/markup/src/entity.rs", # names of HTML characters
+]
+
+[default.extend-words]
+# Accepted in American English, but we use the common spelling.
+cancelled = "canceled"
+cancelling = "canceling"
+grey = "gray"
+catalogue = "catalog"
+afterwards = "afterward"
+towards = "toward"
+# Names of projects, functions and settings.
+relm = "relm"
+criticals = "criticals"
+unparented = "unparented"
+iif = "iif"
+pn = "pn"
+# Invented people in the demo data.
+ines = "ines"
+groth = "groth"
+# As in "2nd".
+nd = "nd"
+# Parts of ids and words of other languages in tests.
+iy = "iy"
+ba = "ba"
+frist = "frist"

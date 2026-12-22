@@ -153,7 +153,7 @@ pub struct ViewSettings {
     pub group: Option<Property>,
     /// Visible columns in order, with their width in pixels.
     pub columns: Vec<(Property, u16)>,
-    /// If false, completed and cancelled tasks are hidden.
+    /// If false, completed and canceled tasks are hidden.
     pub show_completed: bool,
 }
 

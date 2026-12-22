@@ -17,7 +17,7 @@ const SETTLE: Duration = Duration::from_millis(40);
 /// A palette is a few kilobytes. Anything much larger is not a theme.
 const MAX_BYTES: usize = 1024 * 1024;
 
-/// Loads icons and styles. Call once, after GTK is initialised.
+/// Loads icons and styles. Call once, after GTK is initialized.
 pub(crate) fn init(display: &gdk::Display) {
     if let Err(error) = gio::resources_register_include!("ui-kit.gresource") {
         tracing::error!(%error, "icons are missing");
@@ -35,7 +35,7 @@ pub(crate) fn init(display: &gdk::Display) {
 
 /// Adds rules to the application's style. A view crate calls it once with its own stylesheet.
 ///
-/// Use the variables from `ui-kit/src/style.css` and libadwaita for every colour, and prefix class
+/// Use the variables from `ui-kit/src/style.css` and libadwaita for every color, and prefix class
 /// names with the view, such as `.gantt-header`.
 pub fn add_style(css: &str) {
     let Some(display) = gdk::Display::default() else { return };

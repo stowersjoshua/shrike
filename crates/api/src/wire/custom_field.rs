@@ -140,7 +140,7 @@ record! {
         /// ISO code.
         currency: String,
         aggregation: Aggregation,
-        /// Option texts without colours. `options` has the same with colours.
+        /// Option texts without colors. `options` has the same with colors.
         values: Vec<String>,
         options: Vec<CustomFieldOption>,
         option_colors_enabled: bool,

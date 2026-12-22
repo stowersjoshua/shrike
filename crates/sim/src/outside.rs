@@ -178,7 +178,7 @@ impl Outside<'_> {
         self.act("restore a folder", id, |writer| writer.restore_folder(id))
     }
 
-    /// Removes a task for good, in the recycle bin or not. Reading its id is an error afterwards.
+    /// Removes a task for good, in the recycle bin or not. Reading its id is an error afterward.
     pub fn erase_task(&mut self, id: &Id) -> Outcome {
         self.act("erase a task", id, |writer| writer.erase_task(id))
     }

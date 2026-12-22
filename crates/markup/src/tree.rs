@@ -147,7 +147,7 @@ pub struct Style {
     pub link: Option<Link>,
 }
 
-/// Wrike replaces colours outside its palette with the closest one.
+/// Wrike replaces colors outside its palette with the closest one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Color {
     pub red: u8,
@@ -259,7 +259,7 @@ pub struct Mention {
 }
 
 impl Mention {
-    /// The class by which Wrike recognises a mention.
+    /// The class by which Wrike recognizes a mention.
     pub(crate) const CLASS: &'static str = "stream-user-id";
 
     pub fn new(contact: impl Into<String>, name: &str) -> Self {

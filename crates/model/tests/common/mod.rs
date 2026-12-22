@@ -21,7 +21,7 @@ pub const NEW: StatusId = StatusId(1);
 pub const DOING: StatusId = StatusId(2);
 pub const ON_HOLD: StatusId = StatusId(3);
 pub const DONE: StatusId = StatusId(4);
-pub const CANCELLED: StatusId = StatusId(5);
+pub const CANCELED: StatusId = StatusId(5);
 pub const RETIRED: StatusId = StatusId(6);
 pub const FOREIGN: StatusId = StatusId(11);
 
@@ -29,7 +29,7 @@ pub const TEAM: FieldId = FieldId(1);
 pub const COST: FieldId = FieldId(2);
 
 pub fn catalog() -> Catalog {
-    use StatusGroup::{Active, Cancelled, Completed, Deferred};
+    use StatusGroup::{Active, Canceled, Completed, Deferred};
     let mut statuses = HashMap::new();
     let mut status = |id: StatusId, workflow, name: &str, group, hidden| {
         let status = Status {
@@ -49,7 +49,7 @@ pub fn catalog() -> Catalog {
         status(RETIRED, 1, "Triage", Active, true),
         status(ON_HOLD, 1, "On hold", Deferred, false),
         status(DONE, 1, "Done", Completed, false),
-        status(CANCELLED, 1, "Cancelled", Cancelled, false),
+        status(CANCELED, 1, "Canceled", Canceled, false),
     ];
     let other = vec![status(FOREIGN, 2, "Drafting", Active, false)];
     let workflow = |id, statuses| {
@@ -169,7 +169,7 @@ pub fn tasks(count: i64, seed: u64) -> Vec<Task> {
         let r = &mut random;
         let mut word = || words[usize::try_from(r.below(9)).unwrap_or(0)];
         let mut task = Task { title: format!("{} {} {}", word(), word(), id % 40), ..task(id) };
-        task.status = [NEW, DOING, DOING, ON_HOLD, DONE, CANCELLED, FOREIGN]
+        task.status = [NEW, DOING, DOING, ON_HOLD, DONE, CANCELED, FOREIGN]
             [usize::try_from(r.below(7)).unwrap_or(0)];
         task.importance = [Importance::Low, Importance::Normal, Importance::High]
             [usize::try_from(r.below(3)).unwrap_or(0)];

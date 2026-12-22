@@ -125,7 +125,7 @@ pub struct BarShape {
     pub rect: Rect,
     /// Left edge and vertical middle of the text beside the bar, clear of the link handle.
     pub label: Point,
-    /// Centres of the dots at the start and the finish that a new link is dragged from.
+    /// Centers of the dots at the start and the finish that a new link is dragged from.
     pub handles: [Option<Point>; 2],
     /// A project's own start and end.
     pub ticks: [Option<f64>; 2],

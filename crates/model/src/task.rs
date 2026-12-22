@@ -142,5 +142,5 @@ pub enum ApprovalStatus {
     Pending,
     Approved,
     Rejected,
-    Cancelled,
+    Canceled,
 }

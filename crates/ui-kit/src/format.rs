@@ -4,15 +4,15 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use model::{MINUTES_PER_DAY, Schedule};
 
-/// "14 Jan", with the year only when it is not this year.
+/// "Jan 14", with the year only when it is not this year.
 pub fn short_date(date: Date, today: Date) -> String {
-    let day = date.strftime("%-d %b");
-    if date.year() == today.year() { day.to_string() } else { format!("{day} {}", date.year()) }
+    let day = date.strftime("%b %-d");
+    if date.year() == today.year() { day.to_string() } else { format!("{day}, {}", date.year()) }
 }
 
-/// "Monday 18 January 2027", for tooltips and screen readers.
+/// "Monday, January 18, 2027", for tooltips and screen readers.
 pub fn long_date(date: Date) -> String {
-    date.strftime("%A %-d %B %Y").to_string()
+    date.strftime("%A, %B %-d, %Y").to_string()
 }
 
 /// "Today", "Tomorrow", "Yesterday", or the short date.
@@ -41,7 +41,7 @@ pub fn days_number(minutes: i64) -> String {
     }
 }
 
-/// "14 Jan → 28 Jan · 11 days", "29 Jan (milestone)" or "No dates".
+/// "Jan 14 → Jan 28 · 11 days", "Jan 29 (milestone)" or "No dates".
 pub fn schedule(schedule: &Schedule, today: Date) -> String {
     match schedule {
         Schedule::Backlog { duration: None } => "No dates".into(),
@@ -85,8 +85,8 @@ mod tests {
     #[test]
     fn dates_name_the_year_only_when_needed() {
         let today = date(2027, 1, 18);
-        assert_eq!(short_date(date(2027, 2, 4), today), "4 Feb");
-        assert_eq!(short_date(date(2026, 12, 4), today), "4 Dec 2026");
+        assert_eq!(short_date(date(2027, 2, 4), today), "Feb 4");
+        assert_eq!(short_date(date(2026, 12, 4), today), "Dec 4, 2026");
         assert_eq!(near_date(date(2027, 1, 19), today), "Tomorrow");
     }
 
@@ -106,7 +106,7 @@ mod tests {
             duration: 480 * 11,
             work_on_weekends: false,
         };
-        assert_eq!(schedule(&planned, today), "14 Jan → 28 Jan · 11 days");
+        assert_eq!(schedule(&planned, today), "Jan 14 → Jan 28 · 11 days");
         assert_eq!(schedule(&Schedule::UNSCHEDULED, today), "No dates");
     }
 }

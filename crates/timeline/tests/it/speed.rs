@@ -1,4 +1,4 @@
-//! Measures the targets of the task. Run it alone and optimised:
+//! Measures the targets of the task. Run it alone and optimized:
 //! `cargo nextest run -p timeline --release --run-ignored only --no-capture`
 
 use std::hint::black_box;
@@ -59,7 +59,7 @@ fn measure<T>(name: &str, limit: Duration, mut run: impl FnMut() -> T) {
 }
 
 #[test]
-#[ignore = "a measurement; run it optimised and alone"]
+#[ignore = "a measurement; run it optimized and alone"]
 fn targets_for_a_large_plan() {
     let ms = Duration::from_millis;
     let (tasks, links) = large();

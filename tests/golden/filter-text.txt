@@ -23,11 +23,11 @@ window 0,0 1440x900
     label "Done 1" 941,126 45x16
     button 437,154 802x28
       label "Navigation" 462,154 697x28
-      label "18 Feb" 1175,154 56x28
+      label "Feb 18" 1175,154 56x28
     button 437,182 802x28
       label "Shoreline drift model" 480,182 659x28
       img "Ravi Venn" 1147,186 20x20
-      label "28 Jan" 1175,182 56x28
+      label "Jan 28" 1175,182 56x28
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

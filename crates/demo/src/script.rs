@@ -46,7 +46,7 @@ impl Script {
                 people::INES,
                 comment(
                     tasks::SHORELINE_DRIFT,
-                    format!("{mention} the harbour mouth looks right now. Thank you!"),
+                    format!("{mention} the harbor mouth looks right now. Thank you!"),
                 ),
             ),
             (people::MARA, Edit::AddAssignee(tasks::WATER_INGRESS_TEST, people::RAVI)),
@@ -60,7 +60,7 @@ impl Script {
                     side: Side::Above,
                 },
             ),
-            (people::INES, Edit::DeleteTask(tasks::HARBOUR_TRIAL)),
+            (people::INES, Edit::DeleteTask(tasks::HARBOR_TRIAL)),
         ];
         edits.into_iter().fold(Self::new(), |script, (who, edit)| {
             script.then(Duration::from_secs(4), Step::Colleague(who, edit))

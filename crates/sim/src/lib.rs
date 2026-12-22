@@ -21,7 +21,7 @@
 //! - [`Sim::faults`] makes requests go wrong, by script or by chance.
 //! - [`Sim::outside`] is another user who changes things between two requests.
 //! - [`Sim::log`] tells what really happened on the server, whatever the client was told.
-//! - [`Quirks`] holds every behaviour of Wrike that nobody has confirmed.
+//! - [`Quirks`] holds every behavior of Wrike that nobody has confirmed.
 //! - With the feature `http`, the module `http` and the program `sim` serve the same over HTTP.
 //!
 //! The same seed and the same calls give the same answers. Everything in a world is invented.
@@ -57,5 +57,5 @@ pub use server::{Answer, Disk, Files, Sim};
 pub use small::SmallWorld;
 pub use world::{Access, World};
 
-/// When invented worlds begin unless told otherwise: Monday, 2 March 2026, 08:00 UTC.
+/// When invented worlds begin unless told otherwise: Monday, March 2, 2026, 08:00 UTC.
 pub const START: jiff::Timestamp = jiff::Timestamp::constant(1_772_438_400, 0);

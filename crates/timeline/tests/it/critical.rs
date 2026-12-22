@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use timeline::{Float, Plan, critical_path};
 
 use crate::fixture::{
-    ACTIVE, CANCELLED, DEFERRED, DONE, TaskExt, catalog, day, link, milestone, plan, planned, task,
+    ACTIVE, CANCELED, DEFERRED, DONE, TaskExt, catalog, day, link, milestone, plan, planned, task,
 };
 
 const FS: LinkKind = LinkKind::FinishToStart;
@@ -62,7 +62,7 @@ fn dates_that_break_a_link_give_negative_float() {
 
 #[test]
 fn finished_and_paused_work_takes_no_part() {
-    for status in [DONE, CANCELLED, DEFERRED] {
+    for status in [DONE, CANCELED, DEFERRED] {
         let tasks = vec![
             task(1, "Survey", planned((1, 4), (1, 8))),
             task(2, "Report", planned((1, 11), (1, 29))).status(status),
@@ -109,7 +109,7 @@ struct Work {
     status: StatusId,
 }
 
-/// The working day with this number, counted from Monday 4 January 2027, a holiday left out.
+/// The working day with this number, counted from Monday, January 4, 2027, a holiday left out.
 fn working_day(number: i64) -> Date {
     let mut at = date(2027, 1, 4);
     let mut left = number;

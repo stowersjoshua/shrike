@@ -1,8 +1,8 @@
-/* Wrike Client colours, made by matugen from the wallpaper.
+/* Wrike Client colors, made by matugen from the wallpaper.
 
    Both styles are written, so switching between light and dark needs no new run of matugen.
    Everything that is missing here keeps the system's look; delete what you do not want.
-   Status colours come from Wrike. The application only adjusts how light they are. */
+   Status colors come from Wrike. The application only adjusts how light they are. */
 
 :root {
   --accent-bg-color: #775083;

@@ -5,4 +5,4 @@ needs = ["api"]
 out_of_scope = []
 context = ["docs/research/wrike-api.md", "docs/research/sync-engine.md"]
 review = false
-notes = "Each behaviour marked UNVERIFIED is a switch. The HTTP mode lets the real binary run end to end against invented data."
+notes = "Each behavior marked UNVERIFIED is a switch. The HTTP mode lets the real binary run end to end against invented data."

@@ -307,7 +307,7 @@ impl Tx<'_> {
                 let record = record::record(self.conn, id.0)?;
                 let mut found = task_value(slot, record.as_ref());
                 if let Value::Place { rank, next } = &mut found {
-                    *next = self.neighbour(id, rank)?;
+                    *next = self.neighbor(id, rank)?;
                 }
                 Ok(found)
             }
@@ -342,7 +342,7 @@ impl Tx<'_> {
     }
 
     /// A task directly below or above, and the side of it on which `task` is now.
-    fn neighbour(&self, task: TaskId, rank: &str) -> Result<Option<(TaskId, Side)>> {
+    fn neighbor(&self, task: TaskId, rank: &str) -> Result<Option<(TaskId, Side)>> {
         let below = value(
             self.conn,
             "SELECT lid FROM task WHERE rank < ?1 AND lid != ?2 ORDER BY rank DESC LIMIT 1",
@@ -510,7 +510,7 @@ impl Tx<'_> {
                 tx.take_back(&entry(tx.conn, old.id)?, batch, now)?;
             }
             let mut created = Vec::new();
-            for old in entries(tx.conn, "WHERE o.cancelled_by = ?1", [token.0])? {
+            for old in entries(tx.conn, "WHERE o.canceled_by = ?1", [token.0])? {
                 let entity = old.creates().then_some(old.entity);
                 created.extend(tx.push(&old.edit, batch, now, entity, None)?);
             }
@@ -520,7 +520,7 @@ impl Tx<'_> {
 
     fn take_back(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<()> {
         match entry.state {
-            IntentState::Cancelled | IntentState::Discarded => Ok(()),
+            IntentState::Canceled | IntentState::Discarded => Ok(()),
             IntentState::Queued | IntentState::Parked | IntentState::Failed => {
                 if entry.creates() {
                     for other in self.dependents(entry.entity)? {
@@ -575,7 +575,7 @@ impl Tx<'_> {
                         )?;
                         run(
                             self.conn,
-                            "UPDATE outbox SET state = 8, cancelled_by = ?2, replaced_by = NULL
+                            "UPDATE outbox SET state = 8, canceled_by = ?2, replaced_by = NULL
                              WHERE seq = ?1",
                             [entry.id.0, batch],
                         )?;
@@ -607,13 +607,13 @@ impl Tx<'_> {
         let carried = self.carried(entry.id)?;
         run(
             self.conn,
-            "UPDATE outbox SET state = 8, cancelled_by = ?2 WHERE seq = ?1",
+            "UPDATE outbox SET state = 8, canceled_by = ?2 WHERE seq = ?1",
             [entry.id.0, batch],
         )?;
         self.touch(entry)?;
         for other in carried {
             if entry.creates() {
-                // It travelled with the create, so it goes with it.
+                // It traveled with the create, so it goes with it.
                 self.cancel(&other, batch)?;
             } else {
                 self.requeue_entry(&other)?;
@@ -709,7 +709,7 @@ impl Tx<'_> {
         })
     }
 
-    /// Wrike has the edits. `confirmed` is its answer, or what a check afterwards found.
+    /// Wrike has the edits. `confirmed` is its answer, or what a check afterward found.
     pub fn acknowledge(&mut self, edits: &[EditId], confirmed: &Confirmed) -> Result<()> {
         self.step(|tx| {
             let mut done = Vec::new();

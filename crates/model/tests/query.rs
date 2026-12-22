@@ -94,7 +94,7 @@ fn cap_filter_search__filter_combines_all_conditions() {
 #[test]
 fn date_ranges_are_calendar_periods() {
     let catalog = catalog();
-    // Wednesday 20 January.
+    // Wednesday, January 20.
     let cx = query::Context { today: date(2027, 1, 20), ..context(&catalog) };
     let days = [-20, -19, -2, -1, 0, 4, 5, 11, 12];
     let tasks: Vec<Task> = (0..)
@@ -303,7 +303,7 @@ fn cap_board__columns_follow_the_workflow() {
         let board = query::board(&tasks, settings, None, &context(&catalog));
         board.into_iter().map(|g| (g.label.title, g.tasks.len())).collect()
     };
-    let expected = [("New", 2), ("In progress", 0), ("On hold", 0), ("Done", 1), ("Cancelled", 0)];
+    let expected = [("New", 2), ("In progress", 0), ("On hold", 0), ("Done", 1), ("Canceled", 0)];
     let mut expected: Vec<_> = expected.map(|(name, n)| (name.to_owned(), n)).into();
     expected.push(("Drafting".to_owned(), 1));
     assert_eq!(columns(&everything()), expected);
@@ -340,7 +340,7 @@ fn cap_my_work__groups_by_urgency_and_excludes_the_rest() {
     tasks[3].schedule = milestone(0);
     tasks[4].schedule = milestone(1);
     tasks[6].status = DONE;
-    tasks[7].status = CANCELLED;
+    tasks[7].status = CANCELED;
     tasks[8].assignees.clear();
     tasks[9].assignees = vec![ContactId(2)];
     tasks[10].status = ON_HOLD;
@@ -505,7 +505,7 @@ proptest! {
         let table = query::table(&tasks, &settings, &cx);
 
         let expected: HashSet<usize> = query::filter(&tasks, &filter, &cx).into_iter()
-            .filter(|&i| show_completed || ![DONE, CANCELLED].contains(&tasks[i].status))
+            .filter(|&i| show_completed || ![DONE, CANCELED].contains(&tasks[i].status))
             .collect();
         let shown: HashSet<usize> =
             table.rows.iter().filter(|row| !row.context).map(|row| row.task).collect();

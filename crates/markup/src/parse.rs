@@ -312,7 +312,7 @@ impl<'t> Matcher<'t> {
     }
 }
 
-/// Colours of a span.
+/// Colors of a span.
 #[derive(Clone, Copy, Default)]
 struct Colors {
     text: Option<Color>,
@@ -350,7 +350,7 @@ impl Format {
         self.spans.last().copied().unwrap_or_default()
     }
 
-    /// Starts a span. What it has no colour for looks as before.
+    /// Starts a span. What it has no color for looks as before.
     fn span(&mut self, colors: Colors) {
         let around = self.colors();
         let (text, back) = (colors.text.or(around.text), colors.back.or(around.back));
@@ -584,7 +584,7 @@ fn all_attrs(tag: &Tag) -> Attrs {
     attrs_without(tag, &[])
 }
 
-/// The colours of a span that has nothing but colours.
+/// The colors of a span that has nothing but colors.
 fn colors(tag: &Tag) -> Option<Colors> {
     let [style] = tag.attrs.as_slice() else { return None };
     let mut colors = Colors::default();

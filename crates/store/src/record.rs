@@ -102,7 +102,7 @@ codes!(
     StatusGroup::Active = 0,
     StatusGroup::Completed = 1,
     StatusGroup::Deferred = 2,
-    StatusGroup::Cancelled = 3,
+    StatusGroup::Canceled = 3,
 );
 
 pub(crate) const TASK_COLUMNS: &str = "t.lid, t.title, t.status, t.importance, t.schedule, \

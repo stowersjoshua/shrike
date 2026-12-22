@@ -5,10 +5,10 @@ use model::{Link, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
 use crate::{Change, Plan, Preview, Role};
 
-/// Dates in a short form, such as "14 Jan → 28 Jan". The year is added where it is not this year.
+/// Dates in a short form, such as "Jan 14 → Jan 28". The year is added where it is not this year.
 pub fn dates(schedule: &Schedule, today: Date) -> String {
     let short = |date: Date| {
-        date.strftime(if date.year() == today.year() { "%-d %b" } else { "%-d %b %Y" }).to_string()
+        date.strftime(if date.year() == today.year() { "%b %-d" } else { "%b %-d, %Y" }).to_string()
     };
     match schedule.span() {
         None => "No dates".into(),
@@ -17,19 +17,22 @@ pub fn dates(schedule: &Schedule, today: Date) -> String {
     }
 }
 
-/// Dates to be read aloud, such as "3 to 7 March".
+/// Dates to be read aloud, such as "March 3 to 7".
 fn spoken_dates(schedule: &Schedule, today: Date) -> String {
     let Some((first, last)) = schedule.span() else { return "no dates".into() };
-    let long = |date: Date| {
-        date.strftime(if date.year() == today.year() { "%-d %B" } else { "%-d %B %Y" }).to_string()
-    };
-    if first == last {
-        long(last)
+    // The year comes once, at the end, and only if it is not this one.
+    let this_year = first.year() == today.year() && last.year() == today.year();
+    let day = |date: Date| date.strftime("%B %-d").to_string();
+    let days = if first == last {
+        day(last)
     } else if (first.year(), first.month()) == (last.year(), last.month()) {
-        format!("{} to {}", first.day(), long(last))
+        format!("{} to {}", day(first), last.day())
+    } else if first.year() == last.year() {
+        format!("{} to {}", day(first), day(last))
     } else {
-        format!("{} to {}", long(first), long(last))
-    }
+        format!("{}, {} to {}", day(first), first.year(), day(last))
+    };
+    if this_year { days } else { format!("{days}, {}", last.year()) }
 }
 
 /// Working minutes as days, such as "11 days" or "0.5 days".
@@ -61,7 +64,7 @@ pub fn bar_label(plan: &Plan, task: TaskId) -> String {
 }
 
 /// A bar for assistive technology, such as
-/// "Design review, 3 to 7 March, 5 days, In Review, waits for 1 task, 2 dependents".
+/// "Design review, March 3 to 7, 5 days, In Review, waits for 1 task, 2 dependents".
 pub fn describe_task(plan: &Plan, task: TaskId, today: Date) -> String {
     let Some(at) = plan.position(task) else { return String::new() };
     let task = plan.at(at);
@@ -162,7 +165,7 @@ fn others(preview: &Preview, one: &str, many: &str) -> Option<String> {
     }
 }
 
-/// What to announce after a change, such as "Design review, 3 to 7 March, 2 dependents may move".
+/// What to announce after a change, such as "Design review, March 3 to 7, 2 dependents may move".
 pub fn announce(plan: &Plan, preview: &Preview, today: Date) -> String {
     let title = plan.task(preview.task).map_or("", |t| &t.title);
     if let Some(link) = preview.link {

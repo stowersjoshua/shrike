@@ -21,77 +21,77 @@ window 0,0 1280x900
     label "Done 1" 879,126 45x16
     button 375,154 766x28
       label "Airframe" 400,154 661x28
-      label "5 Feb" 1077,154 56x28
+      label "Feb 5" 1077,154 56x28
     button 375,182 766x28
       label "Machine prototype frame" 418,182 623x28
       img "Theo Brandt" 1049,186 20x20
-      label "21 Jan" 1077,182 56x28
+      label "Jan 21" 1077,182 56x28
     button 375,210 766x28
       label "Water-ingress test" 418,210 623x28
       img "Theo Brandt" 1049,214 20x20
-      label "28 Jan" 1077,210 56x28
+      label "Jan 28" 1077,210 56x28
     button 375,238 766x28
       label "Seal supplier selected" 418,238 623x28
       img "Mara Okafor" 1049,242 20x20
-      label "29 Jan" 1077,238 56x28
+      label "Jan 29" 1077,238 56x28
     button 375,266 766x28
       label "Navigation" 400,266 661x28
-      label "18 Feb" 1077,266 56x28
+      label "Feb 18" 1077,266 56x28
     button 375,294 766x28
       label "Sonar driver port" 418,294 623x28
       img "Ines Sato" 1049,298 20x20
-      label "20 Jan" 1077,294 56x28
+      label "Jan 20" 1077,294 56x28
     button 375,322 766x28
       label "Depth filter tuning" 436,322 605x28
       img "Ines Sato" 1049,326 20x20
-      label "20 Jan" 1077,322 56x28
+      label "Jan 20" 1077,322 56x28
     button 375,350 766x28
       label "Shoreline drift model" 418,350 623x28
       img "Ravi Venn" 1049,354 20x20
-      label "28 Jan" 1077,350 56x28
+      label "Jan 28" 1077,350 56x28
     button 375,378 766x28
       label "Replay harness for logs" 418,378 623x28
       img "Ravi Venn" 1049,382 20x20
-      label "9 Feb" 1077,378 56x28
+      label "Feb 9" 1077,378 56x28
     button 375,406 766x28
-      label "Harbour trial dry run" 418,406 623x28
+      label "Harbor trial dry run" 418,406 623x28
       img "Ines Sato" 1049,410 20x20
-      label "18 Feb" 1077,406 56x28
+      label "Feb 18" 1077,406 56x28
     button 375,434 766x28
       label "Operator console" 400,434 661x28
-      label "17 Feb" 1077,434 56x28
+      label "Feb 17" 1077,434 56x28
     button 375,462 766x28
       label "Live track overlay" 418,462 623x28
       img "Mara Okafor" 1049,466 20x20
-      label "22 Jan" 1077,462 56x28
+      label "Jan 22" 1077,462 56x28
     button 375,490 766x28
       label "Offline chart packs" 418,490 623x28
       img "Ravi Venn" 1049,494 20x20
-      label "30 Jan" 1077,490 56x28
+      label "Jan 30" 1077,490 56x28
     button 375,518 766x28
       label "Alarm acknowledgement flow" 418,518 623x28
       img "Mara Okafor" 1049,522 20x20
-      label "7 Feb" 1077,518 56x28
+      label "Feb 7" 1077,518 56x28
     button 375,546 766x28
       label "Accessibility pass" 418,546 623x28
       img "Mara Okafor" 1049,550 20x20
-      label "14 Feb" 1077,546 56x28
+      label "Feb 14" 1077,546 56x28
     button 375,574 766x28
       label "Pilot readiness review" 400,574 641x28
       img "Theo Brandt" 1049,578 20x20
-      label "19 Feb" 1077,574 56x28
+      label "Feb 19" 1077,574 56x28
     button 375,602 766x28
       label "Certification paperwork" 400,602 641x28
       img "Theo Brandt" 1049,606 20x20
-      label "17 Feb" 1077,602 56x28
+      label "Feb 17" 1077,602 56x28
     button 375,630 766x28
       label "Draft hazard log" 418,630 623x28
       img "Theo Brandt" 1049,634 20x20
-      label "10 Feb" 1077,630 56x28
+      label "Feb 10" 1077,630 56x28
     button 375,658 766x28
       label "Insurance certificate" 418,658 623x28
       img "Theo Brandt" 1049,662 20x20
-      label "17 Feb" 1077,658 56x28
+      label "Feb 17" 1077,658 56x28
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

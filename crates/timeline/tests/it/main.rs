@@ -1,4 +1,4 @@
-//! Behaviour of the crate at its public surface.
+//! Behavior of the crate at its public surface.
 
 #![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>_…")]
 #![expect(clippy::unwrap_used, reason = "helpers of tests may fail the test")]

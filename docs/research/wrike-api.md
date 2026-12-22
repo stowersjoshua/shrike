@@ -38,7 +38,7 @@ Sources: `docs/overview`, `docs/oauth-20-authorization`, `docs/errors-api-refere
 
 ### Hosts
 
-Base URL is `https://<host>/api/v4`. The host depends on the data centre that stores the account.
+Base URL is `https://<host>/api/v4`. The host depends on the data center that stores the account.
 
 | Host | Source |
 |---|---|
@@ -142,7 +142,7 @@ The retry column is our policy. Wrike documents only "use retries with exponenti
 | 400 | `parameter_required` | Required parameter absent | No |
 | 401 | `not_authorized` | Token invalid, malformed or expired, or wrong host | OAuth: refresh once, then retry once. Permanent token: stop and ask |
 | 403 | `access_forbidden` | No access to the entity | No |
-| 403 | `not_allowed` | Not allowed by licence, quota or permission | No |
+| 403 | `not_allowed` | Not allowed by license, quota or permission | No |
 | 404 | `resource_not_found` | Entity not found | No. For a cached id, treat it as gone or no longer visible |
 | 404 | `method_not_found` | No such API method | No |
 | 429 | `too_many_requests` | IP or token exceeded 400 requests per minute | Yes, any method, backoff |
@@ -159,7 +159,7 @@ Sources: `docs/faq`, `docs/errors-api-reference-v4`.
 
 - 400 requests per minute per IP **or** per access token, "estimated on per-second basis". That is roughly 6 to 7 per second, so a burst may be refused even when the minute total is low. Use a token bucket, not a per-minute counter.
 - Separate overload protection can also return 429 for expensive requests.
-- No `Retry-After` or remaining-quota header is documented. Honour `Retry-After` if present, otherwise back off exponentially with jitter from 1 s (P2).
+- No `Retry-After` or remaining-quota header is documented. Honor `Retry-After` if present, otherwise back off exponentially with jitter from 1 s (P2).
 - For folders and projects the previous official page says "In order to maintain data integrity, it is not possible to run more than one operations in parallel" (archived 2025-11-18, `/api/v4/folders-projects/`). Serialize folder and project **writes**.
 - `POST /batch` runs up to 100 creates as one call (section 15).
 
@@ -264,14 +264,14 @@ Sources: `getfoldersempty`, `getfolderssinglefolders`, `getspacessinglefolders`,
 
 ### Two list modes
 
-`GET /folders`, `GET /folders/{folderId}/folders` and `GET /spaces/{spaceId}/folders` share one behaviour.
+`GET /folders`, `GET /folders/{folderId}/folders` and `GET /spaces/{spaceId}/folders` share one behavior.
 
 | | Tree mode | Folders mode |
 |---|---|---|
 | Response `kind` | `folderTree` | `folders` |
 | When | No filter parameter | `descendants=false`, or at least one filter such as `project=true` |
 | Items | Small tree model | Full folder model, filtered |
-| `fields` | Applies to filtered requests only [2019] | Honoured |
+| `fields` | Applies to filtered requests only [2019] | Honored |
 | `pageSize`/`nextPageToken` | Not supported | Supported |
 | Virtual roots | Includes root and recycle bin entries on `/folders` | Folders only |
 
@@ -384,7 +384,7 @@ Tree mode item: `{ "id", "title", "color"?, "childIds", "scope", "project"?, "sp
 
 `PUT /folders/{id},{id}` (max 100): only `customFields:J`, `convertToCustomItemType`, `project:J`, `fields:J` (`contractType`). No title or parent changes in bulk.
 
-There is no documented parameter for folder colour or sibling order, so both are read-only or unavailable.
+There is no documented parameter for folder color or sibling order, so both are read-only or unavailable.
 
 ### Delete
 
@@ -554,7 +554,7 @@ Results may come in a different order from the request, as in the archived by-id
 - `priorityBefore=<taskId>` puts the task before that one in the list, `priorityAfter=<taskId>` after it. Send one.
 - `priority` is an opaque string, one per task (not per folder).
 - **Sort `priority` descending.** In the archived examples a task created *before* an anchor with key `…a400` got `…a500`, and after being moved *after* the same anchor it got `…a200`. UNVERIFIED (inferred, P18). Compare as plain strings.
-- Do not invent keys. After a reorder, take the new `priority` from the response. Whether neighbours can also be renumbered is UNVERIFIED (P18).
+- Do not invent keys. After a reorder, take the new `priority` from the response. Whether neighbors can also be renumbered is UNVERIFIED (P18).
 
 ### Delete
 
@@ -618,15 +618,15 @@ Sources: `getcustomfieldsempty`, `getcustomfieldsmulti`, `getspacessinglecustomf
 
 | Field | Applies to | Values |
 |---|---|---|
-| `readOnly` | all, read only | bool. Honour it in the UI |
+| `readOnly` | all, read only | bool. Honor it in the UI |
 | `inheritanceType` | all | `All`, `Projects`, `Folders`; default `All` [2019] |
 | `applicableEntityTypes` | all | `User`, `WorkItem` |
 | `decimalPlaces` | Numeric, Percentage, Currency | default 2 [2019] |
 | `useThousandsSeparator` | Numeric | default false [2019] |
 | `currency` | Currency | ISO code, default `USD` [2019]: `USD EUR GBP RUB BRL AED ARS BYR CAD CLP COP CZK DKK HKD HUF INR IDR ILS JPY KRW MYR MXN NZD NOK PEN PHP PLN QAR RON SAR SGD ZAR SEK CHF TWD THB TRY UAH VND CNY AUD AMD BWP AZN` |
 | `aggregation` | Text, Numeric, Percentage, Currency, Duration, Multiple, DropDown [2019] | `None`, `Sum`, `Average` |
-| `values` | DropDown, Multiple | string[], option texts without colours |
-| `options` | DropDown, Multiple | `[{value*, color?}]`, colours from section 17, table A |
+| `values` | DropDown, Multiple | string[], option texts without colors |
+| `options` | DropDown, Multiple | `[{value*, color?}]`, colors from section 17, table A |
 | `optionColorsEnabled` | DropDown, Multiple | bool |
 | `allowOtherValues` | DropDown | bool, default true [2019] |
 | `contacts` | Contacts | allowed user ids |
@@ -831,7 +831,7 @@ Source: `docs/special-syntax`.
 | Comments | `<br>`, `<a href>`, mentions, `<blockquote …>`. An official example also uses `<b>` [Postman] |
 | Text custom fields | `<strong>`, `<em>`, `<s>`, `<a href>`, `<code>`, `<pre>`, `<ol>`, `<ul>`, `<li>item\n</li>` (newline inside each item) |
 
-- `span` colour is a **highlight**. Only these colours are kept, others become the closest one: `#E1BEE7 #BBDEFB #C8E6C9 #FFCC80 #F8BBD0 #DBDBDB #FFFFFF #8E24AA #1E88E5 #43A047 #F57C00 #D81B60 #707070 #191919`.
+- `span` color is a **highlight**. Only these colors are kept, others become the closest one: `#E1BEE7 #BBDEFB #C8E6C9 #FFCC80 #F8BBD0 #DBDBDB #FFFFFF #8E24AA #1E88E5 #43A047 #F57C00 #D81B60 #707070 #191919`.
 - Links: `http`, `https`, `ftp`, `mailto` only. Add `rel="nofollow"` to links that leave Wrike.
 - `<img>` may use only attachments of the task as source. The exact `src` form is not documented (P30).
 - Tables are plain N×M, no merged cells.
@@ -853,7 +853,7 @@ Mentions and quotes in comments:
 
 Treat all received HTML as untrusted. Parse it into widgets, never into a web view with scripts.
 
-## 17. Colours
+## 17. Colors
 
 Sources: `getcolorsempty`, `getworkflowsempty`, `getcustomfieldsempty`, `getjobrolesempty`.
 
@@ -871,7 +871,7 @@ Sources: `getcolorsempty`, `getworkflowsempty`, `getcustomfieldsempty`, `getjobr
 | `Blue` | `#2196F3` | `Gray` | `#9E9E9E` |
 | `Turquoise` | `#00BCD4` | `DarkRed` | `#F44336` |
 
-**Table B: folder colours.** The names are official, the hex values are not in the docs. UNVERIFIED (community: a `/colors` response recorded in 2020 in the open-source `nodkz/wrike-graphql`, `bonus/examples/2.md`; ten of the values also appear in the official highlight list). `None` and `Person` are valid names without a hex value.
+**Table B: folder colors.** The names are official, the hex values are not in the docs. UNVERIFIED (community: a `/colors` response recorded in 2020 in the open-source `nodkz/wrike-graphql`, `bonus/examples/2.md`; ten of the values also appear in the official highlight list). `None` and `Person` are valid names without a hex value.
 
 | Name | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
@@ -889,7 +889,7 @@ Sources: `getcolorsempty`, `getworkflowsempty`, `getcustomfieldsempty`, `getjobr
 | `Pink` | `#F8BBD0` | `#F48FB1` | `#F06292` | `#D81B60` |
 | `Gray` | `#B0BEC5` | `#546E7A` | `#2D3E4F` | none |
 
-Folder colour names join family and number: `Purple1`, `DarkCyan4`. The job role avatar palette uses the same names for **different** colours (avatar `Purple1` is `#BA68C8`, folder `Purple1` is `#E1BEE7`). Do not share one map.
+Folder color names join family and number: `Purple1`, `DarkCyan4`. The job role avatar palette uses the same names for **different** colors (avatar `Purple1` is `#BA68C8`, folder `Purple1` is `#E1BEE7`). Do not share one map.
 
 ## 18. Remaining endpoints
 
@@ -1067,7 +1067,7 @@ Options: `titlePrefix`, `copyDescriptions` (true), `notifyResponsibles` (**true*
 35. Parameters described as "if present" (`me`) must be left out, not set to `false`.
 36. The OpenAPI pages contain errors: the reduced `Folder` schema, both dependency ids "required", `withInvitations` "required" on folder update, and boolean defaults given as strings. Do not generate code from them.
 
-### Fake server: minimum behaviour
+### Fake server: minimum behavior
 
 - Accept parameters from query or form body; reject unknown `fields` values with 400 `invalid_parameter`, so that tests catch trap 6.
 - Return optional fields only when asked, per endpoint. Return `kind`, `data`, and `nextPageToken`/`responseSize` on paged lists.
@@ -1078,7 +1078,7 @@ Options: `titlePrefix`, `copyDescriptions` (true), `notifyResponsibles` (**true*
 - Fail a whole id list on one erased id; return by-id results in shuffled order.
 - Reject comment edits after 5 minutes; give new attachment versions new ids.
 - Allow injected 401, 403, 429 (with and without `Retry-After`), 500, timeouts after the write was applied, and slow responses.
-- Make every UNVERIFIED behaviour a switch, so the probe results can be applied in one place.
+- Make every UNVERIFIED behavior a switch, so the probe results can be applied in one place.
 
 ## 20. Unknown, needs a live probe
 
@@ -1087,7 +1087,7 @@ Run these only in a private sandbox folder, with throwaway items, no assignees o
 | # | Question | Experiment |
 |---|---|---|
 | P1 | Body encodings | Create a task with a form body, then with `Content-Type: application/json`. Send a title with a space as `+` and as `%20`, plus emoji and `&` |
-| P2 | Rate-limit behaviour | Send `GET /version` at 5, 7, 10 and 20 per second for 20 s each. Note the first 429, its `error` and all headers |
+| P2 | Rate-limit behavior | Send `GET /version` at 5, 7, 10 and 20 per second for 20 s each. Note the first 429, its `error` and all headers |
 | P3 | Range ends | Take a task's `updatedDate` T. Query with `start=T,end=T+1s` and `start=T-1s,end=T` |
 | P4 | Zone of dates | Set a due date, change the user's zone in Wrike, read again. Query `dueDate` with a time just inside and outside |
 | P5 | Default hours and duration | Create Planned tasks with dates only: Mon to Wed; Fri to Mon with and without `workOnWeekends`; across a schedule exception. Also with a time of 13:00. Read `dates` |
@@ -1096,7 +1096,7 @@ Run these only in a private sandbox folder, with throwaway items, no assignees o
 | P8 | Id list size | GET 100, 200, 500 and 1000 ids. Note any 414 or 400. Then include one malformed, one foreign and one erased id: which code, and does it name the id? |
 | P9 | Full folder listing | Compare the id set of `/folders` with `/folders?descendants=true&updatedDate={"start":"2000-01-01T00:00:00Z"}`. Does `pageSize` alone switch the mode? Do `fields` work in tree mode? |
 | P10 | Strictness of `fields` | By-id reads with `fields=["description"]`, `["parentIds"]` and `["nonsense"]` |
-| P11 | Folder colour | Read a coloured folder in tree mode, in folders mode, by id, and by id with `fields=["color"]`. Fetch `/colors` and compare with table B |
+| P11 | Folder color | Read a colored folder in tree mode, in folders mode, by id, and by id with `fields=["color"]`. Fetch `/colors` and compare with table B |
 | P12 | Empty project | Create with `project={}` and with only `title` in a second call |
 | P13 | `withInvitations` | Update a folder title without it |
 | P14 | Unfollow | `follow=false` on a followed task |
@@ -1130,7 +1130,7 @@ These results override UNVERIFIED claims above.
 | Question | Result |
 |---|---|
 | P3 range bounds | `updatedDate.start` is inclusive, `end` is exclusive |
-| Ascending `sortField=UpdatedDate` with `descendants` and `subTasks` | Honoured |
+| Ascending `sortField=UpdatedDate` with `descendants` and `subTasks` | Honored |
 | P8 ids per path | 500 task ids work. 1000 fail with a non-JSON `400 Bad request` HTML page (URL too long). Use at most 400 |
 | One malformed id in a list | Whole request fails: `400 invalid_request`, "Invalid Task ID" |
 | P9 full folder walk | `updatedDate={"start":"2000-01-01T00:00:00Z"}` returns every folder in full model, recycle bin included (`RbFolder`) |

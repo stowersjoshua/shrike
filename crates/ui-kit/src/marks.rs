@@ -134,7 +134,7 @@ impl Default for Avatars {
 }
 
 glib::wrapper! {
-    /// The small coloured square of a status. Decoration only: put the name next to it.
+    /// The small colored square of a status. Decoration only: put the name next to it.
     pub struct Swatch(ObjectSubclass<imp::Swatch>)
         @extends gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;

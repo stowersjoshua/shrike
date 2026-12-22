@@ -103,7 +103,7 @@ impl Registry {
         }
     }
 
-    /// Greys out what is not possible now. Call it after the selection or the page changed.
+    /// Grays out what is not possible now. Call it after the selection or the page changed.
     pub fn refresh(&self) {
         let states: Vec<_> = self
             .inner

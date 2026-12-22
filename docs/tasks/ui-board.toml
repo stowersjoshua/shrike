@@ -5,4 +5,4 @@ needs = ["ui-foundation", "model-logic", "demo-backend"]
 out_of_scope = []
 context = ["docs/guides/ui-views.md", "docs/research/product-ux.md", "docs/design/mockups/mock.html"]
 review = false
-notes = "Each column is a virtualised list; a card is one custom-drawn widget. Group by status, assignee, importance or a dropdown field; optional swimlanes."
+notes = "Each column is a virtualized list; a card is one custom-drawn widget. Group by status, assignee, importance or a dropdown field; optional swimlanes."

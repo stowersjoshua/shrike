@@ -12,8 +12,8 @@ use crate::known::{fields, folders, item_types, tasks};
 
 const SITE_DAYS: &[Row] = &[
     span(0, "اختبار أجهزة الاستشعار في الميناء القديم", SCHEDULED, &[INES], 15, 3),
-    span(0, "סיור ברציף 7 עם Harbour Office (בשעה 14:30)", REQUESTED, &[NOOR], 22, 1),
-    span(0, "🚢 Demo day for the harbour authority 🎉👩🏽‍🔧🏴‍☠️", SCHEDULED, &[MARA, RAVI], 30, 1),
+    span(0, "סיור ברציף 7 עם Harbor Office (בשעה 14:30)", REQUESTED, &[NOOR], 22, 1),
+    span(0, "🚢 Demo day for the harbor authority 🎉👩🏽‍🔧🏴‍☠️", SCHEDULED, &[MARA, RAVI], 30, 1),
     span(0, "Yearly safety briefing for everybody on site", SCHEDULED, &[], 10, 1),
     span(0, "港口水深测量现场说明会", REQUESTED, &[CJK_NAME], 36, 2),
     span(0, "First-aid course", CLOSED, &[NOOR], -12, 2),
@@ -39,7 +39,7 @@ const MOVE: &[Row] = &[
 ];
 
 const PAPERS: &[Row] = &[
-    span(0, "Renew the harbour launch permit", WAITING, &[NOOR], -20, 24),
+    span(0, "Renew the harbor launch permit", WAITING, &[NOOR], -20, 24),
     span(0, "Boat insurance for the season", REQUESTED, &[NOOR], 6, 12),
 ];
 

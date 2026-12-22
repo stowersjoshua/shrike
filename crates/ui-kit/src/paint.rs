@@ -16,11 +16,11 @@ pub const AVATAR: f32 = 20.0;
 /// Side of a status swatch.
 pub const SWATCH: f32 = 9.0;
 
-/// Avatar colours, dark enough for white letters. They are not status colours.
+/// Avatar colors, dark enough for white letters. They are not status colors.
 const PEOPLE: [u32; 8] =
     [0xa347ba, 0x1c71d8, 0x1f7a52, 0xc64600, 0x8a5a2b, 0x0f7c8c, 0xc01c5c, 0x5c5fc7];
 
-/// A colour that always belongs to the same person.
+/// A color that always belongs to the same person.
 pub fn person_color(id: ContactId) -> RGBA {
     let at = id.0.rem_euclid(PEOPLE.len() as i64);
     let hex = usize::try_from(at).ok().and_then(|at| PEOPLE.get(at)).copied();

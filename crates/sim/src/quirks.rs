@@ -11,7 +11,7 @@ macro_rules! quirks {
         ///
         /// Everything marked UNVERIFIED in `docs/research/wrike-api.md` that a request can notice
         /// is a field here. "P7" and the like name the experiment in section 20 that would settle
-        /// it. The defaults are the most likely behaviour; [`Quirks::random`] draws the others too,
+        /// it. The defaults are the most likely behavior; [`Quirks::random`] draws the others too,
         /// because a client has to work either way.
         #[derive(Clone, Debug, PartialEq)]
         pub struct Quirks {
@@ -55,7 +55,7 @@ quirks! {
         subtasks_in_folder_need_asking = true,
         /// A folder list below a folder starts with that folder itself. Default: no.
         subtree_lists_itself = false,
-        /// P11. Full folders have a colour, not only those in the tree. Default: no.
+        /// P11. Full folders have a color, not only those in the tree. Default: no.
         color_in_full_folders = false,
         /// P25. Listing contacts without saying `deleted` returns deleted people. Default: no.
         contacts_include_deleted = false,
@@ -76,7 +76,7 @@ quirks! {
         /// `parentIds` of a task that is only a subtask names the account's root folder.
         /// Default: no, it is empty.
         pure_subtask_lists_root = false,
-        /// P18. Giving a task a new place also gives its neighbours new `priority` texts, without
+        /// P18. Giving a task a new place also gives its neighbors new `priority` texts, without
         /// changing their `updatedDate`. Default: no, unless there is no room between them.
         reorder_renumbers = false,
         /// A change that changes nothing still moves `updatedDate`. Default: yes.
@@ -174,7 +174,7 @@ pub struct RateLimit {
 }
 
 impl Quirks {
-    /// Any combination of the unconfirmed behaviours. The limits (token lifetime, ids per read,
+    /// Any combination of the unconfirmed behaviors. The limits (token lifetime, ids per read,
     /// rate limit, answer time) keep their defaults.
     pub fn random(seed: u64) -> Self {
         let mut rng = Rng::stream(seed, 0x51);

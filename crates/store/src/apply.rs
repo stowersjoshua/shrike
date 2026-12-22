@@ -88,7 +88,7 @@ impl Tx<'_> {
         })
     }
 
-    /// The local id of a task from an answer. Recognises a task that we created ourselves but
+    /// The local id of a task from an answer. Recognizes a task that we created ourselves but
     /// whose answer was lost, by the mark it carries, and returns the edit that created it.
     fn find_task(&mut self, task: &wire::Task) -> Result<(i64, Option<Entry>)> {
         let mark = task

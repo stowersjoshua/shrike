@@ -164,7 +164,7 @@ impl Writer {
                     self.start("span", &std::iter::once(style).collect());
                 }
                 (Wrapper::Color { text, back }, Target::Pango) => {
-                    // The text colour of a dark theme would be lost on a light highlight.
+                    // The text color of a dark theme would be lost on a light highlight.
                     let readable =
                         |back: Color| if back.is_light() { "#000000" } else { "#FFFFFF" };
                     let text = text.map(Color::to_hex).or(back.map(|b| readable(b).to_owned()));

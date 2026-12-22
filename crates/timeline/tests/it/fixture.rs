@@ -19,7 +19,7 @@ pub const NAVIGATION: FolderId = FolderId(3);
 
 pub const ACTIVE: StatusId = StatusId(1);
 pub const DONE: StatusId = StatusId(2);
-pub const CANCELLED: StatusId = StatusId(3);
+pub const CANCELED: StatusId = StatusId(3);
 pub const DEFERRED: StatusId = StatusId(4);
 
 pub const TODAY: Date = date(2027, 1, 18);
@@ -139,7 +139,7 @@ pub fn catalog() -> Catalog {
     let statuses = [
         status(ACTIVE, "In Progress", StatusGroup::Active),
         status(DONE, "Done", StatusGroup::Completed),
-        status(CANCELLED, "Dropped", StatusGroup::Cancelled),
+        status(CANCELED, "Dropped", StatusGroup::Canceled),
         status(DEFERRED, "On Hold", StatusGroup::Deferred),
     ];
     let people = ["Mara Okoye", "Theo Brandt", "Ines Sato"];
@@ -168,17 +168,17 @@ pub fn catalog() -> Catalog {
 }
 
 /// Two folders, a subtask, a milestone, an unscheduled task and all four kinds of link.
-/// 4 January 2027 is a Monday.
+/// January 4, 2027 is a Monday.
 pub fn harbor_drone() -> TaskSet {
     let tasks = vec![
-        task(1, "Finalise hull tolerances", planned((1, 4), (1, 8))).within(AIRFRAME).by(&[1]),
+        task(1, "Finalize hull tolerances", planned((1, 4), (1, 8))).within(AIRFRAME).by(&[1]),
         task(2, "Machine prototype frame", planned((1, 11), (1, 21))).within(AIRFRAME).by(&[2, 3]),
         task(3, "Seal supplier selected", milestone(1, 29)).within(AIRFRAME),
         task(4, "Sonar driver port", planned((1, 7), (1, 20))).within(NAVIGATION).by(&[3]),
         task(5, "Depth filter tuning", planned((1, 13), (1, 22))).below(&[4]),
         task(6, "Shoreline drift model", planned((1, 14), (1, 28))).within(NAVIGATION),
         task(7, "Write field notes", Schedule::UNSCHEDULED),
-        task(8, "Harbour trial dry run", planned((2, 1), (2, 5))),
+        task(8, "Harbor trial dry run", planned((2, 1), (2, 5))),
     ];
     let links = vec![
         link(1, 1, 2, LinkKind::FinishToStart, 0),
@@ -226,7 +226,7 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// 4 January 2027 at the left edge, 16 pixels per day.
+    /// January 4, 2027 at the left edge, 16 pixels per day.
     pub fn new(plan: Plan) -> Self {
         let rows = list(&plan);
         let first = f64::from(timeline::day_number(day(1, 4)));

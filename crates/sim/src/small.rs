@@ -12,10 +12,10 @@ use crate::world::{AttachmentRow, Kind, TaskRow, World};
 /// ```text
 /// Boatyard (space, own workflow: to_do, doing, done)
 /// ├── Restore the dinghy (project)
-/// │   ├── Sand the hull      Mon 2 to Tue 3 March, two comments, one file
-/// │   ├── Paint the hull     Wed 4 to Thu 5 March, after sanding, assigned to `me`
+/// │   ├── Sand the hull      Mon, March 2 to Tue, March 3, two comments, one file
+/// │   ├── Paint the hull     Wed, March 4 to Thu, March 5, after sanding, assigned to `me`
 /// │   │   └── Buy paint      subtask only, no dates
-/// │   └── Launch             milestone on Fri 6 March, after painting
+/// │   └── Launch             milestone on Fri, March 6, after painting
 /// └── Ideas (folder)
 ///     └── Build an oar rack  no dates, also in the project
 /// Garden (space, the account's workflow)
@@ -62,7 +62,7 @@ pub struct SmallWorld {
 impl World {
     /// A few invented items for tests that people read. See [`SmallWorld`] for what is in it.
     ///
-    /// It starts on Monday, 2 March 2026, at 08:00 UTC, and everything in it is older than a day.
+    /// It starts on Monday, March 2, 2026, at 08:00 UTC, and everything in it is older than a day.
     pub fn small() -> (Self, SmallWorld) {
         let mut world = Self::base(START, ("Robin", "Vale"));
         let me = world.me.clone();

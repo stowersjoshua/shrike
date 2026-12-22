@@ -265,7 +265,7 @@ impl View<'_> {
                 id: ApprovalId(lid),
                 title: told.title.unwrap_or_default(),
                 status: convert::approval_status(told.status.as_ref())
-                    .unwrap_or(model::ApprovalStatus::Cancelled),
+                    .unwrap_or(model::ApprovalStatus::Canceled),
                 due: told.due_date,
                 decisions,
             });

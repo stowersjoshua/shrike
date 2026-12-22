@@ -3,7 +3,7 @@ source: crates/timeline/tests/it/rows.rs
 expression: "text(&plan, &list(&plan))"
 ---
 Airframe
-  Finalise hull tolerances
+  Finalize hull tolerances
   Machine prototype frame
   Seal supplier selected
 Navigation
@@ -11,4 +11,4 @@ Navigation
     Depth filter tuning
   Shoreline drift model
 Write field notes
-Harbour trial dry run
+Harbor trial dry run

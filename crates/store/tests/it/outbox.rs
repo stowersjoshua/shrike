@@ -171,7 +171,7 @@ fn edits_travel_with_a_create() {
     w.undo(&renamed);
     assert_eq!(w.see(id).unwrap().title, "Plant tree");
 
-    // Changes made while the request is on its way are sent afterwards.
+    // Changes made while the request is on its way are sent afterward.
     let create = w.sendable()[0].id;
     w.send(create);
     w.edit(Edit::SetTitle(id, "Plant elm".into()));
@@ -589,7 +589,7 @@ fn a_task_can_be_moved_in_the_manual_order() {
 }
 
 #[test]
-fn undoing_a_sent_move_returns_it_to_its_neighbour() {
+fn undoing_a_sent_move_returns_it_to_its_neighbor() {
     let mut w = World::with_tasks(3);
     let ids = ["T1", "T2", "T3"].map(|t| w.id(t));
     let moved = w.edit(Edit::MoveNextTo { task: ids[1], anchor: ids[2], side: Side::Above });

@@ -150,7 +150,7 @@ impl Tx<'_> {
         }))
     }
 
-    /// Replays edits on a task. `None` if the task is not visible afterwards.
+    /// Replays edits on a task. `None` if the task is not visible afterward.
     pub(crate) fn replay_task(
         &mut self,
         id: i64,

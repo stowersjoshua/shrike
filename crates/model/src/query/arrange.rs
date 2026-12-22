@@ -162,7 +162,7 @@ fn matching(tasks: &[Task], settings: &ViewSettings, cx: &Context) -> Vec<bool> 
         settings.show_completed
             || !matches!(
                 cx.catalog.status_group(task.status),
-                StatusGroup::Completed | StatusGroup::Cancelled
+                StatusGroup::Completed | StatusGroup::Canceled
             )
     };
     tasks.iter().map(|task| shown(task) && matcher.matches(task)).collect()

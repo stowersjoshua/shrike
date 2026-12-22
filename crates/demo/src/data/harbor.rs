@@ -11,7 +11,7 @@ use crate::known::{fields, folders, tasks};
 
 const ROWS: &[Row] = &[
     span(0, "Airframe", IN_PROGRESS, &[], -14, 33),
-    span(1, "Finalise hull tolerances", DONE, &[MARA], -14, 5),
+    span(1, "Finalize hull tolerances", DONE, &[MARA], -14, 5),
     span(1, "Machine prototype frame", IN_PROGRESS, &[THEO], -7, 11),
     span(1, "Water-ingress test", READY, &[THEO], 7, 4),
     point(1, "Seal supplier selected", READY, &[MARA], 11),
@@ -20,7 +20,7 @@ const ROWS: &[Row] = &[
     span(2, "Depth filter tuning", IN_PROGRESS, &[INES], -5, 8),
     span(1, "Shoreline drift model", IN_REVIEW, &[RAVI], -4, 15),
     span(1, "Replay harness for logs", READY, &[RAVI], 14, 9),
-    span(1, "Harbour trial dry run", BACKLOG, &[INES], 24, 8),
+    span(1, "Harbor trial dry run", BACKLOG, &[INES], 24, 8),
     span(0, "Operator console", IN_PROGRESS, &[], -7, 38),
     span(1, "Live track overlay", IN_PROGRESS, &[MARA], -7, 12),
     span(1, "Offline chart packs", BLOCKED, &[RAVI], 0, 13),
@@ -91,7 +91,7 @@ fn shoreline_drift(b: &mut Builder) {
     let reply = "Two coefficients per survey, nothing clever. Draft is up for review.";
     b.comment(task, RAVI, b.past(-3, 16, 5), reply, Some(first));
     let question = format!(
-        "Residuals look good below 2 m. {} can you check the harbour mouth?",
+        "Residuals look good below 2 m. {} can you check the harbor mouth?",
         mention(RAVI, "Ravi Venn")
     );
     b.comment(task, INES, b.past(-1, 15, 42), &question, None);
@@ -103,7 +103,7 @@ fn others(b: &mut Builder) {
         "Port the driver from the bench rig to the boat controller. Keep the old packet format until the drift logger is replaced.",
     );
     b.describe(
-        tasks::HARBOUR_TRIAL,
+        tasks::HARBOR_TRIAL,
         "Full dry run alongside the quay: launch, one survey line, recovery. No divers in the water.",
     );
     b.comment(

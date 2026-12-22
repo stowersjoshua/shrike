@@ -91,7 +91,7 @@ fn folders(b: &Builder) -> HashMap<FolderId, Folder> {
                 f::REVIEWERS,
                 f::RISK_SCORE,
                 f::SUPPLIER_REF,
-                f::COST_CENTRE,
+                f::COST_CENTER,
                 f::HOURLY_RATE,
             ],
         ),
@@ -156,7 +156,7 @@ fn folders(b: &Builder) -> HashMap<FolderId, Folder> {
         ),
         (
             id::LONG_TITLE,
-            "Insurance, permits, harbour authority correspondence and everything else that needs a signature",
+            "Insurance, permits, harbor authority correspondence and everything else that needs a signature",
             Plain,
             &[id::OPERATIONS],
             s::OPERATIONS,
@@ -260,7 +260,7 @@ fn contacts() -> HashMap<ContactId, Contact> {
 }
 
 fn workflows() -> (HashMap<StatusId, Status>, HashMap<WorkflowId, Workflow>) {
-    use StatusGroup::{Active, Cancelled, Completed, Deferred};
+    use StatusGroup::{Active, Canceled, Completed, Deferred};
     use statuses as s;
     type Line = (StatusId, &'static str, StatusGroup, u32, bool);
     let all: [(WorkflowId, &str, &[Line]); 4] = [
@@ -277,7 +277,7 @@ fn workflows() -> (HashMap<StatusId, Status>, HashMap<WorkflowId, Workflow>) {
                 (s::DONE, "Done", Completed, 0x5e5c64, false),
                 (s::HIDDEN_SHIPPED, "Shipped (old)", Completed, 0x26a269, true),
                 (s::ON_HOLD, "On Hold", Deferred, 0xe5a50a, false),
-                (s::CANCELLED, "Cancelled", Cancelled, 0x3d3846, false),
+                (s::CANCELED, "Canceled", Canceled, 0x3d3846, false),
             ],
         ),
         (
@@ -289,7 +289,7 @@ fn workflows() -> (HashMap<StatusId, Status>, HashMap<WorkflowId, Workflow>) {
                 (s::UNDER_WAY, "Under Way", Active, 0x33d17a, false),
                 (s::WAITING, "Waiting on Somebody Outside the Company", Active, 0xff7800, false),
                 (s::CLOSED, "Closed", Completed, 0x5e5c64, false),
-                (s::DROPPED, "Dropped", Cancelled, 0x77767b, false),
+                (s::DROPPED, "Dropped", Canceled, 0x77767b, false),
             ],
         ),
         (
@@ -302,7 +302,7 @@ fn workflows() -> (HashMap<StatusId, Status>, HashMap<WorkflowId, Workflow>) {
                 // Nearly white and nearly black must both stay visible in either style.
                 (s::OFFER, "Offer", Active, 0xfdfdf6, false),
                 (s::HIRED, "Hired", Completed, 0x2ec27e, false),
-                (s::DECLINED, "Declined", Cancelled, 0x0a0a0c, false),
+                (s::DECLINED, "Declined", Canceled, 0x0a0a0c, false),
             ],
         ),
         (
@@ -347,7 +347,7 @@ fn fields() -> HashMap<FieldId, Field> {
     ]);
     let sites = options(&[
         ("Test tank", Some(0x99c1f1)),
-        ("Inner harbour", Some(0x8ff0a4)),
+        ("Inner harbor", Some(0x8ff0a4)),
         ("River mouth", Some(0xffbe6f)),
         ("Open water", Some(0xf66151)),
     ]);
@@ -381,7 +381,7 @@ fn fields() -> HashMap<FieldId, Field> {
         (f::PLATFORMS, "Platforms", FieldKind::MultiSelect { options: platforms }, false),
         (f::REVIEWERS, "Reviewers", FieldKind::Contacts, false),
         (f::RISK_SCORE, "Risk score", FieldKind::Other, true),
-        (f::COST_CENTRE, "Cost centre", FieldKind::Text, true),
+        (f::COST_CENTER, "Cost center", FieldKind::Text, true),
         (
             f::HOURLY_RATE,
             "Hourly rate",

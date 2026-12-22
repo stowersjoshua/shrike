@@ -131,7 +131,7 @@ impl Window {
             .width_request(360)
             .height_request(294)
             .build();
-        // Not through the builder, which would drop the class that sets the text colour.
+        // Not through the builder, which would drop the class that sets the text color.
         window.add_css_class("main");
         let overlay = adw::ToastOverlay::new();
         let toasts = Toasts::new(&overlay);
@@ -1248,7 +1248,7 @@ impl Shell {
                 }),
             )
             .keys(&["<Control>d"])
-            .also("favourite favorite pin")
+            .also("favorite favorite pin")
             .when(on_folder()),
             Command::new(
                 "view-pending",

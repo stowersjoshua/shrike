@@ -9,8 +9,8 @@ use crate::known::people::{
     BRAM, COSMO, FORMER, INES, LOTTE, MARA, ODALYS, ONE_NAME, PELL, RAVI, THEO, YUNA,
 };
 use crate::known::statuses::{
-    BACKLOG, BLOCKED, CANCELLED, DONE, HIDDEN_SHIPPED, HIDDEN_TRIAGE, IN_PROGRESS, IN_REVIEW,
-    READY, UNKNOWN, WAITING,
+    BACKLOG, BLOCKED, CANCELED, DONE, HIDDEN_SHIPPED, HIDDEN_TRIAGE, IN_PROGRESS, IN_REVIEW, READY,
+    UNKNOWN, WAITING,
 };
 use crate::known::{fields, folders, tasks};
 
@@ -33,13 +33,13 @@ const TELEMETRY: &[Row] = &[
     span(1, "Compress positions before upload", READY, &[COSMO], 3, 8),
     span(0, "Alert when a boat stops reporting", IN_PROGRESS, &[RAVI], -4, 8),
     span(0, "Keep raw packets for ninety days", READY, &[RAVI], 1, 8),
-    span(0, "Answer the harbour office about data access", IN_PROGRESS, &[RAVI], -2, 7),
+    span(0, "Answer the harbor office about data access", IN_PROGRESS, &[RAVI], -2, 7),
     span(0, "Move the old dashboard to the new server", IN_PROGRESS, &[RAVI], -8, 12),
     undated(0, "Read the paper on tide prediction", BACKLOG, &[RAVI]),
     span(0, "Retry uploads after a lost connection", DONE, &[RAVI], -16, 5),
     point(0, "Telemetry ready for the season", BACKLOG, &[RAVI], 33),
     span(0, "Load test with twenty simulated boats", BACKLOG, &[COSMO, RAVI], 18, 6),
-    span(0, "Dashboard for the control room", CANCELLED, &[RAVI], -30, 14),
+    span(0, "Dashboard for the control room", CANCELED, &[RAVI], -30, 14),
 ];
 
 const TOOLING: &[Row] = &[
@@ -61,7 +61,7 @@ const ROVER: &[Row] = &[
     span(0, "Waterproof the battery box", HIDDEN_SHIPPED, &[FORMER, THEO], -250, 40),
     span(0, "First run on the beach", HIDDEN_SHIPPED, &[BRAM, FORMER], -190, 3),
     span(0, "Second run, with a spare fuse this time", HIDDEN_SHIPPED, &[BRAM], -180, 2),
-    span(0, "Autonomous return", CANCELLED, &[FORMER], -170, 50),
+    span(0, "Autonomous return", CANCELED, &[FORMER], -170, 50),
     span(0, "Write down what we learned", DONE, &[INES], -110, 15),
 ];
 

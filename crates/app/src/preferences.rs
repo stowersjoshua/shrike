@@ -53,7 +53,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
 
     if let Some(theme) = theme {
         let state = match (theme.is_active(), theme.problems()) {
-            (false, _) => "No theme file. The system's colours are used.".to_owned(),
+            (false, _) => "No theme file. The system's colors are used.".to_owned(),
             (true, 0) => "In use. Changes to the file apply at once.".to_owned(),
             (true, n) => format!(
                 "In use, but {} could not be read. The rest applies.",
@@ -66,7 +66,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
             .build();
         let row = adw::ActionRow::builder()
             .title(glib::markup_escape_text(&short_path(theme.path())))
-            .subtitle("CSS with libadwaita's colour variables, for example made by matugen")
+            .subtitle("CSS with libadwaita's color variables, for example made by matugen")
             .title_selectable(true)
             .build();
         group.add(&row);

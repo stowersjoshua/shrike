@@ -21,7 +21,7 @@ use crate::world::{
 };
 use crate::{Quirks, text};
 
-/// The room between two neighbours in the manual order.
+/// The room between two neighbors in the manual order.
 const RANK_STEP: u64 = 1 << 32;
 
 /// Carries out one request or action, and remembers what it touched.

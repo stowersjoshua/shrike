@@ -228,9 +228,9 @@ impl Player {
         Ok(())
     }
 
-    /// Reads the colour the way canvases do. The limit is the one the capability promises.
+    /// Reads the color the way canvases do. The limit is the one the capability promises.
     async fn expect_color(&self, name: &str, wanted: &str) -> Result<()> {
-        let wanted = gdk::RGBA::parse(wanted).context("not a colour")?;
+        let wanted = gdk::RGBA::parse(wanted).context("not a color")?;
         loop {
             let palette = Palette::current();
             let now = match name {
@@ -241,7 +241,7 @@ impl Player {
                 "fg" => palette.fg,
                 "today" => palette.today,
                 "critical" => palette.critical,
-                _ => bail!("{name} is not a colour that can be tested"),
+                _ => bail!("{name} is not a color that can be tested"),
             };
             if now.to_str() == wanted.to_str() {
                 return Ok(());

@@ -157,7 +157,7 @@ pub enum StatusGroup {
     Active,
     Completed,
     Deferred,
-    Cancelled,
+    Canceled,
 }
 
 /// 0xRRGGBB, as Wrike defines it. Views adapt it to the light or dark style.
@@ -165,7 +165,7 @@ pub enum StatusGroup {
 pub struct Color(pub u32);
 
 impl Color {
-    /// For statuses and options whose colour is unknown.
+    /// For statuses and options whose color is unknown.
     pub const NEUTRAL: Self = Self(0x9a9996);
 }
 

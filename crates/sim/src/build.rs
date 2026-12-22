@@ -59,7 +59,7 @@ const STANDARD_STATUSES: [StatusPlan<'static>; 5] = [
     ("In progress", "Turquoise", StatusGroup::Active),
     ("Completed", "Green", StatusGroup::Completed),
     ("On hold", "Gray", StatusGroup::Deferred),
-    ("Cancelled", "Brown", StatusGroup::Cancelled),
+    ("Canceled", "Brown", StatusGroup::Canceled),
 ];
 
 impl World {

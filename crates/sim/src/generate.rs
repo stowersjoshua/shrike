@@ -47,7 +47,7 @@ const THEMES: [&str; 12] = [
     "Stone oven",
     "Telescope mount",
     "Kite festival",
-    "Harbour map",
+    "Harbor map",
     "Cider press",
     "Wooden bridge",
     "Reading corner",
@@ -98,7 +98,7 @@ const REMARKS: [&str; 6] = [
     "Done, please have a look.",
 ];
 
-/// The smallest PNG there is: one grey pixel.
+/// The smallest PNG there is: one gray pixel.
 const PIXEL: &[u8] = &[
     0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0,
     1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0x3A, 0x7E, 0x9B, 0x55, 0, 0, 0, 10, b'I', b'D', b'A', b'T',
@@ -245,7 +245,7 @@ impl Generator {
                     ("In hand", "Orange", StatusGroup::Active),
                     ("To check", "Purple", StatusGroup::Active),
                     ("Finished", "Green", StatusGroup::Completed),
-                    ("Dropped", "Brown", StatusGroup::Cancelled),
+                    ("Dropped", "Brown", StatusGroup::Canceled),
                 ];
                 self.world.add_statuses(Some(&space), &format!("{title} work"), &statuses);
                 self.world.add_custom_field("Shelf", FieldType::Text, Some(&space));

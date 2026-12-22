@@ -172,7 +172,7 @@ CREATE VIRTUAL TABLE search USING fts5(title, body, tokenize='unicode61 remove_d
 
 1. **Convergence.** Once faults and outside edits stop, the outbox is empty, and each root has completed a delta, a confirmed scan and a dependency refresh: base equals server for all mirrored data, and effective equals base.
 2. **Projection.** After every commit, `effective(e) = replay(base(e), live intents of e by seq)`.
-3. **No lost intent.** Every accepted intent is live, parked or failed, or ended as acknowledged, coalesced into a named intent, or cancelled by the user.
+3. **No lost intent.** Every accepted intent is live, parked or failed, or ended as acknowledged, coalesced into a named intent, or canceled by the user.
 4. **Single creation.** At most one server task per `mid` if requests settle within the verify window; otherwise the duplicate is reported.
 5. **No silent overwrite.** If the base or pre-write read shows S ≠ E and S ≠ M, a parked conflict or notice exists. Rank is exempt.
 6. **Cursor safety.** A cursor never commits without its page's rows; restarting from any commit loses no change that was visible when read.
@@ -189,7 +189,7 @@ CREATE VIRTUAL TABLE search USING fts5(title, body, tokenize='unicode61 remove_d
 17. **Progress.** With a healthy server, no intent stays `sending` or `uncertain` for ever, and the step count is finite.
 18. **Isolation.** No request mixes accounts; after logout no file or secret of that account remains.
 
-**Harness.** Follow [Dropbox](https://dropbox.tech/infrastructure/-testing-our-new-sync-engine): one control thread, async work serialised in tests, everything derived from a seed, including hash-map order. They warn that an engine deleting everything also converges; hence 3, 5 and 8. [FoundationDB](https://apple.github.io/foundationdb/testing.html) simulates faults similarly.
+**Harness.** Follow [Dropbox](https://dropbox.tech/infrastructure/-testing-our-new-sync-engine): one control thread, async work serialized in tests, everything derived from a seed, including hash-map order. They warn that an engine deleting everything also converges; hence 3, 5 and 8. [FoundationDB](https://apple.github.io/foundationdb/testing.html) simulates faults similarly.
 
 - `FakeWrike` reproduces known quirks: one-second timestamps, live offset tokens, bin, erased IDs failing a batch, duration clearing dates, delayed cascades.
 - Each **[test]** unknown is a random per-seed switch; the engine must hold either way.
@@ -209,7 +209,7 @@ CREATE VIRTUAL TABLE search USING fts5(title, body, tokenize='unicode61 remove_d
 
 ```text
 intent
-  queued       → sending | parked (pre-read differs) | coalesced | cancelled
+  queued       → sending | parked (pre-read differs) | coalesced | canceled
   sending      → acknowledged (2xx) | queued (not sent, 429) | uncertain (timeout, 5xx, crash) | failed (4xx)
   uncertain    → acknowledged (effect found) | queued (absent) | failed (comment absent: "Send again?")
   parked       → queued (new expected value) | discarded
@@ -283,7 +283,7 @@ pub struct ChangeSet { pub generation: u64, pub tasks: Vec<(Lid, FieldMask)>,
 |---|---|---|
 | `updatedDate` keyset walk plus ID scan | Offset tokens; delta only | Skips; blind to moves and erasure |
 | Per-root deltas | Webhooks | Need a public HTTPS receiver; revisit with a relay |
-| Materialised effective rows | `COALESCE` views; overlay in memory | Indexes stay usable; one source for all views |
+| Materialized effective rows | `COALESCE` views; overlay in memory | Indexes stay usable; one source for all views |
 | Intents with expected values | Dirty flags; whole-row PUT | Overwrites others' fields; no ordering |
 | Field-level rules, park stale edits | CRDT; always last-write-wins | Server cannot merge; silent loss |
 | Stable local integer IDs | Replace temporary IDs after create | No rewriting in views or outbox |
@@ -296,7 +296,7 @@ pub struct ChangeSet { pub generation: u64, pub tasks: Vec<(Lid, FieldMask)>,
 
 **Sandbox tests before building push**, in order of impact:
 
-1. Are `updatedDate` bounds inclusive, and is ascending sort honoured with `descendants` and `subTasks`? If not: tokens, longer overlap and hourly scans.
+1. Are `updatedDate` bounds inclusive, and is ascending sort honored with `descendants` and `subTasks`? If not: tokens, longer overlap and hourly scans.
 2. Does the metadata filter find a new task at once? If not: match on title, author and creation time, then ask.
 3. Do dependency edits, parent moves, folder moves, comments and restores bump `updatedDate`?
 4. When do cascaded dates appear, and do they bump `updatedDate`?

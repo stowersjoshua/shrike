@@ -38,7 +38,7 @@ record! {
 }
 
 record! {
-    /// A named colour. Statuses and field options refer to colours by name.
+    /// A named color. Statuses and field options refer to colors by name.
     pub struct Color {
         name: String,
     } optional {

@@ -166,7 +166,7 @@ fn any_edit() -> impl Strategy<Value = Edit> {
     let person = (1_i64..6).prop_map(ContactId);
     let folder = (1_i64..4).prop_map(FolderId);
     let parent = (1_i64..30).prop_map(TaskId);
-    let status = prop::sample::select(vec![NEW, DOING, DONE, CANCELLED, FOREIGN]);
+    let status = prop::sample::select(vec![NEW, DOING, DONE, CANCELED, FOREIGN]);
     let choice = prop::option::of(prop::sample::select(vec!["Hull", "Sensors", ""]));
     prop_oneof![
         "[a-c]{0,2}".prop_map(move |title| Edit::SetTitle(id, title)),

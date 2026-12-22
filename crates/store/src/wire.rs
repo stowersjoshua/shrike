@@ -92,7 +92,7 @@ pub(crate) fn group(group: Option<&wire::StatusGroup>) -> StatusGroup {
     match group {
         Some(wire::StatusGroup::Completed) => StatusGroup::Completed,
         Some(wire::StatusGroup::Deferred) => StatusGroup::Deferred,
-        Some(wire::StatusGroup::Cancelled) => StatusGroup::Cancelled,
+        Some(wire::StatusGroup::Canceled) => StatusGroup::Canceled,
         Some(wire::StatusGroup::Active | wire::StatusGroup::Unknown(_)) | None => {
             StatusGroup::Active
         }
@@ -138,7 +138,7 @@ pub(crate) fn approval_status(status: Option<&wire::ApprovalStatus>) -> Option<A
         Some(wire::ApprovalStatus::Draft) => ApprovalStatus::Draft,
         Some(wire::ApprovalStatus::Approved) => ApprovalStatus::Approved,
         Some(wire::ApprovalStatus::Rejected) => ApprovalStatus::Rejected,
-        Some(wire::ApprovalStatus::Cancelled) => ApprovalStatus::Cancelled,
+        Some(wire::ApprovalStatus::Canceled) => ApprovalStatus::Canceled,
         Some(wire::ApprovalStatus::NotRequired) => return None,
         Some(wire::ApprovalStatus::Pending | wire::ApprovalStatus::Unknown(_)) | None => {
             ApprovalStatus::Pending
@@ -300,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn colours_are_read_strictly() {
+    fn colors_are_read_strictly() {
         assert_eq!(color("#0a0B0c"), Some(Color(0x0a0b0c)));
         assert_eq!(color("0a0b0c"), None);
         assert_eq!(color("#fff"), None);

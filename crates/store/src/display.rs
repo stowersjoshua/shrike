@@ -75,7 +75,7 @@ fn or_empty(text: String) -> String {
 }
 
 fn show_date(date: Date) -> String {
-    date.strftime("%-d %b %Y").to_string()
+    date.strftime("%b %-d, %Y").to_string()
 }
 
 fn show_schedule(schedule: &Schedule) -> String {

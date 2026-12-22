@@ -20,183 +20,183 @@ window 0,0 1440x900
     label "Blocked 1" 874,-624 62x16
     label "Done 6" 968,-624 45x16
     label "On Hold 1" 1045,-624 63x16
-    label "Cancelled 1" 1140,-624 75x16
+    label "Canceled 1" 1140,-624 71x16
     button 437,-596 802x28
       label "Survey planning" 462,-596 677x28
       img "Ines Sato" 1147,-592 20x20
-      label "5 Feb" 1175,-596 56x28
+      label "Feb 5" 1175,-596 56x28
     button 437,-568 802x28
       label "Survey plan for the spring campaign" 480,-568 645x28
       img "Ines Sato, Ravi Venn" 1133,-564 34x20
-      label "29 Jan" 1175,-568 56x28
+      label "Jan 29" 1175,-568 56x28
     button 437,-540 802x28
       label "Agree survey lines with the river authority" 480,-540 659x28
       img "Ines Sato" 1147,-536 20x20
-      label "19 Jan" 1175,-540 56x28
+      label "Jan 19" 1175,-540 56x28
     button 437,-512 802x28
       label "Permit for the nature reserve" 480,-512 659x28
       img "Noor Castellane" 1147,-508 20x20
-      label "29 Jan" 1175,-512 56x28
+      label "Jan 29" 1175,-512 56x28
     button 437,-484 802x28
       label "Bird nesting statement" 498,-484 641x28
       img "Noor Castellane" 1147,-480 20x20
-      label "22 Jan" 1175,-484 56x28
+      label "Jan 22" 1175,-484 56x28
     button 437,-456 802x28
       label "Survey plan approved" 480,-456 659x28
       img "Ines Sato" 1147,-452 20x20
-      label "5 Feb" 1175,-456 56x28
+      label "Feb 5" 1175,-456 56x28
     button 437,-428 802x28
       label "Hull refit" 462,-428 677x28
       img "Theo Brandt" 1147,-424 20x20
-      label "12 Feb" 1175,-428 56x28
+      label "Feb 12" 1175,-428 56x28
     button 437,-400 802x28
       label "Replace the thruster seals" 480,-400 645x28
       img "Bram Quist, Theo Brandt" 1133,-396 34x20
-      label "21 Jan" 1175,-400 56x28
+      label "Jan 21" 1175,-400 56x28
     button 437,-372 802x28
       label "Anode replacement" 480,-372 659x28
       img "Bram Quist" 1147,-368 20x20
-      label "26 Jan" 1175,-372 56x28
+      label "Jan 26" 1175,-372 56x28
     button 437,-344 802x28
-      label "Order replacement gaskets, hose clamps, two metres of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 480,-344 659x28
+      label "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 480,-344 659x28
       img "Wilhelmina-Josephine van der Oosterlaken-Montgomery" 1147,-340 20x20
-      label "27 Jan" 1175,-344 56x28
+      label "Jan 27" 1175,-344 56x28
     button 437,-316 802x28
       label "Paint and cure" 480,-316 659x28
       img "Theo Brandt" 1147,-312 20x20
-      label "10 Feb" 1175,-316 56x28
+      label "Feb 10" 1175,-316 56x28
     button 437,-288 802x28
       label "Primer coat" 498,-288 641x28
       img "Theo Brandt" 1147,-284 20x20
-      label "29 Jan" 1175,-288 56x28
+      label "Jan 29" 1175,-288 56x28
     button 437,-260 802x28
       label "Top coat" 498,-260 641x28
       img "Theo Brandt" 1147,-256 20x20
-      label "8 Feb" 1175,-260 56x28
+      label "Feb 8" 1175,-260 56x28
     button 437,-232 802x28
       label "Back in the water" 480,-232 659x28
       img "Theo Brandt" 1147,-228 20x20
-      label "12 Feb" 1175,-232 56x28
+      label "Feb 12" 1175,-232 56x28
     button 437,-204 802x28
       label "Sonar stack" 462,-204 677x28
       img "Yuna Halloran" 1147,-200 20x20
-      label "8 Mar" 1175,-204 56x28
+      label "Mar 8" 1175,-204 56x28
     button 437,-176 802x28
       label "Mount for the second transducer" 480,-176 659x28
       img "Pell Adeyinka" 1147,-172 20x20
-      label "21 Jan" 1175,-176 56x28
+      label "Jan 21" 1175,-176 56x28
     button 437,-148 802x28
       label "Cable run through the deck gland" 480,-148 659x28
       img "Pell Adeyinka" 1147,-144 20x20
-      label "25 Jan" 1175,-148 56x28
+      label "Jan 25" 1175,-148 56x28
     button 437,-120 802x28
       label "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 480,-120 659x28
       img "Yuna Halloran" 1147,-116 20x20
-      label "20 Jan" 1175,-120 56x28
+      label "Jan 20" 1175,-120 56x28
     button 437,-92 802x28
       label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 480,-92 659x28
       img "Ravi Venn" 1147,-88 20x20
-      label "22 Jan" 1175,-92 56x28
+      label "Jan 22" 1175,-92 56x28
     button 437,-64 802x28
       label "Drift logger battery swap" 480,-64 659x28
       img "Pell Adeyinka" 1147,-60 20x20
-      label "26 Jan" 1175,-64 56x28
+      label "Jan 26" 1175,-64 56x28
     button 437,-36 802x28
       label "Shared calibration target" 480,-36 659x28
       img "Cosmo Janda" 1147,-32 20x20
-      label "22 Jan" 1175,-36 56x28
+      label "Jan 22" 1175,-36 56x28
     button 437,-8 802x28
       label "Patch test over the old ferry berth" 480,-8 645x28
       img "Yuna Halloran, Ines Sato" 1133,-4 34x20
-      label "18 Feb" 1175,-8 56x28
+      label "Feb 18" 1175,-8 56x28
     button 437,20 802x28
       label "Roll" 498,20 641x28
       img "Yuna Halloran" 1147,24 20x20
-      label "15 Feb" 1175,20 56x28
+      label "Feb 15" 1175,20 56x28
     button 437,48 802x28
       label "Pitch and yaw" 498,48 641x28
       img "Yuna Halloran" 1147,52 20x20
-      label "17 Feb" 1175,48 56x28
+      label "Feb 17" 1175,48 56x28
     button 437,76 802x28
       label "Sound velocity profiles" 480,76 659x28
       img "Odalys Fenn" 1147,80 20x20
-      label "22 Jan" 1175,76 56x28
+      label "Jan 22" 1175,76 56x28
     button 437,104 802x28
       label "Decide between one and two transducers" 480,104 659x28
       img "Yuna Halloran" 1147,108 20x20
-      label "20 Jan" 1175,104 56x28
+      label "Jan 20" 1175,104 56x28
     button 437,132 802x28
       label "Release sonar firmware to the boat" 480,132 659x28
       img "Yuna Halloran" 1147,136 20x20
-      label "11 Feb" 1175,132 56x28
+      label "Feb 11" 1175,132 56x28
     button 437,160 802x28
       label "Mapping software" 462,160 677x28
       img "Ravi Venn" 1147,164 20x20
-      label "12 Mar" 1175,160 56x28
+      label "Mar 12" 1175,160 56x28
     button 437,188 802x28
       label "Shared calibration target" 480,188 659x28
       img "Cosmo Janda" 1147,192 20x20
-      label "22 Jan" 1175,188 56x28
+      label "Jan 22" 1175,188 56x28
     button 437,216 802x28
       label "Gridding with uncertainty" 480,216 645x28
       img "Ravi Venn, Odalys Fenn" 1133,220 34x20
-      label "11 Feb" 1175,216 56x28
+      label "Feb 11" 1175,216 56x28
     button 437,244 802x28
       label "Outlier filter" 498,244 641x28
       img "Ravi Venn" 1147,248 20x20
-      label "18 Jan" 1175,244 56x28
+      label "Jan 18" 1175,244 56x28
     button 437,272 802x28
       label "Edge blending between lines" 498,272 641x28
       img "Odalys Fenn" 1147,276 20x20
-      label "29 Jan" 1175,272 56x28
+      label "Jan 29" 1175,272 56x28
     button 437,300 802x28
       label "Compare with last year's grid" 498,300 641x28
       img "Odalys Fenn" 1147,304 20x20
-      label "9 Feb" 1175,300 56x28
+      label "Feb 9" 1175,300 56x28
     button 437,328 802x28
       label "Contour export" 480,328 659x28
       img "ليلى المرساوي" 1147,332 20x20
-      label "18 Feb" 1175,328 56x28
+      label "Feb 18" 1175,328 56x28
     button 437,356 802x28
       label "Chart symbols for wrecks" 480,356 659x28
       img "林小舟" 1147,360 20x20
-      label "18 Feb" 1175,356 56x28
+      label "Feb 18" 1175,356 56x28
     button 437,384 802x28
-      label "Colour ramp that stays readable in sunlight" 480,384 659x28
+      label "Color ramp that stays readable in sunlight" 480,384 659x28
       img "Zephyrine" 1147,388 20x20
-      label "22 Jan" 1175,384 56x28
+      label "Jan 22" 1175,384 56x28
     button 437,412 802x28
       label "Field season" 462,412 677x28
       img "Ines Sato" 1147,416 20x20
-      label "9 Apr" 1175,412 56x28
+      label "Apr 9" 1175,412 56x28
     button 437,440 802x28
       label "Load the van" 480,440 659x28
       img "Boat crew" 1147,444 20x20
-      label "22 Feb" 1175,440 56x28
+      label "Feb 22" 1175,440 56x28
     button 437,468 802x28
       label "Weekend survey at spring tide" 480,468 645x28
       img "Ines Sato, Drone pilots" 1133,472 34x20
-      label "2 Mar" 1175,468 56x28
+      label "Mar 2" 1175,468 56x28
     button 437,496 802x28
       label "Lines 1 to 12, upstream" 480,496 645x28
       img "Ines Sato, Theo Brandt" 1133,500 34x20
-      label "10 Mar" 1175,496 56x28
+      label "Mar 10" 1175,496 56x28
     button 437,524 802x28
       label "Lines 13 to 20, river mouth" 480,524 645x28
       img "Ines Sato, Theo Brandt" 1133,528 34x20
-      label "19 Mar" 1175,524 56x28
+      label "Mar 19" 1175,524 56x28
     button 437,552 802x28
       label "Repeat lines with poor overlap" 480,552 659x28
       img "Ines Sato" 1147,556 20x20
-      label "25 Mar" 1175,552 56x28
+      label "Mar 25" 1175,552 56x28
     button 437,580 802x28
       label "Recover the tide gauge" 480,580 659x28
       img "Bram Quist" 1147,584 20x20
-      label "6 Apr" 1175,580 56x28
+      label "Apr 6" 1175,580 56x28
     button 437,608 802x28
       label "Weekly battery check" 480,608 659x28
       img "Pell Adeyinka" 1147,612 20x20
-      label "18 Jan" 1175,608 56x28
+      label "Jan 18" 1175,608 56x28
     button 437,636 802x28
       label "Spare propeller on board" 480,636 659x28
       img "Theo Brandt" 1147,640 20x20
@@ -204,53 +204,53 @@ window 0,0 1440x900
     button 437,664 802x28
       label "Data products" 462,664 677x28
       img "Odalys Fenn" 1147,668 20x20
-      label "13 May" 1175,664 56x28
+      label "May 13" 1175,664 56x28
     button 437,692 802x28
       label "Depth grid, first draft" 480,692 659x28
       img "Odalys Fenn" 1147,696 20x20
-      label "25 Mar" 1175,692 56x28
+      label "Mar 25" 1175,692 56x28
     button 437,720 802x28
       label "Depth grid, final" 480,720 659x28
       img "Odalys Fenn" 1147,724 20x20
-      label "14 Apr" 1175,720 56x28
+      label "Apr 14" 1175,720 56x28
     button 437,748 802x28
       label "Report for the river authority" 480,748 659x28
       img "Ines Sato" 1147,752 20x20
-      label "30 Apr" 1175,748 56x28
+      label "Apr 30" 1175,748 56x28
     button 437,776 802x28
       label "Figures" 498,776 641x28
       img "Odalys Fenn" 1147,780 20x20
-      label "16 Apr" 1175,776 56x28
+      label "Apr 16" 1175,776 56x28
     button 437,804 802x28
       label "Method chapter" 498,804 641x28
       img "Ines Sato" 1147,808 20x20
-      label "23 Apr" 1175,804 56x28
+      label "Apr 23" 1175,804 56x28
     button 437,832 802x28
       label "Public map tiles" 480,832 659x28
       img "Ravi Venn" 1147,836 20x20
-      label "30 Apr" 1175,832 56x28
+      label "Apr 30" 1175,832 56x28
     button 437,860 802x28
       label "Archive the raw data" 480,860 679x28
-      label "13 May" 1175,860 56x28
+      label "May 13" 1175,860 56x28
     button 437,888 802x28
       label "Season review" 462,888 677x28
       img "Ines Sato" 1147,892 20x20
-      label "7 May" 1175,888 56x28
+      label "May 7" 1175,888 56x28
     button 437,916 802x28
       label "Side-scan trial" 462,916 677x28
       img "Yuna Halloran" 1147,920 20x20
-      label "8 Feb" 1175,916 56x28
+      label "Feb 8" 1175,916 56x28
     button 437,944 802x28
-      label "Keep the tide gauge running" 462,944 652x28
-      img "Bram Quist" 1122,948 20x20
-      label "19 Jan 2028" 1150,944 81x28
+      label "Keep the tide gauge running" 462,944 649x28
+      img "Bram Quist" 1119,948 20x20
+      label "Jan 19, 2028" 1147,944 84x28
     button 437,972 802x28
       label "Borrow the shore station" 462,972 697x28
       label 1175,972 56x28
     button 437,1000 802x28
       label "Handover to operations" 462,1000 663x28
       img "Mara Okafor, Noor Castellane" 1133,1004 34x20
-      label "14 May" 1175,1000 56x28
+      label "May 14" 1175,1000 56x28
     scrollbar 1429,85 11x815
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

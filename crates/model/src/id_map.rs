@@ -26,7 +26,7 @@ impl Hasher for IdHasher {
     }
 
     fn write_u64(&mut self, value: u64) {
-        // An odd constant spreads neighbouring ids over the upper bits; the map uses both ends.
+        // An odd constant spreads neighboring ids over the upper bits; the map uses both ends.
         let mixed = (self.0 ^ value).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         self.0 = mixed ^ (mixed >> 32);
     }

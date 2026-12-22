@@ -391,7 +391,7 @@ fn my_own_edits_never_conflict_with_each_other() {
 #[test]
 fn editing_a_task_a_colleague_deleted_can_bring_it_back() {
     let backend = with(Sending::OnRequest);
-    let id = tasks::HARBOUR_TRIAL;
+    let id = tasks::HARBOR_TRIAL;
     wait(backend.submit(one(Edit::SetImportance(id, Importance::High)))).unwrap();
     backend.colleague(people::INES, &Edit::DeleteTask(id)).unwrap();
     backend.sync_now();
@@ -525,10 +525,10 @@ fn search_finds_titles_first_and_text_on_request() {
     assert_eq!(hits[0].target, SearchTarget::Folder(folders::HARBOR_DRONE));
     assert_eq!(hits[0].location, "Field Robotics / Programs");
 
-    let hits = search("harbour mouth", true);
+    let hits = search("harbor mouth", true);
     let comment = hits.iter().find(|hit| matches!(hit.target, SearchTarget::Comment(..))).unwrap();
     assert_eq!(comment.location, "Field Robotics / Programs / Harbor Drone");
-    assert!(comment.excerpt.as_ref().is_some_and(|text| text.contains("harbour mouth")));
+    assert!(comment.excerpt.as_ref().is_some_and(|text| text.contains("harbor mouth")));
     assert!(search("checkbox", true).is_empty(), "markup is not text");
     assert!(search("  ", true).is_empty());
     assert_eq!(search("e", true).len(), 20);

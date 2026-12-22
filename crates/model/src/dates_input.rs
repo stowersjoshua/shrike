@@ -99,7 +99,7 @@ fn single_word(word: &str, today: Date) -> Option<Date> {
         return Some(add_days(today, if ahead == 0 { 7 } else { i64::from(ahead) }));
     }
     if let Some(day) = day_of_month(word) {
-        // Every day number occurs at least once in two neighbouring months.
+        // Every day number occurs at least once in two neighboring months.
         let next = today.last_of_month().tomorrow().ok()?;
         return [today, next]
             .into_iter()
@@ -150,7 +150,7 @@ fn month_and_day(a: &str, b: &str, year: Option<i16>, today: Date) -> Option<Dat
     if let Some(year) = year {
         return Date::new(year, month, day).ok();
     }
-    // Up to eight years until the next 29 February.
+    // Up to eight years until the next February 29.
     (0..=8)
         .filter_map(|ahead| Date::new(today.year().saturating_add(ahead), month, day).ok())
         .find(|date| *date >= today)

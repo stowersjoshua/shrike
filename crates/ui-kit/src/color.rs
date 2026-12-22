@@ -1,20 +1,20 @@
-//! Colour arithmetic: contrast, and changing lightness without changing the hue.
+//! Color arithmetic: contrast, and changing lightness without changing the hue.
 
 use gtk::gdk::RGBA;
 use model::Color;
 
-/// The colour as GTK draws it.
+/// The color as GTK draws it.
 pub fn rgba(color: Color) -> RGBA {
     let channel = |shift: u32| ((color.0 >> shift) & 0xff) as f32 / 255.0;
     RGBA::new(channel(16), channel(8), channel(0), 1.0)
 }
 
-/// The same colour with another opacity.
+/// The same color with another opacity.
 pub fn alpha(color: RGBA, alpha: f32) -> RGBA {
     RGBA::new(color.red(), color.green(), color.blue(), alpha)
 }
 
-/// `top` painted over the opaque colour `below`.
+/// `top` painted over the opaque color `below`.
 pub fn over(top: RGBA, below: RGBA) -> RGBA {
     let a = top.alpha();
     let mix = |t: f32, b: f32| t * a + b * (1.0 - a);
@@ -55,7 +55,7 @@ pub fn text_on(background: RGBA) -> RGBA {
     if contrast(RGBA::WHITE, background) >= on_dark.min(4.5) { RGBA::WHITE } else { dark }
 }
 
-/// The colour itself if it stands out enough from `background`, otherwise the nearest lightness
+/// The color itself if it stands out enough from `background`, otherwise the nearest lightness
 /// of the same hue that does. 3.0 suits shapes, 4.5 suits text.
 pub fn readable(color: RGBA, background: RGBA, ratio: f32) -> RGBA {
     if contrast(color, background) >= ratio {
@@ -87,7 +87,7 @@ fn to_oklab(c: RGBA) -> [f32; 3] {
     ]
 }
 
-/// Reduces the colourfulness until the colour can be shown, which keeps the hue.
+/// Reduces the colorfulness until the color can be shown, which keeps the hue.
 fn from_oklab([l, a, b]: [f32; 3]) -> RGBA {
     let mut scale = 1.0_f32;
     loop {
@@ -110,7 +110,7 @@ fn oklab_to_linear([l, a, b]: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-/// Hue angle in degrees, for tests and for telling colours apart.
+/// Hue angle in degrees, for tests and for telling colors apart.
 pub fn hue(color: RGBA) -> f32 {
     let [_, a, b] = to_oklab(color);
     b.atan2(a).to_degrees().rem_euclid(360.0)
@@ -143,11 +143,11 @@ mod tests {
                 let color = rgba(Color(hex));
                 let shown = readable(color, background, 3.0);
                 assert!(contrast(shown, background) >= 2.99, "{hex:x}");
-                // Greys have no hue to keep, and neither does nearly black or white.
+                // Grays have no hue to keep, and neither does nearly black or white.
                 let [l, a, b] = to_oklab(shown);
-                let colourful = a.hypot(b) > 0.05 && (0.15..0.95).contains(&l);
+                let colorful = a.hypot(b) > 0.05 && (0.15..0.95).contains(&l);
                 let [_, a, b] = to_oklab(color);
-                if colourful && a.hypot(b) > 0.05 {
+                if colorful && a.hypot(b) > 0.05 {
                     let turn = (hue(shown) - hue(color)).abs();
                     assert!(turn.min(360.0 - turn) < 6.0, "{hex:x} turned by {turn}");
                 }
@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_readable_colour_is_left_alone() {
+    fn a_readable_color_is_left_alone() {
         let green = rgba(Color(0x2ec27e));
         assert_eq!(readable(green, RGBA::BLACK, 3.0), green);
     }

@@ -52,7 +52,7 @@ pub(crate) struct Zones {
     /// Outer limits of the body, then of the edges.
     body: (f64, f64),
     edges: (f64, f64),
-    /// Centres of the handles.
+    /// Centers of the handles.
     pub handles: (f64, f64),
 }
 

@@ -90,7 +90,7 @@ pub fn create(id: TaskId, new: &NewTask, parent: Option<&Task>, cx: &Context) ->
         Some(folder) => cx.catalog.workflow_of(folder),
         None => parent.and_then(|p| cx.catalog.statuses.get(&p.status)).map(|s| s.workflow),
     };
-    // An id that is in no catalogue is shown like any other status we do not know yet.
+    // An id that is in no catalog is shown like any other status we do not know yet.
     let status = new.status.or_else(|| cx.catalog.default_status(workflow)).unwrap_or(StatusId(0));
     let mut assignees = Vec::with_capacity(new.assignees.len());
     for person in &new.assignees {
@@ -298,11 +298,11 @@ pub fn rank_next_to<'a>(
     }
 }
 
-/// A rank between two neighbours, for display until the server sends the real one. Never send it.
+/// A rank between two neighbors, for display until the server sends the real one. Never send it.
 ///
-/// The order is descending, so `above` is the larger text. `None` means there is no neighbour.
+/// The order is descending, so `above` is the larger text. `None` means there is no neighbor.
 /// If there is no room, which Wrike's fixed-length ranks do not cause, the result equals one of
-/// the neighbours.
+/// the neighbors.
 pub fn rank_between(above: Option<&str>, below: Option<&str>) -> String {
     let below = below.unwrap_or_default();
     match above.map(|above| above.strip_prefix(below)) {

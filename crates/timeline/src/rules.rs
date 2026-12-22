@@ -19,7 +19,7 @@ pub enum LinkRefusal {
     Unscheduled(TaskId),
     /// A milestone is a point in time: it has a finish but no start.
     MilestoneStart(TaskId),
-    /// Cancelled and deferred tasks cannot be linked.
+    /// Canceled and deferred tasks cannot be linked.
     Inactive(TaskId),
     /// Completed tasks can only be predecessors.
     CompletedSuccessor(TaskId),
@@ -47,7 +47,7 @@ impl LinkRefusal {
                 format!("“{}” is a milestone and has no start. Link to its finish.", title(id))
             }
             Self::Inactive(id) => format!(
-                "“{}” is cancelled or deferred. Make it active first, then link it.",
+                "“{}” is canceled or deferred. Make it active first, then link it.",
                 title(id)
             ),
             Self::CompletedSuccessor(id) => {
@@ -84,7 +84,7 @@ pub fn check_link(
     let (from_end, to_end) = ends(kind);
     for (at, end) in [(from, from_end), (to, to_end)] {
         let task = plan.at(at);
-        if matches!(plan.group(task), StatusGroup::Cancelled | StatusGroup::Deferred) {
+        if matches!(plan.group(task), StatusGroup::Canceled | StatusGroup::Deferred) {
             return Err(LinkRefusal::Inactive(task.id));
         }
         match Span::of(&task.schedule) {

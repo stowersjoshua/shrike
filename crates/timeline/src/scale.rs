@@ -93,7 +93,7 @@ impl Scale {
         if pixels_per_day.is_finite() { Self::new(pixels_per_day, self.day_at(x), x) } else { self }
     }
 
-    /// Positive values move towards later dates.
+    /// Positive values move toward later dates.
     #[must_use]
     pub fn scroll_by(self, pixels: f64) -> Self {
         Self { left: self.left + pixels / self.pixels_per_day, ..self }

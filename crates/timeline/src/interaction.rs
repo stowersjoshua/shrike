@@ -60,7 +60,7 @@ pub struct Reaction {
     /// The button was pressed and released without dragging: select or open this.
     pub clicked: Option<Hit>,
     /// A drag ended without a change.
-    pub cancelled: bool,
+    pub canceled: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -188,7 +188,7 @@ impl Interaction {
             Input::Refresh => self.follow(stage),
             Input::Press { at, shift } => {
                 self.pointer = Some((at, shift));
-                // Also after a drag was cancelled and its release never came.
+                // Also after a drag was canceled and its release never came.
                 if !self.is_dragging() {
                     let hit = stage.hit(at);
                     self.state = State::Pressed { at, day: stage.scale.day_at(at.x), hit };
@@ -275,7 +275,7 @@ impl Interaction {
                 if let Some(preview) = self.preview.take() {
                     reaction.edits = preview.batch(stage.plan);
                     reaction.refused = preview.link.and_then(|l| l.verdict?.err());
-                    reaction.cancelled = reaction.edits.is_none();
+                    reaction.canceled = reaction.edits.is_none();
                     reaction.done = reaction.edits.is_some().then_some(preview);
                 }
                 reaction.redraw = true;
@@ -289,7 +289,7 @@ impl Interaction {
         let dragging = self.is_dragging();
         self.state = next;
         self.preview = None;
-        Reaction { redraw: dragging, cancelled: dragging, ..Reaction::default() }
+        Reaction { redraw: dragging, canceled: dragging, ..Reaction::default() }
     }
 }
 

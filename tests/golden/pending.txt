@@ -16,8 +16,8 @@ window 0,0 1440x900
       label "Try again" 506,361 60x24
     button 591,356 83x34
       label "Discard" 608,361 49x24
-    button 489,424 290x24
-      label "Answer the harbour office about data access" 489,424 290x24
+    button 489,424 281x24
+      label "Answer the harbor office about data access" 489,424 281x24
     label "This comment may have been sent already. Sending it again could notify people twice." 489,456 697x16
     button 489,480 106x34
       label "Send again" 506,485 72x24

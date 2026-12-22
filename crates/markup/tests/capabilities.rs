@@ -54,7 +54,7 @@ fn cap_task_detail__description_common_forms_come_back_byte_for_byte() {
 }
 
 #[test]
-fn cap_task_detail__description_colours_of_nested_spans_add_up() {
+fn cap_task_detail__description_colors_of_nested_spans_add_up() {
     let document = Document::parse(
         "<span style=\"color: #fff\">a<span style=\"background-color:rgb(0, 0, 0)\">b</span></span>",
     );
@@ -378,7 +378,7 @@ fn rich_text_typing_next_to_a_table_keeps_both() {
 }
 
 #[test]
-fn rich_text_keeps_neighbouring_blocks_apart() {
+fn rich_text_keeps_neighboring_blocks_apart() {
     for source in [
         "<ol><li>a</li></ol><ol><li>b</li></ol>",
         "<ul><li>a<ul><li>b</li></ul><ul><li>c</li></ul></li><li>d</li></ul>",

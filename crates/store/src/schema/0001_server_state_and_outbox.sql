@@ -89,14 +89,14 @@ CREATE TABLE outbox(
   edit TEXT NOT NULL, seen TEXT NOT NULL, expected TEXT NOT NULL,
   rank TEXT, status INTEGER,
   state INTEGER NOT NULL,
-  replaced_by INTEGER, cancelled_by INTEGER, sent_upto INTEGER,
+  replaced_by INTEGER, canceled_by INTEGER, sent_upto INTEGER,
   attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER, created INTEGER NOT NULL,
   problem TEXT) STRICT;
 CREATE INDEX outbox_batch ON outbox(batch);
 CREATE INDEX outbox_slot ON outbox(entity_kind, entity, slot, seq);
 CREATE INDEX outbox_state ON outbox(state) WHERE state <= 4;
 CREATE INDEX outbox_replaced ON outbox(replaced_by) WHERE replaced_by IS NOT NULL;
-CREATE INDEX outbox_cancelled ON outbox(cancelled_by) WHERE cancelled_by IS NOT NULL;
+CREATE INDEX outbox_canceled ON outbox(canceled_by) WHERE canceled_by IS NOT NULL;
 -- Everything an edit names. `own` marks the tasks that show it as theirs.
 CREATE TABLE outbox_target(
   kind INTEGER NOT NULL, lid INTEGER NOT NULL, seq INTEGER NOT NULL REFERENCES outbox(seq),

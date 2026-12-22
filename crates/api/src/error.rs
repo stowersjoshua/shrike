@@ -13,7 +13,7 @@ open_enum! {
         NotAuthorized = "not_authorized",
         /// 403. No access to the entity.
         AccessForbidden = "access_forbidden",
-        /// 403. Not allowed by licence, quota or permission.
+        /// 403. Not allowed by license, quota or permission.
         NotAllowed = "not_allowed",
         /// 404. The entity is gone or no longer visible.
         ResourceNotFound = "resource_not_found",

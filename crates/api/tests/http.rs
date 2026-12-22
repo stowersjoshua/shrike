@@ -606,7 +606,7 @@ fn a_pretend_server_can_refuse_what_wrike_refuses() {
         })
     };
     // Valid for a list, not by id.
-    for query in [r#"fields=["description"]"#, "colour=red", "fields=[", "fields=%FF"] {
+    for query in [r#"fields=["description"]"#, "color=red", "fields=[", "fields=%FF"] {
         let result = read(Method::Get, "/tasks/T1", query);
         assert!(matches!(result, Err(DecodeError::InvalidParameter(_))), "{query}: {result:?}");
     }

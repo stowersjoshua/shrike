@@ -10,7 +10,7 @@ open_enum! {
         Active = "Active",
         Completed = "Completed",
         Deferred = "Deferred",
-        Cancelled = "Cancelled",
+        Canceled = "Cancelled",
     }
 }
 

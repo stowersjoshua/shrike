@@ -18,7 +18,7 @@ pub struct Part {
     /// What it is, such as "bar". With the label it is the address in test scripts: `bar:Title`.
     pub kind: &'static str,
     pub label: String,
-    /// Extra facts for the dump, such as "14 Jan to 28 Jan, selected".
+    /// Extra facts for the dump, such as "Jan 14 to Jan 28, selected".
     pub state: String,
     /// In the coordinates of the widget.
     pub bounds: Rect,

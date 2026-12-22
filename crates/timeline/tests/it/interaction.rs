@@ -9,7 +9,7 @@ use timeline::{
 };
 
 use crate::fixture::{
-    ACTIVE, CANCELLED, DEFERRED, DONE, Screen, TaskExt, day, harbor_drone, link, milestone, plan,
+    ACTIVE, CANCELED, DEFERRED, DONE, Screen, TaskExt, day, harbor_drone, link, milestone, plan,
     planned, task,
 };
 
@@ -144,7 +144,7 @@ fn a_drag_that_ends_where_it_began_changes_nothing() {
     let pointer = Pointer::press(&screen, at).days(&mut screen, 3.0).days(&mut screen, -3.0);
     let reaction = pointer.release(&screen);
     assert_eq!(reaction.edits, None);
-    assert!(reaction.cancelled);
+    assert!(reaction.canceled);
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn cap_gantt_edit__cancel_with_escape_changes_nothing() {
     let at = screen.at(1, day(1, 12));
     let mut pointer = Pointer::press(&screen, at).days(&mut screen, 4.0);
     let reaction = pointer.interaction.handle(&screen.stage(), Input::Escape);
-    assert!(reaction.cancelled && reaction.redraw);
+    assert!(reaction.canceled && reaction.redraw);
     assert_eq!(pointer.interaction.preview(), None);
     // The button is still down: moving on must not start again.
     let mut pointer = pointer.days(&mut screen, 2.0);
@@ -325,7 +325,7 @@ fn links_that_wrike_forbids_are_refused_with_a_reason() {
         task(2, "Milestone", milestone(1, 12)),
         task(3, "Unscheduled", Schedule::UNSCHEDULED),
         task(4, "Done", dates).status(DONE),
-        task(5, "Dropped", dates).status(CANCELLED),
+        task(5, "Dropped", dates).status(CANCELED),
         task(6, "On hold", dates).status(DEFERRED),
         task(7, "Other", dates).status(ACTIVE),
     ];
@@ -362,7 +362,7 @@ fn a_link_dropped_on_nothing_is_forgotten_and_on_an_unscheduled_row_explained() 
     let nowhere = screen.at(1, day(1, 25));
     let reaction = drag_link(&mut screen, 2, End::Finish, nowhere).release(&screen);
     assert_eq!((reaction.edits, reaction.refused), (None, None));
-    assert!(reaction.cancelled);
+    assert!(reaction.canceled);
 
     let row = screen.at(5, day(1, 25));
     let reaction = drag_link(&mut screen, 2, End::Finish, row).release(&screen);
@@ -431,7 +431,7 @@ fn a_sync_during_a_drag_is_respected() {
     let gone = TaskPatch { generation: 3, absent: vec![TaskId(1)], ..TaskPatch::default() };
     screen.plan.apply(gone);
     let reaction = pointer.interaction.handle(&screen.stage(), Input::Refresh);
-    assert!(reaction.cancelled);
+    assert!(reaction.canceled);
     assert_eq!(pointer.release(&screen).edits, None);
 }
 

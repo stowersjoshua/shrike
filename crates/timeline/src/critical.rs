@@ -29,7 +29,7 @@ pub struct CriticalPath {
 }
 
 impl CriticalPath {
-    /// `None` for tasks that take no part: unscheduled, completed, cancelled or deferred.
+    /// `None` for tasks that take no part: unscheduled, completed, canceled or deferred.
     pub fn float(&self, task: TaskId) -> Option<Float> {
         self.floats.get(&task).copied()
     }

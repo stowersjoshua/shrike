@@ -468,7 +468,7 @@ fn group_text(group: StatusGroup) -> &'static str {
         StatusGroup::Active => "active",
         StatusGroup::Completed => "completed",
         StatusGroup::Deferred => "deferred",
-        StatusGroup::Cancelled => "cancelled",
+        StatusGroup::Canceled => "canceled",
     }
 }
 

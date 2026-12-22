@@ -1,5 +1,5 @@
 /* A file cut off in the middle, with nonsense in it. What can be read still applies. */
 :root { --accent-bg-color: #00695c; }
 @media { ??? ]]
-window { color: notacolour(; background: #12
+window { color: notacolor(; background: #12
 :root { --view-bg-color: {{colors.surface.light.hex}}; --window-bg

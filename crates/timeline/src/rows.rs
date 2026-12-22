@@ -365,7 +365,7 @@ impl Tree {
             .iter()
             .map(|task| {
                 let finished =
-                    matches!(plan.group(task), StatusGroup::Completed | StatusGroup::Cancelled);
+                    matches!(plan.group(task), StatusGroup::Completed | StatusGroup::Canceled);
                 let matches = (query.settings.show_completed || !finished) && matcher.matches(task);
                 let own = Span::of(&task.schedule);
                 Node { item: Item::Task(task.id), own, inner: None, matches, shown: matches }

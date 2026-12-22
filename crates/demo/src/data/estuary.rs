@@ -11,7 +11,7 @@ use crate::known::people::{
     ONE_NAME, PELL, PILOTS_GROUP, RAVI, RIGHT_TO_LEFT_NAME, THEO, YUNA,
 };
 use crate::known::statuses::{
-    BACKLOG, BLOCKED, CANCELLED, DONE, IN_PROGRESS, IN_REVIEW, ON_HOLD, READY,
+    BACKLOG, BLOCKED, CANCELED, DONE, IN_PROGRESS, IN_REVIEW, ON_HOLD, READY,
 };
 use crate::known::{fields, folders, item_types, tasks};
 
@@ -65,7 +65,7 @@ const ROWS: &[Row] = &[
     span(2, "Compare with last year's grid", BACKLOG, &[ODALYS], 14, 9),
     span(1, "Contour export", READY, &[RIGHT_TO_LEFT_NAME], 22, 10),
     span(1, "Chart symbols for wrecks", BACKLOG, &[CJK_NAME], 24, 8),
-    span(1, "Colour ramp that stays readable in sunlight", IN_REVIEW, &[ONE_NAME], -4, 9),
+    span(1, "Color ramp that stays readable in sunlight", IN_REVIEW, &[ONE_NAME], -4, 9),
     span(0, "Field season", BACKLOG, &[INES], 35, 47),
     span(1, "Load the van", BACKLOG, &[CREW_GROUP], 35, 1),
     span(1, "Weekend survey at spring tide", BACKLOG, &[INES, PILOTS_GROUP], 39, 5),
@@ -84,7 +84,7 @@ const ROWS: &[Row] = &[
     span(1, "Public map tiles", BACKLOG, &[RAVI], 91, 12),
     span(1, "Archive the raw data", BACKLOG, &[], 105, 11),
     point(0, "Season review", BACKLOG, &[INES], 109),
-    span(0, "Old mooring paperwork", CANCELLED, &[FORMER], -60, 20),
+    span(0, "Old mooring paperwork", CANCELED, &[FORMER], -60, 20),
     span(0, "Side-scan trial", ON_HOLD, &[YUNA], 10, 12),
     span(0, "Keep the tide gauge running", IN_PROGRESS, &[BRAM], -180, 547),
     undated(0, "Borrow the shore station", BACKLOG, &[]),
@@ -181,7 +181,7 @@ fn field_values(b: &mut Builder) {
             b.field(id(row), f::SUBSYSTEM, choice(subsystem));
         }
     }
-    for (row, site) in [(26, "River mouth"), (43, "River mouth"), (44, "Inner harbour")] {
+    for (row, site) in [(26, "River mouth"), (43, "River mouth"), (44, "Inner harbor")] {
         b.field(id(row), f::TEST_SITE, choice(site));
     }
     for (row, budget) in [(9, "840"), (14, "2150.5"), (19, "1290"), (20, "86.4"), (24, "412.75")] {
@@ -203,7 +203,7 @@ fn field_values(b: &mut Builder) {
         (f::PLATFORMS, choices(&["Estuary Mapper", "Harbor Drone", "Bench rig"])),
         (f::REVIEWERS, FieldValue::Contacts(vec![MARA, RIGHT_TO_LEFT_NAME, LONG_NAME])),
         (f::RISK_SCORE, FieldValue::Raw("12.5".to_owned())),
-        (f::COST_CENTRE, text("4410 Boats")),
+        (f::COST_CENTER, text("4410 Boats")),
         (f::HOURLY_RATE, number("9800")),
     ];
     for (field, value) in every {
@@ -323,7 +323,7 @@ fn discussion(b: &mut Builder) {
     say(
         (0, 8, 25),
         THEO,
-        "Then we drill a second hole while the boat is out of the water. It has to happen before the primer goes on, because afterwards nobody will let me near the hull with a drill, and I would rather not explain a third haul-out to the finance people. I can do it on Wednesday if somebody else takes the seals that day, and I need the gland size by tomorrow evening.",
+        "Then we drill a second hole while the boat is out of the water. It has to happen before the primer goes on, because afterward nobody will let me near the hull with a drill, and I would rather not explain a third haul-out to the finance people. I can do it on Wednesday if somebody else takes the seals that day, and I need the gland size by tomorrow evening.",
         None,
     );
     let last = format!("{ravi} please confirm the header format, then this can go to Done.");
@@ -341,7 +341,7 @@ fn discussion(b: &mut Builder) {
 }
 
 fn approvals(b: &mut Builder) {
-    use ApprovalStatus::{Approved, Cancelled, Draft, Pending, Rejected};
+    use ApprovalStatus::{Approved, Canceled, Draft, Pending, Rejected};
     let task = tasks::EVERY_APPROVAL;
     let (soon, late, past) = (b.day(3), b.day(-4), b.day(-12));
     b.approval(task, "Release notes", Approved, Some(past), &[(RAVI, Approved), (MARA, Approved)]);
@@ -356,6 +356,6 @@ fn approvals(b: &mut Builder) {
     b.approval(task, "Firmware image", Pending, Some(late), &[(RAVI, Pending), (PELL, Approved)]);
     b.approval(task, "Installation plan", Pending, Some(soon), &[(THEO, Pending)]);
     b.approval(task, "Second firmware image", Draft, None, &[]);
-    b.approval(task, "Trial on the bench rig", Cancelled, None, &[(BRAM, Cancelled)]);
+    b.approval(task, "Trial on the bench rig", Canceled, None, &[(BRAM, Canceled)]);
     b.approval(id(3), "Survey lines", Pending, Some(soon), &[(RAVI, Pending), (INES, Approved)]);
 }
