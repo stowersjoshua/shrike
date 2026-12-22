@@ -290,13 +290,25 @@ impl Tx<'_> {
                 if let Entity::Folder(folder) = entry.entity {
                     self.empty_for_discard(entry, folder)?;
                 }
-                for other in self.dependents(entry.entity, None)? {
-                    self.discard(&other)?;
+                // Giving up a move can bring back an earlier one.
+                loop {
+                    let others = self.dependents(entry.entity, None)?;
+                    if others.is_empty() {
+                        return Ok(());
+                    }
+                    for other in others {
+                        self.discard(&other)?;
+                    }
                 }
-                Ok(())
             }
             Resolution::Discard => self.discard(entry),
             Resolution::UseMine => {
+                if let Edit::DeleteFolder(folder) = entry.edit
+                    && !self.is_folder_deleted(folder)?
+                {
+                    // The user can have put something into it since.
+                    self.check_folder(&entry.edit)?;
+                }
                 self.insist(entry.id)?;
                 let sql = "UPDATE outbox SET attempts = 0, next_at = NULL WHERE seq = ?1";
                 run(self.conn, sql, [entry.id.0])?;
@@ -333,7 +345,10 @@ impl Tx<'_> {
             }
         }
         self.settle()?;
-        self.check_folder(&Edit::DeleteFolder(folder))?;
+        // The user can have deleted it already, before Wrike answered.
+        if !self.is_folder_deleted(folder)? {
+            self.check_folder(&Edit::DeleteFolder(folder))?;
+        }
         self.let_go(create.entity)
     }
 

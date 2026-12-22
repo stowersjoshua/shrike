@@ -241,6 +241,12 @@ impl<'a> Tx<'a> {
         while let Some(id) = self.work.comments.pop_first() {
             self.project_comment(id)?;
         }
+        if self.work.tree {
+            // Whether a task can move into a folder depends on whether that is there.
+            let sql = "SELECT entity FROM outbox
+                       WHERE entity_kind = 0 AND state <= 4 AND edit ->> '$.AddFolder' IS NOT NULL";
+            self.work.tasks.extend(column::<i64>(self.conn, sql, [])?);
+        }
         while let Some(id) = self.work.tasks.pop_first() {
             self.project_task(id)?;
         }

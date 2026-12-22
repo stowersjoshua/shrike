@@ -2,9 +2,10 @@
 //! and nothing comes back into a folder that is gone.
 
 use jiff::Timestamp;
-use model::{Edit, NewTask};
+use model::{Edit, NewTask, TaskId};
 use rusqlite::params;
 
+use super::first_made;
 use crate::error::{Result, StoreError};
 use crate::folders::nowhere;
 use crate::intent::{Entity, Entry, IntentState, Slot, Value, entries, unsettled_of};
@@ -114,6 +115,18 @@ impl Tx<'_> {
         Ok(edit)
     }
 
+    /// Whether an edit moves a task that the user has deleted, which Wrike does not know yet.
+    pub(super) fn is_move_of_deleted(&self, entry: &Entry) -> Result<bool> {
+        let Entity::Task(task) = entry.entity else { return Ok(false) };
+        if !matches!(entry.slot, Slot::Folder(_) | Slot::Parent(_))
+            || record::record(self.conn, task.0)?.is_some()
+        {
+            return Ok(false);
+        }
+        let waiting = unsettled_of(self.conn, entry.entity)?;
+        Ok(waiting.iter().any(|e| e.shows() && matches!(e.edit, Edit::DeleteTask(_))))
+    }
+
     /// A task that does not get its new place after all keeps the old one.
     pub(super) fn keep_old_place(&mut self, dropped: &Entry) -> Result<()> {
         let Entity::Task(task) = dropped.entity else { return Ok(()) };
@@ -138,23 +151,46 @@ impl Tx<'_> {
                 self.move_to(&other, IntentState::Discarded)?;
             }
             for earlier in &earlier {
-                self.bring_back(earlier)?;
+                if self.is_place_lost(&earlier.edit)? {
+                    self.move_to(earlier, IntentState::Discarded)?;
+                } else {
+                    self.bring_back(earlier)?;
+                }
             }
         }
         // That place can be gone by now. Then it stays where it was before that.
-        for other in unsettled_of(self.conn, dropped.entity)?.iter().rev().filter(|e| leaves(e)) {
-            self.settle()?;
-            let shown = record::task(self.conn, task.0)?;
-            if shown.is_none_or(|task| !(task.folders.is_empty() && task.parents.is_empty())) {
+        while let Some(other) = self.leaves_nowhere(task)? {
+            self.discard(&other)?;
+        }
+        Ok(())
+    }
+
+    /// Of two moves, the first one can be undone and made again. Then its first half can be done
+    /// already, below the later move, so the second half must not go on alone.
+    fn keep_together(&mut self, task: TaskId) -> Result<()> {
+        while let Some(leave) = self.leaves_nowhere(task)? {
+            let (kind, lid) = leave.entity.code();
+            let of_action = "WHERE o.batch = ?1 AND o.entity_kind = ?2 AND o.entity = ?3";
+            let action = first_made(self.conn, &leave)?;
+            let action = entries(self.conn, of_action, [action, kind, lid])?;
+            if !action.iter().any(|entry| adds(&entry.edit)) {
+                // The user only took it out.
                 break;
             }
-            self.discard(other)?;
+            self.discard(&leave)?;
         }
         Ok(())
     }
 
     /// Looks at everything that these edits can have put back, once all of them are undone.
     pub(super) fn check_places(&mut self, undone: &[Entry]) -> Result<()> {
+        for entry in undone {
+            if let (Entity::Task(task), Slot::Folder(_) | Slot::Parent(_)) =
+                (entry.entity, entry.slot)
+            {
+                self.keep_together(task)?;
+            }
+        }
         self.settle()?;
         for entry in undone {
             match &entry.edit {

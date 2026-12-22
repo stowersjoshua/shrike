@@ -1627,6 +1627,26 @@ fn a_deletion_remembers_what_the_user_saw() {
     w.check();
 }
 
+/// The user takes back an earlier edit after the deletion. Nobody else has done anything then, but
+/// what a colleague does is still a change.
+#[test]
+fn a_deletion_forgets_what_the_user_takes_back() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    let old = w.title("T1");
+    let rename = w.rename("T1", "Oak");
+    w.edit(Edit::DeleteTask(id));
+    let deletion = w.unsettled().last().unwrap().id;
+    let changes = |w: &World| w.store.view().changes_since_seen(deletion).unwrap().unwrap();
+    w.undo(&rename);
+    assert_eq!(changes(&w), []);
+    let mut told = task("T1", 20);
+    told.title = Some("Elm".into());
+    w.fetch(&told);
+    assert_eq!(changes(&w), [(store::Slot::Title, text(&old), text("Elm"))]);
+    w.check();
+}
+
 /// The two halves of a move to another folder, both refused.
 fn refused_move() -> (World, TaskId, [EditId; 2]) {
     let mut w = World::with_tasks(1);

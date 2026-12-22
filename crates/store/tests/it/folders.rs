@@ -329,3 +329,212 @@ fn a_refused_folder_is_given_up_only_without_anything_in_it() {
     assert_eq!(w.leaving(), [new_task(attic, "Sew the jib")]);
     w.check();
 }
+
+/// Two moves of a task that is deleted by then: the first one must not go on alone, once the new
+/// folder of the second one is gone.
+#[test]
+fn a_deleted_task_does_not_leave_its_folder_for_one_that_never_came() {
+    let mut w = World::with_tasks(1);
+    let (yard, attic) = (w.folder("YARD"), w.folder("ATTIC"));
+    let task = w.id("T1");
+    let first = FolderId::in_batch(0);
+    let mut old = yard;
+    let mut moves = Vec::new();
+    for title in ["Rigging", "Sails"] {
+        let edits = vec![
+            new_folder(attic, title),
+            Edit::AddFolder(task, first),
+            Edit::RemoveFolder(task, old),
+        ];
+        let batch = model::EditBatch { label: "Move to New Folder".into(), edits };
+        moves.push(w.store.submit(&batch, at(1100)).unwrap().0);
+        old = moves.last().unwrap().folders[0];
+    }
+    let deleted = w.edit(Edit::DeleteTask(task));
+    let gone = w.edit(Edit::DeleteFolder(old));
+    let rigging = new_folder(attic, "Rigging");
+    assert_eq!(w.leaving(), [rigging, Edit::DeleteTask(task)], "it stays where it is in Wrike");
+    w.undo(&deleted);
+    assert_eq!(w.show("T1").folders, [yard]);
+    w.undo(&gone);
+    assert_eq!(w.show("T1").folders, [old], "the moves are back with the folder");
+    w.undo(&moves[1]);
+    assert_eq!(w.show("T1").folders, moves[0].folders);
+    w.undo(&moves[0]);
+    assert_eq!(w.show("T1").folders, [yard]);
+    assert_eq!(w.leaving(), []);
+    w.check();
+}
+
+/// A move into a new folder was replaced by one to another place, and then the folder was deleted.
+#[test]
+fn undo_does_not_put_a_task_into_a_folder_that_never_came() {
+    let mut w = World::with_tasks(1);
+    let (yard, attic) = (w.folder("YARD"), w.folder("ATTIC"));
+    let task = w.id("T1");
+    let (made, _) = w.make("ATTIC", "Rigging");
+    w.edit(Edit::AddFolder(task, made));
+    let batch = model::EditBatch {
+        label: "Move".into(),
+        edits: vec![Edit::AddFolder(task, attic), Edit::RemoveFolder(task, made)],
+    };
+    let moved = w.store.submit(&batch, at(1100)).unwrap().0;
+    let gone = w.edit(Edit::DeleteFolder(made));
+    let why = w.store.undo(moved.undo, at(1200)).unwrap_err().to_string();
+    assert!(why.contains("was deleted"), "{why}");
+    let shown = w.show("T1").folders;
+    assert!(shown.contains(&yard) && shown.contains(&attic) && shown.len() == 2, "{shown:?}");
+    w.check();
+    w.undo(&gone);
+    w.undo(&moved);
+    let shown = w.show("T1").folders;
+    assert!(shown.contains(&yard) && shown.contains(&made) && shown.len() == 2, "{shown:?}");
+    w.check();
+}
+
+fn moved(title: &str, task: model::TaskId, from: FolderId, to: FolderId) -> model::EditBatch {
+    let edits = vec![Edit::AddFolder(task, to), Edit::RemoveFolder(task, from)];
+    model::EditBatch { label: title.into(), edits }
+}
+
+/// The second move had replaced the first one, which must not wait for a task that never comes.
+#[test]
+fn nothing_is_left_of_a_new_task_that_is_given_up_or_deleted() {
+    for is_refused in [true, false] {
+        let mut w = World::with_tasks(1);
+        let (yard, shed, attic) = (w.folder("YARD"), w.folder("SHED"), w.folder("ATTIC"));
+        let made = w.edit(new_task(yard, "Sew the jib"));
+        let task = made.created[0];
+        w.store.submit(&moved("One", task, yard, shed), at(1100)).unwrap();
+        let second = w.store.submit(&moved("Two", task, shed, attic), at(1101)).unwrap().0;
+        if is_refused {
+            let create = w.sendable()[0].id;
+            w.set_aside(create, &Trouble::Rejected("No access.".into()));
+            w.resolve(create, Resolution::Discard).unwrap();
+        } else {
+            let gone = w.edit(Edit::DeleteTask(task));
+            w.undo(&second);
+            assert_eq!(w.unsettled(), [], "it is deleted");
+            w.undo(&gone);
+            assert_eq!(w.see(task).unwrap().folders, [shed]);
+            w.undo(&made);
+        }
+        assert_eq!(w.see(task), None);
+        assert_eq!(w.unsettled(), []);
+        w.check();
+    }
+}
+
+#[test]
+fn a_question_about_a_new_folder_that_is_deleted_by_then_can_be_answered() {
+    let mut w = World::with_tasks(1);
+    let (made, _) = w.make("YARD", "Rigging");
+    let create = w.only().id;
+    w.send(create);
+    w.edit(Edit::DeleteFolder(made));
+    w.set_aside(create, &Trouble::Rejected("It may have arrived.".into()));
+    w.resolve(create, Resolution::Discard).unwrap();
+    assert_eq!(w.unsettled(), []);
+    assert_eq!(w.folder_title(made), None);
+    w.check();
+}
+
+/// Wrike refused to delete it, and the user has used it again since.
+#[test]
+fn cap_folders__empty_only_also_if_the_user_insists() {
+    let mut w = World::with_tasks(1);
+    let shed = w.folder("SHED");
+    w.edit(Edit::DeleteFolder(shed));
+    let delete = w.only().id;
+    w.set_aside(delete, &Trouble::Rejected("It is not empty.".into()));
+    let task = w.edit(new_task(shed, "Sweep"));
+    assert!(w.resolve(delete, Resolution::UseMine).is_err());
+    assert_eq!(w.see(task.created[0]).unwrap().folders, [shed]);
+    w.undo(&task);
+    w.resolve(delete, Resolution::UseMine).unwrap();
+    assert_eq!(w.leaving(), [Edit::DeleteFolder(shed)]);
+    w.check();
+}
+
+/// Undoing the first of two moves and making it again leaves the task where the second one put it.
+#[test]
+fn half_a_move_is_never_made_again() {
+    let mut w = World::with_tasks(1);
+    let (yard, attic) = (w.folder("YARD"), w.folder("ATTIC"));
+    let task = w.id("T1");
+    let first = w.store.submit(&moved("There", task, yard, attic), at(1100)).unwrap().0;
+    let add = w.sendable()[0].id;
+    w.send(add);
+    w.store.submit(&moved("And back", task, attic, yard), at(1101)).unwrap();
+    let undone = w.undo(&first);
+    assert_eq!(w.show("T1").folders, [yard]);
+    w.undo(&undone);
+    assert_eq!(w.show("T1").folders, [yard]);
+    w.check();
+}
+
+/// Until the user has decided about a folder that does not come back, what was to go into it stays.
+#[test]
+fn a_task_is_seen_while_its_folder_does_not_come_back() {
+    let mut w = World::with_tasks(1);
+    let (yard, shed) = (w.folder("YARD"), w.folder("SHED"));
+    let task = w.id("T1");
+    let gone = w.edit(Edit::DeleteFolder(shed));
+    let delete = w.only().id;
+    w.send(delete);
+    w.confirm(
+        delete,
+        Confirmed::Folder(&{
+            let mut row = row("SHED", "Folder SHED", "YARD", 20);
+            row.scope = Some(wire::ItemScope::RbFolder);
+            row
+        }),
+    );
+    w.undo(&gone);
+    let restore = w.only().id;
+    w.store.submit(&moved("Into it", task, yard, shed), at(1100)).unwrap();
+    assert_eq!(w.show("T1").folders, [shed]);
+    w.set_aside(restore, &Trouble::Rejected("No access.".into()));
+    assert!(w.show("T1").folders.contains(&yard));
+    w.check();
+}
+
+/// A move there and back, undone and made again, while a request about it was given up.
+#[test]
+fn moves_that_are_undone_twice_leave_the_task_where_it_was() {
+    let mut w = World::with_tasks(1);
+    let (yard, attic) = (w.folder("YARD"), w.folder("ATTIC"));
+    let task = w.id("T1");
+    let there = vec![Edit::AddFolder(task, attic), Edit::RemoveFolder(task, yard)];
+    let back = vec![Edit::AddFolder(task, yard), Edit::RemoveFolder(task, attic)];
+    let batch = |edits: Vec<Edit>| model::EditBatch { label: "Move".into(), edits };
+    let arrive = |w: &mut World, id, second, folders: &[&str]| {
+        let mut row = crate::support::task("T1", second);
+        row.parent_ids = Some(folders.iter().map(|folder| (*folder).into()).collect());
+        w.confirm(id, Confirmed::Task(&row));
+    };
+    let first = w.store.submit(&batch(there), at(1100)).unwrap().0;
+    let add = w.unsettled()[0].id;
+    w.send(add);
+    let second = w.store.submit(&batch(back), at(1101)).unwrap().0;
+    arrive(&mut w, add, 20, &["YARD", "ATTIC"]);
+    let leave = w.unsettled()[0].id;
+    w.send(leave);
+    let second = w.undo(&second);
+    w.store.write(|tx| tx.mark_uncertain(&[leave])).unwrap();
+    w.store.write(|tx| tx.requeue(&[leave], None, true)).unwrap();
+    assert_eq!(w.show("T1").folders, [attic]);
+    let first = w.undo(&first);
+    assert_eq!(w.show("T1").folders, [yard]);
+    let leave = w.unsettled()[0].id;
+    w.send(leave);
+    let first = w.undo(&first);
+    assert_eq!(w.show("T1").folders, [attic]);
+    let second = w.undo(&second);
+    assert_eq!(w.show("T1").folders, [yard]);
+    w.undo(&second);
+    assert_eq!(w.show("T1").folders, [attic]);
+    w.undo(&first);
+    assert_eq!(w.show("T1").folders, [yard]);
+    w.check();
+}

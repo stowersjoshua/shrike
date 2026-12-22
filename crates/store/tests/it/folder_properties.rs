@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use api::wire;
 use model::{
     Edit, EditBatch, FolderId, Importance, NewFolder, NewTask, Receipt, Resolution, Schedule,
-    TaskId,
+    Scope, TaskId,
 };
 use proptest::prelude::*;
 use serde_json::json;
@@ -180,15 +180,25 @@ impl Run {
             return;
         }
         // The engine sees to it that a task gets its new folder first, and that a folder goes after
-        // what was deleted in it.
+        // everything that empties it.
         let all = self.world.unsettled();
+        let view = self.world.store.view();
+        let is_in = |entity, folder| {
+            let home = view.remote_folder(folder).unwrap();
+            let remote = view.remote_id(entity).unwrap().map(|id| id.to_string());
+            let Some(remote) = remote else { return false };
+            let row = self.tasks.get(&remote).map(|row| &row.parent_ids);
+            let row = row.or(self.folders.get(&remote).map(|row| &row.parent_ids));
+            row.into_iter().flatten().flatten().any(|parent| Some(parent) == home.as_ref())
+        };
         let waits = |intent: &Intent| match intent.edit {
             Edit::RemoveFolder(..) => all.iter().any(|other| {
                 matches!(other.edit, Edit::AddFolder(..)) && other.entity == intent.entity
             }),
-            Edit::DeleteFolder(_) => all.iter().any(|other| {
-                matches!(other.edit, Edit::DeleteTask(_) | Edit::DeleteFolder(_))
-                    && other.id < intent.id
+            Edit::DeleteFolder(folder) => all.iter().any(|other| match other.edit {
+                Edit::DeleteTask(_) | Edit::DeleteFolder(_) => is_in(other.entity, folder),
+                Edit::RemoveFolder(_, place) => place == folder,
+                _ => false,
             }),
             _ => false,
         };
@@ -307,6 +317,26 @@ impl Run {
         if creates && state == IntentState::Queued {
             self.succeed(&sent, true);
         }
+    }
+
+    /// Whether Wrike refused to delete a task, after the user had deleted the folder around it as
+    /// well. The engine then finds that the folder is not empty. Until it has told the user, the
+    /// folders above show the task.
+    fn is_back_too_late(
+        &self,
+        task: TaskId,
+        folders: &BTreeMap<FolderId, (String, Vec<FolderId>)>,
+    ) -> bool {
+        let view = self.world.store.view();
+        let is_refused =
+            view.unsettled().unwrap().iter().any(|intent| {
+                intent.edit == Edit::DeleteTask(task) && intent.state.needs_attention()
+            });
+        let has = |folder: &FolderId| {
+            let list = view.tasks(Scope::Folder(*folder)).unwrap();
+            list.tasks.iter().any(|shown| shown.id == task)
+        };
+        is_refused && folders.keys().any(has)
     }
 
     fn check(&mut self) -> Result<(), TestCaseError> {
@@ -439,7 +469,8 @@ fn anything(steps: &[Step]) -> Result<(), TestCaseError> {
         let (folders, tasks) = run.shown();
         for (id, (_, parents)) in tasks {
             let is_somewhere = parents.iter().any(|parent| folders.contains_key(parent));
-            prop_assert!(is_somewhere, "{id:?} is only in {parents:?}");
+            let is_found = || is_somewhere || run.is_back_too_late(id, &folders);
+            prop_assert!(is_found(), "{id:?} is only in {parents:?}");
         }
         run.check()?;
     }

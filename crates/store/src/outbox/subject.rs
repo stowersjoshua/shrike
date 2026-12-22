@@ -143,7 +143,7 @@ impl Tx<'_> {
 
     /// The edit that creates this task or folder, as long as Wrike has not confirmed it. If it was
     /// deleted before that, the create is replaced by the delete.
-    pub(super) fn own_create(&self, entity: Entity) -> Result<Option<Entry>> {
+    pub(crate) fn own_create(&self, entity: Entity) -> Result<Option<Entry>> {
         let sql = "WHERE o.entity_kind = ?1 AND o.entity = ?2 AND o.state IN (0, 1, 2, 3, 4, 6)";
         Ok(entries(self.conn, sql, entity.code())?.into_iter().rfind(Entry::creates))
     }

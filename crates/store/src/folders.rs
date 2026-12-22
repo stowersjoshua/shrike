@@ -8,7 +8,7 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::apply::{Applied, RequestNo, marked, mismatch};
 use crate::error::{Result, StoreError};
-use crate::intent::{Entity, Entry};
+use crate::intent::{Entity, Entry, IntentState, unsettled_of};
 use crate::project::{GONE, IN_BIN, PRESENT, UNKNOWN};
 use crate::record::{collect, column, exists, run, value};
 use crate::tx::{Known, Tx};
@@ -373,7 +373,32 @@ impl Tx<'_> {
     /// could find it.
     pub(crate) fn check_task_place(&mut self, task: TaskId) -> Result<()> {
         self.settle()?;
-        let Some(found) = crate::record::task(self.conn, task.0)? else { return Ok(()) };
+        let shown = crate::record::task(self.conn, task.0)?;
+        for entry in unsettled_of(self.conn, Entity::Task(task))? {
+            let Edit::AddFolder(_, folder) = entry.edit else { continue };
+            if entry.state != IntentState::Queued || !self.is_folder_deleted(folder)? {
+                continue;
+            }
+            // Not even a deleted task may wait for a folder that Wrike will never have.
+            let named = "SELECT 1 FROM folder WHERE lid = ?1 AND remote_id IS NOT NULL";
+            let create = self.own_create(Entity::Folder(folder))?;
+            let will_be = exists(self.conn, named, [folder.0])?
+                || create.is_some_and(|create| create.state != IntentState::Replaced);
+            if shown.is_some() || !will_be {
+                let base = self.base_record(task.0)?.map(|(record, _)| record.task);
+                let title = shown.or(base).map(|task| task.title);
+                return Err(nowhere(&title.unwrap_or_default()));
+            }
+        }
+        let Some(found) = shown else { return Ok(()) };
+        for folder in &found.folders {
+            // The user is about to delete it, but only without anything in it.
+            let going = unsettled_of(self.conn, Entity::Folder(*folder))?;
+            let is_going = |e: &Entry| e.shows() && matches!(e.edit, Edit::DeleteFolder(_));
+            if going.iter().any(is_going) && self.is_folder_deleted(*folder)? {
+                return Err(nowhere(&found.title));
+            }
+        }
         if found.folders.is_empty() || !found.parents.is_empty() {
             return Ok(());
         }

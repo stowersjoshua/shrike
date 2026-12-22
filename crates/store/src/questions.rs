@@ -68,6 +68,12 @@ impl View<'_> {
         exists(self.conn, sql, [folder.0])
     }
 
+    /// Every folder that is there in Wrike as far as we know, also if the user is deleting it.
+    pub fn folders_here(&self) -> Result<Vec<FolderId>> {
+        let sql = "SELECT lid FROM folder WHERE state = 1 AND remote_id IS NOT NULL";
+        Ok(column(self.conn, sql, [])?.into_iter().map(FolderId).collect())
+    }
+
     /// Whether a folder exists in Wrike and is not deleted, as far as we know. Of one that Wrike
     /// only names, because the user may not see it, we know nothing.
     pub fn is_folder_here(&self, folder: FolderId) -> Result<bool> {

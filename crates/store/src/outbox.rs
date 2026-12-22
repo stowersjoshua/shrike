@@ -1,5 +1,6 @@
 //! Accepting, combining and settling the user's edits.
 
+mod chain;
 mod order;
 pub(crate) mod place;
 pub(crate) mod retarget;
@@ -252,8 +253,10 @@ impl Tx<'_> {
                 "UPDATE outbox SET state = 7, replaced_by = ?2 WHERE seq = ?1",
                 [new.id.0, delete.0],
             )?;
-            for entry in self.carried(delete)? {
-                self.bring_back(&entry)?;
+            let (creates, others): (Vec<_>, Vec<_>) =
+                self.carried(delete)?.into_iter().partition(Entry::creates);
+            for entry in creates.iter().chain(&others) {
+                self.bring_back(entry)?;
             }
             return self.touch(new);
         }
@@ -355,9 +358,16 @@ impl Tx<'_> {
     /// `into` takes over everything that is about a thing Wrike never heard of.
     fn swallow(&mut self, entity: Entity, into: EditId) -> Result<()> {
         self.let_go(entity)?;
-        for entry in self.dependents(entity, None)? {
-            if entry.id != into {
-                self.replace(&entry, into)?;
+        let taken = self.dependents(entity, None)?;
+        for entry in taken.iter().filter(|entry| entry.id != into) {
+            self.replace(entry, into)?;
+        }
+        // A deleted task that was in this folder came there from another one, maybe in several
+        // steps. It is still in that one, and must not leave it.
+        for entry in &taken {
+            let Edit::AddFolder(task, _) = entry.edit else { continue };
+            while let Some(leave) = self.leaves_nowhere(task)? {
+                self.replace(&leave, into)?;
             }
         }
         Ok(())
@@ -378,6 +388,13 @@ impl Tx<'_> {
     /// Undoes [`Self::replace`]. An edit that waited for the user's decision still does: above
     /// all, a comment that may have arrived must not be sent again unasked.
     fn bring_back(&mut self, entry: &Entry) -> Result<()> {
+        if let Some(create) = self.own_create(entry.entity)?.filter(|own| own.id != entry.id)
+            && let Some(delete) = create.replaced_by
+            && crate::intent::entry(self.conn, delete)?.state == IntentState::Void
+        {
+            // The thing itself was deleted before Wrike heard of it, and this comes back with it.
+            return self.replace(entry, delete);
+        }
         let Some(problem) = &entry.problem else { return self.requeue_entry(entry) };
         run(
             self.conn,
