@@ -28,11 +28,11 @@ struct Inner {
     changed: Signal<()>,
 }
 
-/// What a step did, as shown in the toast, and how to revert it: the last token first.
+/// What a step did, as shown in the toast, and how to revert it.
 #[derive(Clone, Debug)]
 struct Step {
     done: String,
-    tokens: Vec<UndoToken>,
+    token: UndoToken,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -80,18 +80,6 @@ impl Edits {
         done: String,
         batch: EditBatch,
     ) -> impl Future<Output = Option<Vec<TaskId>>> + use<> {
-        let nothing: fn(&[TaskId]) -> Option<EditBatch> = |_| None;
-        self.submit_and_then(done, batch, nothing)
-    }
-
-    /// Like [`submit_and_wait`](Self::submit_and_wait), with a second part that needs the ids of
-    /// the created tasks. Both are one step to undo.
-    pub fn submit_and_then<F: FnOnce(&[TaskId]) -> Option<EditBatch>>(
-        &self,
-        done: String,
-        batch: EditBatch,
-        then: F,
-    ) -> impl Future<Output = Option<Vec<TaskId>>> + use<F> {
         // From here on, so that quitting right now waits for it.
         let saving = (!batch.edits.is_empty()).then(Saving::begin);
         let reply = (!batch.edits.is_empty()).then(|| self.inner.backend.submit(batch));
@@ -99,7 +87,7 @@ impl Edits {
         async move {
             let (Some(reply), Some(saving)) = (reply, saving) else { return Some(Vec::new()) };
             let inner = &this.inner;
-            let first = match reply.await {
+            let receipt = match reply.await {
                 Ok(receipt) => receipt,
                 Err(error) => {
                     inner.toasts.error(&format!("Not saved: {error}"));
@@ -107,29 +95,13 @@ impl Edits {
                     return None;
                 }
             };
-            let mut tokens = vec![first.undo];
-            let mut problem = None;
-            if let Some(batch) = then(&first.created) {
-                match inner.backend.submit(batch).await {
-                    Ok(second) => tokens.push(second.undo),
-                    Err(error) => problem = Some(error),
-                }
-            }
-            match &problem {
-                None => saving.done(),
-                Some(error) => saving.failed(&error.to_string()),
-            }
-            push(&inner.undo, Step { done: done.clone(), tokens });
+            saving.done();
+            push(&inner.undo, Step { done: done.clone(), token: receipt.undo });
             inner.redo.borrow_mut().clear();
             inner.changed.emit(&());
-            match problem {
-                None => {
-                    let again = this.clone();
-                    inner.toasts.undo(&done, move || again.undo());
-                }
-                Some(error) => inner.toasts.error(&format!("{done}, but not all of it: {error}")),
-            }
-            Some(first.created)
+            let again = this.clone();
+            inner.toasts.undo(&done, move || again.undo());
+            Some(receipt.created)
         }
     }
 
@@ -158,7 +130,7 @@ impl Edits {
     }
 
     fn revert(&self, step: Option<Step>, direction: Direction) {
-        let Some(mut step) = step else { return };
+        let Some(step) = step else { return };
         let this = self.clone();
         self.inner.toasts.dismiss_undo();
         let saving = Saving::begin();
@@ -168,25 +140,13 @@ impl Edits {
                 Direction::Undo => (undo, redo, "Undone"),
                 Direction::Redo => (redo, undo, "Done again"),
             };
-            let mut tokens = Vec::new();
-            let mut problem = None;
-            while let Some(token) = step.tokens.pop() {
-                match this.inner.backend.undo(token).await {
-                    Ok(receipt) => tokens.push(receipt.undo),
-                    Err(error) => {
-                        // Not lost: it can be tried again.
-                        step.tokens.push(token);
-                        problem = Some(error);
-                        break;
-                    }
+            match this.inner.backend.undo(step.token).await {
+                Ok(receipt) => {
+                    this.inner.toasts.info(&format!("{word}: {}", step.done));
+                    push(to, Step { done: step.done, token: receipt.undo });
                 }
-            }
-            if !tokens.is_empty() {
-                push(to, Step { done: step.done.clone(), tokens });
-            }
-            match problem {
-                None => this.inner.toasts.info(&format!("{word}: {}", step.done)),
-                Some(error) => {
+                Err(error) => {
+                    // Not lost: it can be tried again.
                     this.inner.toasts.error(&format!("Could not undo: {error}"));
                     push(from, step);
                 }
