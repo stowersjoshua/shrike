@@ -5,7 +5,8 @@
 //! change would bother the user with conflicts that are none, or send an edit again and again.
 
 use markup::Document;
-use model::{FieldValue, Schedule};
+use model::calendar::{DAY_END, DAY_START};
+use model::{FieldValue, Schedule, WorkCalendar};
 use store::{Slot, Value};
 
 pub(crate) fn same_value(slot: Slot, a: &Value, b: &Value) -> bool {
@@ -44,7 +45,7 @@ pub(crate) fn same_schedule(a: &Schedule, b: &Schedule) -> bool {
 /// `None` in the answer means that nothing can be said for certain, and so do all values that
 /// Wrike puts in order itself, because then the old value can be its reading of the new one:
 ///
-/// - dates, which it moves to working days, and where it is also the one to work out durations;
+/// - dates, for which there is [`kept_the_old_dates`];
 /// - descriptions, comments and text fields, whose markup and spaces it rewrites;
 /// - numbers, durations and dates in fields, which it rounds;
 /// - fields that hold people, or a kind that we do not know;
@@ -83,6 +84,26 @@ pub(crate) fn kept_the_old(slot: Slot, old: &Value, wanted: &Value, shown: Optio
     }
     let (Some(old), Some(wanted)) = (certain(old), certain(wanted)) else { return false };
     old != wanted && shown.and_then(certain) == Some(old)
+}
+
+/// The same for dates. Wrike moves them to working days and into working hours, so the old dates
+/// can be its reading of the new ones. If there was nothing to correct, it just did not do it.
+pub(crate) fn kept_the_old_dates(
+    old: &Schedule,
+    wanted: &Schedule,
+    shown: &Schedule,
+    calendar: &WorkCalendar,
+) -> bool {
+    let needs_no_correction = match wanted {
+        Schedule::Planned { start, due, work_on_weekends, .. } => {
+            let days = calendar.days(*work_on_weekends);
+            [start, due]
+                .into_iter()
+                .all(|at| days.is_working(at.date()) && (DAY_START..=DAY_END).contains(&at.time()))
+        }
+        Schedule::Backlog { .. } | Schedule::Milestone { .. } => true,
+    };
+    needs_no_correction && same_schedule(old, shown) && !same_schedule(old, wanted)
 }
 
 fn same_field(a: &FieldValue, b: &FieldValue) -> bool {

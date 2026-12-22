@@ -15,9 +15,15 @@ use crate::translate::file_name;
 use crate::{MINUTE, Ms, Result, SECOND, Setback};
 
 /// What was read longer ago is read again before something is written over it.
-const FRESH: Ms = MINUTE;
+pub(crate) const FRESH: Ms = MINUTE;
+/// People write in a description for a long time, and it is replaced as a whole. So it is read
+/// right before the write: this long after the answer, it is read again.
+const FRESH_TEXT: Ms = 5 * SECOND;
 /// How long a comment can still be taken back. Wrike notifies people at once.
-const COMMENT_HOLD: Ms = 5 * SECOND;
+pub(crate) const COMMENT_HOLD: Ms = 5 * SECOND;
+/// If nobody could look for longer than this after an answer was lost, somebody else may have
+/// changed a link again. Unlike a task, a link does not tell when it was changed.
+const SOON: Ms = 10 * MINUTE;
 /// Then the user should know, because something is wrong that trying again does not solve.
 const MOST_ATTEMPTS: u32 = 10;
 
@@ -31,6 +37,11 @@ const UNREADABLE: &str = "Wrike has not been able to show this task for more tha
     the change was not sent. Look at the task in Wrike, then try again or discard the change.";
 const UNREADABLE_SINCE: &str = "This change may have arrived, but Wrike has not been able to show \
     the task since. Look at the task in Wrike, then try again or discard the change.";
+const MAYBE_CREATED: &str = "This task may have arrived, but Wrike has not been able to look for \
+    it for more than half an hour. If you find it in Wrike, discard this one. If not, try again.";
+const MAYBE_ATTACHED: &str = "This file may have arrived, but Wrike has not been able to list the \
+    files of the task for more than half an hour. If you find it in Wrike, discard this one. If \
+    not, try again.";
 const ERASED: &str = "The task was erased in Wrike and cannot be brought back.";
 
 /// What to do about an edit.
@@ -70,8 +81,6 @@ const GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::TaskGone));
 
 pub(crate) struct Judge<'a> {
     pub now: Ms,
-    /// Unix time in milliseconds.
-    pub wall: i64,
     pub view: &'a View<'a>,
     pub push: &'a Push,
     pub reads: &'a Reads,
@@ -87,9 +96,12 @@ impl Judge<'_> {
     /// needs the store.
     pub fn queued(&self, intent: &Intent, is_quick: bool) -> Result<Verdict> {
         let refused = self.push.refused.get(&intent.id);
-        let since = refused.map_or(0, |(at, _)| *at).max(self.now - FRESH);
+        // What was read before the user made the edit can be older than what the user saw, and
+        // what somebody changed in between must not be taken for that.
+        let known = self.push.line.since(intent.id);
+        let since = refused.map_or(0, |(at, _)| *at).max(known).max(self.now - FRESH);
         let verdict = match (&intent.edit, intent.entity) {
-            (Edit::CreateTask(_), _) => Verdict::Send,
+            (Edit::CreateTask(_), _) => self.new_task(intent, known)?,
             (Edit::AddLink { predecessor, .. }, _) => match refused {
                 None => Verdict::Send,
                 Some(_) => self.new_link(intent, *predecessor, since),
@@ -104,8 +116,10 @@ impl Judge<'_> {
             (Edit::AddAttachment { task, .. }, _) => {
                 match self.look(Subject::Files(*task), since) {
                     None => Verdict::Look(Subject::Files(*task), since),
-                    Some(Found::Gone) => GONE,
-                    Some(_) => Verdict::Send,
+                    Some(found) => self.arrived(intent, found).unwrap_or(match found {
+                        Found::Gone => GONE,
+                        _ => Verdict::Send,
+                    }),
                 }
             }
             (_, Entity::Task(task)) => self.task(intent, task, since, is_quick)?,
@@ -122,7 +136,7 @@ impl Judge<'_> {
     }
 
     /// What a read has shown, if it is not too old.
-    fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
+    pub fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
         let look = self.push.looks.get(&subject).filter(|look| look.at >= since)?;
         let old = look.at + FRESH + 1;
         if old > self.now {
@@ -132,8 +146,8 @@ impl Judge<'_> {
     }
 
     fn task(&self, intent: &Intent, task: TaskId, since: Ms, is_quick: bool) -> Result<Verdict> {
-        if self.reads.suspects.contains_key(&task) {
-            return Ok(Verdict::Wait);
+        if let Some(verdict) = self.suspect(task, UNREADABLE)? {
+            return Ok(verdict);
         }
         let line = &self.push.line;
         let mut earlier = line
@@ -145,7 +159,7 @@ impl Judge<'_> {
             Edit::DeleteTask(_) => earlier.next().is_some(),
             _ => earlier.any(|other| other.slot == Slot::Exists && other.entity == intent.entity),
         };
-        let is_moving = intent.slot == Slot::Schedule
+        let is_moving = matches!(intent.slot, Slot::Schedule | Slot::Exists)
             && self.push.notes.moves.iter().any(|open| {
                 open.by != intent.id && open.before.iter().any(|(moved, _)| *moved == task)
             });
@@ -153,7 +167,10 @@ impl Judge<'_> {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
-        let Some(found) = self.look(subject, since) else {
+        let found = self
+            .look(subject, since)
+            .filter(|_| intent.slot != Slot::Description || self.came_within(subject, FRESH_TEXT));
+        let Some(found) = found else {
             return Ok(Verdict::Look(subject, since));
         };
         if is_quick {
@@ -166,9 +183,8 @@ impl Judge<'_> {
                 return Ok(Verdict::Do(Outcome::Seen));
             }
             (Edit::RestoreTask(_), false) if is_gone => return Ok(aside(ERASED)),
-            (Edit::DeleteTask(_), true) | (Edit::RestoreTask(_), false) => {
-                return Ok(Verdict::Send);
-            }
+            (Edit::DeleteTask(_), true) => return self.deletion(intent),
+            (Edit::RestoreTask(_), false) => return Ok(Verdict::Send),
             (_, true) => {}
             (_, false) => {
                 // Restoring a task brings its subtasks back.
@@ -184,6 +200,49 @@ impl Judge<'_> {
             }
         }
         self.compare(intent)
+    }
+
+    /// A task that could not be read once may be gone. A second look tells, but not at once.
+    fn suspect(&self, task: TaskId, hopeless: &str) -> Result<Option<Verdict>> {
+        if !self.reads.suspects.contains_key(&task) {
+            return Ok(None);
+        }
+        let is_hopeless = self.is_hopeless(Subject::Task(task))?;
+        Ok(Some(if is_hopeless { aside(hopeless) } else { Verdict::Wait }))
+    }
+
+    /// Whether the last answer about something came within this time.
+    fn came_within(&self, subject: Subject, time: Ms) -> bool {
+        let Some(look) = self.push.looks.get(&subject) else { return false };
+        let old = look.came + time + 1;
+        if old > self.now {
+            self.until.set(self.until.get().min(old));
+        }
+        old > self.now
+    }
+
+    /// A deletion takes away everything, so all of it has to be as the user saw it.
+    fn deletion(&self, intent: &Intent) -> Result<Verdict> {
+        let changes = self.view.changes_since_seen(intent.id)?;
+        let moved = self.push.notes.moved.get(&intent.id).map(|to| Value::Schedule(*to));
+        let is_known = |(slot, then, now): &(Slot, Value, Value)| {
+            same_value(*slot, then, now)
+                || moved.as_ref().is_some_and(|moved| same_value(*slot, moved, now))
+        };
+        let is_as_seen = changes.is_some_and(|changes| changes.iter().all(is_known));
+        Ok(if is_as_seen { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
+    }
+
+    /// A new task leaves without a look, unless it may already have arrived and the user wants to
+    /// try again. If looking still does not work, the user has the last word.
+    fn new_task(&self, intent: &Intent, since: Ms) -> Result<Verdict> {
+        let subject = Subject::Created(intent.id);
+        let is_new = !self.push.notes.sent.contains_key(&intent.id);
+        if is_new || self.look(subject, since).is_some() {
+            return Ok(Verdict::Send);
+        }
+        let fails = self.setback(subject)?.is_some_and(|setback| setback.count >= 2);
+        Ok(if fails { Verdict::Send } else { Verdict::Look(subject, since) })
     }
 
     /// The heart of it: send only if Wrike still has what the user saw.
@@ -258,19 +317,15 @@ impl Judge<'_> {
     }
 
     fn new_comment(&self, intent: &Intent, since: Ms) -> Verdict {
-        let age = self.wall - intent.created.as_millisecond();
-        if (0..COMMENT_HOLD).contains(&age) {
-            return Verdict::Later(self.now + COMMENT_HOLD - age);
+        let due = self.push.line.since(intent.id) + COMMENT_HOLD;
+        if self.now < due {
+            return Verdict::Later(due);
         }
         let Some(subject) = subject(intent) else { return GONE };
         let Some(found) = self.look(subject, since) else {
             return Verdict::Look(subject, since);
         };
-        // Known only if it was on its way before. Then the user may be sending it again although
-        // it has arrived in the meantime.
-        if self.push.notes.before.contains_key(&intent.id)
-            && let Some(verdict) = self.effect(intent, found)
-        {
+        if let Some(verdict) = self.arrived(intent, found) {
             return verdict;
         }
         match found {
@@ -278,6 +333,12 @@ impl Judge<'_> {
             Found::Gone => GONE,
             _ => Verdict::Send,
         }
+    }
+
+    /// Something new that was on its way before. The user may be sending it again although it has
+    /// arrived in the meantime.
+    fn arrived(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
+        self.push.notes.before.get(&intent.id).and_then(|_| self.effect(intent, found))
     }
 
     fn setback(&self, subject: Subject) -> Result<Option<&Setback>> {
@@ -305,9 +366,10 @@ impl Judge<'_> {
     pub fn uncertain(&self, intent: &Intent) -> Result<Verdict> {
         let verdict = self.outcome(intent)?;
         Ok(match (&verdict, &intent.edit) {
-            // Sending one of these again could make a second one, so only a look can settle it.
-            (_, Edit::CreateTask(_) | Edit::AddAttachment { .. }) => verdict,
             (Verdict::Look(subject, _), edit) if self.is_hopeless(*subject)? => match edit {
+                // Sending one of these again could make a second one, so the user has to decide.
+                Edit::CreateTask(_) => aside(MAYBE_CREATED),
+                Edit::AddAttachment { .. } => aside(MAYBE_ATTACHED),
                 Edit::AddComment { .. } => Verdict::Do(Outcome::Aside(Trouble::MaybeSent)),
                 _ => aside(UNREADABLE_SINCE),
             },
@@ -325,9 +387,9 @@ impl Judge<'_> {
         };
         let Some(subject) = subject(intent) else { return Ok(aside(NOT_CONFIRMED)) };
         if let Subject::Task(task) = subject
-            && self.reads.suspects.contains_key(&task)
+            && let Some(verdict) = self.suspect(task, UNREADABLE_SINCE)?
         {
-            return Ok(Verdict::Wait);
+            return Ok(verdict);
         }
         if self.now < lost {
             return Ok(Verdict::Later(lost));
@@ -356,12 +418,31 @@ impl Judge<'_> {
             Verdict::Do(match intent.edit {
                 // People would be notified twice, so only the user can decide.
                 Edit::AddComment { .. } => Outcome::Aside(Trouble::MaybeSent),
+                _ if self.may_be_reversed(intent, subject)? => Outcome::Aside(Trouble::Conflict),
                 _ => Outcome::Again,
             })
         } else if self.now < sure {
             Verdict::Later(sure)
         } else {
             Verdict::Look(subject, sure)
+        })
+    }
+
+    /// Whether an edit that Wrike does not show may have arrived, and somebody has changed it back
+    /// since. Then it must not be sent again unasked.
+    fn may_be_reversed(&self, intent: &Intent, subject: Subject) -> Result<bool> {
+        Ok(match subject {
+            // The manual order belongs to everybody, so it does not matter.
+            Subject::Task(_) if intent.slot == Slot::Place => false,
+            Subject::Task(task) => {
+                let before = self.push.notes.sent.get(&intent.id).copied().flatten();
+                before.is_none() || before != self.view.changed_at(task)?
+            }
+            Subject::Link(_) | Subject::LinksOf(_) => {
+                let (lost, look) = (self.push.lost.get(&intent.id), self.push.looks.get(&subject));
+                !matches!((lost, look), (Some(lost), Some(look)) if look.at - lost < SOON)
+            }
+            _ => false,
         })
     }
 
@@ -449,9 +530,9 @@ impl Judge<'_> {
     }
 
     /// The things that look like this edit although it was not sent yet.
-    pub fn alike_before(&self, intent: &Intent) -> Vec<Id> {
+    pub fn alike_before(&self, intent: &Intent) -> Result<Vec<Id>> {
         let found = subject(intent).and_then(|subject| self.push.look(subject, 0));
-        match found {
+        let mut alike: Vec<Id> = match found {
             Some(Found::Comments(comments)) => {
                 self.alike_comments(intent, comments).map(|c| c.id.clone()).collect()
             }
@@ -459,7 +540,20 @@ impl Judge<'_> {
                 self.alike_files(intent, files).map(|f| f.id.clone()).collect()
             }
             _ => Vec::new(),
+        };
+        // A list can be older than what the store knows. On a second attempt the store may know
+        // what the first one has made, so then this does not count.
+        if !self.push.notes.before.contains_key(&intent.id)
+            && let Edit::AddComment { task, .. } | Edit::AddAttachment { task, .. } = &intent.edit
+            && let Some(detail) = self.view.detail(*task)?
+        {
+            let comments = detail.comments.iter().map(|comment| Entity::Comment(comment.id));
+            let files = detail.attachments.iter().map(|file| Entity::Attachment(file.id));
+            for entity in comments.chain(files) {
+                alike.extend(self.view.remote_id(entity)?);
+            }
         }
+        Ok(alike)
     }
 }
 
