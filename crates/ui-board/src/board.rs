@@ -9,6 +9,7 @@ use adw::prelude::*;
 use gtk::{accessible, gdk, glib};
 use model::query::Context;
 use model::{Edit, Filter, Problem, Property, Scope, TaskId};
+use serde::Deserialize;
 use ui_kit::{
     Command, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
     nothing_to_show, why_missing,
@@ -340,6 +341,17 @@ impl Board {
         self.changed();
     }
 
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        match Memory::deserialize(arrangement) {
+            Ok(saved) => {
+                // Also if the memory of this folder is still being read.
+                self.memory.borrow_mut().get_or_insert_default();
+                self.remember(|memory| *memory = saved);
+            }
+            Err(error) => tracing::warn!(%error, "a saved view has an unreadable board"),
+        }
+    }
+
     fn set_scope(&self, scope: Scope) {
         if self.scope.replace(Some(scope)) == Some(scope) {
             return;
@@ -365,6 +377,7 @@ impl Board {
             let memory = Memory::load(&backend, scope).await;
             if let Some(board) = weak.upgrade()
                 && board.scope.get() == Some(scope)
+                && board.memory.borrow().is_none()
             {
                 board.memory.replace(Some(memory));
                 board.changed();
@@ -460,6 +473,14 @@ impl View for Handle {
 
     fn toolbar(&self) -> Vec<gtk::Widget> {
         self.0.chips.widgets()
+    }
+
+    fn arrangement(&self) -> Option<serde_json::Value> {
+        serde_json::to_value(self.0.memory.borrow().as_ref()?).ok()
+    }
+
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        self.0.arrange(arrangement);
     }
 
     fn commands(&self) -> Vec<Command> {
