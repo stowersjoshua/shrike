@@ -75,6 +75,7 @@ CREATE INDEX approval_task ON approval(task);
 CREATE TABLE batch(
   id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, created INTEGER NOT NULL,
   undone_by INTEGER) STRICT;
+CREATE INDEX batch_undone ON batch(undone_by) WHERE undone_by IS NOT NULL;
 
 -- `seen` is the value the user saw when editing; undo returns to it.
 -- `expected` is the value the server must still have for the edit to go through unasked.

@@ -1,4 +1,6 @@
-//! Accepting, combining, undoing and settling the user's edits.
+//! Accepting, combining and settling the user's edits.
+
+mod undo;
 
 use jiff::Timestamp;
 use model::replay;
@@ -11,8 +13,8 @@ use rusqlite::params;
 use crate::apply::{Applied, Confirmed};
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{
-    Entity, Entry, IntentState, Slot, StoredProblem, Value, creates, entries, entry, inverse,
-    set_state, target, unsettled_of,
+    Entity, Entry, IntentState, Slot, StoredProblem, Value, creates, entries, entry, set_state,
+    target, unsettled_of,
 };
 use crate::project::{IN_BIN, PRESENT};
 use crate::record::{self, Record, column, exists, run, value};
@@ -457,7 +459,17 @@ impl Tx<'_> {
             // Or back to what the request on its way sets.
             last.is_some_and(|last| last.expected == self.wanted(new))
         } else {
-            !creates(&new.edit) && self.server_value(new.entity, new.slot)? == self.wanted(new)
+            // A create that waits still puts the task where it says.
+            let sets = create.and_then(|create| match (&create.edit, new.slot) {
+                (Edit::CreateTask(it), Slot::Folder(id)) => Some(it.folder == Some(id)),
+                (Edit::CreateTask(it), Slot::Parent(id)) => Some(it.parent == Some(id)),
+                _ => None,
+            });
+            let found = match sets {
+                Some(member) => Value::Member(member),
+                None => self.server_value(new.entity, new.slot)?,
+            };
+            !creates(&new.edit) && found == self.wanted(new)
         };
         if unneeded {
             return self.move_to(new, IntentState::Void);
@@ -469,20 +481,23 @@ impl Tx<'_> {
         target(&entry.edit, entry.rank.as_deref()).1
     }
 
-    /// Unsent edits that make no sense without `entity`, which was never sent either.
-    fn dependents(&self, entity: Entity) -> Result<Vec<Entry>> {
+    /// Unsent edits that make no sense without `entity`, which was never sent either. With `by`
+    /// also those that this edit took over.
+    fn dependents(&self, entity: Entity, by: Option<EditId>) -> Result<Vec<Entry>> {
         let mut open = vec![entity];
         let mut found: Vec<Entry> = Vec::new();
         while let Some(entity) = open.pop() {
             let (kind, lid) = entity.code();
             let named = entries(
                 self.conn,
-                "WHERE o.state <= 4 AND ((o.entity_kind = ?1 AND o.entity = ?2) OR o.seq IN
-                   (SELECT seq FROM outbox_target WHERE kind = ?1 AND lid = ?2))",
-                (kind, lid),
+                "WHERE (o.state <= 4 OR o.replaced_by = ?3)
+                   AND ((o.entity_kind = ?1 AND o.entity = ?2) OR o.seq IN
+                     (SELECT seq FROM outbox_target WHERE kind = ?1 AND lid = ?2))",
+                (kind, lid, by.map(|by| by.0)),
             )?;
             for entry in named {
-                if entry.state.is_unsent() && !found.iter().any(|e| e.id == entry.id) {
+                let taken = by.is_some() && entry.replaced_by == by;
+                if (taken || entry.state.is_unsent()) && !found.iter().any(|e| e.id == entry.id) {
                     if entry.creates() && entry.entity != entity {
                         open.push(entry.entity);
                     }
@@ -496,120 +511,12 @@ impl Tx<'_> {
 
     /// `into` takes over everything that is about a thing Wrike never heard of.
     fn swallow(&mut self, entity: Entity, into: EditId) -> Result<()> {
-        for entry in self.dependents(entity)? {
+        for entry in self.dependents(entity, None)? {
             if entry.id != into {
                 self.replace(&entry, into)?;
             }
         }
         Ok(())
-    }
-
-    /// Reverts a batch. Unsent edits vanish, others are reversed by new edits.
-    /// The returned token undoes the undo.
-    pub fn undo(&mut self, token: UndoToken, now: Timestamp) -> Result<Receipt> {
-        self.step(|tx| {
-            let row = record::collect(
-                tx.conn,
-                "SELECT label, undone_by IS NOT NULL FROM batch WHERE id = ?1",
-                [token.0],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
-            )?;
-            let (label, undone) = row.into_iter().next().ok_or(StoreError::NotFound)?;
-            if undone {
-                return invalid("This change was already undone.");
-            }
-            let batch = tx.new_batch(&label, now)?;
-            run(tx.conn, "UPDATE batch SET undone_by = ?2 WHERE id = ?1", [token.0, batch])?;
-
-            let mut made = entries(tx.conn, "WHERE o.batch = ?1", [token.0])?;
-            while let Some(old) = made.pop() {
-                // An earlier step may have changed it.
-                tx.take_back(&entry(tx.conn, old.id)?, batch, now)?;
-            }
-            let mut created = Vec::new();
-            for old in entries(tx.conn, "WHERE o.canceled_by = ?1", [token.0])? {
-                let entity = old.creates().then_some(old.entity);
-                created.extend(tx.push(&old.edit, batch, now, entity, None)?);
-            }
-            Ok(Receipt { undo: UndoToken(batch), created })
-        })
-    }
-
-    fn take_back(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<()> {
-        match entry.state {
-            IntentState::Canceled | IntentState::Discarded => Ok(()),
-            IntentState::Queued | IntentState::Parked | IntentState::Failed => {
-                if entry.creates() {
-                    for other in self.dependents(entry.entity)? {
-                        self.cancel(&other, batch)?;
-                    }
-                } else {
-                    self.cancel(entry, batch)?;
-                }
-                Ok(())
-            }
-            IntentState::Void => match (&entry.edit, entry.replaced_by) {
-                // It brought back a task that Wrike did not know. Put that away again.
-                (Edit::RestoreTask(task), Some(delete)) => {
-                    match self.own_create(*task)?.filter(|e| e.state.is_unsent()) {
-                        Some(create) => {
-                            self.swallow(create.entity, delete)?;
-                            self.cancel(entry, batch)
-                        }
-                        None => self.reverse(entry, batch, now),
-                    }
-                }
-                _ => self.cancel(entry, batch),
-            },
-            IntentState::Replaced => {
-                let mut carrier = self.carrier(entry)?;
-                let direct = carrier.id;
-                while carrier.state == IntentState::Replaced {
-                    carrier = self.carrier(&carrier)?;
-                }
-                // An earlier request may have had this edit, and may still arrive.
-                let was_sent = carrier.creates() && Some(entry.id.0) <= carrier.sent_upto;
-                match carrier.state {
-                    IntentState::Sending | IntentState::Uncertain | IntentState::Acknowledged => {
-                        self.reverse(entry, batch, now)
-                    }
-                    IntentState::Queued | IntentState::Parked | IntentState::Failed if was_sent => {
-                        self.reverse(entry, batch, now)
-                    }
-                    _ => {
-                        // The edit that took over now also replaces what this one had replaced.
-                        run(
-                            self.conn,
-                            "UPDATE outbox SET replaced_by = ?2 WHERE replaced_by = ?1",
-                            [entry.id.0, direct.0],
-                        )?;
-                        run(
-                            self.conn,
-                            "UPDATE outbox SET seen = ?2 WHERE seq = ?1 AND entity_kind = ?3
-                               AND entity = ?4 AND slot = ?5",
-                            params![
-                                direct.0,
-                                serde_json::to_string(&entry.seen)?,
-                                entry.entity.code().0,
-                                entry.entity.code().1,
-                                entry.slot.key()
-                            ],
-                        )?;
-                        run(
-                            self.conn,
-                            "UPDATE outbox SET state = 8, canceled_by = ?2, replaced_by = NULL
-                             WHERE seq = ?1",
-                            [entry.id.0, batch],
-                        )?;
-                        self.touch(entry)?;
-                        self.touch(&carrier)
-                    }
-                }
-            }
-            IntentState::Sending | IntentState::Uncertain | IntentState::Acknowledged => {
-                self.reverse(entry, batch, now)
-            }
-        }
     }
 
     fn carrier(&self, entry: &Entry) -> Result<Entry> {
@@ -622,26 +529,6 @@ impl Tx<'_> {
     /// The edits that this one replaced.
     fn carried(&self, by: EditId) -> Result<Vec<Entry>> {
         entries(self.conn, "WHERE o.replaced_by = ?1 AND o.state = 6", [by.0])
-    }
-
-    /// Takes an unsent edit out, and brings back what it had replaced.
-    fn cancel(&mut self, entry: &Entry, batch: i64) -> Result<()> {
-        let carried = self.carried(entry.id)?;
-        run(
-            self.conn,
-            "UPDATE outbox SET state = 8, canceled_by = ?2 WHERE seq = ?1",
-            [entry.id.0, batch],
-        )?;
-        self.touch(entry)?;
-        for other in carried {
-            if entry.creates() {
-                // It traveled with the create, so it goes with it.
-                self.cancel(&other, batch)?;
-            } else {
-                self.bring_back(&other)?;
-            }
-        }
-        Ok(())
     }
 
     /// Undoes [`Self::replace`]. An edit that waited for the user's decision still does: above
@@ -665,6 +552,8 @@ impl Tx<'_> {
         )?;
         self.touch(entry)?;
         let entry = crate::intent::entry(self.conn, entry.id)?;
+        // Two waiting edits of one slot could be sent in any order.
+        self.combine(&entry)?;
         // Later edits first looked at a world without this one, so they look again.
         for later in unsettled_of(self.conn, entry.entity)? {
             if later.id > entry.id && later.state == IntentState::Queued {
@@ -672,95 +561,6 @@ impl Tx<'_> {
             }
         }
         Ok(())
-    }
-
-    fn reverse(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<()> {
-        self.settle()?;
-        if same_value(&entry.seen, &self.wanted(entry)) {
-            // What it was made on top of was undone already.
-            return Ok(());
-        }
-        if self.reverse_below(entry, batch, now)? {
-            return Ok(());
-        }
-        let mut entry = entry.clone();
-        if let Value::Place { rank, next: Some((anchor, _)) } = &entry.seen
-            && record::record(self.conn, anchor.0)?.is_none()
-        {
-            // The neighbor is gone, but others are still where it was.
-            let Entity::Task(task) = entry.entity else { return Ok(()) };
-            let Some(next) = self.neighbor(task, rank)? else { return Ok(()) };
-            entry.seen = Value::Place { rank: rank.clone(), next: Some(next) };
-        }
-        let entry = &entry;
-        let edit = inverse(entry)?;
-        let expected = match self.wanted(entry) {
-            // Restoring a deleted task expects it to be deleted, and so on.
-            wanted @ Value::Exists(_) => wanted,
-            Value::Place { .. } => self.shown_value(entry.entity, entry.slot)?,
-            wanted => wanted,
-        };
-        match self.push(&edit, batch, now, None, Some(expected)) {
-            // What it changed is gone, so there is nothing left to reverse.
-            Err(StoreError::NotFound) => Ok(()),
-            other => other.map(|_| ()),
-        }
-    }
-
-    /// Reverses a sent edit without touching a later one of the same slot, which stays. Undoing
-    /// that one as well then goes back to before both. Returns false if there is no later one.
-    fn reverse_below(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<bool> {
-        if entry.creates() {
-            return Ok(false);
-        }
-        let wanted = self.wanted(entry);
-        let shown = self.shown_value(entry.entity, entry.slot)?;
-        if same_value(&shown, &wanted) {
-            return Ok(false);
-        }
-        let (kind, lid) = entry.entity.code();
-        let mut later = entries(
-            self.conn,
-            "WHERE o.entity_kind = ?1 AND o.entity = ?2 AND o.slot = ?3
-               AND o.state IN (0, 1, 2, 5, 6) AND o.batch != ?5
-               AND o.batch != (SELECT batch FROM outbox WHERE seq = ?4)
-               AND (o.seq > ?4 OR o.seq = (SELECT replaced_by FROM outbox WHERE seq = ?4))",
-            params![kind, lid, entry.slot.key(), entry.id.0, batch],
-        )?;
-        if !later.iter().any(|e| same_value(&self.wanted(e), &shown)) {
-            // Someone else changed it, or nobody did.
-            return Ok(false);
-        }
-        // The one that was made on top of this edit.
-        let next = later.iter().rposition(|e| same_value(&e.seen, &wanted)).unwrap_or(0);
-        let next = later.swap_remove(next);
-        run(
-            self.conn,
-            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
-            params![next.id.0, serde_json::to_string(&entry.seen)?],
-        )?;
-        let mut carrier = next.clone();
-        while carrier.state == IntentState::Replaced {
-            carrier = self.carrier(&carrier)?;
-        }
-        if carrier.state == IntentState::Acknowledged {
-            return Ok(true);
-        }
-        // If the later edit is taken back before it is sent, the reversal has to come forward.
-        let below = self.insert(&inverse(entry)?, batch, now, None, Some(wanted.clone()))?;
-        run(
-            self.conn,
-            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
-            params![below.id.0, serde_json::to_string(&wanted)?],
-        )?;
-        run(
-            self.conn,
-            "UPDATE outbox SET replaced_by = ?2
-             WHERE replaced_by = ?1 AND batch = ?3 AND slot = ?4 AND state = 6",
-            params![next.id.0, below.id.0, batch, entry.slot.key()],
-        )?;
-        self.replace(&below, next.id)?;
-        Ok(true)
     }
 
     /// Records that a request with these edits is about to leave. Commit this before sending.
@@ -873,14 +673,15 @@ impl Tx<'_> {
         self.expect_from(settled, from, &server)
     }
 
-    /// Sets what the unsent edits of a slot from `from` on expect.
+    /// Sets what the unsent and the unneeded edits of a slot from `from` on expect.
     fn expect_from(&self, settled: &Entry, from: i64, expected: &Value) -> Result<()> {
         let expected = serde_json::to_string(expected)?;
         let (kind, lid) = settled.entity.code();
         run(
             self.conn,
             "UPDATE outbox SET expected = ?5
-             WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq >= ?4 AND state IN (0, 6)",
+             WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq >= ?4
+               AND state IN (0, 6, 7)",
             params![kind, lid, settled.slot.key(), from, expected],
         )?;
         Ok(())
@@ -948,7 +749,7 @@ impl Tx<'_> {
             match how {
                 Resolution::Discard => {
                     if entry.creates() {
-                        for other in tx.dependents(entry.entity)? {
+                        for other in tx.dependents(entry.entity, None)? {
                             tx.discard(&other)?;
                         }
                         Ok(())
@@ -1019,7 +820,9 @@ impl Tx<'_> {
     pub fn prune_history(&mut self, before: Timestamp) -> Result<()> {
         self.step(|tx| {
             // A batch goes as a whole, and not while anything unsettled still builds on it.
+            // An undo is only known as one by the batch that it undid, so that one stays as long.
             let old = "SELECT b.id FROM batch b WHERE b.created < ?1
+               AND NOT EXISTS (SELECT 1 FROM batch u WHERE u.id = b.undone_by)
                AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.batch = b.id AND o.state <= 4)
                AND NOT EXISTS (
                  SELECT 1 FROM outbox o JOIN outbox c ON c.seq = o.replaced_by

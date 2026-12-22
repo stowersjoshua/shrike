@@ -2,8 +2,8 @@
 
 use crate::support::{World, at, comment, day, link, planned, task};
 use model::{
-    Edit, EditBatch, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution, Schedule,
-    Side, SyncState, TaskId,
+    Edit, EditBatch, EditId, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution,
+    Schedule, Side, SyncState, TaskId,
 };
 use store::{Confirmed, Entity, IntentState, StoreError, Trouble, Value};
 
@@ -780,6 +780,372 @@ fn undoing_a_sent_edit_keeps_a_later_one_of_the_same_field() {
         assert_eq!(w.title("T1"), "Task T1", "{sent} {later_sent}");
         w.check();
     }
+}
+
+/// Wrike's answer to a rename of T1.
+fn renamed(title: &str, second: i64) -> api::wire::Task {
+    let mut answer = task("T1", second);
+    answer.title = Some(title.into());
+    answer
+}
+
+#[test]
+fn undoing_an_unneeded_edit_below_one_on_its_way_keeps_the_newest() {
+    for undo_before_answer in [true, false] {
+        let mut w = World::with_tasks(1);
+        let first = w.rename("T1", "Oak");
+        // Wrike has this title already, so it is never sent.
+        let back = w.rename("T1", "Task T1");
+        let last = w.rename("T1", "Elm");
+        let id = w.only().id;
+        w.send(id);
+        if undo_before_answer {
+            w.undo(&back);
+            assert_eq!(w.title("T1"), "Elm");
+        }
+        w.confirm(id, Confirmed::Task(&renamed("Elm", 20)));
+        if !undo_before_answer {
+            w.undo(&back);
+        }
+        assert_eq!(w.title("T1"), "Elm");
+        assert!(w.unsettled().is_empty(), "the first title must not overwrite the last");
+        w.undo(&last);
+        assert_eq!(w.title("T1"), "Oak");
+        w.undo(&first);
+        assert_eq!(w.title("T1"), "Task T1");
+        w.check();
+    }
+}
+
+#[test]
+fn undoing_an_older_edit_with_the_same_value_keeps_the_newer_one() {
+    let mut w = World::with_tasks(1);
+    let first = w.rename("T1", "Oak");
+    w.push_task(&renamed("Oak", 20));
+    let second = w.rename("T1", "Elm");
+    let third = w.rename("T1", "Oak");
+    w.undo(&first);
+    assert_eq!(w.title("T1"), "Oak");
+    w.undo(&third);
+    assert_eq!(w.title("T1"), "Elm");
+    w.undo(&second);
+    assert_eq!(w.title("T1"), "Task T1");
+    w.check();
+}
+
+#[test]
+fn an_edit_that_stays_returns_after_a_later_one_was_sent_and_undone() {
+    let mut w = World::with_tasks(1);
+    let first = w.rename("T1", "Oak");
+    let back = w.rename("T1", "Task T1");
+    let last = w.rename("T1", "Elm");
+    w.push_task(&renamed("Elm", 20));
+    w.undo(&last);
+    w.undo(&back);
+    assert_eq!(w.title("T1"), "Oak");
+    w.push_task(&renamed("Oak", 30));
+    assert_eq!(w.title("T1"), "Oak");
+    w.undo(&first);
+    assert_eq!(w.title("T1"), "Task T1");
+    w.check();
+}
+
+#[test]
+fn redoing_an_edit_below_a_later_one_makes_undo_return_to_it() {
+    for sent in [false, true] {
+        let mut w = World::with_tasks(1);
+        let first = w.rename("T1", "Oak");
+        w.push_task(&renamed("Oak", 20));
+        let second = w.rename("T1", "Elm");
+        if sent {
+            w.push_task(&renamed("Elm", 30));
+        }
+        let undone = w.undo(&first);
+        w.undo(&undone);
+        assert_eq!(w.title("T1"), "Elm", "{sent}");
+        w.undo(&second);
+        assert_eq!(w.title("T1"), "Oak", "{sent}");
+        w.check();
+    }
+}
+
+#[test]
+fn undoing_and_redoing_two_edits_works_while_they_are_sent() {
+    // The step after which the edit that waits then is sent and answered.
+    for sent in 0..4 {
+        let mut w = World::with_tasks(1);
+        let mut second = 20;
+        let mut send = |w: &mut World| {
+            if let Some(next) = w.sendable().first() {
+                let Edit::SetTitle(_, title) = &next.edit else { panic!("{next:?}") };
+                second += 1;
+                w.send(next.id);
+                w.confirm(next.id, Confirmed::Task(&renamed(title, second)));
+            }
+        };
+        let first = w.rename("T1", "Oak");
+        let second = w.rename("T1", "Elm");
+        send(&mut w);
+        let mut last = vec![first, second];
+        let mut undone = Vec::new();
+        for (step, title) in ["Oak", "Task T1", "Oak", "Elm"].into_iter().enumerate() {
+            let from = if step < 2 { &mut last } else { &mut undone };
+            let receipt = from.pop().unwrap();
+            let receipt = w.undo(&receipt);
+            if step < 2 {
+                undone.push(receipt);
+            }
+            assert_eq!(w.title("T1"), title, "{sent} {step}");
+            if step == sent {
+                send(&mut w);
+            }
+            assert_eq!(w.title("T1"), title, "{sent} {step}");
+        }
+        send(&mut w);
+        assert_eq!(w.title("T1"), "Elm");
+        assert!(w.unsettled().is_empty());
+        w.check();
+    }
+}
+
+#[test]
+fn undoing_the_create_of_a_deleted_task_leaves_nothing_waiting() {
+    let mut w = World::with_tasks(1);
+    let created = w.edit(Edit::CreateTask(new_task(&w, "Plant tree")));
+    let id = created.created[0];
+    w.edit(Edit::SetTitle(id, "Water tree".into()));
+    w.edit(Edit::MoveNextTo { task: id, anchor: w.id("T1"), side: Side::Above });
+    w.edit(Edit::MoveNextTo { task: id, anchor: w.id("T1"), side: Side::Below });
+    let deleted = w.edit(Edit::DeleteTask(id));
+    let undone = w.undo(&created);
+    w.undo(&deleted);
+    assert!(w.see(id).is_none());
+    assert!(w.unsettled().is_empty());
+    w.undo(&undone);
+    assert_eq!(w.see(id).unwrap().title, "Water tree");
+    w.check();
+}
+
+#[test]
+fn edits_of_a_task_can_be_undone_after_its_create() {
+    let mut w = World::with_tasks(1);
+    let created = w.edit(Edit::CreateTask(new_task(&w, "Plant tree")));
+    let id = created.created[0];
+    w.push_task(&task("T2", 20));
+    let high = w.edit(Edit::SetImportance(id, Importance::High));
+    let mut answer = task("T2", 30);
+    answer.importance = Some(api::wire::Importance::High);
+    w.push_task(&answer);
+    let normal = w.edit(Edit::SetImportance(id, Importance::Normal));
+    let edit = w.only().id;
+    w.send(edit);
+    for receipt in [created, high, normal] {
+        w.undo(&receipt);
+        assert!(w.see(id).is_none());
+    }
+    w.check();
+}
+
+#[test]
+fn nothing_waits_for_a_task_whose_create_was_undone() {
+    let mut w = World::with_tasks(1);
+    let ben = w.person("Ben");
+    let new = NewTask { assignees: vec![ben], ..new_task(&w, "Plant tree") };
+    let created = w.edit(Edit::CreateTask(new));
+    let id = created.created[0];
+    let removed = w.edit(Edit::RemoveAssignee(id, ben));
+    // The request with both was tried once, so undoing one of them needs an edit of its own.
+    let create = w.only().id;
+    w.send(create);
+    w.store.write(|tx| tx.requeue(&[create], None, true)).unwrap();
+    w.edit(Edit::AddAssignee(id, ben));
+    // Nothing to do, but it is an edit as well.
+    let again = w.edit(Edit::AddAssignee(id, ben));
+    for receipt in [removed, created, again] {
+        w.undo(&receipt);
+    }
+    assert!(w.see(id).is_none());
+    assert!(w.unsettled().is_empty(), "{:#?}", w.unsettled());
+    w.check();
+}
+
+#[test]
+fn undoing_a_delete_brings_an_unsent_task_back_once() {
+    let mut w = World::with_tasks(1);
+    let created = w.edit(Edit::CreateTask(new_task(&w, "Plant tree")));
+    let id = created.created[0];
+    // There is nothing to restore, but it is an edit of the same kind.
+    w.edit(Edit::RestoreTask(id));
+    let deleted = w.edit(Edit::DeleteTask(id));
+    w.undo(&deleted);
+    assert_eq!(w.only().edit, Edit::CreateTask(new_task(&w, "Plant tree")));
+    w.undo(&created);
+    assert!(w.see(id).is_none());
+    assert!(w.unsettled().is_empty());
+    w.check();
+}
+
+#[test]
+fn an_undo_never_waits_beside_the_edit_it_reverses() {
+    let mut w = World::with_tasks(1);
+    let first = w.rename("T1", "Oak");
+    let id = w.only().id;
+    w.send(id);
+    w.undo(&first);
+    let again = w.rename("T1", "Oak");
+    // Wrike did not take the first title, so both would wait now, and could be sent in any order.
+    w.store.write(|tx| tx.requeue(&[id], None, true)).unwrap();
+    w.undo(&again);
+    assert_eq!(w.title("T1"), "Task T1");
+    assert!(w.unsettled().is_empty());
+    w.check();
+}
+
+#[test]
+fn an_edit_that_comes_back_stays_below_later_ones_that_were_not_needed() {
+    let mut w = World::with_tasks(1);
+    w.rename("T1", "Oak");
+    let id = w.only().id;
+    w.send(id);
+    w.rename("T1", "Task T1");
+    // The request on its way sets this already.
+    let again = w.rename("T1", "Oak");
+    // Now it is tried again, together with the last edit.
+    w.store.write(|tx| tx.requeue(&[id], None, true)).unwrap();
+    let last = w.rename("T1", "Task T1");
+    w.undo(&last);
+    assert_eq!(w.title("T1"), "Oak");
+    w.undo(&again);
+    assert_eq!(w.title("T1"), "Task T1");
+    w.check();
+}
+
+#[test]
+fn an_edit_that_was_not_needed_is_sent_when_the_one_that_did_the_same_goes() {
+    let mut w = World::with_tasks(1);
+    let first = w.rename("T1", "Oak");
+    let id = w.only().id;
+    w.send(id);
+    let second = w.rename("T1", "Elm");
+    let third = w.rename("T1", "Oak");
+    w.store.write(|tx| tx.requeue(&[id], None, true)).unwrap();
+    // Back to what Wrike has, so nothing is left to send.
+    let last = w.rename("T1", "Task T1");
+    assert!(w.unsettled().is_empty());
+    w.undo(&last);
+    assert_eq!(w.title("T1"), "Oak");
+    // It is the third edit itself, not one that reverses the last.
+    assert_eq!(w.only().id, EditId(id.0 + 2));
+    for receipt in [first, second, third] {
+        w.undo(&receipt);
+    }
+    assert_eq!(w.title("T1"), "Task T1");
+    assert!(w.unsettled().is_empty());
+    w.check();
+}
+
+#[test]
+fn a_task_is_deleted_after_its_other_edits() {
+    let mut w = World::with_tasks(2);
+    let (id, parent) = (w.id("T1"), w.id("T2"));
+    w.edit(Edit::AddParent(id, parent));
+    w.edit(Edit::DeleteTask(id));
+    let ready: Vec<_> = w.sendable().into_iter().map(|i| i.edit).collect();
+    assert_eq!(ready, [Edit::AddParent(id, parent)]);
+    let first = w.sendable()[0].id;
+    w.send(first);
+    assert!(w.sendable().is_empty());
+    let mut answer = task("T1", 20);
+    answer.super_task_ids = Some(vec!["T2".into()]);
+    w.confirm(first, Confirmed::Task(&answer));
+    assert_eq!(w.only().edit, Edit::DeleteTask(id));
+    assert_eq!(w.sendable().len(), 1);
+    w.check();
+}
+
+#[test]
+fn a_new_task_can_leave_its_folder_and_its_parent_before_it_is_sent() {
+    for tried in [false, true] {
+        let mut w = World::with_tasks(1);
+        let parent = w.id("T1");
+        let new = NewTask { parent: Some(parent), ..new_task(&w, "Plant tree") };
+        let folder = new.folder.unwrap();
+        let id = w.edit(Edit::CreateTask(new)).created[0];
+        let create = w.only().id;
+        if tried {
+            w.send(create);
+        }
+        let edits = [Edit::RemoveFolder(id, folder), Edit::RemoveParent(id, parent)];
+        for edit in edits.clone() {
+            w.edit(edit);
+        }
+        if tried {
+            w.store.write(|tx| tx.requeue(&[create], None, true)).unwrap();
+        }
+        let seen = w.see(id).unwrap();
+        assert!(seen.folders.is_empty() && seen.parents.is_empty());
+        w.send(create);
+        let mut answer = task("T2", 20);
+        answer.super_task_ids = Some(vec!["T1".into()]);
+        w.confirm(create, Confirmed::Task(&answer));
+        let left: Vec<_> = w.sendable().into_iter().map(|i| i.edit).collect();
+        assert_eq!(left, edits);
+        w.check();
+    }
+}
+
+#[test]
+fn a_new_task_that_returns_to_its_folder_needs_no_edit() {
+    let mut w = World::with_tasks(1);
+    let new = new_task(&w, "Plant tree");
+    let folder = new.folder.unwrap();
+    let id = w.edit(Edit::CreateTask(new)).created[0];
+    w.edit(Edit::RemoveFolder(id, folder));
+    w.edit(Edit::AddFolder(id, folder));
+    assert_eq!(w.see(id).unwrap().folders, [folder]);
+    assert!(matches!(w.only().edit, Edit::CreateTask(_)));
+    w.check();
+}
+
+#[test]
+fn undoing_and_redoing_many_times_forgets_no_earlier_undo() {
+    let mut w = World::with_tasks(1);
+    let first = w.rename("T1", "Oak");
+    let second = w.rename("T1", "Elm");
+    w.push_task(&renamed("Elm", 20));
+    let undone = w.undo(&second);
+    assert_eq!(w.title("T1"), "Oak");
+    let redone = w.undo(&undone);
+    assert_eq!(w.title("T1"), "Elm");
+    w.undo(&first);
+    assert_eq!(w.title("T1"), "Elm");
+    let undone = w.undo(&redone);
+    assert_eq!(w.title("T1"), "Task T1", "both are undone");
+    let redone = w.undo(&undone);
+    assert_eq!(w.title("T1"), "Elm");
+    w.undo(&redone);
+    assert_eq!(w.title("T1"), "Task T1");
+    w.check();
+}
+
+#[test]
+fn deleting_a_task_reports_the_other_end_of_an_unsent_link() {
+    let mut w = World::with_tasks(2);
+    for remote in ["T1", "T2"] {
+        let mut told = task(remote, 20);
+        told.dates = Some(planned(day(3, 2), day(3, 3)));
+        w.fetch(&told);
+    }
+    let (from, to) = (w.id("T1"), w.id("T2"));
+    let (kind, lag) = (LinkKind::FinishToStart, 0);
+    w.edit(Edit::AddLink { predecessor: from, successor: to, kind, lag });
+    let (deleted, changes) = w.try_edit(Edit::DeleteTask(to)).unwrap();
+    assert_eq!(changes.tasks.tasks, [from, to]);
+    assert!(w.store.view().detail(from).unwrap().unwrap().links.is_empty());
+    let (_, changes) = w.store.undo(deleted.undo, w.now).unwrap();
+    assert_eq!(changes.tasks.tasks, [from, to]);
+    assert_eq!(w.store.view().detail(from).unwrap().unwrap().links.len(), 1);
+    w.check();
 }
 
 #[test]

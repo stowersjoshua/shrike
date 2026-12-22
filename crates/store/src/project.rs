@@ -211,7 +211,7 @@ impl Tx<'_> {
             self.work.links.extend(record::column::<i64>(
                 self.conn,
                 "SELECT lid FROM link_base WHERE predecessor = ?1 OR successor = ?1
-                 UNION SELECT lid FROM outbox_target x JOIN outbox o ON o.seq = x.seq
+                 UNION SELECT o.entity FROM outbox_target x JOIN outbox o ON o.seq = x.seq
                    WHERE x.kind = 0 AND x.lid = ?1 AND o.entity_kind = 1",
                 [id],
             )?);
