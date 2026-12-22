@@ -1,0 +1,5 @@
+style dark
+open "Harbor Drone" gantt
+click link:"Shoreline drift model → Replay harness for logs"
+expect link-kind
+expect link-lag

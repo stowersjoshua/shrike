@@ -1,0 +1,129 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    togglebutton "Critical path" #gantt-critical 1141,53 111x24
+      label "Critical path" 1151,54 69x22
+      label "off" 1225,54 17x22
+    button #gantt-zoom 1258,53 79x24
+      togglebutton 1258,53 79x24
+        label "Weeks" 1268,54 39x22
+    button #gantt-today 1343,53 55x24
+      label "Today" 1353,54 35x22
+    button "View options" 1404,53 24x24
+      togglebutton 1404,53 24x24
+        presentation "view-options-symbolic" 1409,53 14x24
+  application "Gantt chart" #gantt [focused] 236,85 1204x815
+    row "Shoreline drift model" 236,129 452x28
+    row "Salt-proof connector for all sensors" 236,157 452x28
+    row "Find out why the leak sensor hates Mondays" [no dates] 236,185 452x28
+    row "Cheaper temperature probe" 236,213 452x28
+    row "Turbidity sensor from the old rover" [no dates] 236,241 452x28
+    row "Calibration certificate for the depth sensor" 236,269 452x28
+    row "Current meter on loan" [no dates] 236,297 452x28
+    row "Shared time source for all sensors" [no dates] 236,325 452x28
+    row "Hydrophone, just for fun" [no dates] 236,353 452x28
+    bar "Shoreline drift model" [Jan 14 → Jan 28] 758,135 240x16
+    bar "Salt-proof connector for all sensors" [Jan 27 → Feb 5] 966,163 160x16
+    bar "Cheaper temperature probe" [Jan 26 → Feb 3] 950,219 144x16
+    bar "Calibration certificate for the depth sensor" [Jan 11 → Jan 29] 710,275 304x16
+    handle "start" 938,223 8x8
+    handle "finish" 1098,223 8x8
+    split "list" 686,129 4x771
+  scrollbar 688,889 752x11
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Sensors backlog" #page-title 317,0 108x46
+  label "Field Robotics" 432,0 88x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab [checked] 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  alert 581,830 513x46
+    label "Scheduled “Cheaper temperature probe”: Jan 26 → Feb 3" 599,836 369x34
+    button 980,836 68x34
+      label "Undo" 997,841 34x24
+    button 1054,836 34x34
+      presentation "window-close-symbolic" 1054,845 34x16
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Archive" 56,286 166x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "folder-symbolic" 34,314 14x28
+          label "Sensors backlog" 56,314 166x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Platform" 36,342 186x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          label "Operations" 36,370 186x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Personal" 36,398 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

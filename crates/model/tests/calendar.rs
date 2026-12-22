@@ -56,6 +56,19 @@ fn cap_gantt_edit__move_snaps_forward_and_keeps_the_working_duration() {
 }
 
 #[test]
+fn cap_gantt_edit__move_snaps_in_the_direction_of_the_drag() {
+    let task = week().plan(NEXT_MON, NEXT_TUE, false);
+    for (to, lands_on) in [(SUN, FRI), (SAT, FRI), (FRI, FRI), (NEXT_MON, NEXT_MON)] {
+        assert_eq!(week().snap(&task, NEXT_MON, to), lands_on);
+    }
+    assert_eq!(week().snap(&task, FRI, SAT), NEXT_MON);
+    let on_weekends = week().set_work_on_weekends(task, true);
+    assert_eq!(week().snap(&on_weekends, NEXT_MON, SUN), SUN);
+    // Imported tasks can start on a day off. Picking one up must not move it.
+    assert_eq!(week().snap(&task, SUN, SUN), SUN);
+}
+
+#[test]
 fn cap_gantt_edit__keyboard_moves_by_working_days() {
     let task = week().plan(FRI, FRI, false);
     assert_eq!(span(week().move_by(task, 1)), (NEXT_MON, NEXT_MON));

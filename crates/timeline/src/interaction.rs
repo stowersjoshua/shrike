@@ -323,14 +323,10 @@ impl Stage<'_> {
             Drag::Resize(task, end) => {
                 let schedule = self.plan.task(task)?.schedule;
                 let Some(Span::Bar(days)) = Span::of(&schedule) else { return None };
+                let to = |day: i32| calendar.snap(&schedule, date_of(day), date_of(day + moved));
                 let (change, to) = match end {
-                    End::Start => (
-                        Change::Start,
-                        calendar.resize_start(schedule, date_of(days.start + moved)),
-                    ),
-                    End::Finish => {
-                        (Change::Due, calendar.resize_due(schedule, date_of(days.end - 1 + moved)))
-                    }
+                    End::Start => (Change::Start, calendar.resize_start(schedule, to(days.start))),
+                    End::Finish => (Change::Due, calendar.resize_due(schedule, to(days.end - 1))),
                 };
                 moves::replace(self.plan, change, task, to)
             }

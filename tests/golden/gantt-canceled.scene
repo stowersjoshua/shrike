@@ -1,0 +1,8 @@
+# Escape during a drag puts everything back, also when the button is let go later.
+style dark
+open "Harbor Drone" gantt
+press bar:"Shoreline drift model"
+move bar:"Shoreline drift model"+128,0
+key Escape
+release
+hover gantt+0,300

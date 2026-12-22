@@ -1,0 +1,4 @@
+# Folders and projects as rows, late tasks, tasks with problems, tasks without dates.
+style light
+open "Platform" gantt
+expect row:"Telemetry pipeline"

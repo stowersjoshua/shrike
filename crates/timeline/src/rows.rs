@@ -12,6 +12,7 @@ use model::{
 };
 
 use crate::graph::Lists;
+use crate::moves::contradicts;
 use crate::work::WorkLine;
 use crate::{Days, Plan, day_number};
 
@@ -287,12 +288,8 @@ impl Rows {
             pairs.extend(to.iter().map(|t| (nearest(t.1, from), t.1)));
             pairs.sort_unstable();
             pairs.dedup();
-            let conflict = plan.is_active(pred)
-                && plan.is_active(succ)
-                && line
-                    .interval(&plan.at(pred).schedule)
-                    .zip(line.interval(&plan.at(succ).schedule))
-                    .is_some_and(|(p, s)| p.slack(s, link) < 0);
+            let ends = [pred, succ].map(|at| (at, &plan.at(at).schedule));
+            let conflict = contradicts(plan, &line, link, ends);
             let Link { id, kind, .. } = *link;
             lines.extend(pairs.iter().map(|&(from, to)| Line {
                 link: id,

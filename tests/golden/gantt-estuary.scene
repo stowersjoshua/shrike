@@ -1,0 +1,6 @@
+# Long, odd and overlapping data, several links that the dates contradict, and months.
+style dark
+open "Estuary Mapper" gantt
+key ctrl+minus
+key ctrl+minus
+key ctrl+minus

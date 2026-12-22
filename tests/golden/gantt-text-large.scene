@@ -1,0 +1,4 @@
+style light
+text-scale 1.5
+open "Harbor Drone" gantt
+click bar:"Machine prototype frame"

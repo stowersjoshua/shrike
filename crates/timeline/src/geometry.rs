@@ -148,7 +148,7 @@ impl BarShape {
 pub struct LinkShape {
     pub link: LinkId,
     pub kind: LinkKind,
-    /// The dates contradict the link. Judged by the current dates, not by those of a preview.
+    /// The dates contradict the link. During a drag, the dates of the preview decide.
     pub conflict: bool,
     pub route: Route,
 }
@@ -189,7 +189,7 @@ pub fn layout(
             links.push(LinkShape {
                 link: line.link,
                 kind: line.kind,
-                conflict: line.conflict,
+                conflict: preview.and_then(|p| p.conflict(line.link)).unwrap_or(line.conflict),
                 route,
             });
         }
