@@ -3,11 +3,12 @@
 **Decision.** An edit goes to Wrike without a question only if what it replaces is known to be what the
 user saw. These rules came out of the second review of the engine:
 
-- **A look counts only from after the edit.** What was read before can be older than what a colleague did.
-  Whatever changes, moves or deletes a task, a link or a comment leaves within 5 seconds of the answer to
-  that look, or there is another look. The same goes for the tasks that Wrike moves along. An answer that took longer than that
-  is old when it comes and does not count, unless three in a row were slow: then the connection is slow, and
-  edits must leave nevertheless.
+- **A look counts only from after the edit.** What was read before can be older than what a colleague
+  did. Whatever changes, moves or deletes a task, a link or a comment leaves within 5 seconds of the
+  answer to that look, or there is another look. The same goes for the tasks that Wrike moves along. An
+  answer that took longer than that is old when it comes and does not count, unless three in a row were
+  slow: then the connection is slow, and edits must leave nevertheless. If every answer takes more than
+  half a minute, moves of linked tasks wait until that is over.
 - **After a lost answer**, an edit is sent again only if the task's `updatedDate` is the one from before.
   Otherwise the edit may have arrived and somebody may have reversed it. A link does not tell when it was
   changed, so after ten minutes without a look the user decides.
@@ -32,6 +33,8 @@ user saw. These rules came out of the second review of the engine:
   more and it arrives, the question about the last one ends. Descriptions, comments and text fields keep
   their question, because the text in it may be nowhere else. So do dates if the user moved several tasks
   at once: whoever moves a chain has not answered a question about one of its tasks.
+- **One move after the other.** An edit that can move a task waits until it is known what the last move did
+  to that task. Otherwise nobody can tell what came of which.
 - **A chain settles from the front.** Wrike moves linked tasks in the same second. If one has not moved, it
   is looked at again after 3 seconds before the next edit leaves. Only the first task that is out of place
   is sent again, and a second time only after 5 quiet seconds.

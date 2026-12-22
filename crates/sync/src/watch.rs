@@ -39,8 +39,10 @@ pub(crate) struct Watched {
     /// The same for edits that the user made after giving the task its dates. If one of them moves
     /// it, that is what the user wants.
     later_movers: Vec<Timestamp>,
-    /// One of the edits that can have moved it came without a time. Wrike does not say when it
-    /// takes in a link.
+    /// Wrike does not say when it takes in a link. If one can have moved the task, that was at this
+    /// time or earlier, and nobody knows if there is no time.
+    #[serde(default)]
+    linked: Option<Timestamp>,
     #[serde(default)]
     has_timeless: bool,
     /// Somebody else may have changed it between two looks.
@@ -96,7 +98,8 @@ impl Watched {
         if self.has_timeless {
             return false;
         }
-        let known = self.movers.iter().chain(&self.later_movers).chain(&self.updated).max();
+        let known = [&self.updated, &self.linked].into_iter().flatten();
+        let known = known.chain(&self.movers).chain(&self.later_movers).max();
         known.is_some_and(|last| changed.as_second() - last.as_second() > LATE / SECOND)
     }
 
@@ -177,7 +180,7 @@ impl Engine {
                         there = Some(edit);
                     }
                 }
-                let waiting = view.waiting_dates(task)?;
+                let waiting = view.waiting_dates(task, there)?;
                 if there.is_none() && waiting.is_none() {
                     return Ok(());
                 }
@@ -187,6 +190,7 @@ impl Engine {
                     after,
                     movers: Vec::new(),
                     later_movers: Vec::new(),
+                    linked: None,
                     has_timeless: false,
                     is_doubtful: false,
                     updated: None,
@@ -197,7 +201,11 @@ impl Engine {
         };
         watched.after = after;
         watched.is_doubtful |= !is_ours;
-        watched.has_timeless |= arrived.is_none();
+        if arrived.is_none() {
+            let at = self.push.wrike_time(self.wall);
+            watched.linked = at.max(watched.linked);
+            watched.has_timeless |= at.is_none();
+        }
         if is_later { &mut watched.later_movers } else { &mut watched.movers }.extend(arrived);
         watched.updated = view.changed_at(task)?;
         self.push.notes.watched.insert(task, watched);
@@ -275,7 +283,7 @@ impl Engine {
         let (mut again, mut ask) = (Vec::new(), Vec::new());
         let mut kept = BTreeMap::new();
         for (task, mut watched) in std::mem::take(&mut self.push.notes.watched) {
-            if let Some(waiting) = view.waiting_dates(task)? {
+            if let Some(waiting) = view.waiting_dates(task, watched.edit)? {
                 watched.waiting = Some(waiting);
             } else {
                 // If the one that waited was taken back, the dates from before it count again.
@@ -367,6 +375,7 @@ mod tests {
             after: Schedule::UNSCHEDULED,
             movers,
             later_movers: Vec::new(),
+            linked: None,
             has_timeless: false,
             is_doubtful: false,
             updated: None,

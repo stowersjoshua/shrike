@@ -9,6 +9,7 @@ use std::fmt::Write;
 use api::request::Dates;
 use api::wire::{DatesType, TaskDates};
 use api::{Id, Request};
+use jiff::Timestamp;
 use markup::Document;
 use model::{AttentionItem, Edit, EditId, Problem, Schedule, Task, TaskId};
 use sim::{Call, Effect, Entity, What};
@@ -271,6 +272,13 @@ impl Scenario {
         })
     }
 
+    /// When a request of the client left.
+    fn left(&self, no: u64) -> Option<Timestamp> {
+        let log = self.run.sim.log().entries();
+        let mut own = log.iter().filter(|entry| matches!(entry.call, Call::Client(_)));
+        own.find(|entry| entry.no == no).map(|entry| entry.at)
+    }
+
     /// What a colleague wrote is only replaced if the user had seen it.
     fn check_nothing_replaced(
         &self,
@@ -286,7 +294,9 @@ impl Scenario {
             let Some(before) = turns[..at].iter().rfind(|other| other.to == turn.from) else {
                 continue;
             };
-            let age = turn.effect.at.as_second() - before.effect.at.as_second();
+            // Nobody can take a write back that is on its way, however long that takes.
+            let left = self.left(turn.effect.no).unwrap_or(turn.effect.at);
+            let age = left.as_second() - before.effect.at.as_second();
             if before.effect.by_client || age < GAP {
                 continue;
             }

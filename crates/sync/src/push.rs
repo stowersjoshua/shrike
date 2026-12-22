@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use api::{Id, Reply, Request};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use model::{Edit, EditId, TaskId};
 use store::{
     Confirmed, Entity, Intent, IntentState, RequestNo, Slot, Store, StoreError, Trouble, Tx, Value,
@@ -80,6 +80,8 @@ pub(crate) struct Push {
     pub slow_at: Option<Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
+    /// How far Wrike's clock is ahead of ours, as the last quick answer to an edit showed.
+    ahead: Option<SignedDuration>,
     /// Creates that were not found among the living tasks, and when that was asked.
     not_alive: BTreeMap<EditId, Ms>,
 }
@@ -87,6 +89,11 @@ pub(crate) struct Push {
 impl Push {
     pub fn new(notes: Notes) -> Self {
         Self { saved: notes.clone(), notes, ..Self::default() }
+    }
+
+    /// What Wrike's clock shows now, give or take a few seconds.
+    pub fn wrike_time(&self, wall: Timestamp) -> Option<Timestamp> {
+        self.ahead.map(|ahead| wall.saturating_add(ahead).unwrap_or(wall))
     }
 
     /// What a read has shown, if it was asked at this time or later.
@@ -394,6 +401,10 @@ impl Engine {
         };
         match failure {
             Failure::NotSent | Failure::SlowDown | Failure::SignIn => {
+                // On a slow connection a look counts for longer, but not across a pause.
+                for look in self.push.looks.values_mut().filter(|look| look.slow > 0) {
+                    (look.at, look.came) = (0, 0);
+                }
                 self.write(store, |engine, tx| {
                     engine.push.notes.sent.retain(|id, _| !ids.contains(id));
                     tx.requeue(&ids, None, false)
@@ -480,6 +491,9 @@ impl Engine {
                 Confirmed::Task(told) => told.updated_date,
                 _ => None,
             };
+            if let Some(changed) = changed.filter(|_| engine.now - flight.at <= JUST_READ) {
+                engine.push.ahead = Some(changed.duration_since(engine.wall));
+            }
             let mut taken = Vec::new();
             for intent in intents {
                 let shown = tx.told_value(intent, &confirmed)?;

@@ -75,13 +75,14 @@ impl View<'_> {
         Ok(dates)
     }
 
-    /// The last edit that can still change the dates of a task or delete it, also if it waits for
-    /// the user.
-    pub fn waiting_dates(&self, task: TaskId) -> Result<Option<EditId>> {
+    /// The last edit that can still change the dates of a task or delete it. Also if it waits for
+    /// the user, unless `known` is a later edit: then it changes nothing until there is an answer.
+    pub fn waiting_dates(&self, task: TaskId, known: Option<EditId>) -> Result<Option<EditId>> {
         let sql = "SELECT max(seq) FROM outbox
                    WHERE entity_kind = 0 AND entity = ?1 AND slot IN ('schedule', 'exists')
-                     AND state <= 4";
-        Ok(value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(EditId))
+                     AND (state <= 2 OR state <= 4 AND seq > ?2)";
+        let known = known.map_or(0, |known| known.0);
+        Ok(value::<Option<i64>>(self.conn, sql, [task.0, known])?.flatten().map(EditId))
     }
 
     /// The settled edit that has the last word about the dates of a task, if it was not taken back.

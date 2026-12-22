@@ -171,6 +171,7 @@ impl Engine {
                 Turn::Ready => {
                     let is_close = *begun.entry(intent.entity).or_insert(room > 0);
                     match judge.queued(intent, !is_close)? {
+                        Verdict::Send if self.meets_a_move(&view, chains, intent)? => Verdict::Wait,
                         Verdict::Send => {
                             let missing = self.unseen_followers(&view, chains, &judge, intent)?;
                             judged.needs.extend(missing.iter().skip(1));
@@ -238,6 +239,19 @@ impl Engine {
         judged.is_partial =
             is_unsure && is_quick && judged.outcomes.is_empty() && judged.plan.groups.len() < free;
         Ok(judged)
+    }
+
+    /// Whether an edit can move a task of which nobody knows yet what the last move did to it. Then
+    /// it has to wait, or else nobody can tell what came of which.
+    fn meets_a_move(&self, view: &View<'_>, chains: &mut Chains, intent: &Intent) -> Result<bool> {
+        let open = self.push.notes.moves.iter().filter(|open| open.by != intent.id);
+        let moving: BTreeSet<TaskId> =
+            open.flat_map(|open| open.before.iter().map(|(task, _)| *task)).collect();
+        if moving.is_empty() {
+            return Ok(false);
+        }
+        let moved = chains.followers(view, &self.push.line, &self.family, intent)?;
+        Ok(!moved.is_disjoint(&moving))
     }
 
     /// What has to be read before an edit may move other tasks. Afterward, only a look from right
