@@ -148,3 +148,28 @@ fn one_comment_does_not_stop_the_others_of_its_task() {
     run.pass(900);
     assert_eq!(comments(&run, &ids.sand).len(), old.len(), "one is new and one is gone");
 }
+
+/// While a task is in the recycle bin, Wrike does not show its comments by id. They are not gone.
+#[test]
+fn replies_come_back_with_a_task_that_was_deleted_for_a_while() {
+    for age in [9 * 24 * 3600, 60] {
+        let (mut sim, ids) = Sim::small();
+        sim.quirks().replies_in_item_comments = false;
+        let root = sim.outside().comment(&ids.sand, "Question").unwrap();
+        reply(&mut sim, &root, "Answer");
+        sim.advance(Duration::from_secs(age));
+        let mut run = Run::new(sim, Options::new(1));
+        run.pass(120);
+        run.open(&ids.sand);
+        run.pass(60);
+        assert!(comments(&run, &ids.sand).contains(&"Answer".to_owned()), "{age}");
+        run.sim.outside().delete_task(&ids.sand).unwrap();
+        run.pass(300);
+        run.sim.outside().restore_task(&ids.sand).unwrap();
+        run.pass(120);
+        run.open(&ids.sand);
+        run.pass(120);
+        let have = comments(&run, &ids.sand);
+        assert!(have.contains(&"Answer".to_owned()), "{age}: {have:?}");
+    }
+}

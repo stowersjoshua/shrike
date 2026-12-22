@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::request::{
-    CommentField, FolderQuery, RecentCommentQuery, SortOrder, TaskListField as Field, TaskQuery,
-    TaskScope, TaskSort,
+    CommentField, FolderQuery, MAX_PAGE_SIZE, RecentCommentQuery, SortOrder,
+    TaskListField as Field, TaskQuery, TaskScope, TaskSort,
 };
 use api::wire::{self, CommentType};
 use api::{Id, InstantRange, Page, Request};
@@ -45,12 +45,14 @@ const LIST_FIELDS: [Field; 11] = [
 pub(crate) struct Walks {
     first_token: Option<String>,
     texts_token: Option<String>,
+    /// How often the page with descriptions was doubled, see [`Engine::take_descent`].
+    texts_doubled: u32,
     changes: Option<Round>,
     bin: Option<Round>,
     comments: Option<Window>,
     /// Rows of the last checks. They come again because of the overlap, and are not new.
     pub seen: BTreeMap<Id, wire::Task>,
-    seen_comments: BTreeMap<Id, wire::Comment>,
+    pub seen_comments: BTreeMap<Id, wire::Comment>,
 }
 
 /// One check for changes, oldest first.
@@ -149,6 +151,11 @@ impl Engine {
         Request::ListTasks { scope, query: TaskQuery { sub_tasks: true, page_size, ..query } }
     }
 
+    fn text_page_size(&self) -> u32 {
+        let doubled = 1_u32.checked_shl(self.walks.texts_doubled).unwrap_or(u32::MAX);
+        self.options.text_page_size.saturating_mul(doubled).min(MAX_PAGE_SIZE)
+    }
+
     pub(crate) fn descent_request(&self, with_text: bool) -> Request {
         let (walk, token) = if with_text {
             (&self.marks.texts, &self.walks.texts_token)
@@ -159,7 +166,7 @@ impl Engine {
             updated_date: walk.until.map(|end| InstantRange { start: None, end: Some(end) }),
             sort_field: Some(TaskSort::UpdatedDate),
             sort_order: Some(SortOrder::Descending),
-            page_size: with_text.then_some(self.options.text_page_size),
+            page_size: with_text.then(|| self.text_page_size()),
             next_page_token: token.clone(),
             fields: list_fields(with_text),
             ..Default::default()
@@ -182,9 +189,15 @@ impl Engine {
         // The rest of this second may be on the next page.
         walk.until = oldest.map(|at| later(at, ONE_SECOND)).or(was);
         walk.done = page.next_page_token.is_none();
-        let token = page.next_page_token.filter(|_| walk.until == was);
+        let is_stuck = walk.until == was;
+        let token = page.next_page_token.filter(|_| is_stuck);
         if with_text {
-            self.walks.texts_token = token;
+            // The whole page is from one second. A token is a place in the list, so when a task
+            // changes and leaves this second, the next page would skip another one, and nothing
+            // else ever asks for its description. A larger page of the same time has no gap.
+            let is_largest = self.text_page_size() >= MAX_PAGE_SIZE;
+            self.walks.texts_token = token.filter(|_| is_largest);
+            self.walks.texts_doubled = if is_stuck { self.walks.texts_doubled + 1 } else { 0 };
         } else {
             self.walks.first_token = token;
             if was.is_none() {

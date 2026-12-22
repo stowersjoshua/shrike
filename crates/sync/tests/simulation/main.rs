@@ -103,6 +103,18 @@ fn regression_a_late_refusal_does_not_stop_everything() {
     simulate_all(gentle, &[1085, 1197]);
 }
 
+/// A task was in the recycle bin for a while, and its replies counted as gone after that.
+#[test]
+fn regression_comments_come_back_with_their_task() {
+    simulate_all(harsh, &[2813, 2837]);
+}
+
+/// A task changed while the descriptions of others from the same second were read.
+#[test]
+fn regression_no_description_is_skipped() {
+    simulate_all(harsh, &[2957]);
+}
+
 #[test]
 fn the_same_seed_gives_the_same_run() {
     let record = |seed| {

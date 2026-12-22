@@ -4,7 +4,7 @@ mod common;
 
 use std::time::Duration;
 
-use api::request::FolderScope;
+use api::request::{FolderScope, SortOrder, TaskChange, TaskListField};
 use api::{Id, Reply, Request};
 use common::Run;
 use sim::{Access, Fault, Sim};
@@ -99,4 +99,50 @@ fn an_old_list_of_folders_does_not_win() {
     };
     let names = (name(&ids.ideas), name(&new));
     assert_eq!(names, (Some("Good ideas".into()), Some("Sails".into())), "20 minutes later");
+}
+
+/// Many tasks changed in the same second, and one of them changes again while their descriptions
+/// are read page by page. Whichever it is, no other one is skipped.
+#[test]
+fn no_description_is_skipped_when_a_page_shifts() {
+    let count = Sim::small().0.world().tasks().len();
+    for changed in 0..count {
+        let (mut sim, _) = Sim::small();
+        sim.advance(Duration::from_secs(3600));
+        let tasks: Vec<Id> = sim.world().tasks().into_iter().map(|task| task.id).collect();
+        for id in &tasks {
+            let description = Some(format!("Text of {id:?}"));
+            let change = TaskChange { description, ..Default::default() };
+            // What is in the recycle bin cannot be changed.
+            let _ = sim.outside().request(&Request::UpdateTask { id: id.clone(), change });
+        }
+        // The check for changes reads what happened shortly before the newest change once more.
+        sim.advance(Duration::from_secs(3600));
+        let _ = sim.outside().set_title(&tasks[(changed + 1) % count], "Newest");
+        let mut options = Options::new(1);
+        options.text_page_size = 2;
+        let mut run = Run::new(sim, options);
+        run.disturb = Some(Box::new(|request| {
+            reads_texts(request).then_some(Fault::Slow(Duration::from_secs(3)))
+        }));
+        // The third page with descriptions has not left yet.
+        run.pass_until(60, |run| {
+            run.sent.iter().filter(|sent| reads_texts(&sent.request)).count() == 2
+        });
+        // What is in the recycle bin still cannot be changed.
+        let _ = run.sim.outside().set_title(&tasks[changed], "Changed");
+        run.pass(600);
+        let there = run.sim.world().tasks();
+        for task in there.into_iter().filter(|task| run.task(&task.id).is_some()) {
+            let here = run.view().detail(run.id(&task.id)).unwrap().unwrap().description;
+            assert_eq!(Some(here), task.description, "{:?} after {changed}", task.title);
+        }
+    }
+}
+
+/// The walk through all descriptions, newest change first.
+fn reads_texts(request: &Request) -> bool {
+    matches!(request, Request::ListTasks { query, .. }
+        if query.sort_order == Some(SortOrder::Descending)
+            && query.fields.contains(&TaskListField::Description))
 }

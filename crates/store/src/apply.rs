@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::error::{Result, StoreError};
 use crate::intent::{Entity, Entry, entries};
 use crate::outbox::retarget::retarget;
-use crate::project::{IN_BIN, PRESENT, UNKNOWN};
+use crate::project::{GONE, IN_BIN, PRESENT, UNKNOWN};
 use crate::record::{collect, column, exists, link_kind_code, run, value};
 use crate::tx::{Known, Tx};
 use crate::view;
@@ -190,7 +190,8 @@ impl Tx<'_> {
         run(
             self.conn,
             "UPDATE task_base SET state = ?2, updated = ?3, fetched_no = ?4, acked_no = ?5,
-               refetch = 0, missing_since = NULL, mine = ?6, json = ?7 WHERE lid = ?1",
+               refetch = 0, missing_since = NULL, mine = ?6, json = ?7,
+               loaded = iif(?8, loaded & ~1, loaded) WHERE lid = ?1",
             params![
                 lid,
                 state,
@@ -198,7 +199,9 @@ impl Tx<'_> {
                 fetched,
                 acked,
                 mine,
-                json
+                json,
+                // While it was away, its comments could not be read, and new ones were not told.
+                state == PRESENT && matches!(old.state, IN_BIN | GONE)
             ],
         )?;
         if old.state != state || old.json.as_deref() != Some(json.as_str()) {

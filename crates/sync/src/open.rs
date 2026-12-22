@@ -205,11 +205,18 @@ impl Engine {
                 partial.left.remove(place);
                 // A reply that the list did not have.
                 self.marks.replies_along &= !found.iter().any(is_reply);
+                if found.len() < ids.len() {
+                    // They are dropped now. If a list still names one, it is news again.
+                    self.walks.seen_comments.clear();
+                }
                 partial.comments.extend(found);
             }
             Err(Failure::Refused(_)) => {
                 let batch = partial.left.remove(place);
                 partial.split(&batch);
+                if ids.len() == 1 {
+                    self.walks.seen_comments.clear();
+                }
             }
             Err(Failure::Unclear(message)) => {
                 let job = Job::MissingComments(task, ids.to_vec());
