@@ -33,6 +33,9 @@ anyhow = "1.0.105"
 async-channel = "2.5"
 glib-build-tools = "0.22"
 gtk = { package = "gtk4", version = "0.11.5", features = ["gnome_50"] }
+http-body-util = "0.1.5"
+hyper = { version = "1.13", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
 insta = "1.49"
 jiff = { version = "1.1", features = ["serde"] }
 oo7 = { version = "0.7.3" }

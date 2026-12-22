@@ -6,8 +6,37 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# The same fake over HTTP, for running the real program against it.
+http = [
+  "dep:http-body-util",
+  "dep:hyper",
+  "dep:hyper-util",
+  "dep:percent-encoding",
+  "dep:tokio",
+]
+
 [dependencies]
 api.workspace = true
+http-body-util = { workspace = true, optional = true }
+hyper = { workspace = true, optional = true }
+hyper-util = { workspace = true, optional = true }
+jiff.workspace = true
+percent-encoding = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, optional = true, features = ["net"] }
+
+[dev-dependencies]
+# Only its client, to test the HTTP mode with what the application uses.
+api = { workspace = true, features = ["http"] }
+proptest.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[[bin]]
+name = "sim"
+required-features = ["http"]
 
 [lints]
 workspace = true
