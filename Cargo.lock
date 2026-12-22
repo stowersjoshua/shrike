@@ -2166,6 +2166,7 @@ dependencies = [
  "model",
  "oo7",
  "proptest",
+ "rustix",
  "serde",
  "serde_json",
  "sim",

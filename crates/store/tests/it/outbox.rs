@@ -629,7 +629,10 @@ fn files_are_shown_before_they_are_sent() {
     assert_eq!(w.show("T1").attachment_count, 1);
     let detail = w.store.view().detail(id).unwrap().unwrap();
     assert_eq!(detail.attachments[0].name, "plan.pdf");
-    let intent = w.only().id;
+    w.rename("T1", "Oak");
+    let uploads = w.store.view().uploads().unwrap();
+    assert!(matches!(&uploads[..], [one] if matches!(one.edit, Edit::AddAttachment { .. })));
+    let intent = uploads[0].id;
     w.send(intent);
     let answer = api::wire::Attachment {
         id: "F1".into(),
@@ -639,6 +642,7 @@ fn files_are_shown_before_they_are_sent() {
         ..Default::default()
     };
     w.confirm(intent, Confirmed::Attachment(&answer));
+    assert!(w.store.view().uploads().unwrap().is_empty());
     assert_eq!(w.show("T1").attachment_count, 1);
     assert_eq!(w.store.view().to_refetch().unwrap(), [(id, "T1".into())]);
     w.check();

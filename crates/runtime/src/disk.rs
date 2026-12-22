@@ -2,8 +2,8 @@
 
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
-use std::path::Path;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 
 /// Creates the directory and those above it, for this user only.
 pub(crate) fn private_dir(dir: &Path) -> io::Result<()> {
@@ -49,13 +49,35 @@ fn ignore_absent(result: io::Result<()>) -> io::Result<()> {
     }
 }
 
-/// Takes the lock that only one process can have, or `None` if another one has it. The system
-/// releases it when the process ends, however it ends.
-pub(crate) fn lock(path: &Path) -> io::Result<Option<File>> {
+pub(crate) fn has_entries(dir: &Path) -> bool {
+    fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+}
+
+/// Which files have these names at the moment. If the answer changes, somebody deleted or replaced
+/// one, and whoever has it open writes into nothing.
+pub(crate) fn identities(paths: &[PathBuf]) -> Vec<Option<(u64, u64)>> {
+    let identity = |about: fs::Metadata| (about.dev(), about.ino());
+    paths.iter().map(|path| fs::metadata(path).ok().map(identity)).collect()
+}
+
+/// The right to use the data, which only one process has. The system takes it back when the process
+/// ends, however it ends.
+#[derive(Debug)]
+pub(crate) struct Lock(File);
+
+impl Drop for Lock {
+    /// Closing the file is not enough while a program that is just being started still has it.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+/// `None` if another process has it.
+pub(crate) fn lock(path: &Path) -> io::Result<Option<Lock>> {
     let file =
         OpenOptions::new().write(true).create(true).truncate(false).mode(0o600).open(path)?;
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(Lock(file))),
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(error)) => Err(error),
     }

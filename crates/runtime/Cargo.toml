@@ -15,6 +15,7 @@ jiff.workspace = true
 model.workspace = true
 # Its default keeps the crypto in Rust, so nothing but D-Bus is needed on the computer.
 oo7.workspace = true
+rustix = { version = "1.1", features = ["process"] }
 serde.workspace = true
 serde_json.workspace = true
 store.workspace = true

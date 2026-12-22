@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use oo7::Secret;
 use oo7::dbus::{Collection, Error, Service, ServiceError};
+use rustix::process::{Resource, Rlimit, setrlimit};
 use zbus::connection::Builder;
 
 use crate::AccountError;
@@ -54,8 +55,29 @@ impl Secrets {
     }
 
     pub(crate) async fn load(&self, account: &str) -> Result<Option<TokenText>, AccountError> {
-        let Self::Keyring(bus) = self else { return Ok(None) };
-        let collection = open(bus).await?;
+        self.unlock().await?.load(account).await
+    }
+
+    /// It is fine if there is none.
+    pub(crate) async fn delete(&self, account: &str) -> Result<(), AccountError> {
+        self.unlock().await?.delete(account).await
+    }
+
+    /// Opens the keyring, which may ask the user for a password. Nothing is changed by that.
+    pub(crate) async fn unlock(&self) -> Result<Unlocked, AccountError> {
+        match self {
+            Self::Keyring(bus) => open(bus).await.map(|keyring| Unlocked(Some(keyring))),
+            Self::Nowhere => Ok(Unlocked(None)),
+        }
+    }
+}
+
+/// A keyring that was open a moment ago, if there is one at all.
+pub(crate) struct Unlocked(Option<Collection>);
+
+impl Unlocked {
+    async fn load(&self, account: &str) -> Result<Option<TokenText>, AccountError> {
+        let Some(collection) = &self.0 else { return Ok(None) };
         let find = async {
             let attributes = attributes(account);
             let items = collection.search_items(&attributes).await?;
@@ -69,24 +91,22 @@ impl Secrets {
             .and_then(|secret| std::str::from_utf8(secret.as_bytes()).ok().map(TokenText::new)))
     }
 
+    /// After an error the token may be there nevertheless.
     pub(crate) async fn store(
         &self,
         account: &str,
         label: &str,
         token: &TokenText,
     ) -> Result<(), AccountError> {
-        let Self::Keyring(bus) = self else { return Ok(()) };
-        let collection = open(bus).await?;
+        let Some(collection) = &self.0 else { return Ok(()) };
         let secret = Secret::text(&token.0);
         let attributes = attributes(account);
         let create = collection.create_item(label, &attributes, secret, true, None);
         within(PROMPT, create).await.map(drop)
     }
 
-    /// It is fine if there is none.
-    pub(crate) async fn delete(&self, account: &str) -> Result<(), AccountError> {
-        let Self::Keyring(bus) = self else { return Ok(()) };
-        let collection = open(bus).await?;
+    async fn delete(&self, account: &str) -> Result<(), AccountError> {
+        let Some(collection) = &self.0 else { return Ok(()) };
         within(PROMPT, async {
             for item in collection.search_items(&attributes(account)).await? {
                 item.delete(None).await?;
@@ -94,6 +114,16 @@ impl Secrets {
             Ok(())
         })
         .await
+    }
+}
+
+/// A crash of the process, or of a library in it, would write its memory to the disk, and with it
+/// the token and everything on screen. Only the soft limit, so that somebody who looks for a crash
+/// can raise it again with `prlimit`.
+pub(crate) fn keep_out_of_core_dumps() {
+    let limits = rustix::process::getrlimit(Resource::Core);
+    if let Err(error) = setrlimit(Resource::Core, Rlimit { current: Some(0), ..limits }) {
+        tracing::warn!(%error, "a crash may write the token to the disk");
     }
 }
 

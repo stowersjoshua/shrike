@@ -2,6 +2,7 @@
 //!
 //! Only our own crates write to it. Libraries may log what they send and receive.
 
+use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -48,7 +49,9 @@ const OURS: [&str; 16] = [
 /// Writes the log to `$XDG_STATE_HOME/wrike-client/`, at most 8 MiB in all, and to the terminal
 /// what `RUST_LOG` asks for. Call it once, before [`crate::start`].
 ///
-/// Panics are logged with their place only, because their text can contain anything.
+/// Panics are logged with their place only, because their text can contain anything. The desktop
+/// keeps what is written to the terminal in its journal, so the text is not there either, unless
+/// a developer asks for it with `RUST_BACKTRACE`.
 pub fn start_logging(settings: &Settings) -> Result<(), AccountError> {
     let file = lines(&settings.state).map_err(AccountError::storage)?;
     let ours = OURS.map(|name| (name, LevelFilter::INFO));
@@ -71,7 +74,9 @@ pub fn start_logging(settings: &Settings) -> Result<(), AccountError> {
         let thread = thread::current();
         let thread = thread.name().unwrap_or_default();
         tracing::error!(target: "panic", place, thread, "something is broken");
-        usual(info);
+        if env::var_os("RUST_BACKTRACE").is_some_and(|value| value != "0") {
+            usual(info);
+        }
     }));
     Ok(())
 }

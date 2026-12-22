@@ -1,23 +1,71 @@
 //! What the threads of a backend know together: the last status, the catalog, who listens.
 
+use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use api::Client;
-use async_channel::{Receiver, Sender};
+use async_channel::{Receiver, Sender, WeakReceiver};
 use jiff::Timestamp;
-use model::{Catalog, Event, SyncPhase, SyncStatus};
+use model::{Catalog, Changes, Event, SyncPhase, SyncStatus};
+
+/// More events than a view that is only slow leaves waiting.
+const TOO_MANY: usize = 1000;
 
 /// Every lock here is held only to copy or replace something, so the interface may take it.
-#[derive(Debug)]
 pub(crate) struct Shared {
     catalog: Mutex<Arc<Catalog>>,
     status: Mutex<Parts>,
     attention: AtomicUsize,
-    listeners: Mutex<Vec<Sender<Event>>>,
+    listeners: Mutex<Vec<Listener>>,
     /// `None` until there is a token.
     client: Mutex<Option<Client>>,
     closed: AtomicBool,
+}
+
+impl fmt::Debug for Shared {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without the catalog, which is full of names.
+        f.debug_struct("Shared").field("status", &self.status()).finish_non_exhaustive()
+    }
+}
+
+struct Listener {
+    sender: Sender<Event>,
+    /// Does not keep the channel open.
+    receiver: WeakReceiver<Event>,
+}
+
+impl Listener {
+    /// Whether anybody is still listening.
+    fn tell(&self, event: &Event) -> bool {
+        if self.sender.len() >= TOO_MANY {
+            self.shorten();
+        }
+        // The channel has no limit, so sending fails only when the receiver is gone.
+        self.sender.try_send(event.clone()).is_ok()
+    }
+
+    /// Replaces what waits by the few events that make a view load everything again. Otherwise one
+    /// that never reads would fill the memory.
+    fn shorten(&self) {
+        let Some(waiting) = self.receiver.upgrade() else { return };
+        let (mut catalog, mut changes, mut attention, mut sync) = (None, None, None, None);
+        while let Ok(event) = waiting.try_recv() {
+            match event {
+                Event::CatalogChanged => catalog = Some(event),
+                Event::Changed(Changes { generation, .. }) => {
+                    changes =
+                        Some(Event::Changed(Changes { generation, tasks: vec![], reset: true }));
+                }
+                Event::Attention(_) => attention = Some(event),
+                Event::Sync(_) => sync = Some(event),
+            }
+        }
+        for event in [catalog, changes, attention, sync].into_iter().flatten() {
+            let _ = self.sender.try_send(event);
+        }
+    }
 }
 
 /// The status and where it comes from.
@@ -111,13 +159,12 @@ impl Shared {
     }
 
     pub(crate) fn tell(&self, event: &Event) {
-        // The channels have no limit, so sending fails only when the receiver is gone.
-        lock(&self.listeners).retain(|listener| listener.try_send(event.clone()).is_ok());
+        lock(&self.listeners).retain(|listener| listener.tell(event));
     }
 
     pub(crate) fn subscribe(&self) -> Receiver<Event> {
         let (sender, receiver) = async_channel::unbounded();
-        lock(&self.listeners).push(sender);
+        lock(&self.listeners).push(Listener { sender, receiver: receiver.downgrade() });
         receiver
     }
 
@@ -125,16 +172,80 @@ impl Shared {
         lock(&self.client).clone()
     }
 
+    /// After closing there is none any more, because a client has the token.
     pub(crate) fn set_client(&self, client: Option<Client>) {
-        *lock(&self.client) = client;
+        let mut current = lock(&self.client);
+        *current = client.filter(|_| !self.is_closed());
     }
 
     pub(crate) fn close(&self) {
+        // Under the lock, so that a client that is being set does not slip through.
+        let mut client = lock(&self.client);
         self.closed.store(true, Ordering::Relaxed);
-        self.set_client(None);
+        *client = None;
     }
 
     pub(crate) fn is_closed(&self) -> bool {
         self.closed.load(Ordering::Relaxed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::{Changes, TaskId};
+
+    #[test]
+    fn a_listener_that_never_reads_costs_little_and_can_still_catch_up() {
+        let shared = Shared::new();
+        let (forgotten, reader) = (shared.subscribe(), shared.subscribe());
+        let mut read = 0;
+        for number in 1..=20_000 {
+            let tasks = vec![TaskId(1), TaskId(2)];
+            let changes = Changes { generation: number, tasks, reset: false };
+            shared.tell(&Event::Changed(changes));
+            if number == 5 {
+                shared.tell(&Event::CatalogChanged);
+                shared.tell(&Event::Attention(3));
+                read += 2;
+            }
+            shared.set_pending(usize::try_from(number).unwrap());
+            read += 2;
+            while reader.try_recv().is_ok() {
+                read -= 1;
+            }
+        }
+        assert_eq!(read, 0, "one that reads gets every event");
+        assert!(forgotten.len() < 2_000, "{} events wait", forgotten.len());
+        let events: Vec<_> = std::iter::from_fn(|| forgotten.try_recv().ok()).collect();
+        assert!(matches!(
+            &events[..3],
+            [Event::CatalogChanged, Event::Changed(all), ..] if all.reset && all.tasks.is_empty()
+        ));
+        assert!(events.contains(&Event::Attention(3)));
+        let generations = events.iter().filter_map(|event| match event {
+            Event::Changed(changes) => Some(changes.generation),
+            _ => None,
+        });
+        assert!(generations.is_sorted());
+        assert_eq!(events.last(), Some(&Event::Sync(shared.status())));
+
+        drop(forgotten);
+        shared.tell(&Event::CatalogChanged);
+        assert_eq!(lock(&shared.listeners).len(), 1);
+    }
+
+    #[test]
+    fn no_client_with_its_token_is_kept_after_closing() {
+        let client = || {
+            let host = "http://127.0.0.1:9".parse().unwrap();
+            Client::new(host, &api::Token::new("x"), api::Timeouts::default()).unwrap()
+        };
+        let shared = Shared::new();
+        shared.set_client(Some(client()));
+        shared.close();
+        // The writer was just about to connect.
+        shared.set_client(Some(client()));
+        assert!(shared.client().is_none());
     }
 }

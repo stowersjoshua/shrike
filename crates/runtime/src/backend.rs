@@ -1,7 +1,6 @@
 //! The backend that the interface talks to. It only hands work to other threads.
 
 use std::fmt;
-use std::fs::File;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -19,12 +18,14 @@ use tokio::sync::Notify;
 use tokio::task::AbortHandle;
 
 use crate::carrier::Carrier;
+use crate::disk::Lock;
 use crate::engine::{Input, Maker};
 use crate::files::{Downloads, Form, Kept};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
 use crate::settings::Settings;
 use crate::shared::Shared;
+use crate::working::Working;
 use crate::writer::{Command, Done, Writer, write};
 use crate::{AccountError, answer, clock, disk, signals};
 
@@ -52,6 +53,8 @@ struct Inner {
     readers: Readers,
     downloads: Arc<Downloads>,
     kept: Kept,
+    /// What uses the directories of the account outside of the threads.
+    working: Arc<Working>,
     tokio: Handle,
     threads: Mutex<Vec<JoinHandle<()>>>,
     /// What goes on until the end: listening to the system, and asking the keyring.
@@ -74,7 +77,7 @@ pub(crate) struct Place {
     /// Whether the server is on this computer, so that the network does not matter.
     pub is_local: bool,
     /// Held as long as a thread uses the database.
-    pub lock: Arc<File>,
+    pub lock: Arc<Lock>,
 }
 
 impl LocalBackend {
@@ -112,7 +115,9 @@ impl LocalBackend {
                 to_engine.add(Lane::Rest, Command::Tell(input));
             }
         }));
-        let downloads = Arc::new(Downloads::new(place.cache, settings.cache_limit));
+        let working = Arc::new(Working::default());
+        let downloads = Downloads::new(place.cache, settings.cache_limit, working.clone());
+        let downloads = Arc::new(downloads);
         downloads.trim_later();
         Ok(Self(Arc::new(Inner {
             shared,
@@ -120,6 +125,7 @@ impl LocalBackend {
             readers,
             downloads,
             kept,
+            working,
             tokio,
             threads: Mutex::new(threads),
             tasks: Mutex::new(vec![listening.abort_handle()]),
@@ -167,12 +173,14 @@ impl LocalBackend {
         self.0.queue.add(Lane::Rest, command);
     }
 
-    /// Finishes what the user asked for and stops all threads. Later calls get an error. Waits.
+    /// Finishes what the user asked for, gives up on downloads and stops all threads. Later calls
+    /// get an error. Waits, and afterward nothing touches the directories of the account any more.
     pub(crate) fn close(&self) {
         self.0.stop();
         self.0.queue.close();
         let threads = std::mem::take(&mut *lock(&self.0.threads));
         readers::join(threads);
+        self.0.tokio.block_on(self.0.working.ended());
     }
 
     fn write<T: Send + 'static>(
@@ -200,7 +208,7 @@ impl LocalBackend {
                 if let Some(remote) = view.remote_id(Entity::Attachment(id))? {
                     return Ok(Source::Remote(remote));
                 }
-                let here = view.unsettled()?.into_iter().find_map(|intent| match intent.edit {
+                let here = view.uploads()?.into_iter().find_map(|intent| match intent.edit {
                     Edit::AddAttachment { path, .. } if intent.entity == Entity::Attachment(id) => {
                         Some(path)
                     }
@@ -220,13 +228,20 @@ impl LocalBackend {
         })
     }
 
-    /// Runs it on the runtime, so that it goes on even if nobody waits for the answer.
+    /// Runs it on the runtime, so that it goes on even if nobody waits for the answer, but not
+    /// after closing.
     fn spawn<T: Send + 'static>(
         &self,
         work: impl Future<Output = Result<T, BackendError>> + Send + 'static,
     ) -> Reply<T> {
         let (answer, reply) = answer::reply();
-        self.0.tokio.spawn(async move { answer.give(work.await) });
+        if let Some(shift) = self.0.working.begin() {
+            self.0.tokio.spawn(async move {
+                if let Some(result) = shift.until_over(work).await {
+                    answer.give(result);
+                }
+            });
+        }
         reply
     }
 }
@@ -240,6 +255,7 @@ enum Source {
 impl Inner {
     fn stop(&self) {
         self.shared.close();
+        self.working.stop();
         lock(&self.tasks).drain(..).for_each(|task| task.abort());
         self.readers.close();
     }
@@ -321,13 +337,14 @@ impl Backend for LocalBackend {
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
         let inner = self.0.clone();
         let (answer, reply) = answer::reply();
-        self.0.tokio.spawn_blocking(move || {
-            // The directory may be on its way out.
-            if !inner.shared.is_closed() {
+        // Without it, the directory may be on its way out.
+        if let Some(shift) = self.0.working.begin() {
+            self.0.tokio.spawn_blocking(move || {
                 let kept = inner.kept.keep(&name, &bytes);
                 answer.give(kept.map_err(|error| BackendError::Storage(error.to_string())));
-            }
-        });
+                drop(shift);
+            });
+        }
         reply
     }
 

@@ -89,3 +89,24 @@ pub(crate) fn join(threads: Vec<JoinHandle<()>>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_that_panics_is_answered_and_the_next_ones_too() {
+        let dir = tempfile::tempdir().unwrap();
+        drop(store::Store::open(dir.path()).unwrap());
+        let (readers, threads) = Readers::start(dir.path()).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        for _ in 0..2 * THREADS {
+            let answer = readers.ask::<()>(|_| panic!("a mistake"));
+            assert!(runtime.block_on(answer).is_err());
+        }
+        let answer = readers.ask(|reader| reader.read(|view| view.pending_count()));
+        assert_eq!(runtime.block_on(answer), Ok(0));
+        readers.close();
+        join(threads);
+    }
+}

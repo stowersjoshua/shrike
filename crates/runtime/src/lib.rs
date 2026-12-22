@@ -30,6 +30,10 @@
 //! # }
 //! ```
 //!
+//! If [`start`] gives [`AccountError::Storage`], the data on this computer cannot be opened. Show the
+//! reason and offer to try again. If that does not help, [`set_aside`] keeps the data in another
+//! place and begins anew, and [`sign_out_and_set_aside`] signs out.
+//!
 //! Nothing here waits on the calling thread. Every answer is a future that works on any executor,
 //! also on the GTK main context.
 //!
@@ -60,12 +64,14 @@ mod gather;
 mod logging;
 mod queue;
 mod readers;
+mod rescue;
 mod secrets;
 mod settings;
 mod shared;
 mod signals;
 #[cfg(test)]
 mod tests;
+mod working;
 mod writer;
 
 pub use account::{Account, Accounts, Start, start};
@@ -73,4 +79,5 @@ pub use answer::Later;
 pub use backend::LocalBackend;
 pub use error::AccountError;
 pub use logging::start_logging;
+pub use rescue::{set_aside, sign_out_and_set_aside};
 pub use settings::{Bus, Settings};

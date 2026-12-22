@@ -6,7 +6,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::fs::File;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,15 +17,16 @@ use jiff::{SignedDuration, Timestamp};
 use model::{Edit, EditId, Scope, SyncPhase, TaskId};
 use store::{ChangeSet, IntentState, RequestNo, Store, StoreError};
 
-use crate::AccountError;
 use crate::answer::{Answer, later};
 use crate::carrier::{Carrier, Outcome, lost};
 use crate::clock::{self, JumpWatch};
+use crate::disk::Lock;
 use crate::engine::{Engine, Input, Maker, Step};
 use crate::files::Kept;
 use crate::gather::Gathered;
 use crate::queue::{Lane, Queue, Taken};
 use crate::shared::Shared;
+use crate::{AccountError, disk};
 
 /// How often to look at the clock at least, to notice that it jumped.
 const GLANCE: Duration = Duration::from_secs(60);
@@ -37,7 +37,7 @@ const PAUSES: [Duration; 3] =
 const FIRST_TIDY: Duration = Duration::from_secs(600);
 const NEXT_TIDY: Duration = Duration::from_secs(24 * 3600);
 /// After this time an action can no longer be undone.
-const HISTORY: SignedDuration = SignedDuration::from_hours(30 * 24);
+pub(crate) const HISTORY: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// What one of the user's writes changed, and what is left to do once everybody knows.
 pub(crate) struct Done {
@@ -82,6 +82,8 @@ impl Connector {
     }
 }
 
+type Opened = Answer<(), AccountError>;
+
 pub(crate) struct Writer {
     dir: PathBuf,
     queue: Arc<Queue<Command>>,
@@ -93,6 +95,10 @@ pub(crate) struct Writer {
     /// Why there is no connector, if the user has to do something about it.
     unconnected: Option<String>,
     store: Option<Store>,
+    /// Which files the store has open.
+    files: Vec<Option<(u64, u64)>>,
+    /// Somebody deleted or replaced them.
+    is_lost: bool,
     engine: Option<Box<dyn Engine>>,
     /// When the engine wants to be woken.
     wake_at: Option<Timestamp>,
@@ -118,7 +124,7 @@ impl Writer {
         carrier: Carrier,
         maker: Maker,
         kept: Kept,
-        lock: Arc<File>,
+        lock: Arc<Lock>,
     ) -> std::io::Result<(JoinHandle<()>, crate::Later<()>)> {
         let (answer, opened) = later();
         let work = move || {
@@ -132,6 +138,8 @@ impl Writer {
                 connector: None,
                 unconnected: None,
                 store: None,
+                files: Vec::new(),
+                is_lost: false,
                 engine: None,
                 wake_at: None,
                 restart_at: None,
@@ -144,7 +152,8 @@ impl Writer {
                 uploads: HashMap::new(),
             };
             // The loop catches panics itself. This is for one in what it does afterward.
-            if catch_unwind(AssertUnwindSafe(|| writer.run(answer))).is_err() {
+            let ended = catch_unwind(AssertUnwindSafe(|| writer.run(answer)));
+            if ended.is_err() {
                 shared.set_trouble(Some(
                     "The part that saves edits stopped. Everything you saved is safe. Start the \
                      application again."
@@ -155,14 +164,19 @@ impl Writer {
             queue.abandon();
             // No other process may open the database before this one is done with it.
             drop(lock);
+            // Last, because whoever hears this may try again at once.
+            if let Ok(Err((answer, error))) = ended {
+                answer.give(Err(AccountError::storage(error)));
+            }
         };
         Ok((thread::Builder::new().name("writer".to_owned()).spawn(work)?, opened))
     }
 
-    fn run(mut self, opened: Answer<(), AccountError>) {
+    /// Works until the queue is closed. If the database cannot be opened, the answer is still to
+    /// be given.
+    fn run(mut self, opened: Opened) -> Result<(), (Opened, StoreError)> {
         if let Err(error) = self.open() {
-            opened.give(Err(AccountError::storage(error)));
-            return;
+            return Err((opened, error));
         }
         opened.give(Ok(()));
         loop {
@@ -176,9 +190,21 @@ impl Writer {
                 // The log's own hook has written where it was.
                 Err(_) => self.fail("a panic"),
             }
+            if self.is_lost {
+                // Opening them again is not safe while the readers still have the old ones.
+                tracing::error!("the database was deleted or replaced while it was open");
+                self.shared.set_trouble(Some(
+                    "The data on this computer was deleted or replaced while the application was \
+                     running, so nothing can be saved any more. Copy what you typed last, and start \
+                     the application again."
+                        .to_owned(),
+                ));
+                return Ok(());
+            }
         }
         // Views may still be there while the account is being removed.
         let _ = self.flush();
+        Ok(())
     }
 
     fn turn(&mut self, taken: Taken<Command>) -> Result<(), StoreError> {
@@ -227,6 +253,12 @@ impl Writer {
                     (done.answer)();
                     return Ok(());
                 };
+                if disk::identities(&Store::files(&self.dir)) != self.files {
+                    // It went into a file without a name. Without an answer the caller hears that
+                    // it is not saved.
+                    self.is_lost = true;
+                    return Ok(());
+                }
                 self.gathered.add(changes, &self.shared);
                 let told = self.flush();
                 // It is saved, whatever became of the news about it.
@@ -247,6 +279,8 @@ impl Writer {
                 // Requests with the old token may be on their way, so everything starts again.
                 self.restart()
             }
+            // The keyring was still waiting when the user signed in again.
+            Command::Unconnected(_) if self.connector.is_some() => Ok(()),
             Command::Unconnected(reason) => {
                 match reason {
                     AccountError::TokenMissing => {
@@ -281,12 +315,20 @@ impl Writer {
         for no in self.carrier.recall() {
             self.step(Input::Answer(no, Box::new(Err(lost("the computer slept")))))?;
         }
-        self.shared.set_client(self.connector.as_ref().and_then(|connector| (connector.0)()));
+        self.shared.set_client(self.new_client());
         self.step(Input::Awake)
+    }
+
+    fn new_client(&self) -> Option<Client> {
+        self.connector.as_ref().and_then(|connector| (connector.0)())
     }
 
     /// Gives the engine something to think about, and does what it says.
     fn step(&mut self, input: Input) -> Result<(), StoreError> {
+        // What it wants to send now would not leave any more, and be uncertain at the next start.
+        if self.shared.is_closed() {
+            return Ok(());
+        }
         let (Some(engine), Some(store)) = (&mut self.engine, &mut self.store) else {
             return Ok(());
         };
@@ -294,10 +336,11 @@ impl Writer {
             engine.step(store, clock::now(), input)?;
         self.wake_at = wake_at;
         for (no, request) in send {
-            // There is one whenever there is an engine.
-            if let Some(client) = self.shared.client() {
-                self.carrier.send(client, no, request);
+            if self.shared.client().is_none() {
+                // There was a problem the last time.
+                self.shared.set_client(self.new_client());
             }
+            self.carrier.send(self.shared.client(), no, request);
         }
         for changes in changes {
             self.gathered.add(changes, &self.shared);
@@ -320,12 +363,21 @@ impl Writer {
     }
 
     fn open(&mut self) -> Result<(), StoreError> {
+        // Opening would make a new one, and nobody would hear that the edits in the old one are gone.
+        let files = Store::files(&self.dir);
+        if let Some(database) = self.files.first()
+            && disk::identities(&files).first() != Some(database)
+        {
+            self.is_lost = true;
+            return Err(StoreError::NotFound);
+        }
         let store = Store::open(&self.dir)?;
         let view = store.view();
         self.shared.set_catalog(view.catalog()?);
         self.shared.set_attention(view.attention_count()?);
         self.shared.set_pending(view.pending_count()?);
         self.store = Some(store);
+        self.files = disk::identities(&files);
         self.follow_uploads()?;
         let needed = self.uploads.values().cloned().collect();
         self.sweep(&needed);
@@ -341,9 +393,15 @@ impl Writer {
         // Opening the store anew marks what was on its way as uncertain.
         self.store = None;
         self.open()?;
-        let client = self.connector.as_ref().and_then(|connector| (connector.0)());
+        // After a failure, views may not have heard everything.
+        self.flush()?;
+        let client = self.new_client();
         let is_connected = client.is_some();
         self.shared.set_client(client);
+        if self.connector.is_some() && !is_connected {
+            self.fail("no client could be made");
+            return Ok(());
+        }
         self.shared.set_trouble(self.unconnected.clone());
         if !is_connected {
             return Ok(());
@@ -383,6 +441,11 @@ impl Writer {
 
     /// Tells everybody what changed.
     fn flush(&mut self) -> Result<(), StoreError> {
+        if self.gathered.has_gaps() {
+            let view = self.store()?.view();
+            let (generation, attention) = (view.generation()?, view.attention_count()?);
+            self.gathered.renew(generation, attention);
+        }
         if !self.gathered.is_empty() {
             let catalog = match self.gathered.has_catalog() {
                 true => Some(self.store()?.view().catalog()?),
@@ -403,7 +466,7 @@ impl Writer {
         let kept = self.kept.clone();
         let store = self.store()?;
         let mut now = HashMap::new();
-        for intent in store.view().unsettled()? {
+        for intent in store.view().uploads()? {
             if let Edit::AddAttachment { path, .. } = intent.edit
                 && kept.has(&path)
             {
@@ -416,8 +479,10 @@ impl Writer {
             if self.uploads.contains_key(&edit) || needed.contains(&path) {
                 continue;
             }
-            if self.store()?.view().intent(edit)?.state != IntentState::Acknowledged {
-                continue;
+            match self.store()?.view().intent(edit) {
+                Ok(intent) if intent.state == IntentState::Acknowledged => {}
+                Ok(_) | Err(StoreError::NotFound) => continue,
+                Err(error) => return Err(error),
             }
             if let Err(error) = kept.release(&path) {
                 tracing::warn!(kind = ?error.kind(), "a pasted file could not be deleted");

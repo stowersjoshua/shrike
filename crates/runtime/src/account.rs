@@ -1,8 +1,9 @@
 //! Signing in and out, and starting with the account that is there.
 
 use std::fmt;
-use std::fs::{self, File};
+use std::fs;
 use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
@@ -13,15 +14,17 @@ use tokio::runtime::{Builder, Handle, Runtime};
 
 use crate::answer::{Later, later};
 use crate::backend::{LocalBackend, Place};
+use crate::disk::Lock;
 use crate::engine::Maker;
-use crate::secrets::{Secrets, TokenText};
+use crate::secrets::{self, Secrets, TokenText, Unlocked};
 use crate::settings::Settings;
+use crate::working::Working;
 use crate::writer::{Command, Connector};
-use crate::{AccountError, disk};
+use crate::{AccountError, disk, rescue};
 
-const ABOUT: &str = "account.json";
+pub(crate) const ABOUT: &str = "account.json";
 /// Its presence means that the user signed out and that everything next to it must go.
-const LEAVING: &str = "signed-out";
+pub(crate) const LEAVING: &str = "signed-out";
 
 /// What the start of the runtime found.
 #[derive(Debug)]
@@ -55,11 +58,14 @@ struct Core {
     secrets: Secrets,
     maker: Box<dyn Fn() -> Maker + Send + Sync>,
     /// Keeps other processes out. `None` once the application is about to end.
-    lock: Mutex<Option<Arc<File>>>,
+    lock: Mutex<Option<Arc<Lock>>>,
     runtime: Option<Runtime>,
     open: Mutex<Option<(Account, LocalBackend)>>,
     /// One change at a time.
     turn: Arc<tokio::sync::Mutex<()>>,
+    /// Changes that are going on. They may wait for the user and the keyring, but not after
+    /// closing, because another process can have the account then.
+    changes: Arc<Working>,
 }
 
 impl fmt::Debug for Accounts {
@@ -81,9 +87,15 @@ pub(crate) fn start_with(
     settings: Settings,
     maker: impl Fn() -> Maker + Send + Sync + 'static,
 ) -> Later<Start> {
+    in_thread(move || begin(settings, Box::new(maker)))
+}
+
+/// For work that comes before the runtime exists.
+pub(crate) fn in_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, AccountError> + Send + 'static,
+) -> Later<T> {
     let (answer, reply) = later();
-    let work = move || answer.give(begin(settings, Box::new(maker)));
-    match thread::Builder::new().name("start".to_owned()).spawn(work) {
+    match thread::Builder::new().name("start".to_owned()).spawn(move || answer.give(work())) {
         Ok(_) => reply,
         Err(error) => Box::pin(std::future::ready(Err(AccountError::storage(error)))),
     }
@@ -93,6 +105,7 @@ fn begin(
     settings: Settings,
     maker: Box<dyn Fn() -> Maker + Send + Sync>,
 ) -> Result<Start, AccountError> {
+    secrets::keep_out_of_core_dumps();
     disk::private_dir(&settings.data).map_err(AccountError::storage)?;
     let lock = disk::lock(&settings.data.join("lock")).map_err(AccountError::storage)?;
     let Some(lock) = lock else { return Ok(Start::AlreadyRunning) };
@@ -111,6 +124,7 @@ fn begin(
         runtime: Some(runtime),
         open: Mutex::default(),
         turn: Arc::default(),
+        changes: Arc::default(),
     }));
     handle.block_on(accounts.resume())
 }
@@ -138,11 +152,22 @@ impl Accounts {
     /// backend stops working. Before calling this, warn the user if [`LocalBackend::unsent`] is
     /// not zero, because those edits are lost.
     ///
-    /// If the token cannot be removed, nothing is, and the account stays as it was. The token
-    /// itself stays valid until the user revokes it in Wrike.
+    /// If the token cannot be removed, nothing is, and the account stays as it was. That is also
+    /// so if the application ends while the keyring asks for its password. The token itself stays
+    /// valid until the user revokes it in Wrike.
+    ///
+    /// What [`crate::set_aside`] kept stays, see [`Self::kept_aside`].
     pub fn sign_out(&self) -> Later<()> {
         let this = self.clone();
         self.spawn(async move { this.leave().await })
+    }
+
+    /// The directories that [`crate::set_aside`] and [`crate::sign_out_and_set_aside`] made. They
+    /// contain private data and perhaps edits that Wrike does not have. Nothing here deletes them,
+    /// so tell the user about them, at the latest when they sign out.
+    pub fn kept_aside(&self) -> Later<Vec<PathBuf>> {
+        let data = self.0.settings.data.clone();
+        in_thread(move || rescue::kept_aside(&data).map_err(AccountError::storage))
     }
 
     /// Waits until everything the user did is saved, and stops for good. Await it before the
@@ -152,6 +177,7 @@ impl Accounts {
         self.spawn(async move {
             // Not in turn, because signing in or out may be waiting for the user.
             let lock = this.lock().take();
+            this.0.changes.stop();
             this.shut().await?;
             // Another process may start as soon as this has answered.
             drop(lock);
@@ -163,8 +189,23 @@ impl Accounts {
         self.0.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<Arc<File>>> {
+    fn lock(&self) -> MutexGuard<'_, Option<Arc<Lock>>> {
         self.0.lock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps other processes out until the answer is dropped, also if the application is closed
+    /// meanwhile.
+    fn stay(&self) -> Result<Arc<Lock>, AccountError> {
+        self.lock().clone().ok_or_else(about_to_end)
+    }
+
+    /// Waits for somebody else, but not longer than the application runs.
+    async fn unless_closed<T>(
+        &self,
+        work: impl Future<Output = Result<T, AccountError>>,
+    ) -> Result<T, AccountError> {
+        let shift = self.0.changes.begin().ok_or_else(about_to_end)?;
+        shift.until_over(work).await.ok_or_else(about_to_end)?
     }
 
     fn handle(&self) -> Option<&Handle> {
@@ -214,7 +255,13 @@ impl Accounts {
             }
             let about = match fs::read(dir.join(ABOUT)) {
                 Ok(about) => about,
-                Err(_) if !dir.join(ABOUT).exists() => continue,
+                Err(_) if !dir.join(ABOUT).exists() => {
+                    // Signing in or out was interrupted at its first or last step. This removes
+                    // the directory only if nothing else is in it.
+                    disk::remove_file(&dir.join(LEAVING).with_extension("new")).ok();
+                    fs::remove_dir(&dir).ok();
+                    continue;
+                }
                 Err(error) => return Err(error),
             };
             found = Some(serde_json::from_slice(&about)?);
@@ -242,23 +289,26 @@ impl Accounts {
     /// must not hold up the start. If it fails, the marker makes sure that it is tried again.
     fn remove_token_later(&self, key: String) {
         let dir = self.0.settings.data.join(&key);
-        let (secrets, turn) = (self.0.secrets.clone(), self.0.turn.clone());
+        // Not `self`, because waiting for the keyring must not keep the application from ending.
+        let (core, secrets) = (Arc::downgrade(&self.0), self.0.secrets.clone());
+        let (turn, changes) = (self.0.turn.clone(), self.0.changes.clone());
         let work = async move {
             let _turn = turn.lock().await;
             // Without a marker, somebody signed in to the account again.
             if !dir.join(LEAVING).exists() {
-                return;
+                return Ok(());
             }
-            let removed = match secrets.delete(&key).await {
-                Ok(()) => disk::remove_dir(&dir).map_err(AccountError::storage),
-                Err(error) => Err(error),
-            };
-            if let Err(error) = removed {
-                tracing::warn!(%error, "a token could not be removed yet");
-            }
+            let shift = changes.begin().ok_or_else(about_to_end)?;
+            shift.until_over(secrets.delete(&key)).await.ok_or_else(about_to_end)??;
+            let _lock = core.upgrade().map(Self).ok_or_else(about_to_end)?.stay()?;
+            disk::remove_dir(&dir).map_err(AccountError::storage)
         };
         if let Some(handle) = self.handle() {
-            handle.spawn(work);
+            handle.spawn(async move {
+                if let Err(error) = work.await {
+                    tracing::warn!(%error, "a token could not be removed yet");
+                }
+            });
         }
     }
 
@@ -271,7 +321,7 @@ impl Accounts {
         if is_local && !self.0.settings.allows_loopback {
             return Err(AccountError::Address);
         }
-        let mut account = self.check(host, token.token()).await?;
+        let mut account = self.unless_closed(self.check(host, token.token())).await?;
         if is_local {
             // With its port.
             address.clone_into(&mut account.host);
@@ -284,16 +334,19 @@ impl Accounts {
                 current: format!("{} at {}", current.user, current.name),
             });
         }
-        let label = format!("Wrike ({} at {})", account.user, account.name);
-        self.0.secrets.store(&account.key, &label, token).await?;
-
+        let keyring = self.unless_closed(self.0.secrets.unlock()).await?;
+        let _lock = self.stay()?;
         let dir = self.0.settings.data.join(&account.key);
-        let about = serde_json::to_vec_pretty(&account).map_err(AccountError::storage)?;
-        disk::private_dir(&dir)
-            // Signing out of this account may not have been finished. That is over now.
-            .and_then(|()| disk::remove_file(&dir.join(LEAVING)))
-            .and_then(|()| disk::replace(&dir.join(ABOUT), &about))
-            .map_err(AccountError::storage)?;
+        // Until the account is complete, the marker makes sure that its token does not stay behind.
+        // It also makes everything next to it go, so it must not come near data.
+        let is_new = open.is_none() && (dir.join(LEAVING).exists() || !disk::has_entries(&dir));
+        let kept = self.keep(&account, &dir, &keyring, token, is_new).await;
+        if let Err(error) = kept {
+            if is_new {
+                self.remove_token_later(account.key);
+            }
+            return Err(error);
+        }
         let backend = match open {
             Some((_, backend)) => backend,
             None => self.open_backend(&account, false).await?,
@@ -301,9 +354,32 @@ impl Accounts {
         *self.open() = Some((account.clone(), backend.clone()));
         if self.lock().is_none() {
             self.shut().await?;
+            return Err(about_to_end());
         }
         backend.command(self.connector(&account, token.token()));
         Ok(backend)
+    }
+
+    /// Keeps the account and its token for the next start.
+    async fn keep(
+        &self,
+        account: &Account,
+        dir: &Path,
+        keyring: &Unlocked,
+        token: &TokenText,
+        is_new: bool,
+    ) -> Result<(), AccountError> {
+        let about = serde_json::to_vec_pretty(account).map_err(AccountError::storage)?;
+        disk::private_dir(dir).map_err(AccountError::storage)?;
+        if is_new {
+            disk::replace(&dir.join(LEAVING), b"").map_err(AccountError::storage)?;
+        }
+        let label = format!("Wrike ({} at {})", account.user, account.name);
+        self.unless_closed(keyring.store(&account.key, &label, token)).await?;
+        disk::replace(&dir.join(ABOUT), &about)
+            .and_then(|()| disk::remove_file(&dir.join(LEAVING)))
+            .and_then(|()| disk::sync_dir(Some(dir)))
+            .map_err(AccountError::storage)
     }
 
     /// Asks Wrike who this is.
@@ -337,9 +413,7 @@ impl Accounts {
         find_token: bool,
     ) -> Result<LocalBackend, AccountError> {
         let Settings { data, cache, allows_loopback, .. } = &self.0.settings;
-        let Some(lock) = self.lock().clone() else {
-            return Err(AccountError::Storage("the application is about to end".to_owned()));
-        };
+        let lock = self.stay()?;
         let place = Place {
             data: data.join(&account.key),
             cache: cache.join(&account.key),
@@ -390,14 +464,17 @@ impl Accounts {
 
     async fn leave(&self) -> Result<(), AccountError> {
         let _turn = self.0.turn.lock().await;
+        self.stay()?;
         let Some((account, _)) = self.open().clone() else { return Ok(()) };
+        // First, because it may wait for the user, who can also decide to end the application.
+        self.unless_closed(self.0.secrets.delete(&account.key)).await?;
+        let _lock = self.stay()?;
         let dir = self.0.settings.data.join(&account.key);
         let marker = dir.join(LEAVING);
-        disk::replace(&marker, b"").map_err(AccountError::storage)?;
-        if let Err(error) = self.0.secrets.delete(&account.key).await {
-            disk::remove_file(&marker).map_err(AccountError::storage)?;
-            return Err(error);
-        }
+        disk::replace(&marker, b"")
+            // On a full disk there is no room for another file, and leaving is what helps.
+            .or_else(|_| fs::rename(dir.join(ABOUT), &marker))
+            .map_err(AccountError::storage)?;
         self.shut().await?;
         self.remove_data(&account.key)
             .and_then(|()| disk::remove_dir(&dir))
@@ -421,6 +498,10 @@ impl Drop for Core {
             runtime.shutdown_background();
         }
     }
+}
+
+pub(crate) fn about_to_end() -> AccountError {
+    AccountError::Storage("the application is about to end".to_owned())
 }
 
 fn full_name(contact: &wire::Contact) -> String {

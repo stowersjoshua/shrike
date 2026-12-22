@@ -24,6 +24,8 @@ pub(crate) struct Gathered {
     reset: bool,
     catalog: bool,
     attention: Option<usize>,
+    /// Changes may be missing, so that [`Self::renew`] is needed.
+    has_gaps: bool,
 }
 
 impl Gathered {
@@ -47,7 +49,18 @@ impl Gathered {
 
     /// Everything may be different.
     pub(crate) fn reset(&mut self) {
-        (self.reset, self.catalog) = (true, true);
+        (self.reset, self.catalog, self.has_gaps) = (true, true, true);
+    }
+
+    pub(crate) fn has_gaps(&self) -> bool {
+        self.has_gaps
+    }
+
+    /// Fills the gaps with what is on disk now.
+    pub(crate) fn renew(&mut self, generation: u64, attention: usize) {
+        self.generation = self.generation.max(generation);
+        self.attention = Some(attention);
+        self.has_gaps = false;
     }
 
     pub(crate) fn is_empty(&self) -> bool {
