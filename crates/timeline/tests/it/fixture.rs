@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use jiff::civil::{Date, date};
+use jiff::civil::{Date, Weekday, date};
 use jiff::tz::TimeZone;
 use model::{
     Catalog, Color, Contact, ContactId, Folder, FolderId, FolderKind, Importance, Link, LinkId,
@@ -203,7 +203,7 @@ pub fn everything() -> ViewSettings {
 }
 
 pub fn query(scope: Scope, settings: &ViewSettings) -> RowQuery<'_> {
-    RowQuery { scope, settings, today: TODAY, zone: &UTC }
+    RowQuery { scope, settings, today: TODAY, zone: &UTC, first_weekday: Weekday::Monday }
 }
 
 static UTC: TimeZone = TimeZone::UTC;

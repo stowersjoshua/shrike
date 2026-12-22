@@ -22,11 +22,12 @@
 //! scroll TARGET 120          # wheel, in pixels; negative is up
 //! type "text"
 //! key ctrl+k                 # GTK names: Return, Escape, Left, F9, space, comma
+//! sync offline               # or: idle, syncing 40, sign-in, failed "what happened"
 //! wait 200                   # milliseconds; rarely needed, every step waits until all is drawn
 //! theme FILE                 # replaces the theme file while the window is open, by renaming
 //! theme-in-place FILE        # writes into the same file instead
 //! theme-none                 # deletes it
-//! expect-color accent ab12cd # what canvases draw with, at most a second after `theme`
+//! expect-color accent ab12cd # what canvases draw with, soon after `theme`
 //! expect TARGET              # fails if it is not on screen
 //! expect-not TARGET
 //! ```
@@ -39,6 +40,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use model::SyncPhase;
 
 #[derive(Clone, Debug)]
 pub struct Scene {
@@ -66,6 +68,7 @@ pub enum Step {
     Expect(Target, bool),
     Theme(ThemeChange),
     ExpectColor(String, String),
+    Sync(SyncPhase),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -203,6 +206,19 @@ impl Scene {
             "scroll" => Step::Scroll(target(0)?, rest.get(1).context("how far?")?.parse()?),
             "type" => Step::Type(rest.join(" ")),
             "key" => Step::Key(first()?.to_owned()),
+            "sync" => Step::Sync(match first()? {
+                "idle" => SyncPhase::Idle,
+                "offline" => SyncPhase::Offline,
+                "sign-in" => SyncPhase::NeedsSignIn,
+                "syncing" => {
+                    let done = rest.get(1).context("how many percent?")?.parse()?;
+                    SyncPhase::Syncing { done, total: Some(100) }
+                }
+                "failed" => {
+                    SyncPhase::Failed { message: rest.get(1).context("what happened?")?.clone() }
+                }
+                other => bail!("{other} is not a state of the sync"),
+            }),
             "wait" => Step::Wait(first()?.parse()?),
             "expect" => Step::Expect(target(0)?, true),
             "expect-not" => Step::Expect(target(0)?, false),

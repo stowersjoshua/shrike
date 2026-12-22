@@ -370,7 +370,7 @@ impl Canvas {
             self.imp().day.set(if grip == Grip::Due { last } else { first });
             self.reveal(self.imp().day.get());
         }
-        self.announce(&done, gtk::AccessibleAnnouncementPriority::Medium);
+        ui_kit::announce(self, &done);
         self.submit(done, batch);
     }
 }

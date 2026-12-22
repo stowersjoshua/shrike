@@ -18,11 +18,10 @@ pub enum Hit {
         task: TaskId,
         end: End,
     },
-    /// The bar itself. `half` tells which end is closer.
+    /// The bar itself.
     Bar {
         row: usize,
         item: Item,
-        half: End,
     },
     Link(LinkId),
     /// A row, but nothing in it.
@@ -58,7 +57,7 @@ pub(crate) struct Zones {
 
 impl Zones {
     pub fn of(kind: BarKind, rect: Rect, metrics: &Metrics) -> Self {
-        let middle = rect.x + rect.width / 2.0;
+        let middle = rect.middle_x();
         let edge = if kind == BarKind::Task { metrics.edge } else { 0.0 };
         let half = (rect.width / 2.0 - edge).max(metrics.min_target / 2.0).max(0.0);
         let body = (middle - half, middle + half);
@@ -79,15 +78,15 @@ pub fn hit_test(scene: &Scene, rows: &Rows, view: Viewport, metrics: &Metrics, a
             continue;
         }
         let zones = Zones::of(bar.kind, bar.rect, metrics);
-        let half = if at.x < bar.rect.x + bar.rect.width / 2.0 { End::Start } else { End::Finish };
         if at.x >= zones.body.0 && at.x <= zones.body.1 {
-            return Hit::Bar { row: bar.row, item: bar.item, half };
+            return Hit::Bar { row: bar.row, item: bar.item };
         }
         let Some(task) = bar.task() else { continue };
         if at.x >= zones.edges.0 && at.x <= zones.edges.1 {
+            let end = if at.x < bar.rect.middle_x() { End::Start } else { End::Finish };
             return match bar.kind {
-                BarKind::Task => Hit::Edge { row: bar.row, task, end: half },
-                _ => Hit::Bar { row: bar.row, item: bar.item, half },
+                BarKind::Task => Hit::Edge { row: bar.row, task, end },
+                _ => Hit::Bar { row: bar.row, item: bar.item },
             };
         }
         let near = |p: Option<Point>| {

@@ -245,10 +245,13 @@ window 0,0 2560x1400
       separator 1265,12 1x22
       tab 1267,9 87x28
         label "Calendar" 1275,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1936,10 128x26
-    togglebutton 1936,10 128x26
-      img "dialog-warning-symbolic" 1942,10 16x26
-      label "4 edits need you" 1963,10 95x26
+  button "4 edits need you" #problems 1813,10 128x26
+    img "dialog-warning-symbolic" 1819,10 16x26
+    label "4 edits need you" 1840,10 95x26
+  button "Synced 8 s ago" #sync 1943,10 121x26
+    togglebutton 1943,10 121x26
+      img "sync-ok-symbolic" 1949,10 16x26
+      label "Synced 8 s ago" 1970,10 88x26
   button "New task" #new-task 2070,8 101x30
     img "list-add-symbolic" 2080,10 16x26
     label "New task" 2102,10 59x26

@@ -11,14 +11,16 @@ window 0,0 1440x900
       label "is not completed" 562,54 146x22
     button "Remove Status is not completed" 711,54 22x22
       presentation "window-close-symbolic" 713,59 14x12
-    togglebutton "Critical path" #gantt-critical 1062,53 153x24
-      label "Critical path" 1072,54 103x22
-      label "off" 1180,54 25x22
-    button #gantt-zoom 1221,53 98x24
-      togglebutton 1221,53 98x24
-        label "Weeks" 1231,54 58x22
-    button #gantt-today 1325,53 73x24
-      label "Today" 1335,54 53x22
+    togglebutton "Critical path" #gantt-critical 984,53 153x24
+      label "Critical path" 994,54 103x22
+      label "off" 1102,54 25x22
+    button #gantt-zoom 1143,53 98x24
+      togglebutton 1143,53 98x24
+        label "Weeks" 1153,54 58x22
+    button #gantt-today 1247,53 73x24
+      label "Today" 1257,54 53x22
+    button #saved-views 1326,53 72x24
+      label "Views" 1336,54 52x22
     button "View options" 1404,53 24x24
       togglebutton 1404,53 24x24
         presentation "view-options-symbolic" 1409,53 14x24
@@ -83,9 +85,11 @@ window 0,0 1440x900
       separator 942,12 1x22
       tab 944,9 116x28
         label "Calendar" 952,11 100x24
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1219,10 28x26
+  button "4 edits need you" #problems 1189,10 28x26
+    img "dialog-warning-symbolic" 1195,10 16x26
+  button "Synced 8 s ago" #sync 1219,10 28x26
     togglebutton 1219,10 28x26
-      img "dialog-warning-symbolic" 1225,10 16x26
+      img "sync-ok-symbolic" 1225,10 16x26
   button "New task" #new-task 1253,8 130x30
     img "list-add-symbolic" 1263,10 16x26
     label "New task" 1285,10 88x26

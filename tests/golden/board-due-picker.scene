@@ -1,0 +1,6 @@
+# A picker opens below the value it changes, not only below the card.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click card:"Depth filter tuning"
+key d

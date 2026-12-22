@@ -59,7 +59,7 @@ impl TableView {
         }
         let picked = self.this.clone();
         commands.extend([
-            command("select-all", "Select all", Tasks, &["<Control>a"], |t| t.select_all()),
+            command("select-all", "Select all tasks", Tasks, &["<Control>a"], |t| t.select_all()),
             command("select-none", "Clear the selection", Tasks, &["Escape"], |t| t.clear_picked())
                 .when(move || picked.upgrade().is_some_and(|this| this.has_picked())),
             on_tasks(command("move-dates", "Move the dates", Tasks, &["<Shift>d"], |this| {
@@ -72,13 +72,15 @@ impl TableView {
                 t.copy(true);
             }))
             .also("clipboard url"),
-            on_tasks(command("delete-tasks", "Delete", Tasks, &["Delete"], |t| t.delete()))
-                .also("remove trash recycle bin"),
-            command("open-all", "Expand all", View, &["plus", "equal", "KP_Add"], |t| {
+            on_tasks(command("delete-tasks", "Move to the recycle bin", Tasks, &["Delete"], |t| {
+                t.delete()
+            }))
+            .also("delete remove trash"),
+            command("expand-all", "Expand all rows", View, &["plus", "equal", "KP_Add"], |t| {
                 t.fold_all(true);
             })
             .also("unfold subtasks"),
-            command("close-all", "Collapse all", View, &["minus", "KP_Subtract"], |t| {
+            command("collapse-all", "Collapse all rows", View, &["minus", "KP_Subtract"], |t| {
                 t.fold_all(false);
             })
             .also("fold subtasks"),
@@ -92,8 +94,6 @@ impl TableView {
             command("group-by", "Group by…", View, &["g"], |t| t.tools.open_groups(t)),
             command("columns", "Show or hide columns", View, &["c"], |t| t.tools.open_columns(t))
                 .also("fields"),
-            command("saved-views", "Saved views", View, &["v"], |t| t.tools.open_saved(t))
-                .also("keep arrangement"),
             command("sort-column", "Sort by this column", View, &["o"], |this| {
                 this.sort_by(this.column.get());
             })
@@ -370,7 +370,7 @@ impl TableView {
                 ("Location…", "task.set-folders"),
             ],
             &[("Copy", "view.copy-tasks"), ("Copy as links", "view.copy-links")],
-            &[("Delete", "view.delete-tasks")],
+            &[("Move to the recycle bin", "view.delete-tasks")],
         ];
         for entries in sections {
             let section = gio::Menu::new();
@@ -425,20 +425,26 @@ impl TableView {
         }
     }
 
-    /// Where a picker for this task opens: at the cell of the cursor, or at the title.
-    pub fn anchor_of(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
+    /// Where a picker for this property opens: at its cell, or at the title if it has none.
+    pub fn anchor_of(
+        &self,
+        task: TaskId,
+        property: Property,
+    ) -> Option<(gtk::Widget, gdk::Rectangle)> {
         let lines = self.grid.lines();
         let line = if self.cursor_task() == Some(task) {
             self.cursor_line.get()
         } else {
             lines.line_of(task)?
         };
-        let column = self.column.get();
+        let layout = self.grid.layout();
+        let column = layout.places.iter().position(|place| place.property == property).unwrap_or(0);
         let area = self.grid.cell_area(line, Zone::Cell(column));
         let x = if column == 0 {
-            text_start(self.grid.row(line).as_ref(), &self.grid.layout()).x() as i32
+            text_start(self.grid.row(line).as_ref(), &layout).x() as i32
         } else {
-            area.x() + PAD
+            // At the edge if the column is scrolled out of view.
+            (area.x() + PAD).clamp(layout.pinned(), (self.grid.width() - 1).max(layout.pinned()))
         };
         Some((self.grid.clone().upcast(), gdk::Rectangle::new(x, area.y(), 1, area.height())))
     }

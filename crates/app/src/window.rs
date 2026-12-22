@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use model::{Scope, SyncPhase, Task, TaskId, ViewSettings};
+use model::{FolderId, Scope, Task, TaskId, ViewSettings};
 use ui_kit::{
     Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Navigate,
     Notice, Position, Prefs, Selection, ThemeFile, Toasts, View, ViewContext, ViewKind,
-    ViewOptions, icon_button, places, pop_at,
+    ViewOptions, icon_button, max_width, places, pop_at,
 };
 
 use crate::commands::{DETAIL, Registry, TASK, VIEW};
@@ -20,9 +20,10 @@ use crate::history::{History, Page, Place};
 use crate::local::{Item, Local, Visit};
 use crate::pages::{PendingPage, RecentPage};
 use crate::palette::{CommandPalette, Mode};
+use crate::saved_views::SavedViews;
 use crate::sidebar::{Action, Sidebar, Target};
 use crate::task_edits::{self, Field};
-use crate::{preferences, views};
+use crate::{preferences, sync_button, views};
 
 /// Below these widths, in units that grow with the text size, panes start to overlap.
 /// They avoid a third, half and two thirds of common screens, which tiling compositors use.
@@ -51,8 +52,11 @@ struct Shell {
     detail: Rc<dyn DetailView>,
     detail_title: gtk::Label,
     open_task: Cell<Option<TaskId>>,
+    /// The options of another folder are being put in place.
+    loading: Cell<bool>,
     header: Header,
     filter_bar: FilterBar,
+    saved_views: SavedViews,
     sidebar: Sidebar,
     palette: CommandPalette,
     notice: Notice,
@@ -99,7 +103,7 @@ impl Navigate for Navigator {
             Scope::MyWork => Page::MyWork,
             Scope::Folder(id) => {
                 let known = view.filter(|kind| ViewKind::FOLDER.contains(kind));
-                Page::Folder(id, known.unwrap_or_else(|| shell.local.last_view(id)))
+                Page::Folder(id, known.unwrap_or_else(|| shell.view_for(id)))
             }
         });
     }
@@ -162,8 +166,10 @@ impl Window {
                 .xalign(0.0)
                 .build(),
             open_task: Cell::new(None),
+            loading: Cell::new(false),
             header: Header::new(&folder_views, data.clock()),
             filter_bar: FilterBar::new(&context.options, &data),
+            saved_views: SavedViews::new(&data, &context.options),
             sidebar: Sidebar::new(data.catalog()),
             palette: CommandPalette::new(&data, &local, &registry),
             notice: Notice::new(),
@@ -289,7 +295,7 @@ impl Shell {
             .width_request(320)
             .height_request(200)
             .build();
-        self.header_breakpoints(&content);
+        self.header.adapt(&content, &self.bottom_bar, self.saved_views.button());
         overlay.set_child(Some(&content));
 
         self.inner.set_content(Some(overlay));
@@ -348,7 +354,7 @@ impl Shell {
 
     fn window_breakpoints(&self) {
         for width in [DETAIL_OVERLAPS, SIDEBAR_OVERLAPS, ONE_PANE] {
-            let breakpoint = max_width(width);
+            let breakpoint = max_width(&self.window, width);
             breakpoint.add_setter(&self.inner, "collapsed", Some(&true.to_value()));
             if width <= SIDEBAR_OVERLAPS {
                 breakpoint.add_setter(&self.outer, "collapsed", Some(&true.to_value()));
@@ -360,27 +366,6 @@ impl Shell {
                 breakpoint.add_setter(&self.inner, "sidebar-width-fraction", Some(&whole));
             }
             self.window.add_breakpoint(breakpoint);
-        }
-    }
-
-    fn header_breakpoints(&self, bin: &adw::BreakpointBin) {
-        let hide = |breakpoint: &adw::Breakpoint, widgets: &[&gtk::Widget]| {
-            for widget in widgets {
-                breakpoint.add_setter(*widget, "visible", Some(&false.to_value()));
-            }
-        };
-        let location = self.header.location.upcast_ref::<gtk::Widget>();
-        let sync = self.header.sync_text.upcast_ref::<gtk::Widget>();
-        let new = self.header.new_text.upcast_ref::<gtk::Widget>();
-        let medium = max_width(810.0);
-        hide(&medium, &[location, sync]);
-        let small = max_width(700.0);
-        hide(&small, &[location, sync, new]);
-        let narrow = max_width(560.0);
-        hide(&narrow, &[location, sync, new, self.header.switcher.upcast_ref()]);
-        narrow.add_setter(&self.bottom_bar, "reveal", Some(&true.to_value()));
-        for breakpoint in [medium, small, narrow] {
-            bin.add_breakpoint(breakpoint);
         }
     }
 
@@ -497,7 +482,7 @@ impl Shell {
             // "Synced 8 s ago" has to move on by itself, but only while someone can see it.
             let tick = self.call(|s| {
                 if s.window.is_active() {
-                    s.header.set_sync(&s.context.data.sync(), s.context.data.attention());
+                    s.header.sync.set(&s.context.data.sync(), s.context.data.attention());
                 }
             });
             let alive = self.this.clone();
@@ -523,7 +508,14 @@ impl Shell {
         self.leave();
         self.history.borrow_mut().visit(page);
         self.show(page.into());
+        self.focus_view();
         self.remember(page);
+    }
+
+    /// The view that was used last for the folder. A new one opens like the folder before it.
+    fn view_for(&self, folder: FolderId) -> ViewKind {
+        let shown = self.shown.get().filter(|kind| ViewKind::FOLDER.contains(kind));
+        self.local.last_view(folder).or(shown).unwrap_or(ViewKind::Table)
     }
 
     fn leave(&self) {
@@ -536,6 +528,7 @@ impl Shell {
         let place = step(&mut self.history.borrow_mut());
         if let Some(place) = place {
             self.show(place);
+            self.focus_view();
         }
     }
 
@@ -568,7 +561,10 @@ impl Shell {
         self.shown.set(page.view());
         if let Some(scope) = page.scope() {
             if scope_changed {
+                // Before the scope changes, so these are not yet choices of the user to store.
+                self.loading.set(true);
                 self.load_options(scope);
+                self.loading.set(false);
                 self.context.data.set_scope(scope);
                 for view in self.views.borrow().values() {
                     view.set_scope(scope);
@@ -661,7 +657,11 @@ impl Shell {
         match self.shown_view() {
             Some(view) => {
                 let settings = view.settings_popover();
-                self.filter_bar.set_tools(&view.toolbar(), settings.as_ref());
+                let mut tools = view.toolbar();
+                if view.kind() != ViewKind::MyWork {
+                    tools.push(self.saved_views.button().clone());
+                }
+                self.filter_bar.set_tools(&tools, settings.as_ref());
                 self.registry.install_for(VIEW, view.commands(), &view.widget());
             }
             None => {
@@ -704,6 +704,7 @@ impl Shell {
     }
 
     fn load_options(&self, scope: Scope) {
+        self.saved_views.show_scope(scope);
         if let Some(known) = self.local.known_settings(scope) {
             self.context.options.set(known);
             return;
@@ -725,7 +726,7 @@ impl Shell {
     }
 
     fn options_changed(&self) {
-        let Some(scope) = self.context.data.scope() else { return };
+        let Some(scope) = self.context.data.scope().filter(|_| !self.loading.get()) else { return };
         let options = self.context.options.get();
         let known = self.local.known_settings(scope);
         if known.as_ref() != Some(&options)
@@ -740,8 +741,7 @@ impl Shell {
     fn open(&self, item: Item) {
         match item {
             Item::Folder(id) if self.context.data.catalog().folders.contains_key(&id) => {
-                self.go(Page::Folder(id, self.local.last_view(id)));
-                self.focus_view();
+                self.go(Page::Folder(id, self.view_for(id)));
             }
             Item::Folder(_) => self.toasts.info("This folder no longer exists"),
             Item::Task(id) => {
@@ -847,7 +847,7 @@ impl Shell {
         });
         // The rectangle is taken now, and the picker hangs on the pages: a row can be rebuilt or
         // reused while its picker is open.
-        let at = view.anchor(near).and_then(|(widget, at)| {
+        let at = view.anchor(near, field.property()).and_then(|(widget, at)| {
             let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
             let corner = widget.compute_point(&self.pages, &corner)?;
             let (x, y) = (corner.x() as i32, corner.y() as i32);
@@ -991,22 +991,8 @@ impl Shell {
     fn sync_changed(&self) {
         let data = &self.context.data;
         let status = data.sync();
-        self.header.set_sync(&status, data.attention());
-        match &status.phase {
-            SyncPhase::Offline => self
-                .notice
-                .show("You are offline. Everything you change is kept and sent later.", None),
-            SyncPhase::NeedsSignIn => self.notice.show(
-                "Wrike no longer accepts the access token. Your edits are kept.",
-                Some(("Preferences", "win.preferences")),
-            ),
-            SyncPhase::Failed { message } => self
-                .notice
-                .show(&format!("Sync failed: {message}"), Some(("Try again", "win.sync-now"))),
-            SyncPhase::Idle | SyncPhase::Syncing { .. } | SyncPhase::Throttled => {
-                self.notice.hide();
-            }
-        }
+        self.header.sync.set(&status, data.attention());
+        sync_button::show_notice(&self.notice, &status.phase);
         if self.history.borrow().current() == Some(Page::Pending) {
             self.pending.update();
         }
@@ -1045,9 +1031,11 @@ impl Shell {
     fn focus_view(&self) {
         match self.shown_view() {
             Some(view) => view.focus(),
-            None => {
+            // From inside, this would go one row further.
+            None if self.pages.focus_child().is_none() => {
                 self.pages.child_focus(gtk::DirectionType::TabForward);
             }
+            None => {}
         }
     }
 
@@ -1260,6 +1248,15 @@ impl Shell {
             )
             .also("conflicts unsent failed"),
             Command::new(
+                "saved-views",
+                "Saved views",
+                ViewGroup,
+                self.call(|s| s.saved_views.open()),
+            )
+            .keys(&["v"])
+            .also("keep arrangement")
+            .when(on_folder()),
+            Command::new(
                 "toggle-sidebar",
                 "Show or hide the sidebar",
                 ViewGroup,
@@ -1357,12 +1354,4 @@ impl Shell {
         }
         all
     }
-}
-
-fn max_width(width: f64) -> adw::Breakpoint {
-    adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        width,
-        adw::LengthUnit::Sp,
-    ))
 }

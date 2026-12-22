@@ -13,13 +13,13 @@ mod filter;
 mod group;
 mod sort;
 
-use jiff::civil::Date;
+use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 
 use crate::{Catalog, ContactId, FolderId, StatusId};
 
 pub use arrange::{Row, Section, Table, board, my_work, table};
-pub use filter::{Matcher, field_text, filter};
+pub use filter::{Matcher, field_text, filter, week_start};
 pub use group::{Group, Key, Label, When, group};
 pub use sort::sort;
 
@@ -30,6 +30,8 @@ pub struct Context<'a> {
     pub today: Date,
     /// Decides on which day something was created, updated or completed.
     pub zone: &'a TimeZone,
+    /// Where "this week" begins. It follows the user's region, which this crate cannot know.
+    pub first_weekday: Weekday,
 }
 
 impl<'a> Context<'a> {

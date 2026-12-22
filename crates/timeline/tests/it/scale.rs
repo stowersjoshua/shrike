@@ -1,3 +1,4 @@
+use jiff::civil::Weekday;
 use proptest::prelude::*;
 use timeline::{Metrics, Scale, Zoom, days_off, header, today_x};
 
@@ -43,7 +44,7 @@ proptest! {
     #[test]
     fn header_cells_cover_the_view_and_hold_their_text(scale in any_scale(), width in 1.0..2_560.0) {
         let metrics = Metrics::COMPACT;
-        let bands = header(scale, width, &metrics);
+        let bands = header(scale, width, &metrics, Weekday::Monday);
         for band in [&bands.top, &bands.bottom] {
             prop_assert!(band[0].x <= 1e-6);
             prop_assert!(band.windows(2).all(|w| (w[0].x + w[0].width - w[1].x).abs() < 1e-6));
@@ -85,8 +86,12 @@ fn reveal_scrolls_only_when_needed() {
 #[test]
 fn headers_change_their_units_with_the_zoom() {
     let text = |zoom: Zoom| {
-        let bands =
-            header(Scale::new(zoom.pixels_per_day(), first(1, 10), 0.0), 400.0, &Metrics::COMPACT);
+        let bands = header(
+            Scale::new(zoom.pixels_per_day(), first(1, 10), 0.0),
+            400.0,
+            &Metrics::COMPACT,
+            Weekday::Monday,
+        );
         let band = |cells: &[timeline::HeaderCell]| {
             cells.iter().map(|c| c.text.clone()).collect::<Vec<_>>().join(" | ")
         };
@@ -98,7 +103,9 @@ fn headers_change_their_units_with_the_zoom() {
 #[test]
 fn a_month_keeps_its_name_in_view_while_it_scrolls_out() {
     let metrics = Metrics::COMPACT;
-    let name = |day: f64| header(Scale::new(16.0, day, 0.0), 400.0, &metrics).top[0].clone();
+    let name = |day: f64| {
+        header(Scale::new(16.0, day, 0.0), 400.0, &metrics, Weekday::Monday).top[0].clone()
+    };
     assert_eq!(name(first(1, 10)).text_x, metrics.label_padding);
     let leaving = name(first(1, 31));
     assert_eq!(leaving.text, "January 2027");
@@ -115,4 +122,14 @@ fn cap_gantt_view__days_off_are_shaded_and_today_is_marked() {
     assert_eq!(days_off(scale, 140.0, &calendar), expected);
     assert_eq!(days_off(Scale::new(1.0, first(1, 4), 0.0), 140.0, &calendar), []);
     assert_eq!(today_x(scale, TODAY), 145.0);
+}
+
+#[test]
+fn the_band_of_weeks_begins_where_the_users_region_begins_them() {
+    let scale = Scale::new(8.0, first(1, 1), 0.0);
+    for (first, dates) in [(Weekday::Monday, ["4", "11"]), (Weekday::Sunday, ["3", "10"])] {
+        let band = header(scale, 400.0, &Metrics::COMPACT, first).bottom;
+        let found: Vec<_> = band.iter().map(|cell| cell.text.as_str()).skip(1).take(2).collect();
+        assert_eq!(found, dates, "{first:?}");
+    }
 }

@@ -319,8 +319,8 @@ pub fn the_manual_order_follows_moves(backend: Arc<dyn Backend>) {
     let catalog = probe.backend.catalog();
     let place = |id: TaskId| {
         let set = probe.tasks(Scope::Folder(probe.folder));
-        let cx =
-            query::Context { catalog: &catalog, today: date(2027, 3, 1), zone: &TimeZone::UTC };
+        let (today, first_weekday) = (date(2027, 3, 1), jiff::civil::Weekday::Monday);
+        let cx = query::Context { catalog: &catalog, today, zone: &TimeZone::UTC, first_weekday };
         let mut order: Vec<usize> = (0..set.tasks.len()).collect();
         query::sort(&set.tasks, &mut order, Sort::Manual, &cx);
         order.iter().position(|&i| set.tasks[i].id == id)

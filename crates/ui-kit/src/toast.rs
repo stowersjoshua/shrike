@@ -48,6 +48,7 @@ impl Toasts {
     }
 
     fn build(&self, text: &str) -> adw::Toast {
+        tracing::trace!("a toast");
         // Titles come from task names, which are not markup.
         adw::Toast::builder().title(text).use_markup(false).timeout(5).build()
     }

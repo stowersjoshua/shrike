@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use jiff::Timestamp;
-use jiff::civil::{Date, date};
+use jiff::civil::{Date, Weekday, date};
 use jiff::tz::TimeZone;
 use model::calendar::add_days;
 use model::query::Context;
@@ -109,7 +109,7 @@ pub fn catalog() -> Catalog {
 static UTC: TimeZone = TimeZone::UTC;
 
 pub fn context(catalog: &Catalog) -> Context<'_> {
-    Context { catalog, today: TODAY, zone: &UTC }
+    Context { catalog, today: TODAY, zone: &UTC, first_weekday: Weekday::Monday }
 }
 
 /// A plain active task without dates.

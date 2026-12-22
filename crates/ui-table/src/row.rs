@@ -15,11 +15,10 @@ use gtk::subclass::prelude::*;
 use gtk::{accessible, glib, gsk};
 use model::{Contact, SyncState};
 use ui_kit::paint::{self, TextCache, TextStyle};
-use ui_kit::{Avatars, Palette, color, describe};
+use ui_kit::{Avatars, Palette, describe};
 
 use crate::columns::{GUTTER, INDENT, Layout};
 use pen::Pen;
-pub use pen::line_color;
 
 use crate::content::{Cell, Content, Kind, Tone, part_kind};
 
@@ -127,7 +126,7 @@ mod imp {
                 Kind::Add { draft } => pen.add(&content, &layout, *draft),
             }
             let last = Rect::new(left, pen.height - 1.0, right - left, 1.0);
-            snapshot.append_color(&line_color(&palette), &last);
+            snapshot.append_color(&palette.line, &last);
             if let Some(focus) = self.focus.get() {
                 let ring = match focus {
                     Focus::Line => Some((layout.left, layout.right.min(row.width()) - layout.left)),

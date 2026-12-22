@@ -6,28 +6,28 @@
   font-weight: 700;
   border-radius: 7px;
   margin: 0 -6px;
-  padding: 3px 6px;
+  padding: 3px 6px 1px;
 }
 .detail-title:hover { background: var(--hover-color); }
 .detail-title:focus-within { background: var(--view-bg-color); outline: 2px solid var(--accent-bg-color); }
 .detail-title text, .detail-text text, .detail-field text { background: none; }
 
 /* Properties: a name, and a value that is a quiet button */
-.detail-name { color: color-mix(in srgb, currentColor 62%, transparent); padding: 5px 0; }
+.detail-name { color: var(--dim-color); padding: 5px 0; }
 button.detail-value {
   min-height: 20px;
   padding: 3px 7px;
   font-weight: normal;
   border-radius: 7px;
 }
-button.detail-value.fixed { color: color-mix(in srgb, currentColor 75%, transparent); }
+button.detail-value.fixed { color: var(--dim-color); }
 .detail-parts { padding: 3px 7px; }
 .detail-tick { margin: 3px 7px; padding: 0; min-height: 20px; }
 button.detail-add { min-width: 22px; min-height: 22px; padding: 0; border-radius: 11px; }
 button.detail-add image, button.detail-action image { -gtk-icon-size: 14px; }
 button.detail-more { padding: 3px 8px; min-height: 22px; font-weight: normal; margin-left: -8px; }
 button.detail-more:not(.flat) { margin-left: 0; margin-top: 6px; }
-button.detail-more.flat { color: color-mix(in srgb, currentColor 70%, transparent); }
+button.detail-more.flat { color: var(--dim-color); }
 
 /* Sections */
 .detail.sections { padding-right: 20px; }
@@ -84,7 +84,7 @@ button.detail-remove { min-width: 22px; min-height: 22px; padding: 0; }
 .detail-comment:hover .detail-comment-actions, .detail-comment:focus-within .detail-comment-actions { opacity: 1; }
 .detail-comment-actions button { min-width: 24px; min-height: 24px; padding: 0; }
 .detail-comment-actions image { -gtk-icon-size: 14px; }
-button.detail-reply { padding: 1px 7px; margin-left: -7px; min-height: 20px; font-weight: normal; font-size: 0.92em; color: color-mix(in srgb, currentColor 70%, transparent); }
+button.detail-reply { padding: 1px 7px; margin-left: -7px; min-height: 20px; font-weight: normal; font-size: 0.92em; color: var(--dim-color); }
 .detail-thread > .detail-composer { margin-left: 22px; }
 .detail-section .detail-composer { margin-top: 6px; }
 

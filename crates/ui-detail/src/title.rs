@@ -34,7 +34,8 @@ impl Title {
             set(view.upcast_ref(), 0);
         }
         view.set_top_margin(0);
-        view.set_bottom_margin(0);
+        // A text view cuts off what is below its last line, such as the end of a "g".
+        view.set_bottom_margin(2);
         view.set_widget_name("detail-title");
         describe::set_label(&view, "Title");
         let note = note("");

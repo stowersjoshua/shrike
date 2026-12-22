@@ -27,11 +27,11 @@ struct Inner {
     changed: Signal<()>,
 }
 
-/// What a step did, as shown in the toast, and how to revert it.
+/// What a step did, as shown in the toast, and how to revert it: the last token first.
 #[derive(Clone, Debug)]
 struct Step {
     done: String,
-    token: UndoToken,
+    tokens: Vec<UndoToken>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -73,23 +73,47 @@ impl Edits {
     /// Like [`submit`](Self::submit), and returns the created tasks, or `None` if it failed.
     /// Keep what the user typed until this returns `Some`.
     pub async fn submit_and_wait(&self, done: String, batch: EditBatch) -> Option<Vec<TaskId>> {
+        self.submit_and_then(done, batch, |_| None).await
+    }
+
+    /// Like [`submit_and_wait`](Self::submit_and_wait), with a second part that needs the ids of
+    /// the created tasks. Both are one step to undo.
+    pub async fn submit_and_then(
+        &self,
+        done: String,
+        batch: EditBatch,
+        then: impl FnOnce(&[TaskId]) -> Option<EditBatch>,
+    ) -> Option<Vec<TaskId>> {
         if batch.edits.is_empty() {
             return Some(Vec::new());
         }
-        match self.inner.backend.submit(batch).await {
-            Ok(receipt) => {
-                push(&self.inner.undo, Step { done: done.clone(), token: receipt.undo });
-                self.inner.redo.borrow_mut().clear();
-                self.inner.changed.emit(&());
-                let this = self.clone();
-                self.inner.toasts.undo(&done, move || this.undo());
-                Some(receipt.created)
-            }
+        let inner = &self.inner;
+        let first = match inner.backend.submit(batch).await {
+            Ok(receipt) => receipt,
             Err(error) => {
-                self.inner.toasts.error(&format!("Not saved: {error}"));
-                None
+                inner.toasts.error(&format!("Not saved: {error}"));
+                return None;
+            }
+        };
+        let mut tokens = vec![first.undo];
+        let mut problem = None;
+        if let Some(batch) = then(&first.created) {
+            match inner.backend.submit(batch).await {
+                Ok(second) => tokens.push(second.undo),
+                Err(error) => problem = Some(error),
             }
         }
+        push(&inner.undo, Step { done: done.clone(), tokens });
+        inner.redo.borrow_mut().clear();
+        inner.changed.emit(&());
+        match problem {
+            None => {
+                let this = self.clone();
+                inner.toasts.undo(&done, move || this.undo());
+            }
+            Some(error) => inner.toasts.error(&format!("{done}, but not all of it: {error}")),
+        }
+        Some(first.created)
     }
 
     /// What Ctrl+Z would revert.
@@ -117,7 +141,7 @@ impl Edits {
     }
 
     fn revert(&self, step: Option<Step>, direction: Direction) {
-        let Some(step) = step else { return };
+        let Some(mut step) = step else { return };
         let this = self.clone();
         self.inner.toasts.dismiss_undo();
         glib::spawn_future_local(async move {
@@ -126,12 +150,25 @@ impl Edits {
                 Direction::Undo => (undo, redo, "Undone"),
                 Direction::Redo => (redo, undo, "Done again"),
             };
-            match this.inner.backend.undo(step.token).await {
-                Ok(receipt) => {
-                    this.inner.toasts.info(&format!("{word}: {}", step.done));
-                    push(to, Step { token: receipt.undo, ..step });
+            let mut tokens = Vec::new();
+            let mut problem = None;
+            while let Some(token) = step.tokens.pop() {
+                match this.inner.backend.undo(token).await {
+                    Ok(receipt) => tokens.push(receipt.undo),
+                    Err(error) => {
+                        // Not lost: it can be tried again.
+                        step.tokens.push(token);
+                        problem = Some(error);
+                        break;
+                    }
                 }
-                Err(error) => {
+            }
+            if !tokens.is_empty() {
+                push(to, Step { done: step.done.clone(), tokens });
+            }
+            match problem {
+                None => this.inner.toasts.info(&format!("{word}: {}", step.done)),
+                Some(error) => {
                     this.inner.toasts.error(&format!("Could not undo: {error}"));
                     push(from, step);
                 }

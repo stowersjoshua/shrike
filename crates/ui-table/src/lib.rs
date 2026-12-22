@@ -14,7 +14,6 @@ mod header;
 mod lines;
 mod pick;
 mod row;
-mod saved;
 mod view;
 
 #[cfg(test)]

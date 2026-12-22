@@ -11,12 +11,14 @@ window 0,0 1440x900
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
-    button "Group by status" 1233,54 112x22
-      label "Group by" 1242,54 53x22
-      label "status" 1300,54 36x22
-    button "Lanes off" 1353,54 74x22
-      label "Lanes" 1362,54 34x22
-      label "off" 1401,54 17x22
+    button "Group by status" 1172,54 112x22
+      label "Group by" 1181,54 53x22
+      label "status" 1239,54 36x22
+    button "Lanes off" 1292,54 74x22
+      label "Lanes" 1301,54 34x22
+      label "off" 1340,54 17x22
+    button #saved-views 1373,53 55x24
+      label "Views" 1383,54 35x22
   listbox "Board" #board [focused] 236,85 1204x815
     group "Backlog, 0 tasks" 248,95 273x791
       label "Backlog" 282,103 51x26
@@ -94,10 +96,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

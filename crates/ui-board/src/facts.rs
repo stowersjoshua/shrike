@@ -128,7 +128,12 @@ impl Source {
         let catalog = self.data.catalog();
         let now = self.data.clock().now();
         let today = now.date();
-        let cx = Context { catalog: &catalog, today, zone: now.time_zone() };
+        let cx = Context {
+            catalog: &catalog,
+            today,
+            zone: now.time_zone(),
+            first_weekday: ui_kit::first_weekday(),
+        };
         let mut people: Vec<_> =
             task.assignees.iter().filter_map(|id| catalog.contacts.get(id)).cloned().collect();
         let more_people = people.len().saturating_sub(Avatars::MAX);

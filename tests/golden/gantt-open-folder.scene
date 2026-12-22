@@ -1,0 +1,6 @@
+# A double click on a folder goes there, as Enter does.
+style light
+open "Platform" gantt
+double-click row:"Telemetry pipeline"+-60,0
+expect row:"Compress positions before upload"
+expect-not row:"Sensors backlog"

@@ -1,0 +1,5 @@
+# With the pointer on the list, a picker opens at its column.
+style light
+open "Harbor Drone" gantt
+click row:"Shoreline drift model"
+key d

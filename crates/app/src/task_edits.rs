@@ -3,7 +3,8 @@
 use std::cell::RefCell;
 
 use model::{
-    Catalog, ContactId, Edit, EditBatch, FolderId, Importance, StatusId, Task, TaskId, WorkflowId,
+    Catalog, ContactId, Edit, EditBatch, FolderId, Importance, Property, StatusId, Task, TaskId,
+    WorkflowId,
 };
 use ui_kit::{
     Pick, Toasts, ViewContext, date_picker, folder_picker, format, importance_picker,
@@ -19,6 +20,20 @@ pub enum Field {
     Due,
     Importance,
     Folders,
+}
+
+impl Field {
+    /// What it is called in the model, which decides where its picker opens.
+    pub fn property(self) -> Property {
+        match self {
+            Self::Status => Property::Status,
+            Self::Assignees => Property::Assignees,
+            Self::Start => Property::Start,
+            Self::Due => Property::Due,
+            Self::Importance => Property::Importance,
+            Self::Folders => Property::Folders,
+        }
+    }
 }
 
 /// A picker that shows what the tasks have in common and changes all of them.
@@ -152,7 +167,7 @@ fn set_importance(tasks: &[Task], to: Importance) -> (String, Vec<Edit>) {
         .filter(|task| task.importance != to)
         .map(|task| Edit::SetImportance(task.id, to))
         .collect();
-    (format!("Importance set to {}", importance_text(to).to_lowercase()), changes)
+    (format!("Importance set to {}", importance_text(to)), changes)
 }
 
 /// The values that every task has.

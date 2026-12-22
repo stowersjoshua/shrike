@@ -6,7 +6,7 @@ mod common;
 use std::collections::HashSet;
 
 use common::*;
-use jiff::civil::date;
+use jiff::civil::{Weekday, date};
 use model::calendar::add_days;
 use model::query::{self, Key, Table, When};
 use model::{
@@ -118,6 +118,35 @@ fn date_ranges_are_calendar_periods() {
     assert_eq!(matching(DateRange::ThisMonth), [-19, -2, -1, 0, 4, 5, 11]);
     assert_eq!(matching(DateRange::NextDays(5)), [0, 4, 5]);
     assert_eq!(matching(DateRange::Between(Some(add_days(cx.today, 11)), None)), [11, 12]);
+}
+
+#[test]
+fn a_week_begins_where_the_users_region_begins_it() {
+    let catalog = catalog();
+    let sunday = date(2027, 1, 24);
+    let mut task = task(1);
+    task.schedule = Schedule::Milestone { due: sunday.at(17, 0, 0, 0) };
+    // Today is the Wednesday before that Sunday.
+    let on = |first_weekday| query::Context {
+        today: date(2027, 1, 20),
+        first_weekday,
+        ..context(&catalog)
+    };
+    let within = |range, cx: &query::Context| {
+        let test = Test::DateWithin { property: Property::Due, range };
+        let filter = Filter { conditions: vec![is(test)], ..Filter::default() };
+        !query::filter(std::slice::from_ref(&task), &filter, cx).is_empty()
+    };
+    for (first, this_week) in
+        [(Weekday::Monday, true), (Weekday::Sunday, false), (Weekday::Saturday, false)]
+    {
+        let cx = on(first);
+        assert_eq!(within(DateRange::ThisWeek, &cx), this_week, "{first:?}");
+        assert_eq!(within(DateRange::NextWeek, &cx), !this_week, "{first:?}");
+        // The group in My Work and the filter mean the same week.
+        let group = if this_week { When::ThisWeek } else { When::Later };
+        assert_eq!(When::of(&task, &cx), Some(group), "{first:?}");
+    }
 }
 
 #[test]

@@ -13,12 +13,14 @@ window 0,0 960x700
       label "is not completed" 584,54 97x22
     button "Remove Status is not completed" 684,54 22x22
       presentation "window-close-symbolic" 686,59 14x12
-    togglebutton [checked] 778,53 57x24
-      label "Month" 788,54 38x22
-    togglebutton 835,53 52x24
-      label "Week" 845,54 32x22
-    button 893,53 55x24
-      label "Today" 903,54 35x22
+    togglebutton [checked] 717,53 57x24
+      label "Month" 727,54 38x22
+    togglebutton 774,53 52x24
+      label "Week" 784,54 32x22
+    button 832,53 55x24
+      label "Today" 842,54 35x22
+    button #saved-views 893,53 55x24
+      label "Views" 903,54 35x22
   generic #calendar 236,85 724x615
     button "January 2027" #calendar-title 242,89 136x34
       togglebutton 242,89 136x34
@@ -77,7 +79,7 @@ window 0,0 960x700
       day "2027-02-04" 650,607 103x93
       day "2027-02-05" 753,607 104x93
       day "2027-02-06" [day off] 857,607 103x93
-    label "No task matches the filter." 503,656 190x30
+    label "Nothing matches the filter." 503,656 191x30
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -96,9 +98,11 @@ window 0,0 960x700
       separator 631,12 1x22
       tab [checked] 633,9 87x28
         label "Calendar" 641,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 768,10 28x26
+  button "4 edits need you" #problems 738,10 28x26
+    img "dialog-warning-symbolic" 744,10 16x26
+  button "Synced 8 s ago" #sync 768,10 28x26
     togglebutton 768,10 28x26
-      img "dialog-warning-symbolic" 774,10 16x26
+      img "sync-ok-symbolic" 774,10 16x26
   button "New task" #new-task 802,8 101x30
     img "list-add-symbolic" 812,10 16x26
     label "New task" 834,10 59x26

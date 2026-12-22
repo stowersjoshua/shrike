@@ -430,9 +430,9 @@ fn edge(
     let (value, end) = (adjustment.value(), adjustment.upper() - adjustment.page_size());
     let back = depth(at - low, from - low);
     let on = depth(high - at, high - from);
-    if back > 0.0 && value > 0.5 {
+    if back > 0.0 && value > 0.0 {
         -SPEED * back.max(0.1)
-    } else if on > 0.0 && value < end - 0.5 {
+    } else if on > 0.0 && value < end {
         SPEED * on.max(0.1)
     } else {
         0.0

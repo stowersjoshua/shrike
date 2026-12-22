@@ -198,10 +198,10 @@ impl Local {
         self.write(SESSION, &self.session());
     }
 
-    pub fn last_view(&self, folder: FolderId) -> ViewKind {
+    pub fn last_view(&self, folder: FolderId) -> Option<ViewKind> {
         let session = self.inner.session.borrow();
         let found = session.views.iter().find(|(id, _)| *id == folder);
-        found.map_or(ViewKind::Table, |(_, kind)| *kind)
+        found.map(|(_, kind)| *kind)
     }
 
     pub fn remember_view(&self, folder: FolderId, kind: ViewKind) {

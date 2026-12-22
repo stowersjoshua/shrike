@@ -1,0 +1,26 @@
+# A view that was saved in the table does the same in the Gantt.
+open "Estuary Mapper" table
+click add-filter
+type "assignee"
+key Return
+wait 50
+type "ines"
+key Return
+key Escape
+click add-filter
+type "due"
+key Return
+wait 50
+type "14 days"
+key Return
+key v
+type "Ines, soon"
+key Return
+open "Harbor Drone" table
+open "Estuary Mapper" gantt
+click "Remove Assignee Ines Sato"
+expect-not "Remove Assignee Ines Sato"
+key v
+expect "Ines, soon"
+key Return
+expect "Remove Assignee Ines Sato"

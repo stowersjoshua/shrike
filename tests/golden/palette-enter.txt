@@ -145,10 +145,12 @@ window 0,0 1440x900
   button "Forward" #forward [disabled] 275,10 28x26
     presentation "go-next-symbolic" 277,15 24x16
   label "My Work" #page-title 317,0 58x46
-  button "4 edits need you, 2 edits waiting to be sent" #sync 816,10 128x26
-    togglebutton 816,10 128x26
-      img "dialog-warning-symbolic" 822,10 16x26
-      label "4 edits need you" 843,10 95x26
+  button "4 edits need you" #problems 786,10 128x26
+    img "dialog-warning-symbolic" 792,10 16x26
+    label "4 edits need you" 813,10 95x26
+  button "Synced 8 s ago" #sync 916,10 28x26
+    togglebutton 916,10 28x26
+      img "sync-ok-symbolic" 922,10 16x26
   button "New task" #new-task 950,8 101x30
     img "list-add-symbolic" 960,10 16x26
     label "New task" 982,10 59x26

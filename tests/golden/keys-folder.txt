@@ -226,51 +226,51 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-  img "system-search-symbolic" 798,153 16x16
-  none "Find a folder or project" [focused] 822,153 368x16
-    label "Find a folder or project" 822,153 368x16
-  list 784,180 420x320
-    listitem [selected] 788,184 412x30
-      img "project-symbolic" 798,191 16x16
-      label "Harbor Drone" 826,184 84x30
-      label "Field Robotics / Programs" 1033,184 159x30
-    listitem 788,214 412x30
-      img "folder-symbolic" 798,221 16x16
-      label "Archive" 826,214 47x30
-      label "Field Robotics" 1104,214 88x30
-    listitem 788,244 412x30
-      img "folder-symbolic" 798,251 16x16
-      label "Autumn surveys" 826,244 100x30
-      label "Field Robotics / Archive" 1046,244 146x30
-    listitem 788,274 412x30
-      img "folder-symbolic" 798,281 16x16
-      label "Errands" 826,274 48x30
-      label "Personal" 1137,274 55x30
-    listitem 788,304 412x30
-      img "project-symbolic" 798,311 16x16
-      label "Estuary Mapper" 826,304 98x30
-      label "Field Robotics / Programs" 1033,304 159x30
-    listitem 788,334 412x30
-      img "space-symbolic" 798,341 16x16
-      label "Field Robotics" 826,334 88x30
-    listitem 788,364 412x30
-      img "folder-symbolic" 798,371 16x16
-      label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" 826,364 288x30
-      label "Operations" 1124,364 68x30
-    listitem 788,394 412x30
-      img "space-symbolic" 798,401 16x16
-      label "Operations" 826,394 68x30
-    listitem 788,424 412x30
-      img "space-symbolic" 798,431 16x16
-      label "Personal" 826,424 55x30
-    listitem 788,454 412x30
-      img "space-symbolic" 798,461 16x16
-      label "Platform" 826,454 53x30
-    listitem 788,484 412x30
-      img "folder-symbolic" 798,491 16x16
-      label "Programs" 826,484 60x30
-      label "Field Robotics" 1104,484 88x30
-  scrollbar 1193,180 11x320
+  img "system-search-symbolic" 296,153 16x16
+  none "Find a folder or project" [focused] 320,153 368x16
+    label "Find a folder or project" 320,153 368x16
+  list 282,180 420x320
+    listitem [selected] 286,184 412x30
+      img "project-symbolic" 296,191 16x16
+      label "Harbor Drone" 324,184 84x30
+      label "Field Robotics / Programs" 531,184 159x30
+    listitem 286,214 412x30
+      img "folder-symbolic" 296,221 16x16
+      label "Archive" 324,214 47x30
+      label "Field Robotics" 602,214 88x30
+    listitem 286,244 412x30
+      img "folder-symbolic" 296,251 16x16
+      label "Autumn surveys" 324,244 100x30
+      label "Field Robotics / Archive" 544,244 146x30
+    listitem 286,274 412x30
+      img "folder-symbolic" 296,281 16x16
+      label "Errands" 324,274 48x30
+      label "Personal" 635,274 55x30
+    listitem 286,304 412x30
+      img "project-symbolic" 296,311 16x16
+      label "Estuary Mapper" 324,304 98x30
+      label "Field Robotics / Programs" 531,304 159x30
+    listitem 286,334 412x30
+      img "space-symbolic" 296,341 16x16
+      label "Field Robotics" 324,334 88x30
+    listitem 286,364 412x30
+      img "folder-symbolic" 296,371 16x16
+      label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" 324,364 288x30
+      label "Operations" 622,364 68x30
+    listitem 286,394 412x30
+      img "space-symbolic" 296,401 16x16
+      label "Operations" 324,394 68x30
+    listitem 286,424 412x30
+      img "space-symbolic" 296,431 16x16
+      label "Personal" 324,424 55x30
+    listitem 286,454 412x30
+      img "space-symbolic" 296,461 16x16
+      label "Platform" 324,454 53x30
+    listitem 286,484 412x30
+      img "folder-symbolic" 296,491 16x16
+      label "Programs" 324,484 60x30
+      label "Field Robotics" 602,484 88x30
+  scrollbar 691,180 11x320
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -290,10 +290,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

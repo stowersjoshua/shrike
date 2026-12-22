@@ -5,13 +5,15 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use model::{
-    Catalog, Condition, DateRange, Field, FieldId, FieldKind, Property, Scope, StatusGroup, Test,
+    Catalog, Condition, ContactId, DateRange, Field, FieldId, FieldKind, Property, Scope, Test,
     WorkflowId,
 };
 
+use crate::filter_text::CHECKED;
 use crate::{
-    Chip, Choice, LiveData, Mark, Pick, ViewOptions, date_range_picker, describe, icon_button,
-    importance_picker, importance_text, person_picker, picker, pop_at, range_text, status_picker,
+    Chip, Choice, LiveData, Mark, Pick, ViewOptions, date_range_picker, describe,
+    describe_condition, icon_button, importance_picker, person_picker, picker, pop_at,
+    status_picker,
 };
 
 /// Edits [`ViewOptions`]; views only read them. One bar serves all views.
@@ -23,6 +25,7 @@ pub struct FilterBar {
 #[derive(Debug)]
 struct Inner {
     root: gtk::Box,
+    outer: gtk::ScrolledWindow,
     chips: gtk::Box,
     search: gtk::SearchEntry,
     search_button: gtk::Button,
@@ -65,6 +68,7 @@ impl FilterBar {
             .vscrollbar_policy(gtk::PolicyType::Never)
             .hscrollbar_policy(gtk::PolicyType::External)
             .hexpand(true)
+            .min_content_width(34)
             .build();
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let settings = gtk::MenuButton::builder()
@@ -80,9 +84,16 @@ impl FilterBar {
         root.append(&scroller);
         root.append(&tools);
         root.append(&settings);
+        // A last resort: controls that do not fit scroll too, or they would widen the window.
+        let outer = gtk::ScrolledWindow::builder()
+            .child(&root)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .build();
 
         let inner = Rc::new(Inner {
             root,
+            outer,
             chips,
             search,
             search_button,
@@ -97,7 +108,7 @@ impl FilterBar {
     }
 
     pub fn widget(&self) -> &gtk::Widget {
-        self.inner.root.upcast_ref()
+        self.inner.outer.upcast_ref()
     }
 
     /// Opens the text filter, for Ctrl+F.
@@ -281,14 +292,14 @@ impl Inner {
         pop_at(popover, &self.root, at);
     }
 
-    /// Custom fields of the current folder that have a fixed set of values.
+    /// Custom fields of the current folder whose values can be picked.
     fn fields<'a>(&self, catalog: &'a Catalog) -> Vec<&'a Field> {
         let Some(Scope::Folder(folder)) = self.data.scope() else { return Vec::new() };
         let columns = catalog.folders.get(&folder).map(|f| f.columns.as_slice()).unwrap_or(&[]);
         columns
             .iter()
             .filter_map(|id| catalog.fields.get(id))
-            .filter(|field| !options_of(field).is_empty())
+            .filter(|field| can_pick(field))
             .collect()
     }
 
@@ -305,8 +316,9 @@ impl Inner {
         let catalog = self.data.catalog();
         let negate = old.is_some_and(|condition| condition.negate);
         let options = self.options.clone();
-        let place = std::cell::Cell::new(at);
-        let store = move |test: Option<Test>| {
+        let place = Rc::new(std::cell::Cell::new(at));
+        // Only for a checkbox can the picker itself turn a condition around.
+        let store_as = move |negate: bool, test: Option<Test>| {
             options.update(|options| {
                 let conditions = &mut options.filter.conditions;
                 match (place.get().filter(|at| *at < conditions.len()), test) {
@@ -322,6 +334,10 @@ impl Inner {
                     (None, None) => {}
                 }
             });
+        };
+        let store = {
+            let store_as = store_as.clone();
+            move |test: Option<Test>| store_as(negate, test)
         };
         let test = old.map(|condition| &condition.test);
         let popover = match subject {
@@ -370,6 +386,55 @@ impl Inner {
                     Some(Test::FieldIsAnyOf(_, values)) => values.clone(),
                     _ => Vec::new(),
                 };
+                let any_of = move |values: Vec<String>| {
+                    (!values.is_empty()).then_some(Test::FieldIsAnyOf(id, values))
+                };
+                match &field.kind {
+                    FieldKind::Date => {
+                        let property = Property::Field(id);
+                        let selected = match test {
+                            Some(Test::DateWithin { range, .. }) => Some(*range),
+                            _ => None,
+                        };
+                        let popover = date_range_picker(selected, move |range| {
+                            store(Some(Test::DateWithin { property, range }));
+                        });
+                        self.pop(&popover, chip);
+                        return;
+                    }
+                    FieldKind::Contacts => {
+                        // The condition keeps names, as the text form of the field has them.
+                        let people = catalog.clone();
+                        let chosen = catalog.contacts.values();
+                        let chosen = chosen.filter(|person| selected.contains(&person.name));
+                        let chosen = chosen.map(|person| person.id).collect();
+                        let popover = person_picker(
+                            &catalog,
+                            chosen,
+                            Pick::Many,
+                            move |ids: &[ContactId]| {
+                                let names = ids.iter().filter_map(|id| people.contacts.get(id));
+                                store(any_of(names.map(|person| person.name.clone()).collect()));
+                            },
+                        );
+                        self.pop(&popover, chip);
+                        return;
+                    }
+                    FieldKind::Checkbox => {
+                        // A box that was never touched has no value, and is off as well.
+                        let choices = [(true, "Yes"), (false, "No")]
+                            .map(|(on, name)| Choice::new(on, Mark::None, name));
+                        let now = test.map(|_| !negate).into_iter().collect();
+                        let picked = move |on: &[bool]| {
+                            let Some(on) = on.first() else { return };
+                            store_as(!on, any_of(vec![CHECKED.to_owned()]));
+                        };
+                        let popover = picker(&field.title, choices.into(), now, Pick::One, picked);
+                        self.pop(&popover, chip);
+                        return;
+                    }
+                    _ => {}
+                }
                 let choices = options_of(field)
                     .iter()
                     .map(|option| {
@@ -378,7 +443,7 @@ impl Inner {
                     })
                     .collect();
                 picker(&field.title, choices, selected, Pick::Many, move |values| {
-                    store((!values.is_empty()).then(|| Test::FieldIsAnyOf(id, values.to_vec())));
+                    store(any_of(values.to_vec()));
                 })
             }
         };
@@ -410,6 +475,11 @@ fn options_of(field: &Field) -> &[model::FieldOption] {
     }
 }
 
+fn can_pick(field: &Field) -> bool {
+    matches!(field.kind, FieldKind::Date | FieldKind::Contacts | FieldKind::Checkbox)
+        || !options_of(field).is_empty()
+}
+
 fn subject(condition: &Condition) -> Option<Subject> {
     match &condition.test {
         Test::StatusIn(_) => Some(Subject::Status),
@@ -417,82 +487,9 @@ fn subject(condition: &Condition) -> Option<Subject> {
         Test::ImportanceIn(_) => Some(Subject::Importance),
         Test::DateWithin { property: Property::Due, .. } => Some(Subject::Due),
         Test::DateWithin { property: Property::Start, .. } => Some(Subject::Start),
-        Test::FieldIsAnyOf(id, _) => Some(Subject::Field(*id)),
+        Test::FieldIsAnyOf(id, _) | Test::DateWithin { property: Property::Field(id), .. } => {
+            Some(Subject::Field(*id))
+        }
         _ => None,
     }
-}
-
-/// A condition as the two parts of a chip: "Status" and "In Review or Blocked".
-pub fn describe_condition(condition: &Condition, catalog: &Catalog) -> (String, String) {
-    let field = |id: &FieldId| {
-        catalog.fields.get(id).map_or_else(|| "Unknown field".to_owned(), |f| f.title.clone())
-    };
-    let (label, value) = match &condition.test {
-        Test::StatusIn(ids) => {
-            let names = ids.iter().filter_map(|id| catalog.statuses.get(id));
-            ("Status".into(), any_of(names.map(|status| status.name.clone())))
-        }
-        Test::StatusGroupIn(groups) => {
-            ("Status".into(), any_of(groups.iter().map(|group| group_text(*group).to_owned())))
-        }
-        Test::AssignedTo(ids) if ids.is_empty() => ("Assignee".into(), "nobody".into()),
-        Test::AssignedTo(ids) => {
-            let names = ids.iter().filter_map(|id| catalog.contacts.get(id));
-            ("Assignee".into(), any_of(names.map(|contact| contact.name.clone())))
-        }
-        Test::DateWithin { property, range } => {
-            (property_text(*property, catalog), range_text(*range))
-        }
-        Test::ImportanceIn(levels) => {
-            ("Importance".into(), any_of(levels.iter().map(|i| importance_text(*i).to_owned())))
-        }
-        Test::FieldContains(id, text) => (field(id), format!("contains “{text}”")),
-        Test::FieldIsAnyOf(id, values) => (field(id), any_of(values.iter().cloned())),
-        Test::Empty(property) => (property_text(*property, catalog), "is empty".into()),
-    };
-    if condition.negate { (label, format!("not {value}")) } else { (label, value) }
-}
-
-fn any_of(names: impl Iterator<Item = String>) -> String {
-    let names: Vec<_> = names.collect();
-    match names.as_slice() {
-        [] => "unknown".into(),
-        [one] => one.clone(),
-        [one, other] => format!("{one} or {other}"),
-        [one, rest @ ..] => format!("{one} or {} others", rest.len()),
-    }
-}
-
-fn group_text(group: StatusGroup) -> &'static str {
-    match group {
-        StatusGroup::Active => "active",
-        StatusGroup::Completed => "completed",
-        StatusGroup::Deferred => "deferred",
-        StatusGroup::Canceled => "canceled",
-    }
-}
-
-/// Name of a property, as in a column header.
-pub fn property_text(property: Property, catalog: &Catalog) -> String {
-    match property {
-        Property::Title => "Title",
-        Property::Status => "Status",
-        Property::Assignees => "Assignee",
-        Property::Start => "Start",
-        Property::Due => "Due",
-        Property::Duration => "Days",
-        Property::Importance => "Importance",
-        Property::Folders => "Location",
-        Property::Author => "Author",
-        Property::Created => "Created",
-        Property::Updated => "Changed",
-        Property::Completed => "Completed",
-        Property::Field(id) => {
-            return catalog
-                .fields
-                .get(&id)
-                .map_or_else(|| "Unknown field".into(), |field| field.title.clone());
-        }
-    }
-    .into()
 }

@@ -104,7 +104,7 @@ fn a_task_that_was_chosen_elsewhere_scrolls_into_view() {
         assert!(gantt.place_of(last).is_none());
         gantt.context.selection.select_only(last);
         stage.rest();
-        let place = gantt.anchor(last).expect("it is on screen").1;
+        let place = gantt.anchor(last, model::Property::Status).expect("it is on screen").1;
         assert!(gantt.chart.borrow().bar_of(last).is_some(), "{place:?} is its row, not its bar");
     });
 }

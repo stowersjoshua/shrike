@@ -41,7 +41,7 @@ pub fn days_number(minutes: i64) -> String {
     }
 }
 
-/// "Jan 14 → Jan 28 · 11 days", "Jan 29 (milestone)" or "No dates".
+/// "Jan 14 → Jan 28 · 11 days", "Jan 28 · 1 day", "Jan 29 (milestone)" or "No dates".
 pub fn schedule(schedule: &Schedule, today: Date) -> String {
     match schedule {
         Schedule::Backlog { duration: None } => "No dates".into(),
@@ -49,13 +49,17 @@ pub fn schedule(schedule: &Schedule, today: Date) -> String {
             format!("No dates · {}", working_days(*minutes))
         }
         Schedule::Milestone { due } => format!("{} (milestone)", short_date(due.date(), today)),
-        Schedule::Planned { start, due, duration, .. } => format!(
-            "{} → {} · {}",
-            short_date(start.date(), today),
-            short_date(due.date(), today),
-            working_days(*duration)
-        ),
+        Schedule::Planned { start, due, duration, .. } => {
+            let days = date_span(start.date(), due.date(), today);
+            format!("{days} · {}", working_days(*duration))
+        }
     }
+}
+
+/// "Jan 14 → Jan 28", or only "Jan 28" if both are the same day.
+pub fn date_span(first: Date, last: Date, today: Date) -> String {
+    let last_day = short_date(last, today);
+    if first == last { last_day } else { format!("{} → {last_day}", short_date(first, today)) }
 }
 
 /// How long ago something was: "just now", "8 s ago", "5 min ago", "3 h ago", "2 days ago".
@@ -108,5 +112,13 @@ mod tests {
         };
         assert_eq!(schedule(&planned, today), "Jan 14 → Jan 28 · 11 days");
         assert_eq!(schedule(&Schedule::UNSCHEDULED, today), "No dates");
+        let one_day = |hours: i8, duration| Schedule::Planned {
+            start: date(2027, 1, 28).at(9, 0, 0, 0),
+            due: date(2027, 1, 28).at(9 + hours, 0, 0, 0),
+            duration,
+            work_on_weekends: false,
+        };
+        assert_eq!(schedule(&one_day(8, 480), today), "Jan 28 · 1 day");
+        assert_eq!(schedule(&one_day(4, 240), today), "Jan 28 · 0.5 days");
     }
 }

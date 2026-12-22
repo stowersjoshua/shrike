@@ -1,0 +1,7 @@
+# The quiet words of the header open what is behind them. Edits that need the user are beside it.
+style dark
+open "Harbor Drone" gantt
+expect "4 edits need you"
+click sync
+expect "Sync now"
+expect "Last synced"

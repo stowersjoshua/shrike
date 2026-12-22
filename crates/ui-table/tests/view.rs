@@ -37,7 +37,7 @@ fn cap_table__columns_show_the_usual_ones_and_the_fields_of_the_folder() {
 fn cap_table__sort_group_by_any_column_with_empty_values_last() {
     in_compositor("cap_table__sort_group_by_any_column_with_empty_values_last", || {
         let stage = Stage::folder(ViewKind::Table, folders::ESTUARY_MAPPER);
-        stage.run("close-all");
+        stage.run("collapse-all");
         let top = |stage: &Stage| -> Vec<String> {
             let rows = stage.rows();
             rows.into_iter().filter(|row| row != "Add a task").collect()
@@ -60,8 +60,8 @@ fn cap_table__sort_group_by_any_column_with_empty_values_last() {
         stage.cx.options.update(|settings| settings.group = Some(Property::Assignees));
         settle();
         // First the subtasks, then the groups.
-        stage.run("close-all");
-        stage.run("close-all");
+        stage.run("collapse-all");
+        stage.run("collapse-all");
         let rows = stage.rows();
         let headings: Vec<_> = rows.iter().filter_map(|row| counted(row)).map(|(n, _)| n).collect();
         assert!(headings.len() > 3, "{headings:?}");
@@ -93,10 +93,10 @@ fn cap_table__inline_edit_shows_the_new_title_at_once() {
 fn cap_table__subtasks_appear_indented_when_expanded() {
     in_compositor("cap_table__subtasks_appear_indented_when_expanded", || {
         let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
-        stage.run("close-all");
+        stage.run("collapse-all");
         assert!(!stage.rows().contains(&"Water-ingress test".to_owned()));
         assert_eq!(stage.state("arrow", "Airframe").as_deref(), Some("closed"));
-        stage.run("open-all");
+        stage.run("expand-all");
         let rows = stage.rows();
         let parent = rows.iter().position(|row| row == "Sonar driver port").expect("the parent");
         assert_eq!(rows[parent + 1], "Depth filter tuning");
@@ -123,7 +123,7 @@ fn cap_my_work__groups_everything_of_mine_by_urgency() {
             assert_eq!(catalog.status_group(task.status), StatusGroup::Active, "{title}");
         }
 
-        stage.run("close-all");
+        stage.run("collapse-all");
         let rows = stage.rows();
         let headings: Vec<_> = rows.iter().filter_map(|row| counted(row)).collect();
         let names: Vec<_> = headings.iter().map(|(name, _)| *name).collect();
@@ -300,6 +300,35 @@ fn unchanged_text_does_not_undo_what_a_colleague_typed() {
         settle();
         assert!(stage.rows().contains(&"Drift model, second try".to_owned()));
         assert_eq!(stage.cx.edits.can_undo(), None);
+    });
+}
+
+#[test]
+fn a_new_task_stays_where_it_was_typed() {
+    in_compositor("a_new_task_stays_where_it_was_typed", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.run("collapse-all");
+        let before = stage.rows();
+        stage.run("add-here");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        for title in ["Order spare seals", "Call the yard"] {
+            entry.set_text(title);
+            entry.emit_activate();
+            settle();
+        }
+        let mut wanted = before.clone();
+        let end = wanted.len() - 1;
+        wanted.splice(end..end, ["Order spare seals".into(), "Call the yard".into()]);
+        assert_eq!(stage.rows(), wanted);
+        // Creating and placing is one step.
+        stage.cx.edits.undo();
+        settle();
+        wanted.remove(end + 1);
+        assert_eq!(stage.rows(), wanted);
+        stage.cx.edits.redo();
+        settle();
+        wanted.insert(end + 1, "Call the yard".into());
+        assert_eq!(stage.rows(), wanted);
     });
 }
 

@@ -1,0 +1,8 @@
+# A click selects and never opens. With the pane open, it shows the selected task at once.
+style light
+open "Harbor Drone" gantt
+click row:"Sonar driver port"+-60,0
+expect-not "detail-title"
+double-click row:"Sonar driver port"+-60,0
+expect "detail-title"
+click row:"Depth filter tuning"+-60,0

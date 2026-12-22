@@ -2,11 +2,6 @@
 
 use super::*;
 
-/// Lines between rows and columns. They have to be seen in high contrast.
-pub fn line_color(palette: &Palette) -> RGBA {
-    if palette.high_contrast { color::alpha(palette.fg, 0.5) } else { palette.line }
-}
-
 /// Everything needed to draw.
 pub struct Pen<'a> {
     pub snapshot: &'a gtk::Snapshot,
@@ -29,11 +24,6 @@ impl Pen<'_> {
             Tone::Late => self.palette.error,
             Tone::Today => self.palette.today,
         }
-    }
-
-    /// Outlines of what can be clicked.
-    pub fn edge(&self) -> RGBA {
-        if self.palette.high_contrast { self.palette.fg } else { self.palette.faint }
     }
 
     /// Draws text into a width and returns how much of it was used.
@@ -76,14 +66,14 @@ impl Pen<'_> {
             let hovered = editable && self.hover == Some(Zone::Cell(column));
             if hovered {
                 let rect = inside(x + 1, width - 2, self.height, 2.0);
-                paint::outline(self.snapshot, rect, 5.0, 1.0, self.edge());
+                paint::outline(self.snapshot, rect, 5.0, 1.0, self.palette.faint);
             }
             self.cell(cell, x + PAD, width - 2 * PAD, quiet, hovered);
         }
         if scroll > 0 {
             // Tells where the columns disappear.
             let edge = Rect::new(pinned as f32, 0.0, 1.0, self.height);
-            self.snapshot.append_color(&line_color(self.palette), &edge);
+            self.snapshot.append_color(&self.palette.line, &edge);
         }
         self.snapshot.pop();
         self.title(content, layout, quiet, recurring);
@@ -165,15 +155,14 @@ impl Pen<'_> {
         width: i32,
         color: RGBA,
     ) {
-        const STEP: f32 = 14.0;
         let context = self.row.pango_context();
         let shown = people.len().min(Avatars::MAX);
         let top = y - (paint::AVATAR / 2.0);
-        for (at, person) in people.iter().take(shown).enumerate().rev() {
-            let at = (x + at as f32 * STEP, top);
+        for (at, person) in people.iter().take(shown).enumerate() {
+            let at = (x + at as f32 * paint::AVATAR_STEP, top);
             paint::avatar(self.snapshot, &context, at, paint::AVATAR, person);
         }
-        let used = paint::AVATAR as i32 + (shown as i32 - 1) * STEP as i32 + 6;
+        let used = paint::avatars_width(shown) as i32 + 6;
         self.text(names, (x + used as f32, y), width - used, TextStyle::Body, color);
     }
 
@@ -223,7 +212,7 @@ impl Pen<'_> {
             self.check(x + 2.0, self.middle() - 5.0, self.palette.accent_fg);
         } else {
             let near = matches!(self.hover, Some(Zone::Box));
-            let color = if near { self.palette.fg } else { self.edge() };
+            let color = if near { self.palette.fg } else { self.palette.faint };
             paint::outline(self.snapshot, rect, 3.5, 1.0, color);
         }
     }
@@ -232,7 +221,7 @@ impl Pen<'_> {
         let x = (layout.left + BOX_X) as f32;
         let rect = Rect::new(x, self.middle() - 7.0, BOX + 1.0, BOX + 1.0);
         let near = matches!(self.hover, Some(Zone::Box));
-        let color = if near { self.palette.success } else { self.edge() };
+        let color = if near { self.palette.success } else { self.palette.faint };
         paint::outline(self.snapshot, rect, 7.0, if near { 1.5 } else { 1.0 }, color);
         if near {
             self.check(x + 2.5, self.middle() - 5.0, self.palette.success);

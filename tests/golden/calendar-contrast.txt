@@ -11,18 +11,20 @@ window 0,0 960x900
       label "is not completed" 208,54 146x22
     button "Remove Status is not completed" 357,54 22x22
       presentation "window-close-symbolic" 359,59 14x12
-    togglebutton "Tasks without dates" #calendar-undated-toggle 605,53 114x24
-      label "No dates" 615,54 77x22
-      label "8" 697,54 12x22
-    togglebutton [checked] 725,53 76x24
-      label "Month" 735,54 57x22
-    togglebutton 801,53 68x24
-      label "Week" 811,54 48x22
-    button 875,53 73x24
-      label "Today" 885,54 53x22
+    togglebutton "Tasks without dates" #calendar-undated-toggle 527,53 114x24
+      label "No dates" 537,54 77x22
+      label "8" 619,54 12x22
+    togglebutton [checked] 647,53 76x24
+      label "Month" 657,54 57x22
+    togglebutton 723,53 68x24
+      label "Week" 733,54 48x22
+    button 797,53 73x24
+      label "Today" 807,54 53x22
+    button #saved-views 876,53 72x24
+      label "Views" 886,54 52x22
   generic #calendar 0,85 960x815
     button "January 2027" #calendar-title 6,89 187x34
-      togglebutton [focused] 6,89 187x34
+      togglebutton 6,89 187x34
         label "January 2027" 14,91 155x30
     button "Previous" #calendar-previous 195,89 36x34
       presentation "go-previous-symbolic" 205,98 16x16
@@ -35,7 +37,7 @@ window 0,0 960x900
     label "Thu" 549,123 137x21
     label "Fri" 686,123 137x21
     label "Sat" 823,123 137x21
-    group "Calendar" #calendar-grid 0,149 960x751
+    group "Calendar" #calendar-grid [focused] 0,149 960x751
       day "2026-12-27" [day off] 0,149 137x125
       day "2026-12-28" 137,149 137x125
       day "2026-12-29" 274,149 137x125
@@ -72,7 +74,7 @@ window 0,0 960x900
       bar "One command to flash every board" [In Progress · Jan 11 → Jan 26 · 12 days] 140,458 820x28
       day "2027-01-17" [day off] 0,525 137x125
       more "2027-01-17" [+5 more] 0,614 137x28
-      day "2027-01-18" [today] 137,525 137x125
+      day "2027-01-18" [today, cursor] 137,525 137x125
       more "2027-01-18" [+6 more] 137,614 137x28
       day "2027-01-19" 274,525 137x125
       more "2027-01-19" [+6 more] 274,614 137x28
@@ -134,9 +136,8 @@ window 0,0 960x900
       separator 525,12 1x22
       tab [checked] 527,9 116x28
         label "Calendar" 535,11 100x24
-  button "4 edits need you, 2 edits waiting to be sent" #sync 833,10 28x26
-    togglebutton 833,10 28x26
-      img "dialog-warning-symbolic" 839,10 16x26
+  button "4 edits need you" #problems 833,10 28x26
+    img "dialog-warning-symbolic" 839,10 16x26
   button "New task" #new-task 867,8 36x30
     img "list-add-symbolic" 877,10 16x26
   button 915,0 34x46

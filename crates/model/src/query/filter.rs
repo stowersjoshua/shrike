@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use jiff::Timestamp;
-use jiff::civil::Date;
+use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 
 use super::Context;
@@ -159,13 +159,13 @@ struct Days {
 impl Days {
     fn new(range: DateRange, cx: &Context) -> Self {
         let today = cx.today;
-        let monday = week_start(today);
+        let week = week_start(today, cx.first_weekday);
         let (first, last) = match range {
             DateRange::Between(first, last) => (first, last),
             DateRange::Overdue => (None, Some(add_days(today, -1))),
             DateRange::Today => (Some(today), Some(today)),
-            DateRange::ThisWeek => (Some(monday), Some(add_days(monday, 6))),
-            DateRange::NextWeek => (Some(add_days(monday, 7)), Some(add_days(monday, 13))),
+            DateRange::ThisWeek => (Some(week), Some(add_days(week, 6))),
+            DateRange::NextWeek => (Some(add_days(week, 7)), Some(add_days(week, 13))),
             DateRange::ThisMonth => (Some(today.first_of_month()), Some(today.last_of_month())),
             DateRange::NextDays(days) => (Some(today), Some(add_days(today, i64::from(days)))),
         };
@@ -207,7 +207,7 @@ fn midnight(day: Date, zone: &TimeZone) -> Option<Timestamp> {
     day.to_zoned_datetime(zone.clone()).ok().map(|start| start.timestamp())
 }
 
-/// The Monday of the week.
-pub(super) fn week_start(day: Date) -> Date {
-    add_days(day, -i64::from(day.weekday().to_monday_zero_offset()))
+/// The first day of the week that contains `day`.
+pub fn week_start(day: Date, first_weekday: Weekday) -> Date {
+    add_days(day, -i64::from(first_weekday.until(day.weekday())))
 }

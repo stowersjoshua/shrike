@@ -8,7 +8,12 @@ impl TableView {
         let row = lines.table.rows.get(at)?;
         let task = set.tasks.get(row.task).filter(|task| task.id == id)?;
         let catalog = self.cx.data.catalog();
-        let cx = query::Context { catalog: &catalog, today: self.day.get(), zone: &self.zone };
+        let cx = query::Context {
+            catalog: &catalog,
+            today: self.day.get(),
+            zone: &self.zone,
+            first_weekday: ui_kit::first_weekday(),
+        };
         let group = catalog.status_group(task.status);
         let layout = self.grid.layout();
         let cells = layout.places.iter().map(|place| {

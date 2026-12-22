@@ -206,8 +206,8 @@ fn five_thousand_tasks() {
         let group = Some(Property::Status);
         let grouped = timed(&frames, || options.update(|settings| settings.group = group));
         println!("> group by status: {grouped}");
-        println!("> collapse all: {}", timed(&frames, || run(&stage, "close-all")));
-        println!("> expand all: {}", timed(&frames, || run(&stage, "open-all")));
+        println!("> collapse all: {}", timed(&frames, || run(&stage, "collapse-all")));
+        println!("> expand all: {}", timed(&frames, || run(&stage, "expand-all")));
         let filtered = timed(&frames, || {
             options.update(|settings| {
                 let test = Test::AssignedTo(vec![people::RAVI]);

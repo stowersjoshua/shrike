@@ -95,12 +95,15 @@ impl Palette {
     /// GTK has no way to ask for a CSS variable, but a widget knows its own text color. An
     /// unparented widget is a root, so it sees every variable set on `:root`.
     fn read() -> Self {
+        // The parent has the plain text color, from which the lines and hints are mixed.
+        let probes = gtk::Box::builder().css_classes(["palette-probes"]).build();
         let probed: Vec<RGBA> = PROBES
             .iter()
             .map(|name| {
                 let probe = gtk::Label::new(None);
                 probe.add_css_class("palette-probe");
                 probe.add_css_class(name);
+                probes.append(&probe);
                 probe.color()
             })
             .collect();

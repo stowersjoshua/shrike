@@ -5,10 +5,10 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, glib};
-use model::{Scope, TaskId, query};
+use model::{Property, Scope, TaskId, query};
 use ui_kit::{
-    Command, Load, Position, TasksChange, View, ViewContext, ViewKind, add_way_out, chip_button,
-    describe, empty_state, first_weekday, icon_button, pop_at,
+    Command, Load, Position, TasksChange, View, ViewContext, ViewKind, chip_button, describe,
+    first_weekday, icon_button, load_failed, max_width, pop_at,
 };
 
 use crate::canvas::{Canvas, Mode};
@@ -244,11 +244,7 @@ impl Calendar {
             this.months.focus();
         }));
 
-        let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-            adw::BreakpointConditionLengthType::MaxWidth,
-            NARROW,
-            adw::LengthUnit::Sp,
-        ));
+        let narrow = max_width(&self.root, NARROW);
         for is_narrow in [true, false] {
             let arrange = self.call(move |this| {
                 this.narrow.set(is_narrow);
@@ -304,10 +300,7 @@ impl Calendar {
                 return;
             }
             Load::Failed(error) => {
-                let page = empty_state("dialog-error-symbolic", "Could not load tasks", &error);
-                let again = self.context.data.clone();
-                add_way_out(&page, "Try again", move || again.reload());
-                self.failure.set_child(Some(&page));
+                self.failure.set_child(Some(&load_failed(data, &error)));
                 self.pages.set_visible_child(&self.failure);
                 return;
             }
@@ -318,8 +311,12 @@ impl Calendar {
         let started = std::time::Instant::now();
         let (now, catalog, tasks) = (data.clock().now(), data.catalog(), data.tasks());
         let settings = self.context.options.get();
-        let context =
-            query::Context { catalog: &catalog, today: now.date(), zone: now.time_zone() };
+        let context = query::Context {
+            catalog: &catalog,
+            today: now.date(),
+            zone: now.time_zone(),
+            first_weekday: first_weekday(),
+        };
         let plan = Plan::new(&tasks.tasks, &settings, self.days, &context);
         tracing::debug!(us = started.elapsed().as_micros(), tasks = tasks.tasks.len(), "planned");
         let hint = match (plan.entries.is_empty(), plan.undated.is_empty()) {
@@ -327,7 +324,10 @@ impl Calendar {
             (true, _) if tasks.tasks.is_empty() => {
                 Some("No tasks here. Drag across days to add one.")
             }
-            (true, true) => Some("No task matches the filter."),
+            (true, true) if settings.filter != model::Filter::default() => {
+                Some("Nothing matches the filter.")
+            }
+            (true, true) => Some("Everything is done. Completed and canceled tasks are hidden."),
             (true, false) => Some("No tasks with dates. Drag one from the list onto a day."),
         };
         self.hint.set_visible(hint.is_some());
@@ -495,7 +495,7 @@ impl View for Handle {
         commands::all(&self.0)
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
+    fn anchor(&self, task: TaskId, _: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
         match self.0.canvas.anchor(task) {
             Some(at) => Some((self.0.canvas.clone().upcast(), at)),
             None => self.0.side.anchor(task),

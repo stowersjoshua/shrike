@@ -1,0 +1,32 @@
+# Several conditions at once, also on people and check boxes in fields of the folder.
+style dark
+open "Estuary Mapper" table
+click add-filter
+type "assignee"
+key Return
+wait 50
+type "bram"
+key Return
+key Escape
+click add-filter
+type "reviewers"
+key Return
+wait 50
+type "mara"
+key Return
+key Escape
+click add-filter
+type "safety"
+key Return
+wait 50
+type "yes"
+key Return
+expect "Reviewers Mara Okafor"
+expect "Safety critical yes"
+click add-filter
+type "permit"
+key Return
+wait 50
+expect "in the next 14 days"
+type "overdue"
+key Escape

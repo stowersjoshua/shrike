@@ -4,4 +4,4 @@ open "Harbor Drone" calendar
 key ctrl+f
 type "zeppelin"
 wait 300
-expect "No task matches the filter."
+expect "Nothing matches the filter."

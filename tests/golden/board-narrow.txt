@@ -11,12 +11,14 @@ window 0,0 640x900
       label "is not completed" 176,54 97x22
     button "Remove Status is not completed" 276,54 22x22
       presentation "window-close-symbolic" 278,59 14x12
-    button "Group by status" 433,54 112x22
-      label "Group by" 442,54 53x22
-      label "status" 500,54 36x22
-    button "Lanes off" 553,54 74x22
-      label "Lanes" 562,54 34x22
-      label "off" 601,54 17x22
+    button "Group by status" 372,54 112x22
+      label "Group by" 381,54 53x22
+      label "status" 439,54 36x22
+    button "Lanes off" 492,54 74x22
+      label "Lanes" 501,54 34x22
+      label "off" 540,54 17x22
+    button #saved-views 573,53 55x24
+      label "Views" 583,54 35x22
   listbox "Board" #board [focused] 0,85 640x815
     group "Backlog, 5 tasks" 12,95 273x791
       label "Backlog" 46,103 51x26
@@ -129,9 +131,8 @@ window 0,0 640x900
       separator 421,12 1x22
       tab 423,9 87x28
         label "Calendar" 431,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 513,10 28x26
-    togglebutton 513,10 28x26
-      img "dialog-warning-symbolic" 519,10 16x26
+  button "4 edits need you" #problems 513,10 28x26
+    img "dialog-warning-symbolic" 519,10 16x26
   button "New task" #new-task 547,8 36x30
     img "list-add-symbolic" 557,10 16x26
   button 595,0 34x46

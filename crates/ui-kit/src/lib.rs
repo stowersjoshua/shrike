@@ -8,15 +8,19 @@
 //! |---|---|
 //! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | A layout for narrow windows | [`max_width`], which keeps the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`Notice`] |
+//! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | Dates and durations as text | [`format`] |
 //! | Rules of your own | [`add_style`] |
 //!
 //! Give widgets that a test clicks a name with `set_widget_name`; scenes find them by it.
 
+mod adapt;
+mod announce;
 mod chip;
 mod clock;
 pub mod color;
@@ -24,6 +28,7 @@ mod command;
 pub mod describe;
 mod edits;
 mod filter_bar;
+mod filter_text;
 pub mod format;
 mod live;
 mod marks;
@@ -40,11 +45,14 @@ mod theme;
 mod toast;
 mod view;
 
+pub use adapt::max_width;
+pub use announce::announce;
 pub use chip::*;
 pub use clock::*;
 pub use command::*;
 pub use edits::*;
 pub use filter_bar::*;
+pub use filter_text::{describe_condition, property_text};
 pub use live::*;
 pub use marks::*;
 pub use palette::*;

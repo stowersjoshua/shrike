@@ -33,6 +33,10 @@ impl Rect {
     pub fn middle(&self) -> f64 {
         self.y + self.height / 2.0
     }
+
+    pub fn middle_x(&self) -> f64 {
+        self.x + self.width / 2.0
+    }
 }
 
 /// Sizes in pixels, chosen by the widget to suit its density and font.

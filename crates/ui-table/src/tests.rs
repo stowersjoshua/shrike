@@ -1,15 +1,12 @@
 //! The parts that need no window.
 
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
-
 use demo::known::{fields, folders, people, statuses, tasks};
 use demo::{Clock, DataSet};
 use jiff::civil::{Date, date};
 use model::query::{Group, Key, Label, When};
 use model::{
-    Catalog, Condition, Edit, FieldKind, FieldValue, FolderId, Importance, Property, Schedule,
-    Sort, Task, TaskId, Test, ViewSettings,
+    Catalog, Edit, FieldKind, FieldValue, Importance, Property, Schedule, Task, TaskId,
+    ViewSettings,
 };
 
 use crate::change::{self, Typed, Values, parse_field, parse_shift};
@@ -17,7 +14,6 @@ use crate::columns::{self, Layout};
 use crate::content::path;
 use crate::copy::{self, Copied};
 use crate::lines::{Folds, Heights, Line, Lines, from_groups};
-use crate::saved::{self, SavedView};
 
 const TODAY: Date = date(2027, 1, 18);
 
@@ -29,14 +25,6 @@ fn data() -> (Vec<Task>, Catalog) {
 fn pick(all: &[Task], ids: &[TaskId]) -> Vec<Task> {
     let one = |id: &TaskId| all.iter().find(|task| task.id == *id).cloned();
     ids.iter().filter_map(one).collect()
-}
-
-/// The demo backend answers at once, so nothing has to wake this up.
-fn now<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(value) => value,
-        Poll::Pending => panic!("not finished"),
-    }
 }
 
 #[test]
@@ -347,36 +335,6 @@ fn copied_rows_fit_a_spreadsheet_and_a_message() {
     let html = "<a href=\"https://example.com/?a=1&amp;b=2\">A &lt;b&gt;</a>";
     assert_eq!(copy::links_html(&rows[..1]), html);
     assert!(copy::table_html(&names, &rows).contains(&format!("<td>{html}</td>")));
-}
-
-#[test]
-fn cap_saved_views__persist_filter_sorting_group_and_columns() {
-    let backend = demo::DemoBackend::new();
-    let folder = folders::HARBOR_DRONE;
-    assert_eq!(now(saved::load(&backend, folder)), Ok(Vec::new()));
-
-    let mut settings = ViewSettings {
-        sort: Sort::By { property: Property::Field(fields::SUBSYSTEM), descending: true },
-        group: Some(Property::Assignees),
-        columns: vec![(Property::Title, 333), (Property::Due, 77)],
-        show_completed: true,
-        ..ViewSettings::default()
-    };
-    let test = Test::AssignedTo(vec![people::RAVI]);
-    settings.filter.conditions.push(Condition { negate: true, test });
-    let mine = SavedView { name: "Not mine".into(), settings };
-    let mut views = Vec::new();
-    saved::put(&mut views, SavedView { settings: ViewSettings::default(), ..mine.clone() });
-    saved::put(&mut views, SavedView { name: "Plain".into(), ..mine.clone() });
-    // The same name again replaces the view, and keeps its place.
-    saved::put(&mut views, mine.clone());
-    assert_eq!(now(saved::store(&backend, folder, &views)), Ok(()));
-
-    // Another handle knows nothing but what was stored.
-    let read = now(saved::load(&backend.clone(), folder)).expect("it is readable");
-    assert_eq!(read, views);
-    assert_eq!(read[0], mine);
-    assert_eq!(now(saved::load(&backend, FolderId(12))), Ok(Vec::new()), "each folder has its own");
 }
 
 #[test]

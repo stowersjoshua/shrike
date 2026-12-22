@@ -7,10 +7,11 @@
 :root {
   --row-height: 28px;
   --line-color: color-mix(in srgb, currentColor 10%, transparent);
+  --dim-color: color-mix(in srgb, currentColor 58%, transparent);
   --faint-color: color-mix(in srgb, currentColor 40%, transparent);
   --hover-color: color-mix(in srgb, currentColor 6%, transparent);
   --selected-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
-  --offtime-color: color-mix(in srgb, currentColor 3%, transparent);
+  --offtime-color: color-mix(in srgb, currentColor 3.5%, transparent);
   --today-color: #d95a00;
   --critical-color: #e0442e;
 
@@ -41,7 +42,11 @@
 @media (prefers-contrast: more) {
   :root {
     --line-color: color-mix(in srgb, currentColor 50%, transparent);
+    --dim-color: color-mix(in srgb, currentColor 90%, transparent);
     --faint-color: color-mix(in srgb, currentColor 75%, transparent);
+    --hover-color: color-mix(in srgb, currentColor 12%, transparent);
+    --selected-color: color-mix(in srgb, var(--accent-bg-color) 35%, transparent);
+    --offtime-color: color-mix(in srgb, currentColor 9%, transparent);
   }
 }
 
@@ -53,13 +58,19 @@ window.main { font-size: 0.89em; font-feature-settings: "tnum"; }
 .dim-icon { color: currentColor; opacity: 0.6; }
 .caption { font-size: 0.85em; }
 
-/* Colors for Palette, which reads the text color of a hidden label per class. */
-.palette-probe { color: var(--view-fg-color); }
+/* Colors for Palette, which reads the text color of a hidden label per class. The variables above
+   mix in the text color, which for the color of a label is that of its parent. */
+.palette-probes, .palette-probe { color: var(--view-fg-color); }
 .palette-probe.window-bg { color: var(--window-bg-color); }
 .palette-probe.view-bg { color: var(--view-bg-color); }
 .palette-probe.sidebar-bg { color: var(--sidebar-bg-color); }
 .palette-probe.card-bg { color: var(--card-bg-color); }
-.palette-probe.dim { color: color-mix(in srgb, var(--view-fg-color) 58%, transparent); }
+.palette-probe.dim { color: var(--dim-color); }
+.palette-probe.faint { color: var(--faint-color); }
+.palette-probe.line { color: var(--line-color); }
+.palette-probe.hover { color: var(--hover-color); }
+.palette-probe.selected { color: var(--selected-color); }
+.palette-probe.offtime { color: var(--offtime-color); }
 .palette-probe.accent { color: var(--accent-bg-color); }
 .palette-probe.accent-fg { color: var(--accent-fg-color); }
 .palette-probe.error { color: var(--error-color); }
@@ -67,12 +78,6 @@ window.main { font-size: 0.89em; font-feature-settings: "tnum"; }
 .palette-probe.success { color: var(--success-color); }
 .palette-probe.today { color: var(--today-color); }
 .palette-probe.critical { color: var(--critical-color); }
-/* These mix in the text color, so they need a parent color that is not themselves. */
-.palette-probe.faint { color: color-mix(in srgb, var(--view-fg-color) 40%, transparent); }
-.palette-probe.line { color: color-mix(in srgb, var(--view-fg-color) 10%, transparent); }
-.palette-probe.hover { color: color-mix(in srgb, var(--view-fg-color) 6%, transparent); }
-.palette-probe.selected { color: var(--selected-color); }
-.palette-probe.offtime { color: color-mix(in srgb, var(--view-fg-color) 3.5%, transparent); }
 
 /* Filter bar and chips */
 .filter-bar {
@@ -121,5 +126,5 @@ popover.picker > contents { padding: 0; }
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--hover-color);
-  color: color-mix(in srgb, currentColor 65%, transparent);
+  color: var(--dim-color);
 }

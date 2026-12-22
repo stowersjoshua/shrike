@@ -92,10 +92,8 @@ impl Gantt {
         let weak = self.this.clone();
         double.connect_pressed(move |_, presses, x, y| {
             if let (Some(this), 2) = (weak.upgrade(), presses) {
-                let task = this.task_at(x, y);
-                if let Some(task) = task {
-                    this.context.navigate.open_task(task);
-                }
+                let item = this.item_at(x, y);
+                this.open_item(item);
             }
         });
         self.canvas.add_controller(double);
@@ -202,8 +200,8 @@ impl Gantt {
         let row = chart.row(at)?;
         let Some(task) = chart.task_of(at) else {
             let (first, last) = chart.span_of(row)?;
-            let day = |date| ui_kit::format::short_date(date, chart.today);
-            return Some(format!("{}\n{} → {}", chart.title(row.item), day(first), day(last)));
+            let days = ui_kit::format::date_span(first, last, chart.today);
+            return Some(format!("{}\n{days}", chart.title(row.item)));
         };
         let mut lines = vec![task.title.clone()];
         lines.push(ui_kit::format::schedule(&task.schedule, chart.today));
@@ -524,16 +522,17 @@ impl Gantt {
         ids
     }
 
-    pub fn task_at(&self, x: f64, y: f64) -> Option<TaskId> {
+    /// The task or folder whose row in the list, or whose bar, is here.
+    fn item_at(&self, x: f64, y: f64) -> Option<Item> {
         let chart = self.chart.borrow();
         let at = chart.row_at(y)?;
         match chart.zone(x, y) {
             Zone::List => {
                 let row = chart.row(at)?;
-                row.task().filter(|_| !chart.on_expander(row, x))
+                (!chart.on_expander(row, x)).then_some(row.item)
             }
             Zone::Timeline => match chart.interaction.hover()? {
-                Hit::Bar { .. } | Hit::Edge { .. } => chart.row(at)?.task(),
+                Hit::Bar { .. } | Hit::Edge { .. } => chart.row(at).map(|row| row.item),
                 _ => None,
             },
             _ => None,

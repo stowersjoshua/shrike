@@ -13,7 +13,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use model::query::{self, Key, Section, When};
 use model::{Property, Scope, Sort, StatusGroup, SyncState, Task, TaskId, TaskSet, ViewSettings};
-use ui_kit::{Command, Load, Position, View, ViewContext, ViewKind, add_way_out, empty_state};
+use ui_kit::{Command, Load, Position, View, ViewContext, ViewKind, load_failed, nothing_to_show};
 
 use crate::bar::{Bulk, Tools};
 use crate::change::can_add_to;
@@ -93,7 +93,7 @@ impl TableView {
         let settings = cx.options.get();
 
         let this = Rc::new_cyclic(|this: &Weak<Self>| {
-            let tools = Tools::new(this, &cx, my_work);
+            let tools = Tools::new(this, my_work);
             let bulk = Bulk::new(this);
             Self {
                 this: this.clone(),
@@ -252,7 +252,12 @@ impl TableView {
         let catalog = self.cx.data.catalog();
         let today = self.cx.data.clock().today();
         self.day.set(today);
-        let cx = query::Context { catalog: &catalog, today, zone: &self.zone };
+        let cx = query::Context {
+            catalog: &catalog,
+            today,
+            zone: &self.zone,
+            first_weekday: ui_kit::first_weekday(),
+        };
         let settings = self.settings.borrow();
         let folds = self.folds.borrow();
         if self.is_my_work() {
@@ -279,7 +284,7 @@ impl TableView {
         let ready = self.cx.data.load() != Load::Loading;
         let lines = Rc::new(if ready { self.list(&set) } else { Lines::default() });
         self.forget_hidden(&lines, &set);
-        self.show_state(&lines, &set);
+        self.show_state(&lines);
         drop(set);
 
         let old = self.grid.lines();
@@ -405,22 +410,12 @@ impl TableView {
         self.show_bulk();
     }
 
-    fn show_state(&self, lines: &Lines, set: &TaskSet) {
-        let settings = self.settings.borrow().clone();
+    fn show_state(&self, lines: &Lines) {
         let page = match self.cx.data.load() {
             Load::Loading => None,
-            Load::Failed(error) => {
-                let page = empty_state(
-                    "dialog-warning-symbolic",
-                    "The tasks could not be read",
-                    &format!("{error}. They are still on this computer."),
-                );
-                let data = self.cx.data.clone();
-                add_way_out(&page, "Try again", move || data.reload());
-                Some(page)
-            }
+            Load::Failed(error) => Some(load_failed(&self.cx.data, &error)),
             Load::Ready if lines.table.matches > 0 => None,
-            Load::Ready => Some(self.nothing(&settings, set)),
+            Load::Ready => Some(nothing_to_show(&self.cx, self.kind())),
         };
         // An entry is never taken away while something is typed into it.
         let page = page.filter(|_| self.editing.borrow().is_none());
@@ -431,58 +426,6 @@ impl TableView {
         if had_focus {
             self.focus();
         }
-    }
-
-    /// Says why there is nothing, and what to do about it.
-    fn nothing(&self, settings: &ViewSettings, set: &TaskSet) -> adw::StatusPage {
-        let is_filtered = settings.filter != model::Filter::default();
-        let catalog = self.cx.data.catalog();
-        if is_filtered {
-            let page = empty_state(
-                "edit-find-symbolic",
-                "Nothing matches the filter",
-                "No task here meets all of its conditions.",
-            );
-            let options = self.cx.options.clone();
-            add_way_out(&page, "Clear filters", move || {
-                options.update(|settings| settings.filter = model::Filter::default());
-            });
-            return page;
-        }
-        if self.is_my_work() {
-            return empty_state(
-                "object-select-symbolic",
-                "Nothing to do",
-                "Active tasks that are assigned to you appear here.",
-            );
-        }
-        let is_done = |task: &Task| {
-            let group = catalog.status_group(task.status);
-            matches!(group, StatusGroup::Completed | StatusGroup::Canceled)
-        };
-        if set.tasks.iter().any(is_done) {
-            let page = empty_state(
-                "object-select-symbolic",
-                "Everything here is done",
-                "Completed and canceled tasks are hidden.",
-            );
-            let options = self.cx.options.clone();
-            add_way_out(&page, "Show completed tasks", move || {
-                options.update(|settings| settings.show_completed = true);
-            });
-            return page;
-        }
-        let page = empty_state(
-            "view-list-symbolic",
-            "No tasks yet",
-            "New tasks in this folder appear here.",
-        );
-        let navigate = self.cx.navigate.clone();
-        let folder = self.scope_folder();
-        add_way_out(&page, "New task", move || {
-            navigate.new_task(ui_kit::Draft { folder, ..Default::default() });
-        });
-        page
     }
 
     pub fn has_focus(&self) -> bool {
@@ -516,7 +459,7 @@ impl View for TableView {
         self.root.clone().upcast()
     }
 
-    fn set_scope(&self, scope: Scope) {
+    fn set_scope(&self, _: Scope) {
         self.close_editor();
         self.folds.replace(Folds::default());
         self.cursor.replace(None);
@@ -527,10 +470,6 @@ impl View for TableView {
         self.awaited.set(None);
         self.settings.replace(self.cx.options.get());
         self.wanted.set(Some(Position::default()));
-        self.tools.saved.set_folder(match scope {
-            Scope::Folder(id) => Some(id),
-            Scope::MyWork => None,
-        });
         self.update();
     }
 
@@ -564,8 +503,12 @@ impl View for TableView {
         self.all_commands()
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
-        self.anchor_of(task)
+    fn anchor(
+        &self,
+        task: TaskId,
+        property: Property,
+    ) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
+        self.anchor_of(task, property)
     }
 
     fn position(&self) -> Position {

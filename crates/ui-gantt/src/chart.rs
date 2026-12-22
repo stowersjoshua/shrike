@@ -10,13 +10,13 @@ use std::time::Duration;
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use model::{Scope, Task, TaskId, ViewSettings};
+use model::{Property, Scope, Task, TaskId, ViewSettings};
 use timeline::{
     BarShape, CriticalPath, Header, Input, Interaction, Item, Metrics, Plan, Point, Preview,
     Reaction, Rect, Row, RowId, RowQuery, Rows, Scale, Scene, Scroll, Splice, Stage, Viewport,
     Zoom, critical_path, date_of, day_number, header, layout,
 };
-use ui_kit::Density;
+use ui_kit::{Density, first_weekday};
 
 /// The optional columns of the task list, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +36,17 @@ impl Column {
             Self::Start => "Start",
             Self::Due => "Due",
             Self::Days => "Days",
+        }
+    }
+
+    /// The column of a property, if there is one.
+    pub fn showing(property: Property) -> Option<Self> {
+        match property {
+            Property::Assignees => Some(Self::Assignee),
+            Property::Start => Some(Self::Start),
+            Property::Due => Some(Self::Due),
+            Property::Duration => Some(Self::Days),
+            _ => None,
         }
     }
 
@@ -366,7 +377,9 @@ impl Chart {
     pub fn header(&self) -> Rc<Header> {
         self.header
             .borrow_mut()
-            .get_or_insert_with(|| Rc::new(header(self.scale, self.frame.view().0, &self.metrics)))
+            .get_or_insert_with(|| {
+                Rc::new(header(self.scale, self.frame.view().0, &self.metrics, first_weekday()))
+            })
             .clone()
     }
 
@@ -380,7 +393,8 @@ impl Chart {
         let above: Vec<RowId> =
             self.rows.as_slice().iter().skip(first).take(200).map(|r| r.id).collect();
 
-        let query = RowQuery { scope, settings, today: self.today, zone };
+        let query =
+            RowQuery { scope, settings, today: self.today, zone, first_weekday: first_weekday() };
         let splice = self.rows.refresh(&self.plan, &query);
         if !splice.is_empty() && self.scroll > 0.0 {
             // The first row that is still there decides.

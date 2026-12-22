@@ -138,24 +138,25 @@ window 0,0 1440x900
   button "Forward" #forward [disabled] 275,10 28x26
     presentation "go-next-symbolic" 277,15 24x16
   label "Telemetry pipeline" #page-title 317,0 120x46
-  label "Platform" 444,0 53x46
-  generic #view-switcher 505,6 295x34
-    tablist 505,6 295x34
-      tab [checked] 508,9 64x28
-        label "Table" 516,15 48x16
-      separator 573,12 1x22
-      tab 575,9 66x28
-        label "Board" 583,15 50x16
-      separator 642,12 1x22
-      tab 644,9 63x28
-        label "Gantt" 652,15 47x16
-      separator 708,12 1x22
-      tab 710,9 87x28
-        label "Calendar" 718,15 71x16
-  button "3 edits need you, 2 edits waiting to be sent" #sync 816,10 128x26
-    togglebutton 816,10 128x26
-      img "dialog-warning-symbolic" 822,10 16x26
-      label "3 edits need you" 843,10 95x26
+  generic #view-switcher 491,6 295x34
+    tablist 491,6 295x34
+      tab [checked] 494,9 64x28
+        label "Table" 502,15 48x16
+      separator 559,12 1x22
+      tab 561,9 66x28
+        label "Board" 569,15 50x16
+      separator 628,12 1x22
+      tab 630,9 63x28
+        label "Gantt" 638,15 47x16
+      separator 694,12 1x22
+      tab 696,9 87x28
+        label "Calendar" 704,15 71x16
+  button "3 edits need you" #problems 786,10 128x26
+    img "dialog-warning-symbolic" 792,10 16x26
+    label "3 edits need you" 813,10 95x26
+  button "Synced 8 s ago" #sync 916,10 28x26
+    togglebutton 916,10 28x26
+      img "sync-ok-symbolic" 922,10 16x26
   button "New task" #new-task 950,8 101x30
     img "list-add-symbolic" 960,10 16x26
     label "New task" 982,10 59x26

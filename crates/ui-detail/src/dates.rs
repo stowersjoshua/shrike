@@ -179,7 +179,7 @@ impl Inner {
     }
 
     fn apply(&self, part: Part, text: &str, before: Schedule) -> Result<Schedule, String> {
-        let date = || match parse_date(text, self.today) {
+        let date = || match parse_date(text, self.today, ui_kit::first_weekday()) {
             Ok(date) => Ok(Some(date)),
             Err(DateInputError::Empty) => Ok(None),
             Err(error) => Err(error.to_string()),
