@@ -21,18 +21,18 @@ done
 jobs="${CARGO_BUILD_JOBS:-$(nproc)}"
 jobs=$(((jobs + ${#releases[@]} - 1) / ${#releases[@]}))
 out="$PWD/target/packaging"
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/wrike-client-dev"
-image() { echo "wrike-client-rpm:$1"; }
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/shrike-dev"
+image() { echo "shrike-rpm:$1"; }
 run() { "$engine" run --rm --init --security-opt label=disable "$@"; }
 
 # The sources: the last commit, and the crates of its lock file.
 sources() {
   local version commit snapshot='' name vendor
   version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
-  if ! grep -q "^Version: *$version%" packaging/wrike-client.spec; then
+  if ! grep -q "^Version: *$version%" packaging/shrike.spec; then
     echo "what: the spec and Cargo.toml have different versions" >&2
     echo "why:  the package would claim to be another version than the program" >&2
-    echo "fix:  set Version in packaging/wrike-client.spec to $version" >&2
+    echo "fix:  set Version in packaging/shrike.spec to $version" >&2
     exit 1
   fi
   [[ -z "$(git status --porcelain)" ]] || echo "note: uncommitted changes are not in the package" >&2
@@ -40,13 +40,13 @@ sources() {
   # Sorts before the version itself, so that the release replaces it.
   [[ $'\n'"$(git tag --points-at HEAD)"$'\n' == *$'\n'"v$version"$'\n'* ]] ||
     snapshot="$(TZ=UTC git show -s --date=format-local:%Y%m%d%H%M%S --format=%cd HEAD).git$commit"
-  name="wrike-client-$version${snapshot:+~$snapshot}"
+  name="shrike-$version${snapshot:+~$snapshot}"
   rm -rf "$out/sources"
   mkdir -p "$out/sources"
   # Golden images and documents are most of the repository, and no part of the program.
   git archive --prefix="$name/" HEAD ':!tests' ':!docs' | xz -T0 >"$out/sources/$name.tar.xz"
   { [[ -z "$snapshot" ]] || echo "%global snapshot $snapshot"
-    git show HEAD:packaging/wrike-client.spec; } >"$out/sources/wrike-client.spec"
+    git show HEAD:packaging/shrike.spec; } >"$out/sources/shrike.spec"
 
   vendor="$out/vendor-$(git show HEAD:Cargo.lock | sha256sum | cut -c1-12).tar.xz"
   if [[ ! -e "$vendor" ]]; then
@@ -69,7 +69,7 @@ rpms() {
   run --network none -v "$out/sources:/sources:ro" -v "$out/$1:/out" -e "RPM_BUILD_NCPUS=$jobs" \
     "$(image "$1")" bash -euc '
       useradd builder && install -d -o builder /work
-      runuser -u builder -- rpmbuild -ba -D "_topdir /work" -D "_sourcedir /sources" /sources/wrike-client.spec
+      runuser -u builder -- rpmbuild -ba -D "_topdir /work" -D "_sourcedir /sources" /sources/shrike.spec
       cp /work/SRPMS/*.rpm /work/RPMS/*/*.rpm /out/ && chown --reference=/out /out/*'
 }
 
@@ -100,7 +100,7 @@ if [[ -n "$build" ]]; then
   pids=()
   # Only this list, so that other changes of the spec do not download everything again.
   mkdir -p "$out/image"
-  sed -n 's/^BuildRequires: *//p' packaging/wrike-client.spec >"$out/image/requires"
+  sed -n 's/^BuildRequires: *//p' packaging/shrike.spec >"$out/image/requires"
   for release in "${releases[@]}"; do
     "$engine" build --build-arg "FEDORA=$release" -t "$(image "$release")" -f packaging/Containerfile \
       "$out/image" >"$out/image-$release.log" 2>&1 &

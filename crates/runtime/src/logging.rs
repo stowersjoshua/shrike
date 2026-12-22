@@ -19,7 +19,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::{AccountError, Settings, disk};
 
-const NAME: &str = "wrike-client.log";
+const NAME: &str = "shrike.log";
 const LARGEST: u64 = 2 << 20;
 /// Older logs, besides the current one.
 const OLD: u32 = 3;
@@ -42,11 +42,11 @@ const OURS: [&str; 16] = [
     "ui_gantt",
     "ui_kit",
     "ui_table",
-    "wrike_client",
+    "shrike",
     "panic",
 ];
 
-/// Writes the log to `$XDG_STATE_HOME/wrike-client/`, at most 8 MiB in all, and to the terminal
+/// Writes the log to `$XDG_STATE_HOME/shrike/`, at most 8 MiB in all, and to the terminal
 /// what `RUST_LOG` asks for. Call it once, before [`crate::start`].
 ///
 /// Panics are logged with their place only, because their text can contain anything. The desktop

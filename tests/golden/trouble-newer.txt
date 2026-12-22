@@ -1,7 +1,7 @@
 window #trouble 0,0 560x760
   presentation "dialog-error-symbolic" 231,160 96x96
   label "Your data is from a newer version" 26,280 507x25
-  label "This version of Wrike Client cannot read it. Install the newest version, and everything is there again.\n\nYou can also keep a copy of the data and start again with this version." 26,317 507x83
+  label "This version of Shrike cannot read it. Install the newest version, and everything is there again.\n\nYou can also keep a copy of the data and start again with this version." 26,317 507x83
   button [focused] 141,424 277x44
     label "Try again" 173,434 213x24
   button 141,480 277x44

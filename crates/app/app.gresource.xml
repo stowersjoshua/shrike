@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/github/stowersjoshua/WrikeClient/icons">
-    <file>scalable/apps/io.github.stowersjoshua.WrikeClient.svg</file>
+  <gresource prefix="/io/github/stowersjoshua/Shrike/icons">
+    <file>scalable/apps/io.github.stowersjoshua.Shrike.svg</file>
   </gresource>
 </gresources>

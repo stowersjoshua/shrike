@@ -137,7 +137,7 @@ impl Window {
         let (width, height) = session.size.unwrap_or((1440, 900));
         let window = adw::ApplicationWindow::builder()
             .application(app)
-            .title("Wrike Client")
+            .title("Shrike")
             .default_width(width)
             .default_height(height)
             .maximized(session.maximized)
@@ -301,7 +301,7 @@ impl Window {
         let dialog = adw::AlertDialog::builder()
             .heading("Not everything is saved")
             .body(format!(
-                "{error}\n\nIf you close Wrike Client now, what you did last is lost. Keep it \
+                "{error}\n\nIf you close Shrike now, what you did last is lost. Keep it \
                  open to correct the problem, or to copy what you wrote."
             ))
             .build();
@@ -686,7 +686,7 @@ impl Shell {
                 self.local.is_starred(Item::Folder(id)),
             ),
         };
-        self.window.set_title(Some(&format!("{title} – Wrike Client")));
+        self.window.set_title(Some(&format!("{title} – Shrike")));
         self.header.set_place(&title, &location, starred);
         let folder = matches!(page, Page::Folder(..));
         self.header.show_switcher(folder);
@@ -1008,12 +1008,12 @@ impl Shell {
 
     fn show_about(&self) {
         let about = adw::AboutDialog::builder()
-            .application_name("Wrike Client")
+            .application_name("Shrike")
             .application_icon(crate::APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
             .developer_name("Joshua Stowers")
-            .website("https://github.com/stowersjoshua/wrike-client")
-            .issue_url("https://github.com/stowersjoshua/wrike-client/issues")
+            .website("https://github.com/stowersjoshua/shrike")
+            .issue_url("https://github.com/stowersjoshua/shrike/issues")
             .comments("An unofficial client. It is not made or supported by Wrike.")
             .build();
         about.present(Some(&self.window));

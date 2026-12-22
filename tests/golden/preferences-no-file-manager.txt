@@ -350,7 +350,7 @@ window 0,0 1280x900
     list 374,652 532x54
       listitem 374,652 532x54
         label "1 copy" 388,662 364x16
-        label "~/data/wrike-client/set-aside" 388,681 364x14
+        label "~/data/shrike/set-aside" 388,681 364x14
         button 758,662 134x34
           label "Open the folder" 775,667 100x24
     scrollbar 949,216 11x514
@@ -371,6 +371,6 @@ window 0,0 1280x900
       presentation "window-close-symbolic" 925,181 24x24
   alertdialog 0,0 1280x900
     label "The folder could not be opened" 501,387 278x22
-    label "Open it yourself with a file manager:\n~/data/wrike-client/set-aside" 477,419 326x37
+    label "Open it yourself with a file manager:\n~/data/shrike/set-aside" 477,419 326x37
     button [focused] 501,477 278x44
       label "Close" 521,487 238x24

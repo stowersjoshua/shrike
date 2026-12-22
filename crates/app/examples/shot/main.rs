@@ -40,7 +40,7 @@ Scenes are in tests/golden/*.scene; crates/app/examples/shot/scene.rs explains t
 ";
 
 /// Tells the process that it runs inside the compositor.
-const INSIDE: &str = "WRIKE_CLIENT_SHOT_INSIDE";
+const INSIDE: &str = "SHRIKE_SHOT_INSIDE";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -256,7 +256,7 @@ impl Scratch {
         use std::sync::atomic::{AtomicU32, Ordering};
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("wrike-client-shot-{}-{number}", std::process::id());
+        let name = format!("shrike-shot-{}-{number}", std::process::id());
         // Short on purpose: socket paths are limited to about a hundred characters.
         let path = std::env::temp_dir().join(name);
         for folder in ["", "config", "cache", "data"] {

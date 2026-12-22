@@ -294,7 +294,7 @@ pub struct Page {
 }
 
 fn data_folder() -> PathBuf {
-    glib::user_data_dir().join("wrike-client")
+    glib::user_data_dir().join("shrike")
 }
 
 pub fn open(

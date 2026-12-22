@@ -14,7 +14,7 @@ use zeroize::Zeroizing;
 use crate::AccountError;
 use crate::settings::{Bus, Settings};
 
-const APPLICATION: &str = "io.github.stowersjoshua.WrikeClient";
+const APPLICATION: &str = "io.github.stowersjoshua.Shrike";
 /// For the user to type the password of the keyring.
 const PROMPT: Duration = Duration::from_secs(180);
 

@@ -44,7 +44,7 @@ pub use trouble::{Trouble, already_running, patience, window as trouble_window};
 pub use window::Window;
 
 /// Application id, also the name of the icon and the desktop file.
-pub const APP_ID: &str = "io.github.stowersjoshua.WrikeClient";
+pub const APP_ID: &str = "io.github.stowersjoshua.Shrike";
 
 /// Longer than local data needs. After this the window appears without it.
 const FIRST_DATA: Duration = Duration::from_millis(120);
@@ -101,7 +101,7 @@ pub(crate) fn small_window(
 ) -> adw::ApplicationWindow {
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title("Wrike Client")
+        .title("Shrike")
         .default_width(560)
         .default_height(760)
         .width_request(360)

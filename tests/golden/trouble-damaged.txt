@@ -1,7 +1,7 @@
 window #trouble 0,0 560x760
   presentation "dialog-error-symbolic" 231,168 96x96
   label "Your data is damaged" 26,288 507x25
-  label "Wrike Client cannot read what it saved on this computer. Everything that is in Wrike can be loaded again.\n\nKeep a copy of the data and start again. Edits that were not sent yet are only in the copy." 26,325 507x103
+  label "Shrike cannot read what it saved on this computer. Everything that is in Wrike can be loaded again.\n\nKeep a copy of the data and start again. Edits that were not sent yet are only in the copy." 26,325 507x103
   button [focused] 141,452 277x44
     label "Try again" 173,462 213x24
   button 141,508 277x44

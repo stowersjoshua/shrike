@@ -325,8 +325,8 @@ window 0,0 960x700
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
   dialog 0,0 960x700
-    presentation "io.github.stowersjoshua.WrikeClient" 312,183 336x128
-    label "Wrike Client" 312,317 336x29
+    presentation "io.github.stowersjoshua.Shrike" 312,183 336x128
+    label "Shrike" 312,317 336x29
     label "Joshua Stowers" 312,352 336x16
     button [focused] 445,377 69x30
       label "0.1.0" 463,380 33x24

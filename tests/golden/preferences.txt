@@ -345,7 +345,7 @@ window 0,0 1280x900
     label "No theme file. The system's colors are used." 374,395 532x19
     list 374,426 532x54
       listitem 374,426 532x54
-        label "~/config/wrike-client/theme.css" 388,436 504x16
+        label "~/config/shrike/theme.css" 388,436 504x16
         label "CSS with libadwaita's color variables, for example made by matugen" 388,455 504x14
     tablist 443,176 393x34
       tab [focused checked] 443,176 129x34

@@ -1,7 +1,7 @@
 window #trouble 0,0 560x760
   presentation "dialog-error-symbolic" 231,269 96x96
   label "There is no place for your data" 26,389 507x25
-  label "Your home directory is not known. Set the variable HOME to it, and start Wrike Client again." 26,426 507x42
+  label "Your home directory is not known. Set the variable HOME to it, and start Shrike again." 26,426 507x42
   button [focused] 214,492 131x44
     label "Try again" 246,502 67x24
   button 520,6 34x34

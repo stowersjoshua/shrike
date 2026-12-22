@@ -16,7 +16,7 @@ use ui_kit::{
     Clock, Edits, LiveData, NoNavigation, Prefs, Selection, Toasts, View, ViewContext, ViewOptions,
 };
 
-const INSIDE: &str = "WRIKE_CLIENT_TEST_INSIDE";
+const INSIDE: &str = "SHRIKE_TEST_INSIDE";
 
 /// A window that shows the calendar of one folder.
 pub struct Stage {

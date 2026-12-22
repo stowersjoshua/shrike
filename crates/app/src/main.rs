@@ -6,9 +6,9 @@ use std::time::Instant;
 use gtk::glib;
 
 const HELP: &str = "\
-Wrike Client, an unofficial client for Wrike
+Shrike, an unofficial client for Wrike
 
-Usage: wrike-client [--demo]
+Usage: shrike [--demo]
 
   --demo      Show invented data instead of your own. Nothing is sent or saved.
   --version   Print the version
@@ -23,7 +23,7 @@ fn main() -> glib::ExitCode {
     for argument in std::env::args().skip(1) {
         match argument.as_str() {
             "--demo" => demo = true,
-            "--version" => return say(concat!("wrike-client ", env!("CARGO_PKG_VERSION"), "\n")),
+            "--version" => return say(concat!("shrike ", env!("CARGO_PKG_VERSION"), "\n")),
             "--help" | "-h" => return say(HELP),
             other => {
                 // Nothing else can be done if the terminal is gone.

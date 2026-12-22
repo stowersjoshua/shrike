@@ -76,7 +76,7 @@ impl Files {
         static NUMBER: AtomicU64 = AtomicU64::new(0);
         self.0.get_or_init(|| {
             let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-            let name = format!("wrike-client-demo-{}-{number}", std::process::id());
+            let name = format!("shrike-demo-{}-{number}", std::process::id());
             std::env::temp_dir().join(name)
         })
     }

@@ -10,9 +10,9 @@ use crate::AccountError;
 use crate::secrets::TokenText;
 
 /// Points the application at the simulator, for example `http://127.0.0.1:8765`.
-const SIMULATOR: &str = "WRIKE_CLIENT_SIM";
+const SIMULATOR: &str = "SHRIKE_SIM";
 /// The token of the simulator, if it is not the usual one.
-const SIMULATOR_TOKEN: &str = "WRIKE_CLIENT_SIM_TOKEN";
+const SIMULATOR_TOKEN: &str = "SHRIKE_SIM_TOKEN";
 
 /// Where a message bus is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -71,17 +71,17 @@ pub(crate) struct Simulator {
 }
 
 impl Settings {
-    /// The directories of the desktop, and `WRIKE_CLIENT_SIM` for trying things without an account:
+    /// The directories of the desktop, and `SHRIKE_SIM` for trying things without an account:
     ///
     /// ```text
     /// cargo run -p sim --features http &
-    /// WRIKE_CLIENT_SIM=http://127.0.0.1:8765 wrike-client
+    /// SHRIKE_SIM=http://127.0.0.1:8765 shrike
     /// ```
     ///
     /// Data of the simulator is kept apart from that of real accounts.
     pub fn from_env() -> Result<Self, AccountError> {
         let simulator = env::var(SIMULATOR).ok().filter(|address| !address.is_empty());
-        let name = if simulator.is_some() { "wrike-client-sim" } else { "wrike-client" };
+        let name = if simulator.is_some() { "shrike-sim" } else { "shrike" };
         let home = env::home_dir().filter(|home| home.is_absolute());
         let place = |variable: &str, default: &str| {
             let given = env::var_os(variable).map(PathBuf::from).filter(|path| path.is_absolute());

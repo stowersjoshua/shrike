@@ -349,7 +349,7 @@ window 0,0 1440x900
     list 454,693 532x54
       listitem 454,693 532x54
         label "2 copies" 468,703 364x16
-        label "~/data/wrike-client/set-aside" 468,722 364x14
+        label "~/data/shrike/set-aside" 468,722 364x14
         button 838,703 134x34
           label "Open the folder" 855,708 100x24
     scrollbar 1029,216 11x514
@@ -371,7 +371,7 @@ window 0,0 1440x900
   alertdialog #sign-out 0,0 1440x900
     label "Sign out and lose 3 edits?" 594,198 252x22
     label "3 edits are not in Wrike yet. They would be lost.\n\nAll data of this account is removed from this computer, with comments and descriptions that you have not finished. The token is removed from the keyring. Nothing changes in Wrike." 570,230 300x147
-    label "2 copies of old data that could not be opened stay in ~/data/wrike-client/set-aside. This can have private text, and edits that Wrike does not have. If you do not need it, delete it yourself." 594,395 252x92
+    label "2 copies of old data that could not be opened stay in ~/data/shrike/set-aside. This can have private text, and edits that Wrike does not have. If you do not need it, delete it yourself." 594,395 252x92
     button 653,499 134x34
       label "Open the folder" 670,504 100x24
     button 594,666 252x44

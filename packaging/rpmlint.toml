@@ -4,6 +4,6 @@ Filters = [
   "no-changelogname-tag",
   # packaging/build.sh makes the sources; there is no place to download them from.
   "invalid-url Source[01]:",
-  # `wrike-client --help` says everything there is to say.
-  "no-manual-page-for-binary wrike-client",
+  # `shrike --help` says everything there is to say.
+  "no-manual-page-for-binary shrike",
 ]

@@ -22,8 +22,7 @@ pub(crate) fn init(display: &gdk::Display) {
     if let Err(error) = gio::resources_register_include!("ui-kit.gresource") {
         tracing::error!(%error, "icons are missing");
     }
-    gtk::IconTheme::for_display(display)
-        .add_resource_path("/io/github/stowersjoshua/WrikeClient/icons");
+    gtk::IconTheme::for_display(display).add_resource_path("/io/github/stowersjoshua/Shrike/icons");
 
     add_style(include_str!("style.css"));
 
@@ -78,9 +77,9 @@ fn follow_system(provider: &gtk::CssProvider) {
     ));
 }
 
-/// Where the user's theme file is: `~/.config/wrike-client/theme.css`.
+/// Where the user's theme file is: `~/.config/shrike/theme.css`.
 pub fn theme_path() -> PathBuf {
-    glib::user_config_dir().join("wrike-client").join("theme.css")
+    glib::user_config_dir().join("shrike").join("theme.css")
 }
 
 /// Applies a CSS file above the built-in style and follows changes to it.
