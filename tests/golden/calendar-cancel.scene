@@ -1,0 +1,11 @@
+# Escape puts the bar back. Going on with the button held must not pick it up again.
+open "Harbor Drone" calendar
+press bar:"Water-ingress test"+-250,0
+move day:2027-01-20
+key shift+Escape
+move day:2027-02-03
+move day:2027-02-04
+release
+wait 100
+expect-not drag:"Moving"
+expect-not "Undo"

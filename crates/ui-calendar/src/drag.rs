@@ -127,6 +127,16 @@ impl Canvas {
         self.imp().drag.borrow().as_ref().is_some_and(|drag| !drag.is_dropped)
     }
 
+    /// A button was pressed, which can become a drag.
+    pub fn begin_press(&self) {
+        self.imp().is_let_go.set(false);
+    }
+
+    /// Whether the drag of this press was canceled, so that moving on must not start another.
+    pub fn is_let_go(&self) -> bool {
+        self.imp().is_let_go.get()
+    }
+
     /// Takes hold of what is at a point. False if that cannot be dragged.
     pub fn lift(&self, at: (f64, f64)) -> bool {
         let plan = self.plan();
@@ -193,7 +203,11 @@ impl Canvas {
     }
 
     fn end_drag(&self) {
-        self.imp().drag.replace(None);
+        let ended = self.imp().drag.take();
+        // What was dropped has nothing to do with a button that is pressed by now.
+        if ended.is_some_and(|drag| !drag.is_dropped) {
+            self.imp().is_let_go.set(true);
+        }
         self.hover(self.imp().pointer.get());
         self.queue_draw();
     }
