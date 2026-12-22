@@ -1,0 +1,9 @@
+# The menu by keyboard. A picker that it opens belongs to the card.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click card:"Shoreline drift model"
+key shift+F10
+key Down
+key Down
+key Return

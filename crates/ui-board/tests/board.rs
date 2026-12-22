@@ -3,6 +3,7 @@
 #![expect(clippy::expect_used, reason = "a test may stop at the first surprise")]
 #![expect(clippy::print_stdout, reason = "measurements are for whoever runs them")]
 
+mod menu;
 mod pointer;
 mod stage;
 

@@ -1,0 +1,5 @@
+# A right click on a card: the same menu as in the table.
+size 1440x900
+style light
+open "Harbor Drone" board
+right-click card:"Shoreline drift model"

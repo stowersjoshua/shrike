@@ -57,10 +57,17 @@ fn pressed(board: &Board, key: gdk::Key, state: gdk::ModifierType) -> bool {
             }
             return true;
         }
-        gdk::Key::Return | gdk::Key::KP_Enter if !extend => {
-            if let Some(id) = board.shared.context.selection.cursor() {
-                board.shared.context.navigate.open_task(id);
-            }
+        // Not among the keys of the command, or menus would show this one.
+        gdk::Key::KP_Enter if !extend => {
+            board.open();
+            return true;
+        }
+        gdk::Key::Menu if !extend => {
+            board.menu_at_cursor();
+            return true;
+        }
+        gdk::Key::F10 if extend => {
+            board.menu_at_cursor();
             return true;
         }
         _ => return false,

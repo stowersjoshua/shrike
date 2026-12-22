@@ -16,6 +16,7 @@
 //! | `layer` | The cards under the pointer, and what is said about them |
 //! | `moves` | Moving cards, by pointer or keyboard, as edits |
 //! | `keys` | Moving the cursor and the cards by keyboard, and the commands |
+//! | `actions` | The menu of a card and what it does |
 //! | `cursor` | The card the keyboard is on, and the selection |
 //! | `idle` | Work that waits until a board is on screen: exact heights |
 //! | `chips` | The controls in the filter bar |
@@ -24,6 +25,7 @@
 //! The keyboard focus stays on the board itself. Cards come and go while scrolling, so the cursor
 //! is a task and not a widget.
 
+mod actions;
 mod board;
 mod card;
 mod cell;
