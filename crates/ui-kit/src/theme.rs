@@ -26,6 +26,7 @@ pub(crate) fn init(display: &gdk::Display) {
 
     add_style(include_str!("style.css"));
 
+    palette::init(display);
     let style = adw::StyleManager::for_display(display);
     style.connect_dark_notify(|_| palette::invalidate());
     style.connect_high_contrast_notify(|_| palette::invalidate());

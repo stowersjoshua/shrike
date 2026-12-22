@@ -118,9 +118,14 @@ impl<T: Clone + PartialEq> Chosen<T> {
             on.chain(off).filter(|value| !self.touched.contains(value)).cloned().collect();
         self.touched.extend(new);
         self.picked = picked.to_vec();
-        let stays = |value: &&T| picked.contains(value) || !self.touched.contains(value);
+        self.over(newest)
+    }
+
+    /// The choices so far on top of a newer value, without another one.
+    pub fn over(&self, newest: &[T]) -> Vec<T> {
+        let stays = |value: &&T| self.picked.contains(value) || !self.touched.contains(value);
         let mut list: Vec<T> = newest.iter().filter(stays).cloned().collect();
-        let added = picked.iter().filter(|v| self.touched.contains(v) && !newest.contains(v));
+        let added = self.picked.iter().filter(|v| self.touched.contains(v) && !newest.contains(v));
         list.extend(added.cloned());
         list
     }
@@ -261,6 +266,7 @@ mod tests {
         assert_eq!(chosen.pick(&["a", "b", "c", "d"], &["a", "b", "x"]), ["a", "b", "x", "d"]);
         // The next click comes before the last one is in the newest list.
         assert_eq!(chosen.pick(&["b", "c", "d"], &["a", "b", "x"]), ["b", "x", "d"]);
+        assert_eq!(chosen.over(&["y", "a", "b"]), ["y", "b", "d"]);
         // Taken back in the picker, and ticked by hand although it was gone.
         assert_eq!(chosen.pick(&["a", "b"], &["b", "x", "d"]), ["b", "x", "a"]);
         assert_eq!(chosen.pick(&["a", "b", "c"], &["b", "x", "a"]), ["b", "x", "a", "c"]);

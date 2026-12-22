@@ -3,12 +3,13 @@
 use demo::known::{fields, folders, people, statuses, tasks};
 use demo::{Clock, DataSet};
 use jiff::civil::{Date, date};
+use model::limits::Limit;
 use model::query::{Group, Key, Label, When};
 use model::{
     Catalog, Edit, FieldKind, FieldValue, Importance, Property, Schedule, Task, TaskId,
     ViewSettings,
 };
-use ui_kit::change::{parse_shift, shift};
+use ui_kit::change::{read_shift, shift};
 use ui_kit::copy::{self, Copied};
 
 use crate::change::{self, Typed, Values, parse_field};
@@ -316,12 +317,16 @@ fn numbers_and_times_are_read_as_people_write_them() {
 
 #[test]
 fn dates_move_by_working_days() {
-    assert_eq!(parse_shift("3"), Some(3));
-    assert_eq!(parse_shift("+1w"), Some(5));
-    assert_eq!(parse_shift("-2d"), Some(-2));
-    assert_eq!(parse_shift("−2"), Some(-2));
+    assert_eq!(read_shift("3"), Ok(3));
+    assert_eq!(read_shift("+1w"), Ok(5));
+    assert_eq!(read_shift("-2d"), Ok(-2));
+    assert_eq!(read_shift("−2"), Ok(-2));
     for bad in ["", "0", "4h", "tomorrow", "--1"] {
-        assert_eq!(parse_shift(bad), None, "{bad}");
+        let why = read_shift(bad).expect_err(bad);
+        assert_eq!(why, "Not a number of whole working days. Try 3, -2 or 1w.", "{bad}");
+    }
+    for long in ["3750", "-9999999"] {
+        assert_eq!(read_shift(long), Err(format!("{}.", Limit::Longest)), "{long}");
     }
     let (all, catalog) = data();
     let change = shift(&all, 1, &catalog).expect("some have dates");

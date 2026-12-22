@@ -235,7 +235,7 @@ pub(crate) fn field_form(
     content.append(&choice);
     content.append(&row);
     content.append(&problem);
-    let popover = picker::popover(&content);
+    let popover = picker::popover(&picker::fit_narrow(&content));
     popover.set_width_request(280);
 
     let selected = {

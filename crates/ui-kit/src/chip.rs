@@ -85,6 +85,11 @@ pub fn chip_button(label: &str) -> gtk::Button {
     gtk::Button::builder().label(label).css_classes(["chip"]).valign(gtk::Align::Center).build()
 }
 
+/// Chips next to each other, on another line if they do not fit.
+pub fn chip_row() -> adw::WrapBox {
+    adw::WrapBox::builder().child_spacing(6).line_spacing(6).build()
+}
+
 /// A chip that opens a popover: "Weeks ▾".
 pub fn chip_menu(label: &str, popover: &impl IsA<gtk::Popover>) -> gtk::MenuButton {
     gtk::MenuButton::builder()

@@ -13,13 +13,14 @@
 //! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
 //! | A layout for small windows | [`max_width`] and [`max_height`], which keep the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
+//! | A form in a popover that also fits a narrow window | [`fit_narrow`], [`chip_row`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`nothing_to_show`], [`Notice`] |
 //! | Save something the user typed | [`Saving`], so that quitting waits for it |
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | How much is open in a folder | [`OpenCounts`] |
-//! | Dates and durations as text | [`format`] |
+//! | Dates and durations as text | [`format`], and [`read_lag`] for what is typed |
 //! | Rules of your own | [`add_style`] |
 //!
 //! Give widgets that a test clicks a name with `set_widget_name`; scenes find them by it.
@@ -38,6 +39,7 @@ mod field_form;
 mod filter_bar;
 mod filter_text;
 pub mod format;
+mod lag;
 mod live;
 mod marks;
 mod members;
@@ -66,6 +68,7 @@ pub use command::*;
 pub use edits::*;
 pub use filter_bar::*;
 pub use filter_text::{describe_condition, property_text};
+pub use lag::read_lag;
 pub use live::*;
 pub use marks::*;
 pub use members::*;
