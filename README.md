@@ -26,7 +26,9 @@ sudo dnf copr enable elevate-systems/shrike
 sudo dnf install shrike
 ```
 
-New versions then come with `dnf upgrade`. The packages are also on the
+New versions then come with `dnf upgrade`. If you installed a package by hand before, enable the
+repository and run `sudo dnf upgrade shrike` instead of `install`, which would keep the old version;
+your data stays. The packages are also on the
 [releases page](https://github.com/stowersjoshua/shrike/releases), for installing one by hand.
 
 To build the last commit instead, the computer needs only git, and podman or docker:
