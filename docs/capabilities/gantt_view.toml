@@ -31,3 +31,9 @@ id = "scale"
 given = "5,000 tasks over three years"
 when = "the user scrolls"
 then = "only visible rows are laid out"
+
+[[criteria]]
+id = "out_of_view"
+given = "a row whose bar is before or after the dates on the screen"
+when = "the chart is drawn"
+then = "the edge of the row points to the bar with its dates, and a click there scrolls to it"
