@@ -99,6 +99,8 @@ struct Inner {
     css: RefCell<String>,
     problems: Rc<Cell<usize>>,
     waiting: Cell<bool>,
+    /// Counts the reads. Two can overlap, and the disk may answer the older one last.
+    reads: Cell<u64>,
     monitors: RefCell<Vec<gio::FileMonitor>>,
 }
 
@@ -123,6 +125,7 @@ impl ThemeFile {
             css: RefCell::default(),
             problems,
             waiting: Cell::new(false),
+            reads: Cell::new(0),
             monitors: RefCell::default(),
         });
         inner.start();
@@ -217,7 +220,13 @@ impl Inner {
 
     async fn read(&self) {
         let file = gio::File::for_path(&self.path);
-        let css = match file.load_contents_future().await {
+        let read = self.reads.get() + 1;
+        self.reads.set(read);
+        let answer = file.load_contents_future().await;
+        if self.reads.get() != read {
+            return;
+        }
+        let css = match answer {
             Ok((bytes, _)) if bytes.len() > MAX_BYTES => {
                 tracing::warn!("the theme file is too large and is ignored");
                 String::new()

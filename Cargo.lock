@@ -76,6 +76,7 @@ dependencies = [
  "libadwaita",
  "model",
  "runtime",
+ "rustix",
  "serde",
  "serde_json",
  "sim",
