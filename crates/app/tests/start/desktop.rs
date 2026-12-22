@@ -54,7 +54,7 @@ impl Desktop {
         let place = home.0.join(format!("run{number}"));
         std::fs::create_dir(&place)?;
         let mut child = Command::new("timeout")
-            .args(["100", "cage", "--", env!("CARGO_BIN_EXE_wrike-client")])
+            .args(["100", "cage", "--", env!("CARGO_BIN_EXE_shrike")])
             .args(words)
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("DISPLAY")
@@ -239,7 +239,7 @@ fn program(above: u32) -> Option<u32> {
     let children = std::fs::read_to_string(format!("/proc/{above}/task/{above}/children")).ok()?;
     children.split_whitespace().filter_map(|id| id.parse().ok()).find_map(|id: u32| {
         let path = std::fs::read_link(format!("/proc/{id}/exe")).ok()?;
-        match path.file_name() == Some(OsStr::new("wrike-client")) {
+        match path.file_name() == Some(OsStr::new("shrike")) {
             true => Some(id),
             false => program(id),
         }

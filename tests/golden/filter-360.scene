@@ -1,0 +1,5 @@
+# The wheel scrolls a bar that is wider than the window, and brings its last button into view.
+size 360x640
+open "Harbor Drone" table
+scroll filter-bar 300
+click columns

@@ -1,0 +1,5 @@
+# The completed card is hidden, and the next one has the keyboard without being selected.
+size 1280x800
+open "Harbor Drone" board
+click card:"Accessibility pass"
+key ctrl+Return

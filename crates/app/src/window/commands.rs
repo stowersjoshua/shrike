@@ -103,7 +103,7 @@ impl Shell {
                 }),
             )
             .keys(&["F10"]),
-            Command::new("about", "About Wrike Client", General, self.call(|s| s.show_about())),
+            Command::new("about", "About Shrike", General, self.call(|s| s.show_about())),
             Command::new("quit", "Quit", General, self.call(|s| s.window.close()))
                 .keys(&[QUIT, "<Control>w"]),
             Command::new(
@@ -178,9 +178,7 @@ impl Shell {
                 "toggle-sidebar",
                 "Show or hide the sidebar",
                 ViewGroup,
-                self.call(|s| {
-                    s.outer.set_show_sidebar(!s.outer.shows_sidebar());
-                }),
+                self.call(|s| s.toggle_sidebar()),
             )
             .keys(&["<Shift>F9"]),
             Command::new(

@@ -2,8 +2,8 @@
 # Runs in a fresh Fedora container, started by packaging/build.sh, with the RPMs in /rpms.
 # Lines that start with "== " are the results.
 set -euo pipefail
-id=io.github.stowersjoshua.WrikeClient
-main="$(ls /rpms/wrike-client-[0-9]*.x86_64.rpm)"
+id=io.github.stowersjoshua.Shrike
+main="$(ls /rpms/shrike-[0-9]*.x86_64.rpm)"
 say() { echo "== Fedora $(rpm -E %fedora): $*"; }
 fail() { say "FAILED: $*"; exit 1; }
 size() { numfmt --to=iec --suffix=B "$1"; }
@@ -19,16 +19,16 @@ cap_package__rpm_installs_with_what_it_needs() {
   rpm -qa --qf '%{NAME}\n' | sort | comm -13 /tmp/before - >/rpms/installed.txt
   added="$(xargs rpm -q --qf '%{SIZE}\n' </rpms/installed.txt | awk '{ sum += $1 } END { printf "%d", sum }')"
   say "installed with $(($(wc -l </rpms/installed.txt) - 1)) other packages, $(size "$added") together; a desktop has most of them"
-  say "package $(size "$(stat -c %s "$main")"), program $(size "$(stat -c %s /usr/bin/wrike-client)")"
-  say "requires $(rpm -q --requires wrike-client | grep -v '^rpmlib\|^rtld\|GLIBC\|GCC_\|LIBC' | sort -u | tr '\n' ' ')"
-  wrike-client --version
+  say "package $(size "$(stat -c %s "$main")"), program $(size "$(stat -c %s /usr/bin/shrike)")"
+  say "requires $(rpm -q --requires shrike | grep -v '^rpmlib\|^rtld\|GLIBC\|GCC_\|LIBC' | sort -u | tr '\n' ' ')"
+  shrike --version
 }
 prove cap_package__rpm_installs_with_what_it_needs
 
 # The licenses of all crates must be in the package's own field. A new dependency can bring a new one.
 licenses() { tr -s ' ()' '\n' | grep -vxE 'AND|OR|WITH|' | sort -u; }
-rpm -q --qf '%{LICENSE}\n' wrike-client | licenses >/tmp/named
-sed 's/: .*//' /usr/share/licenses/wrike-client/LICENSE.dependencies | licenses >/tmp/used
+rpm -q --qf '%{LICENSE}\n' shrike | licenses >/tmp/named
+sed 's/: .*//' /usr/share/licenses/shrike/LICENSE.dependencies | licenses >/tmp/used
 missing="$(comm -13 /tmp/named /tmp/used | tr '\n' ' ')"
 [[ -z "$missing" ]] || fail "License in the spec lacks $missing"
 say "licenses: $(wc -l </tmp/named) named, none of $(wc -l </tmp/used) used is missing"
@@ -81,7 +81,7 @@ prove cap_package__rpm_is_in_the_launcher_with_its_icons
 # The log also shows warnings of the toolkit; these mean that something is missing or broken.
 broken() { grep -E 'CRITICAL|panicked|error while loading|cannot open shared object' "$1"; }
 cap_package__rpm_starts_from_the_launcher() {
-  display 15 sh -c "gtk4-launch $id; sleep 3; pgrep -x wrike-client && echo RUNNING" >/tmp/launch.log || true
+  display 15 sh -c "gtk4-launch $id; sleep 3; pgrep -x shrike && echo RUNNING" >/tmp/launch.log || true
   if broken /tmp/launch.log || ! grep -q RUNNING /tmp/launch.log; then
     cat /tmp/launch.log
     fail "starting it from the desktop file"
@@ -93,7 +93,7 @@ prove cap_package__rpm_starts_from_the_launcher
 cat >/tmp/picture <<'SH'
 #!/usr/bin/env bash
 wlr-randr --output HEADLESS-1 --custom-mode 1440x900
-wrike-client --demo &
+shrike --demo &
 sleep 4
 grim /tmp/picture.png
 kill %1
@@ -108,18 +108,18 @@ colors="$(magick /tmp/picture.png -format %k info:)"
 cp /tmp/picture.png /rpms/screenshot.png
 say "the demo shows its window: screenshot.png"
 
-# Ten starts, with everything in the disk cache.
-export RUST_LOG=wrike_client=debug GSK_RENDERER=cairo
+# Ten starts, with everything in the disk cache. The library logs as `app`, not as the program.
+export RUST_LOG=app=debug GSK_RENDERER=cairo
 for _ in $(seq 10); do
-  display 10 wrike-client --demo | { grep -m 1 'first frame'; pkill -x wrike-client; } |
+  display 10 shrike --demo | { grep -m 1 'first frame'; pkill -x shrike; } |
     sed 's/\x1b\[[0-9;]*m//g; s/.*ms=//' || true
 done | sort -n >/tmp/times
 [[ "$(wc -l </tmp/times)" == 10 ]] || fail "$(wc -l </tmp/times) of 10 starts drew a frame"
 say "first frame after $(sed -n 5p /tmp/times) ms (median of 10, $(sed -n 1p /tmp/times) to $(sed -n 10p /tmp/times)), drawn by the processor"
 
 # Uninstalling.
-rpm -ql wrike-client >/tmp/files
-dnf -y remove wrike-client
+rpm -ql shrike >/tmp/files
+dnf -y remove shrike
 # Folders of build ids are shared with other packages.
 while read -r path; do
   [[ ! -e "$path" || "$path" == /usr/lib/.build-id* ]] || fail "left behind: $path"

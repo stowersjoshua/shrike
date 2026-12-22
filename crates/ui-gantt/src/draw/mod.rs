@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use gtk::gdk::RGBA;
 use jiff::civil::Date;
 use model::{LinkId, StatusGroup, Task, TaskId};
-use timeline::{Point, RowId};
+use timeline::{Point, Rect, RowId};
 use ui_kit::Palette;
 use ui_kit::color;
 use ui_kit::paint::TextStyle;
@@ -62,6 +62,16 @@ fn in_timeline(pen: &Pen<'_>, chart: &Chart, draw: impl FnOnce(f64, f64)) {
     let (width, height) = chart.frame.view();
     let (x, y) = (chart.frame.split, chart.frame.header);
     pen.clip(x, y, width, height, || draw(x, y));
+}
+
+/// The part of a bar that is worth drawing. A task can be decades long, which at the largest
+/// scale is millions of pixels with a hundred thousand dashes around them.
+fn near_view(chart: &Chart, bar: Rect) -> Rect {
+    const MARGIN: f64 = 100.0;
+    // By whole dashes, so that they stay where they are while the bar scrolls.
+    let cut = |beyond: f64| ((beyond - MARGIN).max(0.0) / pen::DASHES).floor() * pen::DASHES;
+    let (left, right) = (cut(-bar.x), cut(bar.right() - chart.frame.view().0));
+    Rect { x: bar.x + left, width: bar.width - left - right, ..bar }
 }
 
 fn base(pen: &Pen<'_>, chart: &Chart) {
@@ -183,4 +193,30 @@ fn bar_color(chart: &Chart, palette: &Palette, task: &Task) -> RGBA {
 fn cell_date(date: Date, today: Date) -> String {
     let near = (timeline::day_number(date) - timeline::day_number(today)).abs() < 180;
     date.strftime(if near { "%b %-d" } else { "%-m/%-d/%y" }).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bar_of_decades_is_drawn_only_around_the_view() {
+        let plan = timeline::Plan::new(model::TaskSet::default(), std::sync::Arc::default());
+        let mut chart = Chart::new(plan, jiff::civil::date(2027, 1, 18));
+        chart.set_size(1_200.0, 800.0);
+        let (width, _) = chart.frame.view();
+        let bar = |x: f64, width: f64| Rect { x, y: 10.0, width, height: 20.0 };
+        for x in [-3_000_000.0, -1_234.5, 50.0] {
+            let long = bar(x, 4_000_000.0);
+            let drawn = near_view(&chart, long);
+            assert!(drawn.width < width + 250.0, "{drawn:?}");
+            assert!(drawn.x == long.x || drawn.x < -50.0);
+            assert!(drawn.right() > width + 50.0);
+            // The dashes stay where they are.
+            let cut = (drawn.x - long.x) / pen::DASHES;
+            assert!((cut - cut.round()).abs() < 1e-6);
+        }
+        let short = bar(-90.0, 300.0);
+        assert_eq!(near_view(&chart, short), short);
+    }
 }

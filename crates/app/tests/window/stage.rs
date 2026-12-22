@@ -23,7 +23,7 @@ use input::Input;
 pub type Failure = Box<dyn std::error::Error>;
 
 /// Tells the process that it runs inside the compositor, and where its files are.
-const INSIDE: &str = "WRIKE_CLIENT_WINDOW_TEST";
+const INSIDE: &str = "SHRIKE_WINDOW_TEST";
 const PASSED: &str = "passed in the window";
 
 /// What the desktop looks like before the window opens.
@@ -34,11 +34,19 @@ pub struct Look {
     pub high_contrast: bool,
     /// The name of GNOME's accent color.
     pub accent: &'static str,
+    /// The system's setting for larger text, 1.0 for none.
+    pub text_scale: f64,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Self { size: (1280, 800), style: Style::Light, high_contrast: false, accent: "blue" }
+        Self {
+            size: (1280, 800),
+            style: Style::Light,
+            high_contrast: false,
+            accent: "blue",
+            text_scale: 1.0,
+        }
     }
 }
 
@@ -116,6 +124,7 @@ fn inside(
     files: PathBuf,
     act: impl AsyncFn(usize, Desktop) -> Result<(), Failure> + 'static,
 ) -> Result<(), Failure> {
+    let _watch = file_watch()?;
     let (width, height) = look.size;
     let mode = format!("{width}x{height}");
     let arguments = ["--output", "HEADLESS-1", "--custom-mode", &mode];
@@ -151,6 +160,27 @@ fn inside(
     result.take().unwrap_or_else(|| Err("the application ended too early".into()))
 }
 
+/// Makes sure that this process hears of changed files at once. The kernel gives each user a limited
+/// number of watches, and a desktop and many tests at the same time can have all of them. GIO then
+/// looks every five seconds, for as long as the process runs, so this waits before GIO decides.
+#[expect(clippy::disallowed_methods, reason = "there is no event loop yet, and nothing else to do")]
+fn file_watch() -> Result<gio::FileMonitor, Failure> {
+    for _ in 0..300 {
+        if rustix::fs::inotify::init(rustix::fs::inotify::CreateFlags::CLOEXEC).is_ok() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let file = gio::File::for_path(std::env::temp_dir().join("window-watch"));
+    let watch = file.monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)?;
+    match watch.type_().name() {
+        "GInotifyFileMonitor" => Ok(watch),
+        other => {
+            Err(format!("no file watch is free (fs.inotify.max_user_instances): {other}").into())
+        }
+    }
+}
+
 /// Where windows can be opened.
 #[derive(Clone)]
 pub struct Desktop {
@@ -169,6 +199,7 @@ impl Desktop {
         settings.set_gtk_cursor_blink(false);
         settings.set_gtk_decoration_layout(Some("appmenu:close"));
         settings.set_gtk_font_name(Some("Adwaita Sans 11"));
+        settings.set_gtk_xft_dpi((96.0 * 1024.0 * self.look.text_scale).round() as i32);
         let demo = DemoBackend::new();
         let options = app::Options {
             backend: Arc::new(demo.clone()),

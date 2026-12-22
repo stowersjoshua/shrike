@@ -113,7 +113,7 @@ fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
         .icon_name("preferences-system-notifications-symbolic")
         .build();
     let group = adw::PreferencesGroup::builder()
-        .description("Shown on your desktop while Wrike Client is open.")
+        .description("Shown on your desktop while Shrike is open.")
         .build();
     let row = |title: &str, subtitle: &str| {
         // Until the saved choice is there, which takes a moment, nothing can be chosen.

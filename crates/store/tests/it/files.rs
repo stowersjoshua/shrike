@@ -111,7 +111,7 @@ fn a_reader_cannot_create_a_database() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
-const VICTIM: &str = "WRIKE_CLIENT_TEST_VICTIM";
+const VICTIM: &str = "SHRIKE_TEST_VICTIM";
 
 /// Not a test of its own: [`a_kill_at_any_moment_loses_nothing_that_was_stored`] runs it in
 /// another process and kills that.

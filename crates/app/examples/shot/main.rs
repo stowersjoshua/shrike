@@ -16,6 +16,7 @@ use std::process::{Command, ExitCode, Stdio};
 
 use anyhow::{Context, Result, bail};
 use gtk::glib::LogLevel;
+use tracing_subscriber::filter::{EnvFilter, LevelFilter};
 
 const HELP: &str = "\
 Usage: shot <scene> [options]        draw one scene
@@ -32,12 +33,14 @@ Options for shot:
   --do 'steps'        more steps, separated by ';', such as 'key ctrl+k; type drift'
   --out file.png      default: target/shots/<scene>.png, with the widget tree in a .txt file
 
+RUST_LOG=ui_gantt=debug also prints what a crate logs, from the start.
+
 Without a file for the scene, the name may also be a page: my-work, table, board, gantt, calendar.
 Scenes are in tests/golden/*.scene; crates/app/examples/shot/scene.rs explains the steps.
 ";
 
 /// Tells the process that it runs inside the compositor.
-const INSIDE: &str = "WRIKE_CLIENT_SHOT_INSIDE";
+const INSIDE: &str = "SHRIKE_SHOT_INSIDE";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -103,6 +106,14 @@ fn inside(arguments: &[String]) -> Result<ExitCode> {
             std::process::exit(1);
         }
     });
+    // Only what is asked for: some scenes break something on purpose, which would be a warning.
+    let wanted = EnvFilter::builder().with_default_directive(LevelFilter::OFF.into());
+    tracing_subscriber::fmt()
+        .with_env_filter(wanted.from_env_lossy())
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .without_time()
+        .init();
     let job = Job::parse(arguments)?;
     run::run(&job)?;
     Ok(ExitCode::SUCCESS)
@@ -245,7 +256,7 @@ impl Scratch {
         use std::sync::atomic::{AtomicU32, Ordering};
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("wrike-client-shot-{}-{number}", std::process::id());
+        let name = format!("shrike-shot-{}-{number}", std::process::id());
         // Short on purpose: socket paths are limited to about a hundred characters.
         let path = std::env::temp_dir().join(name);
         for folder in ["", "config", "cache", "data"] {

@@ -401,12 +401,23 @@ pub(crate) fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
     gtk::Popover::builder().child(content).has_arrow(false).css_classes(["picker"]).build()
 }
 
+/// GTK puts a line between two sections of a menu, but only a moment after the menu has opened.
+/// The menu is higher then. In a place that has become too small, GTK would close it, so there has
+/// to be room for the lines from the start: 13 pixels each in Adwaita, and a little to spare.
+const SECTION_LINE: i32 = 16;
+
+fn height_of_lines(popover: &gtk::Popover) -> i32 {
+    let menu = popover.downcast_ref::<gtk::PopoverMenu>().and_then(|menu| menu.menu_model());
+    menu.map_or(0, |menu| (menu.n_items() - 1).max(0) * SECTION_LINE)
+}
+
 /// A place further up if the popover fits neither below nor above this one. GTK would squeeze it,
-/// and the last entries of a menu would be out of sight.
+/// and the last entries of a menu would be out of sight. `more` is how much it will still grow.
 fn with_room(
     popover: &gtk::Popover,
     parent: &impl IsA<gtk::Widget>,
     at: gdk::Rectangle,
+    more: i32,
 ) -> gdk::Rectangle {
     let window = parent.root().and_upcast::<gtk::Widget>();
     let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
@@ -414,13 +425,16 @@ fn with_room(
     let Some((above, room)) = above.map(|(point, height)| (point.y() as i32, height)) else {
         return at;
     };
-    let wanted = popover.measure(gtk::Orientation::Vertical, -1).1;
+    // The shadow belongs to the popover but not to its content, and needs no room.
+    let Some(content) = popover.first_child() else { return at };
+    let wanted = content.measure(gtk::Orientation::Vertical, -1).1 + more;
     let below = room - above - at.height();
     if wanted <= below || wanted <= above {
         return at;
     }
-    let up = (wanted - below).min(above);
-    gdk::Rectangle::new(at.x(), at.y() - up, at.width(), at.height())
+    // The popover begins where a line of one pixel ends, which has to be inside the window.
+    let line = (room - wanted - 1).max(0);
+    gdk::Rectangle::new(at.x(), at.y() + line - above, at.width(), 1)
 }
 
 /// Opens a popover at a widget, or at a rectangle inside it, and lets go of it when it closes.
@@ -439,8 +453,19 @@ pub fn pop_at(popover: &gtk::Popover, parent: &impl IsA<gtk::Widget>, at: Option
         glib::idle_add_local_once(move || popover.unparent());
     });
     popover.popup();
+    let Some(at) = at else { return };
     // It has a size only now. Nothing was drawn yet.
-    if let Some(at) = at {
-        popover.set_pointing_to(Some(&with_room(popover, parent, at)));
+    let lines = height_of_lines(popover);
+    popover.set_pointing_to(Some(&with_room(popover, parent, at, lines)));
+    if lines == 0 {
+        return;
     }
+    let (popover, parent) = (popover.downgrade(), parent.as_ref().downgrade());
+    glib::idle_add_local_once(move || {
+        if let (Some(popover), Some(parent)) = (popover.upgrade(), parent.upgrade())
+            && popover.is_mapped()
+        {
+            popover.set_pointing_to(Some(&with_room(&popover, &parent, at, 0)));
+        }
+    });
 }

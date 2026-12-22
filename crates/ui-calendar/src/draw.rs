@@ -312,7 +312,12 @@ impl Brush<'_> {
 
     /// A few words next to the pointer.
     pub fn note(&self, to: &gtk::Snapshot, text: &str, (x, y): (f64, f64)) {
-        let text = self.line(text, -1.0, TextStyle::SmallBold);
+        // A reason is a whole sentence, which gets a second line on a phone's width.
+        let text = self.line(text, -1.0, TextStyle::SmallBold).copy();
+        let most = (self.grid.width - 30.0).max(60.0) as i32;
+        if text.pixel_size().0 > most {
+            text.set_width(most * pango::SCALE);
+        }
         let (width, height) = text.pixel_size();
         let (width, height) = (f64::from(width) + 18.0, f64::from(height) + 8.0);
         let x = (x + 14.0).min(self.grid.width - width - 6.0).max(6.0);

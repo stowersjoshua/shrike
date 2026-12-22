@@ -76,6 +76,7 @@ dependencies = [
  "libadwaita",
  "model",
  "runtime",
+ "rustix",
  "serde",
  "serde_json",
  "sim",
@@ -2981,6 +2982,8 @@ dependencies = [
  "libadwaita",
  "model",
  "proptest",
+ "serde",
+ "serde_json",
  "tracing",
  "ui-kit",
 ]

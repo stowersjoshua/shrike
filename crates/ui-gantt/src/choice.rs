@@ -1,15 +1,28 @@
 //! What the user chose: the selection, open and closed rows, and the saved layout.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 use model::TaskId;
-use timeline::Item;
+use timeline::{Collapsed, Item, RowId};
 
 use crate::canvas::Layer;
 use crate::chart::{Column, Layout};
-use crate::view::{Gantt, column_action};
+use crate::view::{Gantt, Stale, column_action};
+
+/// What a saved view keeps of the chart. The dates in view are not part of it: a plan is worked
+/// on for months.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Arrangement {
+    #[serde(flatten)]
+    layout: Layout,
+    all_collapsed: bool,
+    /// Rows that differ from `all_collapsed`, by their [`RowId`].
+    other_rows: BTreeSet<u64>,
+}
 
 /// Where the layout is kept on this computer.
 pub const SAVED: &str = "gantt/layout";
@@ -132,13 +145,43 @@ impl Gantt {
         let reply = self.context.data.backend().load_local(SAVED.into());
         let weak = self.this.clone();
         glib::spawn_future_local(async move {
-            let Ok(Some(saved)) = reply.await else { return };
-            let Some(this) = weak.upgrade() else { return };
+            let saved = reply.await;
+            // A saved view that was opened meanwhile is the newer choice.
+            let Some(this) = weak.upgrade().filter(|this| !this.layout_known.replace(true)) else {
+                return;
+            };
+            let Ok(Some(saved)) = saved else { return };
             match serde_json::from_str::<Layout>(&saved) {
                 Ok(layout) => this.apply_layout(layout),
                 Err(error) => tracing::warn!(%error, "the saved Gantt layout is ignored"),
             }
         });
+    }
+
+    /// How the chart looks now. Rounded, so that the same look is the same after it was stored.
+    pub fn arranged(&self) -> Arrangement {
+        let chart = self.chart.borrow();
+        let per_day = self.goal.get().unwrap_or(chart.scale).pixels_per_day();
+        let layout = Layout {
+            split: chart.layout.split.map(f64::round),
+            pixels_per_day: (per_day * 1e4).round() / 1e4,
+            ..chart.layout.clone()
+        };
+        let Collapsed { all, except } = chart.rows.collapsed();
+        let other_rows = except.into_iter().map(|row| row.0).collect();
+        Arrangement { layout, all_collapsed: all, other_rows }
+    }
+
+    pub fn arrange_as(&self, arrangement: Arrangement) {
+        let Arrangement { layout, all_collapsed: all, other_rows } = arrangement;
+        self.layout_known.set(true);
+        self.finish_nudge();
+        self.stop_animation();
+        self.apply_layout(layout);
+        let except = other_rows.into_iter().map(RowId).collect();
+        self.chart.borrow_mut().rows.restore_collapsed(Collapsed { all, except });
+        self.outdated(Stale::Rows);
+        self.save_layout();
     }
 
     pub fn apply_layout(&self, layout: Layout) {

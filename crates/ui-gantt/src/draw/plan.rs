@@ -6,7 +6,7 @@ use ui_kit::color;
 use ui_kit::paint::TextStyle;
 
 use super::pen::{Pen, Shape, alpha};
-use super::{Progress, RADIUS, bar_color, in_timeline, progress};
+use super::{Progress, RADIUS, bar_color, in_timeline, near_view, progress};
 use crate::chart::Chart;
 
 /// The longest title beside a bar, in pixels at the usual text size.
@@ -111,7 +111,8 @@ fn route(pen: &Pen<'_>, points: &[Point], left: f64, top: f64, color: RGBA, widt
 
 pub fn bar(pen: &Pen<'_>, chart: &Chart, bar: &BarShape, left: f64, top: f64) {
     let palette = &pen.palette;
-    let Rect { x, y, width, height } = bar.rect;
+    let drawn = near_view(chart, bar.rect);
+    let Rect { x, y, width, height } = drawn;
     let (x, y) = (x + left, y + top);
     let row = chart.row(bar.row);
     let parent = row.is_some_and(|row| row.expandable);
@@ -137,7 +138,7 @@ pub fn bar(pen: &Pen<'_>, chart: &Chart, bar: &BarShape, left: f64, top: f64) {
         }
         _ => {
             let color = if critical { palette.critical } else { summary_color(pen) };
-            bracket(pen, bar, left, top, color);
+            bracket(pen, drawn, left, top, color);
         }
     }
     for tick in bar.ticks.into_iter().flatten() {
@@ -167,10 +168,10 @@ fn summary_color(pen: &Pen<'_>) -> RGBA {
 }
 
 /// A beam with a tip at each end, for everything that contains other rows.
-fn bracket(pen: &Pen<'_>, bar: &BarShape, left: f64, top: f64, color: RGBA) {
+fn bracket(pen: &Pen<'_>, bar: Rect, left: f64, top: f64, color: RGBA) {
     let (beam, tip) = (5.0, 5.0);
-    let y = pen.snap(top + bar.rect.middle() - 5.0);
-    let (x, end) = (pen.snap(left + bar.rect.x), pen.snap(left + bar.rect.right()));
+    let y = pen.snap(top + bar.middle() - 5.0);
+    let (x, end) = (pen.snap(left + bar.x), pen.snap(left + bar.right()));
     pen.rect(x, y, end - x, beam, color);
     if end - x >= 2.0 * tip {
         pen.shape(Shape::TipLeft, tip, x, y + beam, color);

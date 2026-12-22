@@ -1,0 +1,12 @@
+goal = "What the user enters is checked by the same rules everywhere, and never overwrites what a colleague changed"
+capabilities = ["task_detail", "create_task", "offline_edits", "filter_search"]
+owns = ["crates/model/**", "crates/demo/**", "crates/ui-detail/**", "crates/ui-table/**", "crates/timeline/**", "crates/ui-gantt/**", "crates/ui-calendar/**", "crates/ui-kit/src/lib.rs", "crates/ui-kit/src/members.rs", "crates/ui-kit/src/places.rs", "crates/ui-kit/src/edits.rs", "crates/ui-kit/src/field_form.rs", "crates/app/src/task_edits.rs"]
+needs = []
+out_of_scope = ["The sync engine", "The store", "Colors, focus and sizes: task reach-and-fit"]
+context = ["docs/guides/ui-views.md", "docs/research/wrike-api.md"]
+review = true
+notes = """
+Known: Wrike's limits for dates and durations are written in three places and typed dates know none of them.
+A draft of a new task keeps only the title and the description. A field with several choices writes the whole
+list, so it can undo a colleague's choice. Typed negative times are not read. A filter does not open the
+collapsed rows that hold a match. The picker of members and the picker of folders exist twice."""

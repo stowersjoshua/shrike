@@ -80,7 +80,8 @@ pub(crate) fn move_all(
     let (back, on) = group.room();
     let mut reached = days.clamp(-back, on);
     let mut attempt = group.attempt(reached, dragged.filter(|_| reached == days));
-    if group.outside(&attempt).is_some() {
+    let outside = group.outside(&attempt);
+    if outside.is_some() {
         // Staying behind the others took a task beyond the limit. Nobody moves further then.
         let (mut fits, mut too_far) = (0, reached);
         while (too_far - fits).abs() > 1 {
@@ -98,11 +99,14 @@ pub(crate) fn move_all(
         Some((to, from)) if days == 0 => to > from,
         _ => days > 0,
     };
-    let short = reached != days || dragged.is_some_and(|to| passed(&to).is_some());
+    let pulled = dragged.is_some_and(|to| to != group.from(0));
+    let short = reached != days || (outside.is_some() && pulled);
     let stopped = short.then(|| {
+        // Not always the limit ahead: a task can lie where Wrike accepts none, and be too far
+        // from the first or last day that it does.
         let next = group.attempt(reached + if forward { 1 } else { -1 }, None);
-        let blocked = group.outside(&next).map_or(0, |(at, _)| at);
-        let limit = if forward { Limit::Last } else { Limit::First };
+        let ahead = if forward { Limit::Last } else { Limit::First };
+        let (blocked, limit) = group.outside(&next).or(outside).unwrap_or((0, ahead));
         Stop { limit, task: plan.at(members[blocked].0).id }
     });
     let changes = members.iter().enumerate().map(|(i, (at, role))| TaskChange {

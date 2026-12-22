@@ -1,0 +1,267 @@
+window 0,0 1200x800
+  generic #filter-bar 236,46 964x39
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    togglebutton [checked] 959,53 57x24
+      label "Month" 969,54 38x22
+    togglebutton 1016,53 52x24
+      label "Week" 1026,54 32x22
+    button 1074,53 55x24
+      label "Today" 1084,54 35x22
+    button #saved-views 1135,53 55x24
+      label "Views" 1145,54 35x22
+  generic #calendar 236,85 964x715
+    button "January 2027" #calendar-title 242,89 136x34
+      togglebutton 242,89 136x34
+        label "January 2027" 250,91 104x30
+    button "Previous" #calendar-previous 380,89 36x34
+      presentation "go-previous-symbolic" 390,98 16x16
+    button "Next" #calendar-next 418,89 36x34
+      presentation "go-next-symbolic" 428,98 16x16
+    label "Sun" 236,123 138x14
+    label "Mon" 374,123 138x14
+    label "Tue" 512,123 138x14
+    label "Wed" 650,123 138x14
+    label "Thu" 788,123 138x14
+    label "Fri" 926,123 137x14
+    label "Sat" 1063,123 137x14
+    group "Calendar" #calendar-grid 236,142 964x658
+      day "2026-12-27" [day off] 236,142 138x110
+      day "2026-12-28" 374,142 137x110
+      day "2026-12-29" 511,142 138x110
+      day "2026-12-30" 649,142 138x110
+      day "2026-12-31" 787,142 138x110
+      day "2027-01-01" [day off] 925,142 137x110
+      day "2027-01-02" [day off] 1062,142 138x110
+      day "2027-01-03" [day off] 236,252 138x110
+      day "2027-01-04" 374,252 137x110
+      day "2027-01-05" 511,252 138x110
+      day "2027-01-06" 649,252 138x110
+      day "2027-01-07" 787,252 138x110
+      day "2027-01-08" 925,252 137x110
+      day "2027-01-09" [day off] 1062,252 138x110
+      bar "Airframe" [In Progress · Jan 4 → Feb 5 · 25 days] 377,274 823x17
+      bar "Navigation" [In Progress · Jan 7 → Feb 18 · 31 days] 790,293 410x17
+      bar "Sonar driver port" [In Progress · Jan 7 → Jan 20 · 10 days] 790,312 410x17
+      day "2027-01-10" [day off] 236,361 138x110
+      more "2027-01-10" [+3 more] 236,440 138x17
+      day "2027-01-11" 374,361 137x110
+      more "2027-01-11" [+4 more] 374,440 137x17
+      day "2027-01-12" 511,361 138x110
+      more "2027-01-12" [+4 more] 511,440 138x17
+      day "2027-01-13" 649,361 138x110
+      more "2027-01-13" [+4 more] 649,440 138x17
+      day "2027-01-14" 787,361 138x110
+      more "2027-01-14" [+5 more] 787,440 138x17
+      day "2027-01-15" 925,361 137x110
+      more "2027-01-15" [+5 more] 925,440 137x17
+      day "2027-01-16" [day off] 1062,361 138x110
+      more "2027-01-16" [+5 more] 1062,440 138x17
+      bar "Live track overlay" [In Progress · Jan 11 → Jan 22 · 10 days] 377,383 823x17
+      bar "Machine prototype frame" [In Progress · Jan 11 → Jan 21 · 9 days] 377,402 823x17
+      bar "Depth filter tuning" [In Progress · Jan 13 → Jan 20 · 6 days] 652,421 548x17
+      day "2027-01-17" [day off] 236,471 138x110
+      more "2027-01-17" [+5 more] 236,550 138x17
+      day "2027-01-18" [today] 374,471 137x110
+      more "2027-01-18" [+6 more] 374,550 137x17
+      day "2027-01-19" 511,471 138x110
+      more "2027-01-19" [+6 more] 511,550 138x17
+      day "2027-01-20" 649,471 138x110
+      more "2027-01-20" [+6 more] 649,550 138x17
+      day "2027-01-21" 787,471 138x110
+      more "2027-01-21" [+5 more] 787,550 138x17
+      day "2027-01-22" 925,471 137x110
+      more "2027-01-22" [+5 more] 925,550 137x17
+      day "2027-01-23" [day off] 1062,471 138x110
+      more "2027-01-23" [+5 more] 1062,550 138x17
+      bar "Live track overlay" [In Progress · Jan 11 → Jan 22 · 10 days, goes on] 236,493 824x17
+      bar "Machine prototype frame" [In Progress · Jan 11 → Jan 21 · 9 days, goes on] 236,512 687x17
+      bar "Depth filter tuning" [In Progress · Jan 13 → Jan 20 · 6 days, goes on] 236,531 549x17
+      day "2027-01-24" [day off] 236,581 138x110
+      more "2027-01-24" [+3 more] 236,660 138x17
+      day "2027-01-25" 374,581 137x110
+      more "2027-01-25" [+3 more] 374,660 137x17
+      day "2027-01-26" 511,581 138x110
+      more "2027-01-26" [+3 more] 511,660 138x17
+      day "2027-01-27" 649,581 138x110
+      more "2027-01-27" [+3 more] 649,660 138x17
+      day "2027-01-28" 787,581 138x110
+      more "2027-01-28" [+3 more] 787,660 138x17
+      day "2027-01-29" 925,581 137x110
+      more "2027-01-29" [+3 more] 925,660 137x17
+      day "2027-01-30" [day off] 1062,581 138x110
+      more "2027-01-30" [+3 more] 1062,660 138x17
+      bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days, goes on, selected] 236,603 687x17
+      milestone "Seal supplier selected" [Ready · Jan 29 (milestone)] 928,603 132x17
+      bar "Offline chart packs" [Blocked · Jan 18 → Jan 30 · 10 days · not in Wrike yet, goes on] 236,622 962x17
+      bar "Water-ingress test" [Ready · Jan 25 → Jan 28 · 4 days] 377,641 546x17
+      day "2027-01-31" [day off] 236,690 138x110
+      more "2027-01-31" [+3 more] 236,769 138x17
+      day "2027-02-01" 374,690 137x110
+      more "2027-02-01" [+3 more] 374,769 137x17
+      day "2027-02-02" 511,690 138x110
+      more "2027-02-02" [+3 more] 511,769 138x17
+      day "2027-02-03" 649,690 138x110
+      more "2027-02-03" [+4 more] 649,769 138x17
+      day "2027-02-04" 787,690 138x110
+      more "2027-02-04" [+4 more] 787,769 138x17
+      day "2027-02-05" 925,690 137x110
+      more "2027-02-05" [+4 more] 925,769 137x17
+      day "2027-02-06" [day off] 1062,690 138x110
+      more "2027-02-06" [+3 more] 1062,769 138x17
+      bar "Replay harness for logs" [Ready · Feb 1 → Feb 9 · 7 days] 377,712 823x17
+      bar "Alarm acknowledgement flow" [Ready · Feb 1 → Feb 7 · 5 days] 377,731 823x17
+      bar "Draft hazard log" [Backlog · Feb 3 → Feb 10 · 6 days] 652,750 548x17
+    menu 557,79 301x558
+      menuitem [focused selected] 586,106 243x32
+        label "Open" 598,106 38x32
+        presentation "Return" 771,106 46x32
+      menuitem 586,138 243x32
+        label "Complete" 598,138 67x32
+        presentation "Ctrl+Return" 736,138 81x32
+      separator 586,176 243x1
+      menuitem 586,183 243x32
+        label "Status…" 598,183 57x32
+        presentation "S" 807,183 10x32
+      menuitem 586,215 243x32
+        label "Assignees…" 598,215 85x32
+        presentation "A" 806,215 11x32
+      menuitem 586,247 243x32
+        label "Start date…" 598,247 81x32
+      menuitem 586,279 243x32
+        label "Due date…" 598,279 75x32
+        presentation "D" 806,279 11x32
+      menuitem 586,311 243x32
+        label "Move the dates…" 598,311 120x32
+        presentation "Shift+D" 765,311 52x32
+      menuitem 586,343 243x32
+        label "Importance…" 598,343 92x32
+        presentation "P" 807,343 10x32
+      menuitem 586,375 243x32
+        label "Location…" 598,375 73x32
+        presentation "L" 808,375 9x32
+      separator 586,413 243x1
+      menuitem 586,420 243x32
+        label "New subtask" 598,420 90x32
+        presentation "Shift+Ctrl+N" 730,420 87x32
+      menuitem 586,452 243x32
+        label "Open in Wrike" 598,452 97x32
+        presentation "Shift+Ctrl+O" 730,452 87x32
+      separator 586,490 243x1
+      menuitem 586,497 243x32
+        label "Copy" 598,497 37x32
+        presentation "Ctrl+C" 771,497 46x32
+      menuitem 586,529 243x32
+        label "Copy as links" 598,529 93x32
+        presentation "Shift+Ctrl+L" 733,529 84x32
+      separator 586,567 243x1
+      menuitem 586,574 243x32
+        label "Move to the recycle bin" 598,574 162x32
+        presentation "Delete" 772,574 45x32
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Harbor Drone" #page-title 317,0 87x46
+  generic #view-switcher 548,6 295x34
+    tablist 548,6 295x34
+      tab 551,9 64x28
+        label "Table" 559,15 48x16
+      separator 616,12 1x22
+      tab 618,9 66x28
+        label "Board" 626,15 50x16
+      separator 685,12 1x22
+      tab 687,9 63x28
+        label "Gantt" 695,15 47x16
+      separator 751,12 1x22
+      tab [checked] 753,9 87x28
+        label "Calendar" 761,15 71x16
+  button "4 edits need you" #problems 878,10 128x26
+    img "dialog-warning-symbolic" 884,10 16x26
+    label "4 edits need you" 905,10 95x26
+  button "Synced 8 s ago" #sync 1008,10 28x26
+    togglebutton 1008,10 28x26
+      img "sync-ok-symbolic" 1014,10 16x26
+  button "New task" #new-task 1042,8 101x30
+    img "list-add-symbolic" 1052,10 16x26
+    label "New task" 1074,10 59x26
+  button 1155,0 34x46
+    presentation "window-close-symbolic" 1160,11 24x24
+  group #sidebar 0,0 236x800
+    list "Places" #sidebar-list 0,46 236x754
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 143x28
+          label "76" 207,258 15x28
+      listitem 6,286 224x28
+        button [current] 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 123x28
+          label "19" 207,286 15x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 123x28
+          label "57" 207,314 15x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 150x28
+          label "9" 214,370 8x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 163x28
+          label "26" 207,398 15x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 163x28
+          label "19" 207,426 15x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 170x28
+          label "3" 214,454 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

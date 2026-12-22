@@ -170,6 +170,14 @@ impl Page {
         adjustment.set_value(into_view(&adjustment, left - margin, right + margin));
     }
 
+    /// Whether any of a column was in view while the page was this wide.
+    pub fn had_in_view(&self, column: usize, width: f64) -> bool {
+        let extent = self.columns.get(column).map(|column| &column.extent);
+        extent.and_then(|extent| extent.compute_bounds(&self.sideways)).is_some_and(|bounds| {
+            bounds.x() + bounds.width() > 0.0 && f64::from(bounds.x()) < width
+        })
+    }
+
     pub fn scrolled(&self) -> Scrolled {
         let key = |place: Place| {
             self.column_key(place.column).filter(|_| self.shape.lanes_by.is_none()).cloned()

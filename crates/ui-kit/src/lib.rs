@@ -10,7 +10,7 @@
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
 //! | The menu on a task, and giving the focus back after it | [`task_menu`], [`focus_after`] |
 //! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
-//! | A layout for narrow windows | [`max_width`], which keeps the focus |
+//! | A layout for small windows | [`max_width`] and [`max_height`], which keep the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`nothing_to_show`], [`Notice`] |
@@ -56,7 +56,7 @@ mod theme;
 mod toast;
 mod view;
 
-pub use adapt::max_width;
+pub use adapt::{max_height, max_width};
 pub use announce::announce;
 pub use chip::*;
 pub use clock::*;

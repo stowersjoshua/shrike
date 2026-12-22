@@ -5,9 +5,9 @@
 
 # There is no %%changelog to take it from.
 %global source_date_epoch_from_changelog 0
-%global app_id io.github.stowersjoshua.WrikeClient
+%global app_id io.github.stowersjoshua.Shrike
 
-Name:           wrike-client
+Name:           shrike
 Version:        0.1.0%{?snapshot:~%{snapshot}}
 Release:        1%{?dist}
 Summary:        Unofficial desktop client for Wrike
@@ -33,7 +33,7 @@ License:        %{shrink:
     Zlib AND
     LicenseRef-Fedora-Public-Domain
     }
-URL:            https://github.com/stowersjoshua/wrike-client
+URL:            https://github.com/stowersjoshua/shrike
 Source0:        %{name}-%{version}.tar.xz
 Source1:        %{name}-%{version}-vendor.tar.xz
 

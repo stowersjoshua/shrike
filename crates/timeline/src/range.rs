@@ -1,17 +1,25 @@
-//! The dates Wrike accepts. A change that would pass them stops there and says why.
+//! The dates and durations Wrike accepts. A change that would pass them stops there and says why.
 
 use jiff::civil::{Date, date};
 use model::calendar::WorkDays;
-use model::{Schedule, TaskId};
+use model::{MINUTES_PER_DAY, Schedule, TaskId};
+
+use crate::Days;
 
 /// Wrike refuses tasks outside these days.
 const FIRST: Date = date(1970, 1, 1);
 const LAST: Date = date(2099, 12, 31);
+/// Wrike refuses 1,800,000 working minutes and more, which is 3,750 working days.
+const LONGEST: i64 = 1_800_000 - 1;
+/// The most whole working days that a task can have.
+pub(crate) const LONGEST_DAYS: i64 = LONGEST / MINUTES_PER_DAY;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Limit {
     First,
     Last,
+    /// The task would have more working time than Wrike accepts.
+    Longest,
 }
 
 /// Why a change does not go as far as the pointer or the key asked for.
@@ -22,10 +30,21 @@ pub struct Stop {
     pub task: TaskId,
 }
 
+/// Every day on which Wrike accepts a task.
+pub fn accepted_days() -> Days {
+    Days::between(FIRST, LAST)
+}
+
 /// The limit that these dates pass.
 pub(crate) fn passed(schedule: &Schedule) -> Option<Limit> {
     let (first, last) = schedule.span()?;
-    if first < FIRST { Some(Limit::First) } else { (last > LAST).then_some(Limit::Last) }
+    if first < FIRST {
+        Some(Limit::First)
+    } else if last > LAST {
+        Some(Limit::Last)
+    } else {
+        schedule.duration().is_some_and(|minutes| minutes > LONGEST).then_some(Limit::Longest)
+    }
 }
 
 /// The nearest working day that Wrike accepts.

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use app::{Account, Person, Trouble};
 use demo::DemoBackend;
-use gtk::glib;
+use gtk::{gdk, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderCounts,
     FolderId, Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
@@ -294,7 +294,7 @@ pub struct Page {
 }
 
 fn data_folder() -> PathBuf {
-    glib::user_data_dir().join("wrike-client")
+    glib::user_data_dir().join("shrike")
 }
 
 pub fn open(
@@ -322,6 +322,18 @@ pub fn open(
             )
         }
     })
+}
+
+/// The bars that lie on top of the content come with every movement and fade away later. GTK does
+/// that with the opacity of the widget, also after the last step of a scene, so only a rule that
+/// always holds gives the same picture each time.
+pub fn hide_scroll_bars() -> Result<()> {
+    let display = gdk::Display::default().context("no display")?;
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string("scrollbar.overlay-indicator { opacity: 0; }");
+    let priority = gtk::STYLE_PROVIDER_PRIORITY_USER + 1;
+    gtk::style_context_add_provider_for_display(&display, &provider, priority);
+    Ok(())
 }
 
 /// Starts as the scene wants it, before the window subscribes.

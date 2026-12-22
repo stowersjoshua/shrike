@@ -36,6 +36,10 @@ struct Inner {
     data: LiveData,
 }
 
+/// The chips get at least this much of a narrow window, if they need it: enough for the usual one,
+/// which hides completed tasks, and the buttons before it. It grows with the text.
+const CHIPS_WIDTH: f64 = 280.0;
+
 /// A property that the Filter button offers.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Subject {
@@ -45,6 +49,47 @@ enum Subject {
     Start,
     Importance,
     Field(FieldId),
+}
+
+/// Scrolls sideways where there is no room for all of the content. Without the policy, GTK would
+/// first give everything its least width, in which nothing is left of the value of a chip.
+fn sideways(content: &gtk::Box) -> gtk::ScrolledWindow {
+    let viewport = gtk::Viewport::builder()
+        .child(content)
+        .hscroll_policy(gtk::ScrollablePolicy::Natural)
+        .scroll_to_focus(true)
+        .build();
+    let scroller = gtk::ScrolledWindow::builder()
+        .child(&viewport)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .build();
+    // Most mice have only one wheel, and nothing here goes up or down.
+    let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+    wheel.connect_scroll(glib::clone!(
+        #[weak]
+        scroller,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |wheel, _, dy| {
+            let along = scroller.hadjustment();
+            let step = match wheel.unit() {
+                gdk::ScrollUnit::Wheel => along.page_size().powf(2.0 / 3.0),
+                _ => 1.0,
+            };
+            let before = along.value();
+            along.set_value(before + dy * step);
+            if along.value() == before {
+                glib::Propagation::Proceed
+            } else {
+                glib::Propagation::Stop
+            }
+        }
+    ));
+    // Otherwise the scrolled window around the chips would keep it, also when all of them fit.
+    wheel.set_propagation_phase(gtk::PropagationPhase::Capture);
+    scroller.add_controller(wheel);
+    scroller
 }
 
 impl FilterBar {
@@ -59,18 +104,27 @@ impl FilterBar {
         describe::set_label(&search, "Filter by title");
         search.set_widget_name("filter-text");
         let search_button = icon_button("system-search-symbolic", "Filter by title");
+        // As small as the other buttons of the bar.
+        search_button.add_css_class("image-button");
         let left = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         left.append(&search_button);
         left.append(&search);
         left.append(&chips);
         // Chips scroll sideways instead of pushing the view's controls out of a narrow window.
-        let scroller = gtk::ScrolledWindow::builder()
-            .child(&left)
-            .vscrollbar_policy(gtk::PolicyType::Never)
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .hexpand(true)
-            .min_content_width(34)
-            .build();
+        let scroller = sideways(&left);
+        scroller.set_hexpand(true);
+        scroller.set_propagate_natural_width(true);
+        let resize = |scroller: &gtk::ScrolledWindow| {
+            let settings = scroller.settings();
+            let width = adw::LengthUnit::Sp.to_px(CHIPS_WIDTH, Some(&settings));
+            scroller.set_max_content_width(width.ceil() as i32);
+        };
+        resize(&scroller);
+        scroller.settings().connect_gtk_xft_dpi_notify(glib::clone!(
+            #[weak]
+            scroller,
+            move |_| resize(&scroller)
+        ));
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let settings = gtk::MenuButton::builder()
             .icon_name("view-options-symbolic")
@@ -86,11 +140,7 @@ impl FilterBar {
         root.append(&tools);
         root.append(&settings);
         // A last resort: controls that do not fit scroll too, or they would widen the window.
-        let outer = gtk::ScrolledWindow::builder()
-            .child(&root)
-            .vscrollbar_policy(gtk::PolicyType::Never)
-            .hscrollbar_policy(gtk::PolicyType::External)
-            .build();
+        let outer = sideways(&root);
 
         let inner = Rc::new(Inner {
             root,

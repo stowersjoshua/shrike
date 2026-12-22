@@ -3,9 +3,11 @@
 use std::time::Duration;
 
 use gtk::glib;
-use model::{Edit, EditBatch, Property, TaskId};
+use jiff::civil::Date;
+use model::{Property, Task, TaskId};
 use timeline::{Change, Command, Point, Preview, Rect, announce, dates, moved_text, nudge_all};
-use ui_kit::format::count;
+use ui_kit::copy::{self, Copied};
+use ui_kit::{change, format};
 
 use crate::canvas::Layer;
 use crate::chart::Column;
@@ -353,22 +355,76 @@ impl Gantt {
 
     // ---- Other edits ----
 
+    /// The selected tasks from top to bottom, or else the one under the cursor.
+    fn subjects(&self) -> Vec<Task> {
+        let mut ids = self.subject_ids();
+        let chart = self.chart.borrow();
+        ids.sort_by_cached_key(|id| chart.rows.rows_of(*id).next().unwrap_or(usize::MAX));
+        ids.into_iter().filter_map(|id| chart.plan.task(id).cloned()).collect()
+    }
+
+    fn subject_ids(&self) -> Vec<TaskId> {
+        let selection = &self.context.selection;
+        let mut ids = selection.ids();
+        if ids.is_empty() {
+            ids.extend(selection.cursor());
+        }
+        ids
+    }
+
+    /// If at least one of the tasks is not done yet.
+    pub fn can_complete(&self) -> bool {
+        let (chart, catalog) = (self.chart.borrow(), self.context.data.catalog());
+        let mut tasks = self.subject_ids().into_iter().filter_map(|id| chart.plan.task(id));
+        tasks.any(|task| change::complete(std::slice::from_ref(task), &catalog).is_some())
+    }
+
     pub fn delete_tasks(&self) {
-        let ids = self.context.selection.ids();
-        let titles: Vec<String> = {
+        self.change(change::delete(&self.subjects()));
+    }
+
+    pub fn complete_tasks(&self) {
+        self.change(change::complete(&self.subjects(), &self.context.data.catalog()));
+    }
+
+    fn change(&self, change: Option<change::Change>) {
+        if let Some(change) = &change {
+            self.say(&change.done);
+        }
+        change::submit(&self.context.edits, change);
+    }
+
+    /// Copies the columns of the list, whether they are shown or not.
+    pub fn copy(&self, as_links: bool) {
+        let tasks = self.subjects();
+        let rows: Vec<Copied> = {
             let chart = self.chart.borrow();
-            let tasks = ids.iter().filter_map(|id| chart.plan.task(*id));
-            tasks.map(|task| task.title.clone()).collect()
+            let day = |day: Option<Date>| {
+                day.map(|day| format::short_date(day, chart.today)).unwrap_or_default()
+            };
+            let people = &chart.plan.catalog().contacts;
+            let cells = |task: &Task| {
+                let names = task.assignees.iter().filter_map(|id| people.get(id));
+                let names: Vec<&str> = names.map(|person| person.name.as_str()).collect();
+                let days = task.schedule.duration().map(timeline::duration);
+                let (start, due) = (day(task.schedule.start()), day(task.schedule.due()));
+                vec![names.join(", "), start, due, days.unwrap_or_default()]
+            };
+            let copied = |task: &Task| Copied {
+                title: task.title.clone(),
+                link: task.permalink.clone(),
+                cells: cells(task),
+            };
+            tasks.iter().map(copied).collect()
         };
-        let (what, label) = match titles.as_slice() {
-            [] => return,
-            [title] => (format!("“{title}”"), format!("Delete “{title}”")),
-            more => (count(more.len(), "task"), format!("Delete {}", count(more.len(), "task"))),
-        };
-        let edits = ids.into_iter().map(Edit::DeleteTask).collect();
-        let done = format!("Moved {what} to the recycle bin");
-        self.say(&done);
-        self.context.edits.submit(done, EditBatch { label, edits });
+        if as_links {
+            copy::put(&self.canvas, &copy::links(&rows), &copy::links_html(&rows));
+        } else {
+            let columns = Column::ALL.map(Column::title);
+            let names: Vec<_> =
+                std::iter::once("Title").chain(columns).map(str::to_owned).collect();
+            copy::put(&self.canvas, &copy::table(&names, &rows), &copy::table_html(&names, &rows));
+        }
     }
 }
 
@@ -389,8 +445,8 @@ fn done_text(chart: &crate::chart::Chart, preview: &Preview) -> String {
     let Some(to) = preview.change_of(preview.task).map(|change| change.to) else {
         return format!("Changed “{name}”");
     };
-    let day = |date: Option<jiff::civil::Date>| {
-        date.map_or_else(String::new, |date| ui_kit::format::short_date(date, chart.today))
+    let day = |date: Option<Date>| {
+        date.map_or_else(String::new, |date| format::short_date(date, chart.today))
     };
     match preview.change {
         Change::Start => format!("“{name}” starts {}", day(to.start())),

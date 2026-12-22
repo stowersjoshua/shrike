@@ -1,24 +1,24 @@
 window 0,0 1280x900
   generic #filter-bar 236,46 1044x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    generic #group-by 1022,53 108x24
-      button "Group by none" 1023,54 106x22
-        label "Group by" 1032,54 53x22
-        label "none" 1090,54 30x22
-    button #columns 1136,53 71x24
-      label "Columns" 1146,54 51x22
-    button #saved-views 1213,53 55x24
-      label "Views" 1223,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    generic #group-by 1024,53 108x24
+      button "Group by none" 1025,54 106x22
+        label "Group by" 1034,54 53x22
+        label "none" 1092,54 30x22
+    button #columns 1138,53 71x24
+      label "Columns" 1148,54 51x22
+    button #saved-views 1215,53 55x24
+      label "Views" 1225,54 35x22
   generic #table 236,85 1044x815
     treegrid "Table" #table 236,85 1044x815
       row "Airframe" 236,115 1044x28
@@ -350,7 +350,7 @@ window 0,0 1280x900
     list 374,652 532x54
       listitem 374,652 532x54
         label "1 copy" 388,662 364x16
-        label "~/data/wrike-client/set-aside" 388,681 364x14
+        label "~/data/shrike/set-aside" 388,681 364x14
         button 758,662 134x34
           label "Open the folder" 775,667 100x24
     scrollbar 949,216 11x514

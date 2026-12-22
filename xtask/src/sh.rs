@@ -86,5 +86,5 @@ pub fn git_maybe(args: &[&str]) -> Option<String> {
 }
 
 pub fn in_container() -> bool {
-    std::env::var_os("WRIKE_CLIENT_DEV").is_some()
+    std::env::var_os("SHRIKE_DEV").is_some()
 }

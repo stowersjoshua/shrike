@@ -36,7 +36,7 @@ const ROWS: [(u32, &str, &str); 5] = [
     (57, " ", " "),
 ];
 
-const NAMED: [(&str, u32); 34] = [
+const NAMED: [(&str, u32); 35] = [
     ("escape", 1),
     ("backspace", 14),
     ("tab", 15),
@@ -68,6 +68,7 @@ const NAMED: [(&str, u32); 34] = [
     ("down", 108),
     ("page_down", 109),
     ("insert", 110),
+    ("menu", 127),
     ("delete", 111),
     ("bracketleft", 26),
     ("bracketright", 27),

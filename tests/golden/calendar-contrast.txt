@@ -1,27 +1,27 @@
 window 0,0 960x900
   generic #filter-bar 0,46 960x39
-    button "Filter by title" 12,48 36x34
-      presentation "system-search-symbolic" 22,58 16x14
-    generic #add-filter 54,53 79x24
-      button "Filter" 55,54 77x22
-        img "list-add-symbolic" 64,54 11x22
-        label "Filter" 80,54 43x22
-    button "Status is not completed" 140,54 217x22
-      label "Status" 149,54 54x22
-      label "is not completed" 208,54 146x22
-    button "Remove Status is not completed" 357,54 22x22
-      presentation "window-close-symbolic" 359,59 14x12
-    togglebutton "Tasks without dates" #calendar-undated-toggle 527,53 114x24
-      label "No dates" 537,54 77x22
-      label "8" 619,54 12x22
-    togglebutton [checked] 647,53 76x24
-      label "Month" 657,54 57x22
-    togglebutton 723,53 68x24
-      label "Week" 733,54 48x22
-    button 797,53 73x24
-      label "Today" 807,54 53x22
-    button #saved-views 876,53 72x24
-      label "Views" 886,54 52x22
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 79x24
+      button "Filter" 41,54 77x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 43x22
+    button "Status is not completed" 126,54 217x22
+      label "Status" 135,54 54x22
+      label "is not completed" 194,54 146x22
+    button "Remove Status is not completed" 343,54 22x22
+      presentation "window-close-symbolic" 345,59 14x12
+    togglebutton "Tasks without dates" #calendar-undated-toggle 529,53 114x24
+      label "No dates" 539,54 77x22
+      label "8" 621,54 12x22
+    togglebutton [checked] 649,53 76x24
+      label "Month" 659,54 57x22
+    togglebutton 725,53 68x24
+      label "Week" 735,54 48x22
+    button 799,53 73x24
+      label "Today" 809,54 53x22
+    button #saved-views 878,53 72x24
+      label "Views" 888,54 52x22
   generic #calendar 0,85 960x815
     button "January 2027" #calendar-title 6,89 187x34
       togglebutton 6,89 187x34

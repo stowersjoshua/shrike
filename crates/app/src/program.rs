@@ -28,12 +28,12 @@ const SLOW: Duration = Duration::from_secs(1);
 const TRIES: u32 = 10;
 const BETWEEN_TRIES: Duration = Duration::from_millis(200);
 /// The simulator has data of its own, so that it can never touch the user's.
-const SIMULATOR: &str = "WRIKE_CLIENT_SIM";
+const SIMULATOR: &str = "SHRIKE_SIM";
 /// In the demo, colleagues do things that concern the user, each after so many milliseconds, such
 /// as "500,0,3000". Without it, nobody does.
-const DEMO_NEWS: &str = "WRIKE_CLIENT_DEMO_NEWS";
+const DEMO_NEWS: &str = "SHRIKE_DEMO_NEWS";
 /// How many milliseconds every answer takes in the demo.
-const DEMO_LATENCY: &str = "WRIKE_CLIENT_DEMO_LATENCY";
+const DEMO_LATENCY: &str = "SHRIKE_DEMO_LATENCY";
 
 /// Runs until the last window is closed and everything is saved. `demo` shows invented data.
 pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
@@ -44,7 +44,7 @@ pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
         false => gio::ApplicationFlags::default(),
     };
     let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();
-    glib::set_application_name("Wrike Client");
+    glib::set_application_name("Shrike");
     let settings = if demo { None } else { Some(Settings::from_env()) };
     log(settings.as_ref().and_then(|settings| settings.as_ref().ok()));
     let program = Program(Rc::new(Inner {

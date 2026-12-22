@@ -1,0 +1,6 @@
+# A right click on a bar: the same menu as in the other views.
+size 1200x800
+style light
+open "Harbor Drone" calendar
+right-click bar:"Shoreline drift model"
+expect "Copy as links"

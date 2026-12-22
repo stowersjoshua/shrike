@@ -49,7 +49,7 @@
 //!
 //! # Trying it without an account
 //!
-//! `WRIKE_CLIENT_SIM=http://127.0.0.1:8765` uses the simulator (`cargo run -p sim --features http`)
+//! `SHRIKE_SIM=http://127.0.0.1:8765` uses the simulator (`cargo run -p sim --features http`)
 //! and needs no keyring. See [`Settings::from_env`].
 
 mod account;

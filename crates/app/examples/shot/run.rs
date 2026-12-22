@@ -112,6 +112,7 @@ async fn play(
     settings.set_gtk_decoration_layout(Some("appmenu:close"));
     settings.set_gtk_font_name(Some("Adwaita Sans 11"));
     settings.set_gtk_xft_dpi((96.0 * 1024.0 * scene.text_scale).round() as i32);
+    stage::hide_scroll_bars()?;
 
     let demo = DemoBackend::new();
     let clock = Clock::fixed(demo.clock().now());
@@ -275,11 +276,9 @@ impl Player {
         }
     }
 
-    /// Brings what GTK shows for some seconds only into the state that lasts, or the picture would
-    /// tell how busy the machine was: the bars for scrolling, and the ring around the focus, which
-    /// goes away three seconds after the last key and stays in the pictures.
+    /// Brings back the ring around the focus, which GTK takes away three seconds after the last key.
+    /// Otherwise the picture would tell how busy the machine was.
     async fn rest(&self) {
-        tree::hide_scroll_bars(&self.root());
         self.window.window().set_focus_visible(self.ring.get());
         self.settle().await;
     }

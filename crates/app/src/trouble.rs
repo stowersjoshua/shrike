@@ -55,7 +55,7 @@ impl Cause {
             Self::Newer => "Your data is from a newer version",
             Self::Damaged => "Your data is damaged",
             Self::Missing => "Your data is missing",
-            Self::Other => "Wrike Client could not start",
+            Self::Other => "Shrike could not start",
         }
     }
 
@@ -63,20 +63,20 @@ impl Cause {
     fn advice(self, folder: &str) -> String {
         match self {
             Self::NoHome => "Your home directory is not known. Set the variable HOME to it, and \
-                             start Wrike Client again."
+                             start Shrike again."
                 .to_owned(),
-            Self::DiskFull => "Wrike Client needs a little space to save your edits. Delete \
+            Self::DiskFull => "Shrike needs a little space to save your edits. Delete \
                                something you do not need, and try again. Nothing was lost."
                 .to_owned(),
             Self::NotAllowed => format!(
                 "This folder must be yours, and you must be allowed to change it:\n{folder}\n\n\
                  Correct that, and try again. Nothing was lost."
             ),
-            Self::Newer => "This version of Wrike Client cannot read it. Install the newest \
+            Self::Newer => "This version of Shrike cannot read it. Install the newest \
                             version, and everything is there again.\n\nYou can also keep a copy \
                             of the data and start again with this version."
                 .to_owned(),
-            Self::Damaged => "Wrike Client cannot read what it saved on this computer. Everything \
+            Self::Damaged => "Shrike cannot read what it saved on this computer. Everything \
                               that is in Wrike can be loaded again.\n\nKeep a copy of the data \
                               and start again. Edits that were not sent yet are only in the copy."
                 .to_owned(),
@@ -93,7 +93,7 @@ impl Cause {
 
 /// Where the runtime keeps its data, by the same rules.
 pub fn data_folder(is_simulated: bool) -> PathBuf {
-    let name = if is_simulated { "wrike-client-sim" } else { "wrike-client" };
+    let name = if is_simulated { "shrike-sim" } else { "shrike" };
     glib::user_data_dir().join(name)
 }
 
@@ -282,7 +282,7 @@ pub fn already_running(
 ) -> adw::ApplicationWindow {
     let page = ui_kit::empty_state(
         "dialog-information-symbolic",
-        "Wrike Client is already open",
+        "Shrike is already open",
         "Another window uses the data on this computer, perhaps in another session. Go on there, \
          or close it and try again here.",
     );

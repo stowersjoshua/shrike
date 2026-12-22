@@ -21,7 +21,7 @@ use ui_kit::{
 
 use meter::Meter;
 
-const INSIDE: &str = "WRIKE_CLIENT_TEST_INSIDE";
+const INSIDE: &str = "SHRIKE_TEST_INSIDE";
 
 /// GDK says this about its own bookkeeping if the compositor gets no time to answer a frame. It is
 /// about the machine, not about what the board does.
@@ -46,7 +46,7 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
         glib::MainContext::default().block_on(act());
         return;
     }
-    let home = std::env::temp_dir().join(format!("wrike-client-{name}-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("shrike-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&home).expect("a directory for the compositor");
     let private = std::os::unix::fs::PermissionsExt::from_mode(0o700);
     std::fs::set_permissions(&home, private).expect("permissions of an own directory");
@@ -309,6 +309,17 @@ impl Stage {
             .filter(|(_, cards)| cards.iter().any(|card| card.label == title))
             .map(|(label, _)| label)
             .next()
+    }
+
+    /// The column with a frame, which says that the keyboard is there but on no card.
+    pub fn column_with_focus(&self) -> Option<String> {
+        let mut found = None;
+        walk(&self.window.clone().upcast(), &mut |widget| {
+            if widget.has_css_class("board-column") && widget.has_css_class("cursor") {
+                found = describe::label(widget);
+            }
+        });
+        found
     }
 
     /// Why something cannot be done, as shown in a column.
