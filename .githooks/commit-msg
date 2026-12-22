@@ -1,0 +1,4 @@
+#!/bin/sh
+# Message format, authorship and the rule against crediting anyone but the owner.
+. "$(dirname "$0")/xtask.sh"
+xtask commit-msg "$1"

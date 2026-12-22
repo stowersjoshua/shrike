@@ -256,6 +256,7 @@ mod tests {
     use super::*;
 
     /// Runs like the application does: writes finish on the main loop.
+    #[expect(clippy::disallowed_methods, reason = "a test has no window that could freeze")]
     fn run<T>(future: impl Future<Output = T>) -> T {
         let context = glib::MainContext::new();
         let result = context.with_thread_default(|| {

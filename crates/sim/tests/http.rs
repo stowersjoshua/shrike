@@ -48,6 +48,7 @@ async fn ask_both(server: &Server, client: &Client, request: &Request) -> Reply 
 }
 
 /// Every request that only reads, about items that exist.
+#[expect(clippy::disallowed_methods, reason = "the server under test runs in real time")]
 fn reads(sim: &Sim, save_to: PathBuf) -> Vec<Request> {
     let world = sim.world();
     let task = world.tasks().remove(0).id;

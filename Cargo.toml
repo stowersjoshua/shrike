@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -51,6 +51,7 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1.55", features = ["rt-multi-thread", "macros", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
+toml = "1.2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1.24"
@@ -61,6 +62,14 @@ wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 [workspace.lints.rust]
 unsafe_code = "deny"
 missing_debug_implementations = "warn"
+
+# Lints of cargo 1.100, in the image; the host's older cargo ignores them. `xtask check` turns
+# unused dependencies that a change adds into errors.
+[workspace.lints.cargo]
+unused_dependencies = "warn"
+# The list above is a menu: crates pick from it as they are written.
+unused_workspace_dependencies = "allow"
+unused_workspace_package_fields = "allow"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

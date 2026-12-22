@@ -141,6 +141,7 @@ fn victim() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "another process has to work before it is killed")]
 fn a_kill_at_any_moment_loses_nothing_that_was_stored() {
     let w = World::with_tasks(1);
     let dir = w.dir.path().join("account");

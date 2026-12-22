@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run a command with a virtual display and session bus, inside the image. GTK cannot start without
+# a display. The settings make rendering repeatable (docs/research/rust-gtk-stack.md, section 7).
+set -euo pipefail
+XDG_RUNTIME_DIR="$(mktemp -d)"
+export XDG_RUNTIME_DIR GSK_RENDERER=cairo GTK_A11Y=none TZ=UTC LANG=C.UTF-8
+export GDK_BACKEND=wayland GDK_DEBUG=no-portals,default-settings ADW_DEBUG_COLOR_SCHEME=prefer-light
+export GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+weston --backend=headless --renderer=pixman --socket=wl-test >"$XDG_RUNTIME_DIR/weston.log" 2>&1 &
+weston=$!
+trap 'kill "$weston" 2>/dev/null || true; rm -rf "$XDG_RUNTIME_DIR"' EXIT
+for _ in $(seq 100); do [[ -S "$XDG_RUNTIME_DIR/wl-test" ]] && break; sleep 0.02; done
+if [[ ! -S "$XDG_RUNTIME_DIR/wl-test" ]]; then
+  echo "what: the virtual display did not start" >&2
+  echo "why:  GTK tests need one" >&2
+  echo "fix:  run this through ./dev/run; weston said:" >&2
+  cat "$XDG_RUNTIME_DIR/weston.log" >&2
+  exit 1
+fi
+WAYLAND_DISPLAY=wl-test dbus-run-session -- "$@"

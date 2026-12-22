@@ -1,0 +1,12 @@
+#!/bin/sh
+# Only `cargo xtask land` pushes to main, because GitHub cannot require checks here.
+[ "${WRIKE_CLIENT_LAND:-}" = 1 ] && exit 0
+while read -r _ _ remote_ref _; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "what: direct push to main" >&2
+    echo "why:  only a tree that passed the full gate may be on main" >&2
+    echo "fix:  push your branch instead, then run: cargo xtask land" >&2
+    exit 1
+  fi
+done
+exit 0

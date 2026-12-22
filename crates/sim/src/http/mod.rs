@@ -95,7 +95,7 @@ impl Server {
     /// wait until this is dropped.
     pub fn sim(&self) -> MutexGuard<'_, Sim> {
         let mut sim = lock(&self.sim);
-        sim.advance_to(Timestamp::now());
+        sim.advance_to(now());
         sim
     }
 
@@ -122,6 +122,12 @@ struct Shared {
     sim: Arc<Mutex<Sim>>,
     token: String,
     address: SocketAddr,
+}
+
+/// Over HTTP the simulator runs in real time, because a person or the real application uses it.
+#[expect(clippy::disallowed_methods, reason = "nobody else could move the clock of a server")]
+fn now() -> Timestamp {
+    Timestamp::now()
 }
 
 /// A panic in a test that held the lock does not make the simulator useless.
@@ -211,7 +217,7 @@ async fn respond(
     let mut files = InMemory { body, saved: None };
     let answer = {
         let mut sim = lock(&shared.sim);
-        sim.advance_to(Timestamp::now());
+        sim.advance_to(now());
         sim.exchange(&request, &mut files)
     };
     let reply = match answer.result {

@@ -1,0 +1,42 @@
+# Which crates may depend on which. `cargo xtask check arch` compares this with the manifests.
+# Adding an edge here is a design decision: see docs/adr/2026-12-21-crate-boundaries.md.
+
+# External crates that only some crates may use, because of what they would drag in.
+[restricted]
+gtk4 = ["ui-*", "app"]
+libadwaita = ["ui-*", "app"]
+reqwest = ["api"]
+rusqlite = ["store"]
+oo7 = ["runtime"]
+tokio = ["api", "runtime", "sim"]
+
+# Internal dependencies of each crate. Tests may in addition use the crates in `dev`.
+[crates]
+model = []
+demo = ["model"]
+api = ["model"]
+store = ["model", "api"]
+sync = ["model", "api", "store"]
+sim = ["model", "api"]
+runtime = ["model", "api", "store", "sync"]
+timeline = ["model"]
+markup = ["model"]
+ui-kit = ["model"]
+ui-table = ["model", "ui-kit"]
+ui-board = ["model", "ui-kit"]
+ui-gantt = ["model", "ui-kit", "timeline"]
+ui-detail = ["model", "ui-kit", "markup"]
+ui-calendar = ["model", "ui-kit"]
+app = ["model", "demo", "runtime", "ui-kit", "ui-table", "ui-board", "ui-gantt", "ui-detail", "ui-calendar"]
+xtask = []
+
+[dev]
+sync = ["sim"]
+runtime = ["sim"]
+timeline = ["demo"]
+ui-kit = ["demo"]
+ui-table = ["demo"]
+ui-board = ["demo"]
+ui-gantt = ["demo"]
+ui-detail = ["demo"]
+ui-calendar = ["demo"]

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Cheap checks of the working tree. The full gate runs in `cargo xtask land`.
+. "$(dirname "$0")/xtask.sh"
+xtask check fmt typos docs hygiene caps >/dev/null
