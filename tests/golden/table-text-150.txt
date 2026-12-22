@@ -1,0 +1,316 @@
+window 0,0 1440x900
+  generic #filter-bar 354,46 1086x39
+    button "Filter by title" 366,48 36x34
+      presentation "system-search-symbolic" 376,58 16x14
+    generic #add-filter 408,53 79x24
+      button "Filter" 409,54 77x22
+        img "list-add-symbolic" 418,54 11x22
+        label "Filter" 434,54 43x22
+    button "Status is not completed" 494,54 217x22
+      label "Status" 503,54 54x22
+      label "is not completed" 562,54 146x22
+    button "Remove Status is not completed" 711,54 22x22
+      presentation "window-close-symbolic" 713,59 14x12
+    generic #group-by 1100,53 148x24
+      button "Group by none" 1101,54 146x22
+        label "Group by" 1110,54 79x22
+        label "none" 1194,54 44x22
+    button #columns 1254,53 96x24
+      label "Columns" 1264,54 76x22
+    button #saved-views 1356,53 72x24
+      label "Views" 1366,54 52x22
+  generic #table 354,85 1086x815
+    treegrid "Table" #table [focused] 354,85 1086x815
+      row "Airframe" 354,117 1086x32
+        box "Airframe" 354,117 30x32
+        arrow "Airframe" [open] 384,117 16x32
+        title "Airframe" 384,117 260x32
+        status "Airframe" [In Progress] 644,117 195x32
+        assignee "Airframe" 839,117 225x32
+        start "Airframe" [Jan 4] 1064,117 156x32
+        due "Airframe" [Feb 5] 1220,117 156x32
+        days "Airframe" [25] 1376,117 105x32
+        importance "Airframe" [Normal] 1481,117 150x32
+        field "Airframe / Subsystem" [Hull] 1631,117 165x32
+      row "Machine prototype frame" 354,149 1086x32
+        box "Machine prototype frame" 354,149 30x32
+        title "Machine prototype frame" 384,149 260x32
+        status "Machine prototype frame" [In Progress] 644,149 195x32
+        assignee "Machine prototype frame" [Theo Brandt] 839,149 225x32
+        start "Machine prototype frame" [Jan 11] 1064,149 156x32
+        due "Machine prototype frame" [Jan 21] 1220,149 156x32
+        days "Machine prototype frame" [9] 1376,149 105x32
+        importance "Machine prototype frame" [High] 1481,149 150x32
+        field "Machine prototype frame / Subsystem" [Hull] 1631,149 165x32
+      row "Water-ingress test" 354,181 1086x32
+        box "Water-ingress test" 354,181 30x32
+        title "Water-ingress test" 384,181 260x32
+        status "Water-ingress test" [Ready] 644,181 195x32
+        assignee "Water-ingress test" [Theo Brandt] 839,181 225x32
+        start "Water-ingress test" [Jan 25] 1064,181 156x32
+        due "Water-ingress test" [Jan 28] 1220,181 156x32
+        days "Water-ingress test" [4] 1376,181 105x32
+        importance "Water-ingress test" [Normal] 1481,181 150x32
+        field "Water-ingress test / Subsystem" [Hull] 1631,181 165x32
+      row "Seal supplier selected" 354,213 1086x32
+        box "Seal supplier selected" 354,213 30x32
+        title "Seal supplier selected" 384,213 260x32
+        status "Seal supplier selected" [Ready] 644,213 195x32
+        assignee "Seal supplier selected" [Mara Okafor] 839,213 225x32
+        start "Seal supplier selected" 1064,213 156x32
+        due "Seal supplier selected" [Jan 29] 1220,213 156x32
+        days "Seal supplier selected" [Milestone] 1376,213 105x32
+        importance "Seal supplier selected" [Normal] 1481,213 150x32
+        field "Seal supplier selected / Subsystem" [Hull] 1631,213 165x32
+      row "Navigation" 354,245 1086x32
+        box "Navigation" 354,245 30x32
+        arrow "Navigation" [open] 384,245 16x32
+        title "Navigation" 384,245 260x32
+        status "Navigation" [In Progress] 644,245 195x32
+        assignee "Navigation" 839,245 225x32
+        start "Navigation" [Jan 7] 1064,245 156x32
+        due "Navigation" [Feb 18] 1220,245 156x32
+        days "Navigation" [31] 1376,245 105x32
+        importance "Navigation" [Normal] 1481,245 150x32
+        field "Navigation / Subsystem" [Sensors] 1631,245 165x32
+      row "Sonar driver port" 354,277 1086x32
+        box "Sonar driver port" 354,277 30x32
+        arrow "Sonar driver port" [open] 400,277 16x32
+        title "Sonar driver port" 384,277 260x32
+        status "Sonar driver port" [In Progress] 644,277 195x32
+        assignee "Sonar driver port" [Ines Sato] 839,277 225x32
+        start "Sonar driver port" [Jan 7] 1064,277 156x32
+        due "Sonar driver port" [Jan 20] 1220,277 156x32
+        days "Sonar driver port" [10] 1376,277 105x32
+        importance "Sonar driver port" [Normal] 1481,277 150x32
+        field "Sonar driver port / Subsystem" [Sensors] 1631,277 165x32
+      row "Depth filter tuning" 354,309 1086x32
+        box "Depth filter tuning" 354,309 30x32
+        title "Depth filter tuning" 384,309 260x32
+        status "Depth filter tuning" [In Progress] 644,309 195x32
+        assignee "Depth filter tuning" [Ines Sato] 839,309 225x32
+        start "Depth filter tuning" [Jan 13] 1064,309 156x32
+        due "Depth filter tuning" [Jan 20] 1220,309 156x32
+        days "Depth filter tuning" [6] 1376,309 105x32
+        importance "Depth filter tuning" [High] 1481,309 150x32
+        field "Depth filter tuning / Subsystem" [Sensors] 1631,309 165x32
+      row "Shoreline drift model" 354,341 1086x32
+        box "Shoreline drift model" 354,341 30x32
+        title "Shoreline drift model" 384,341 260x32
+        status "Shoreline drift model" [In Review] 644,341 195x32
+        assignee "Shoreline drift model" [Ravi Venn] 839,341 225x32
+        start "Shoreline drift model" [Jan 14] 1064,341 156x32
+        due "Shoreline drift model" [Jan 28] 1220,341 156x32
+        days "Shoreline drift model" [11] 1376,341 105x32
+        importance "Shoreline drift model" [Normal] 1481,341 150x32
+        field "Shoreline drift model / Subsystem" [Sensors] 1631,341 165x32
+      row "Replay harness for logs" 354,373 1086x32
+        box "Replay harness for logs" [selected] 354,373 30x32
+        title "Replay harness for logs" 384,373 260x32
+        status "Replay harness for logs" [Ready] 644,373 195x32
+        assignee "Replay harness for logs" [Ravi Venn] 839,373 225x32
+        start "Replay harness for logs" [Feb 1] 1064,373 156x32
+        due "Replay harness for logs" [Feb 9] 1220,373 156x32
+        days "Replay harness for logs" [7] 1376,373 105x32
+        importance "Replay harness for logs" [Normal] 1481,373 150x32
+        field "Replay harness for logs / Subsystem" [Sensors] 1631,373 165x32
+      row "Harbor trial dry run" 354,405 1086x32
+        box "Harbor trial dry run" 354,405 30x32
+        title "Harbor trial dry run" 384,405 260x32
+        status "Harbor trial dry run" [Backlog] 644,405 195x32
+        assignee "Harbor trial dry run" [Ines Sato] 839,405 225x32
+        start "Harbor trial dry run" [Feb 11] 1064,405 156x32
+        due "Harbor trial dry run" [Feb 18] 1220,405 156x32
+        days "Harbor trial dry run" [6] 1376,405 105x32
+        importance "Harbor trial dry run" [Normal] 1481,405 150x32
+        field "Harbor trial dry run / Subsystem" [Sensors] 1631,405 165x32
+      row "Operator console" 354,437 1086x32
+        box "Operator console" 354,437 30x32
+        arrow "Operator console" [open] 384,437 16x32
+        title "Operator console" 384,437 260x32
+        status "Operator console" [In Progress] 644,437 195x32
+        assignee "Operator console" 839,437 225x32
+        start "Operator console" [Jan 11] 1064,437 156x32
+        due "Operator console" [Feb 17] 1220,437 156x32
+        days "Operator console" [28] 1376,437 105x32
+        importance "Operator console" [Normal] 1481,437 150x32
+        field "Operator console / Subsystem" [Console] 1631,437 165x32
+      row "Live track overlay" 354,469 1086x32
+        box "Live track overlay" 354,469 30x32
+        title "Live track overlay" 384,469 260x32
+        status "Live track overlay" [In Progress] 644,469 195x32
+        assignee "Live track overlay" [Mara Okafor] 839,469 225x32
+        start "Live track overlay" [Jan 11] 1064,469 156x32
+        due "Live track overlay" [Jan 22] 1220,469 156x32
+        days "Live track overlay" [10] 1376,469 105x32
+        importance "Live track overlay" [High] 1481,469 150x32
+        field "Live track overlay / Subsystem" [Console] 1631,469 165x32
+      row "Offline chart packs" 354,501 1086x32
+        box "Offline chart packs" 354,501 30x32
+        title "Offline chart packs" [pending] 384,501 260x32
+        status "Offline chart packs" [Blocked] 644,501 195x32
+        assignee "Offline chart packs" [Ravi Venn] 839,501 225x32
+        start "Offline chart packs" [Jan 18] 1064,501 156x32
+        due "Offline chart packs" [Jan 30] 1220,501 156x32
+        days "Offline chart packs" [10] 1376,501 105x32
+        importance "Offline chart packs" [Normal] 1481,501 150x32
+        field "Offline chart packs / Subsystem" [Console] 1631,501 165x32
+      row "Alarm acknowledgement flow" 354,533 1086x32
+        box "Alarm acknowledgement flow" 354,533 30x32
+        title "Alarm acknowledgement flow" 384,533 260x32
+        status "Alarm acknowledgement flow" [Ready] 644,533 195x32
+        assignee "Alarm acknowledgement flow" [Mara Okafor] 839,533 225x32
+        start "Alarm acknowledgement flow" [Feb 1] 1064,533 156x32
+        due "Alarm acknowledgement flow" [Feb 7] 1220,533 156x32
+        days "Alarm acknowledgement flow" [5] 1376,533 105x32
+        importance "Alarm acknowledgement flow" [Normal] 1481,533 150x32
+        field "Alarm acknowledgement flow / Subsystem" [Console] 1631,533 165x32
+      row "Accessibility pass" 354,565 1086x32
+        box "Accessibility pass" 354,565 30x32
+        title "Accessibility pass" 384,565 260x32
+        status "Accessibility pass" [Backlog] 644,565 195x32
+        assignee "Accessibility pass" [Mara Okafor] 839,565 225x32
+        start "Accessibility pass" [Feb 9] 1064,565 156x32
+        due "Accessibility pass" [Feb 14] 1220,565 156x32
+        days "Accessibility pass" [4] 1376,565 105x32
+        importance "Accessibility pass" [Normal] 1481,565 150x32
+        field "Accessibility pass / Subsystem" [Console] 1631,565 165x32
+      row "Pilot readiness review" 354,597 1086x32
+        box "Pilot readiness review" 354,597 30x32
+        title "Pilot readiness review" 384,597 260x32
+        status "Pilot readiness review" [Ready] 644,597 195x32
+        assignee "Pilot readiness review" [Theo Brandt] 839,597 225x32
+        start "Pilot readiness review" 1064,597 156x32
+        due "Pilot readiness review" [Feb 19] 1220,597 156x32
+        days "Pilot readiness review" [Milestone] 1376,597 105x32
+        importance "Pilot readiness review" [Normal] 1481,597 150x32
+        field "Pilot readiness review / Subsystem" 1631,597 165x32
+      row "Certification paperwork" 354,629 1086x32
+        box "Certification paperwork" 354,629 30x32
+        arrow "Certification paperwork" [open] 384,629 16x32
+        title "Certification paperwork" 384,629 260x32
+        status "Certification paperwork" [Backlog] 644,629 195x32
+        assignee "Certification paperwork" [Theo Brandt] 839,629 225x32
+        start "Certification paperwork" [Feb 3] 1064,629 156x32
+        due "Certification paperwork" [Feb 17] 1220,629 156x32
+        days "Certification paperwork" [11] 1376,629 105x32
+        importance "Certification paperwork" [High] 1481,629 150x32
+        field "Certification paperwork / Subsystem" 1631,629 165x32
+      row "Draft hazard log" 354,661 1086x32
+        box "Draft hazard log" 354,661 30x32
+        title "Draft hazard log" 384,661 260x32
+        status "Draft hazard log" [Backlog] 644,661 195x32
+        assignee "Draft hazard log" [Theo Brandt] 839,661 225x32
+        start "Draft hazard log" [Feb 3] 1064,661 156x32
+        due "Draft hazard log" [Feb 10] 1220,661 156x32
+        days "Draft hazard log" [6] 1376,661 105x32
+        importance "Draft hazard log" [Normal] 1481,661 150x32
+        field "Draft hazard log / Subsystem" 1631,661 165x32
+      row "Insurance certificate" 354,693 1086x32
+        box "Insurance certificate" 354,693 30x32
+        title "Insurance certificate" 384,693 260x32
+        status "Insurance certificate" [Backlog] 644,693 195x32
+        assignee "Insurance certificate" [Theo Brandt] 839,693 225x32
+        start "Insurance certificate" [Feb 12] 1064,693 156x32
+        due "Insurance certificate" [Feb 17] 1220,693 156x32
+        days "Insurance certificate" [4] 1376,693 105x32
+        importance "Insurance certificate" [Normal] 1481,693 150x32
+        field "Insurance certificate / Subsystem" 1631,693 165x32
+      row "Add a task" 354,725 1086x32
+      row "Columns" #table-header 354,85 1086x32
+        column "Title" 384,85 260x32
+        column "Status" 644,85 195x32
+        column "Assignee" 839,85 225x32
+        column "Start" 1064,85 156x32
+        column "Due" 1220,85 156x32
+        column "Days" 1376,85 105x32
+        column "Importance" 1481,85 150x32
+        column "Subsystem" 1631,85 165x32
+    scrollbar 354,889 1086x11
+  button "Back" #back 365,10 28x26
+    presentation "go-previous-symbolic" 367,15 24x16
+  button "Forward" #forward [disabled] 393,10 28x26
+    presentation "go-next-symbolic" 395,15 24x16
+  label "Harbor Drone" #page-title 435,0 130x46
+  generic #view-switcher 685,6 378x34
+    tablist 685,6 378x34
+      tab [checked] 688,9 81x28
+        label "Table" 696,11 65x24
+      separator 770,12 1x22
+      tab 772,9 85x28
+        label "Board" 780,11 69x24
+      separator 858,12 1x22
+      tab 860,9 81x28
+        label "Gantt" 868,11 65x24
+      separator 942,12 1x22
+      tab 944,9 116x28
+        label "Calendar" 952,11 100x24
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1219,10 28x26
+    togglebutton 1219,10 28x26
+      img "dialog-warning-symbolic" 1225,10 16x26
+  button "New task" #new-task 1253,8 130x30
+    img "list-add-symbolic" 1263,10 16x26
+    label "New task" 1285,10 88x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 354x900
+    list "Places" #sidebar-list 0,46 354x854
+      listitem 6,46 342x28
+        button 6,46 342x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 274x28
+          label "26" 318,46 22x28
+      listitem 6,74 342x28
+        button 6,74 342x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 304x28
+      listitem 6,102 342x28
+        button 6,102 342x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 285x28
+          label "6" 329,102 11x28
+      listitem 6,130 342x36
+        button 6,138 342x28
+          label "Starred" 14,138 326x28
+      listitem 6,166 342x28
+        button 6,166 342x28
+          label "Ctrl+D stars a folder, only here" 14,166 326x28
+      listitem 6,194 342x36
+        button 6,202 342x28
+          label "Spaces" 14,202 326x28
+      listitem 6,230 342x28
+        button 6,230 342x28
+          label "Field Robotics" 36,230 304x28
+      listitem 6,258 342x28
+        button 6,258 342x28
+          label "Programs" 56,258 284x28
+      listitem 6,286 342x28
+        button [current] 6,286 342x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 264x28
+      listitem 6,314 342x28
+        button 6,314 342x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 264x28
+      listitem 6,342 342x28
+        button 6,342 342x28
+          label "Archive" 56,342 284x28
+      listitem 6,370 342x28
+        button 6,370 342x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 284x28
+      listitem 6,398 342x28
+        button 6,398 342x28
+          label "Platform" 36,398 304x28
+      listitem 6,426 342x28
+        button 6,426 342x28
+          label "Operations" 36,426 304x28
+      listitem 6,454 342x28
+        button 6,454 342x28
+          label "Personal" 36,454 304x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 180,0 163x46
+      label "Search" 190,2 65x42
+      label "Ctrl K" 263,11 70x23

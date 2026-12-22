@@ -1,0 +1,4 @@
+# The columns menu lists the folder's own fields as well.
+open "Estuary Mapper" table
+key c
+type "e"

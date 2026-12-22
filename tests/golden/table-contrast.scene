@@ -1,0 +1,9 @@
+# High contrast with the keyboard on a cell and a value under the pointer.
+style dark
+contrast high
+open "Estuary Mapper" table
+click title:"Hull refit"
+key Down
+key Right
+key Right
+hover due:"Paint and cure"

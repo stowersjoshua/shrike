@@ -1,0 +1,9 @@
+# Enter stores it, and the row shows it at once.
+open "Harbor Drone" table
+click title:"Shoreline drift model"
+key F2
+key ctrl+a
+type "Shoreline model"
+key Return
+expect title:"Shoreline model"
+expect-not title:"Shoreline drift model"

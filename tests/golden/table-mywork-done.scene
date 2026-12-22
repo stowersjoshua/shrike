@@ -1,0 +1,9 @@
+# X completes a task, and the next one takes its place.
+open my-work
+click title:"Outlier filter"
+key x
+expect-not title:"Outlier filter"
+key x
+expect-not title:"Write down the packet format"
+key Down
+key Up

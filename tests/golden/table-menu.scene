@@ -1,0 +1,3 @@
+# A right click on a task.
+open "Harbor Drone" table
+right-click title:"Offline chart packs"

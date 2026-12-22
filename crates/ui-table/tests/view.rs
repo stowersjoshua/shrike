@@ -1,0 +1,390 @@
+//! The table and My Work as the user meets them, in a real window.
+#![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
+
+mod support;
+
+use demo::known::{folders, people, statuses};
+use gtk::prelude::*;
+use model::{
+    Backend, Condition, Edit, FieldId, Property, Schedule, Scope, Sort, StatusGroup, Test,
+};
+use support::{Stage, in_compositor, settle, visit, wait_until};
+use ui_kit::ViewKind;
+
+/// The name and the count of a heading.
+fn counted(row: &str) -> Option<(&str, usize)> {
+    let (name, count) = row.rsplit_once(", ")?;
+    Some((name, count.parse().ok()?))
+}
+
+#[test]
+fn cap_table__columns_show_the_usual_ones_and_the_fields_of_the_folder() {
+    in_compositor("cap_table__columns_show_the_usual_ones_and_the_fields_of_the_folder", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let columns: Vec<_> =
+            stage.parts().into_iter().filter(|p| p.0 == "column").map(|p| p.1).collect();
+        assert_eq!(
+            columns,
+            ["Title", "Status", "Assignee", "Start", "Due", "Days", "Importance", "Subsystem"]
+        );
+        assert_eq!(stage.state("status", "Shoreline drift model").as_deref(), Some("In Review"));
+        let field = stage.state("field", "Shoreline drift model / Subsystem");
+        assert_eq!(field.as_deref(), Some("Sensors"));
+    });
+}
+
+#[test]
+fn cap_table__sort_group_by_any_column_with_empty_values_last() {
+    in_compositor("cap_table__sort_group_by_any_column_with_empty_values_last", || {
+        let stage = Stage::folder(ViewKind::Table, folders::ESTUARY_MAPPER);
+        stage.run("close-all");
+        let top = |stage: &Stage| -> Vec<String> {
+            let rows = stage.rows();
+            rows.into_iter().filter(|row| row != "Add a task").collect()
+        };
+        let due = |title: &String| {
+            let id = stage.task(title);
+            stage.cx.data.task(id).and_then(|task| task.schedule.due())
+        };
+        for descending in [false, true] {
+            let sort = Sort::By { property: Property::Due, descending };
+            stage.cx.options.update(|settings| settings.sort = sort);
+            settle();
+            let dates: Vec<_> = top(&stage).iter().map(due).collect();
+            assert!(dates.len() > 5);
+            let known: Vec<_> = dates.iter().flatten().copied().collect();
+            assert!(dates[..known.len()].iter().all(Option::is_some), "{dates:?}");
+            assert!(known.is_sorted_by(|a, b| if descending { a >= b } else { a <= b }));
+        }
+
+        stage.cx.options.update(|settings| settings.group = Some(Property::Assignees));
+        settle();
+        // First the subtasks, then the groups.
+        stage.run("close-all");
+        stage.run("close-all");
+        let rows = stage.rows();
+        let headings: Vec<_> = rows.iter().filter_map(|row| counted(row)).map(|(n, _)| n).collect();
+        assert!(headings.len() > 3, "{headings:?}");
+        assert_eq!(headings.last(), Some(&"Nobody assigned"), "{rows:?}");
+    });
+}
+
+#[test]
+fn cap_table__inline_edit_shows_the_new_title_at_once() {
+    in_compositor("cap_table__inline_edit_shows_the_new_title_at_once", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        stage.cx.selection.select_only(id);
+        settle();
+        stage.run("edit-cell");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        assert!(entry.is_focus());
+        assert_eq!(entry.text(), "Shoreline drift model");
+        entry.set_text("Shoreline model");
+        entry.emit_activate();
+        settle();
+        assert!(stage.rows().contains(&"Shoreline model".to_owned()));
+        assert!(stage.named("cell-editor").is_none());
+        assert_eq!(stage.cx.edits.can_undo().as_deref(), Some("Title changed"));
+    });
+}
+
+#[test]
+fn cap_table__subtasks_appear_indented_when_expanded() {
+    in_compositor("cap_table__subtasks_appear_indented_when_expanded", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.run("close-all");
+        assert!(!stage.rows().contains(&"Water-ingress test".to_owned()));
+        assert_eq!(stage.state("arrow", "Airframe").as_deref(), Some("closed"));
+        stage.run("open-all");
+        let rows = stage.rows();
+        let parent = rows.iter().position(|row| row == "Sonar driver port").expect("the parent");
+        assert_eq!(rows[parent + 1], "Depth filter tuning");
+        let arrow = |title: &str| {
+            let parts = stage.parts();
+            parts.iter().find(|part| part.0 == "arrow" && part.1 == title).map(|part| part.3)
+        };
+        // Subtasks with subtasks of their own show how far each level is indented.
+        assert!(arrow("Sonar driver port") > arrow("Navigation"));
+    });
+}
+
+#[test]
+fn cap_my_work__groups_everything_of_mine_by_urgency() {
+    in_compositor("cap_my_work__groups_everything_of_mine_by_urgency", || {
+        let stage = Stage::new(ViewKind::MyWork, 0);
+        stage.open(Scope::MyWork);
+        let catalog = stage.cx.data.catalog();
+        let tasks: Vec<_> = stage.rows().into_iter().filter(|row| counted(row).is_none()).collect();
+        assert!(tasks.len() > 5);
+        for title in tasks.iter().filter(|title| *title != "Add a task") {
+            let task = stage.cx.data.task(stage.task(title)).expect("it is listed");
+            assert!(task.assignees.contains(&people::RAVI), "{title}");
+            assert_eq!(catalog.status_group(task.status), StatusGroup::Active, "{title}");
+        }
+
+        stage.run("close-all");
+        let rows = stage.rows();
+        let headings: Vec<_> = rows.iter().filter_map(|row| counted(row)).collect();
+        let names: Vec<_> = headings.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["Overdue", "Today", "This week", "Later", "No date"]);
+        // Everything that is mine and open is in one of the groups.
+        let set = stage.cx.data.tasks();
+        let mine = set.tasks.iter().filter(|task| {
+            task.assignees.contains(&people::RAVI)
+                && catalog.status_group(task.status) == StatusGroup::Active
+        });
+        assert_eq!(headings.iter().map(|(_, count)| count).sum::<usize>(), mine.count());
+    });
+}
+
+#[test]
+fn cap_my_work__excludes_what_is_completed_canceled_or_not_mine_any_more() {
+    in_compositor("cap_my_work__excludes_what_is_completed_canceled_or_not_mine_any_more", || {
+        let stage = Stage::new(ViewKind::MyWork, 0);
+        stage.open(Scope::MyWork);
+        let titles =
+            ["Outlier filter", "Alert when a boat stops reporting", "Expenses for December"];
+        let [done, canceled, given_away] = titles.map(|title| stage.task(title));
+        let listed = |title: &str| stage.rows().iter().any(|row| row == title);
+        assert!(titles.iter().all(|title| listed(title)));
+        for edit in [
+            Edit::SetStatus(done, statuses::DONE),
+            Edit::SetStatus(canceled, statuses::CANCELED),
+            Edit::RemoveAssignee(given_away, people::RAVI),
+        ] {
+            stage.backend.colleague(people::THEO, &edit).expect("allowed");
+        }
+        settle();
+        assert!(!titles.iter().any(|title| listed(title)), "{:?}", stage.rows());
+    });
+}
+
+#[test]
+fn completing_a_task_in_my_work_moves_on_to_the_next() {
+    in_compositor("completing_a_task_in_my_work_moves_on_to_the_next", || {
+        let stage = Stage::new(ViewKind::MyWork, 0);
+        stage.open(Scope::MyWork);
+        let (first, second) =
+            (stage.task("Outlier filter"), stage.task("Write down the packet format"));
+        stage.cx.selection.select_only(first);
+        settle();
+        stage.run("complete");
+        assert!(!stage.rows().contains(&"Outlier filter".to_owned()));
+        assert_eq!(stage.cx.selection.cursor(), Some(second));
+        // Nothing is selected that the user did not choose.
+        assert_eq!(stage.cx.selection.ids(), []);
+        stage.cx.edits.undo();
+        settle();
+        assert!(stage.rows().contains(&"Outlier filter".to_owned()));
+    });
+}
+
+#[test]
+fn cap_bulk_edit__apply_moves_250_tasks_in_one_step_and_lists_failures() {
+    in_compositor("cap_bulk_edit__apply_moves_250_tasks_in_one_step_and_lists_failures", || {
+        let stage = {
+            let sending = demo::Sending::OnRequest;
+            let options = demo::Options { sending, ..demo::Options::default() };
+            Stage::with(ViewKind::Table, 400, options)
+        };
+        stage.open(Scope::Folder(folders::GENERATED));
+        let schedules = |stage: &Stage| -> Vec<Schedule> {
+            let ids = stage.cx.selection.ids();
+            ids.iter().filter_map(|id| stage.cx.data.task(*id)).map(|t| t.schedule).collect()
+        };
+        stage.run("select-all");
+        let mut ids = stage.cx.selection.ids();
+        ids.retain(|id| stage.cx.data.task(*id).is_some_and(|task| task.schedule.due().is_some()));
+        ids.truncate(250);
+        assert_eq!(ids.len(), 250);
+        let refused = ids[7];
+        stage.backend.refuse_when(move |edit| {
+            (edit.task() == Some(refused)).then(|| "This task is locked".to_owned())
+        });
+        let problems = stage.cx.data.attention();
+        stage.cx.selection.set(ids.clone(), Some(ids[0]));
+        settle();
+        assert!(stage.named("bulk-bar").is_some_and(|bar| bar.is_mapped()));
+        let before = schedules(&stage);
+        stage.run("move-dates");
+        let mut entry = None;
+        visit(stage.window.upcast_ref(), &mut |widget| {
+            if ui_kit::describe::label(widget).as_deref() == Some("Working days to move by") {
+                entry = widget.clone().downcast::<gtk::Entry>().ok();
+            }
+        });
+        let entry = entry.expect("a field for the days");
+        entry.set_text("3");
+        entry.emit_activate();
+        wait_until("something changes", || schedules(&stage) != before);
+        let after = schedules(&stage);
+        let moved = before.iter().zip(&after).filter(|(a, b)| a != b).count();
+        assert_eq!(moved, 250, "all change at once, also the one that will be refused");
+        stage.backend.send_now();
+        wait_until("the refusal is known", || stage.cx.data.attention() > problems);
+        assert_eq!(stage.cx.data.attention(), problems + 1);
+        stage.cx.edits.undo();
+        settle();
+        assert_eq!(schedules(&stage), before, "one step back");
+    });
+}
+
+#[test]
+fn a_change_from_elsewhere_keeps_the_position_and_what_is_typed() {
+    in_compositor("a_change_from_elsewhere_keeps_the_position_and_what_is_typed", || {
+        let stage = Stage::new(ViewKind::Table, 1000);
+        stage.open(Scope::Folder(folders::GENERATED));
+        let scroller = stage.scroller();
+        scroller.set_value(4000.0);
+        settle();
+        // The row in the middle: its neighbors must not move either.
+        let rows = stage.rows();
+        let title = rows[rows.len() / 2].clone();
+        let id = stage.task(&title);
+        let place = |stage: &Stage| {
+            let mut y = None;
+            visit(stage.view.widget().upcast_ref(), &mut |widget| {
+                if widget.css_name() == "table-row"
+                    && ui_kit::describe::label(widget).as_ref() == Some(&title)
+                {
+                    y = widget.compute_bounds(&stage.window).map(|bounds| bounds.y());
+                }
+            });
+            y
+        };
+        stage.cx.selection.select_only(id);
+        settle();
+        stage.run("edit-cell");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        entry.set_text("Half a sen");
+        settle();
+        let at = place(&stage).expect("it is on screen");
+
+        // Someone deletes tasks above, adds one, and changes the task that is being renamed.
+        let above: Vec<_> = {
+            let set = stage.cx.data.tasks();
+            let children: Vec<_> = set.tasks.iter().flat_map(|task| task.parents.clone()).collect();
+            let top = stage.view.position().y;
+            assert!(top > 0.0);
+            let leaf = |task: &&model::Task| !children.contains(&task.id) && task.id != id;
+            let leaves = set.tasks.iter().filter(leaf).map(|task| task.id);
+            leaves.take(5).collect()
+        };
+        for task in above {
+            stage.backend.colleague(people::THEO, &Edit::DeleteTask(task)).expect("allowed");
+        }
+        let change = Edit::SetImportance(id, model::Importance::High);
+        stage.backend.colleague(people::THEO, &change).expect("allowed");
+        settle();
+        assert_eq!(place(&stage), Some(at), "the row stays where it was");
+        assert_eq!(entry.text(), "Half a sen");
+        assert!(entry.is_mapped() && entry.is_focus());
+        assert_eq!(stage.state("importance", &title).as_deref(), Some("High"));
+    });
+}
+
+#[test]
+fn unchanged_text_does_not_undo_what_a_colleague_typed() {
+    in_compositor("unchanged_text_does_not_undo_what_a_colleague_typed", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        stage.cx.selection.select_only(id);
+        settle();
+        stage.run("edit-cell");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        let change = Edit::SetTitle(id, "Drift model, second try".into());
+        stage.backend.colleague(people::THEO, &change).expect("allowed");
+        settle();
+        entry.emit_activate();
+        settle();
+        assert!(stage.rows().contains(&"Drift model, second try".to_owned()));
+        assert_eq!(stage.cx.edits.can_undo(), None);
+    });
+}
+
+#[test]
+fn a_refused_new_task_keeps_its_text() {
+    in_compositor("a_refused_new_task_keeps_its_text", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.run("add-here");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        entry.set_text("Order spare seals");
+        entry.emit_activate();
+        settle();
+        assert!(stage.rows().contains(&"Order spare seals".to_owned()));
+        assert_eq!(entry.text(), "", "ready for the next one");
+        entry.set_text("Not sent yet");
+        // The focus goes elsewhere: nothing is created, and nothing is lost.
+        GtkWindowExt::set_focus(&stage.window, None::<&gtk::Widget>);
+        settle();
+        assert!(stage.rows().contains(&"Not sent yet".to_owned()));
+        assert!(!stage.cx.data.tasks().tasks.iter().any(|task| task.title == "Not sent yet"));
+        stage.run("add-here");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        assert_eq!(entry.text(), "Not sent yet");
+    });
+}
+
+#[test]
+fn tasks_hidden_by_a_filter_are_not_selected_any_more() {
+    in_compositor("tasks_hidden_by_a_filter_are_not_selected_any_more", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.run("select-all");
+        assert!(stage.cx.selection.len() > 10);
+        stage.cx.options.update(|settings| {
+            let test = Test::AssignedTo(vec![people::RAVI]);
+            settings.filter.conditions.push(Condition { negate: false, test });
+        });
+        settle();
+        let ids = stage.cx.selection.ids();
+        let rows = stage.rows();
+        let title = |id| stage.cx.data.task(id).map(|task| task.title).unwrap_or_default();
+        assert!(!ids.is_empty());
+        assert!(ids.iter().all(|id| rows.contains(&title(*id))), "{rows:?}");
+    });
+}
+
+#[test]
+fn columns_can_be_hidden_moved_and_widened_by_keyboard() {
+    in_compositor("columns_can_be_hidden_moved_and_widened_by_keyboard", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let names = |stage: &Stage| -> Vec<String> {
+            stage.parts().into_iter().filter(|p| p.0 == "column").map(|p| p.1).collect()
+        };
+        let subsystem = Property::Field(FieldId(1));
+        stage.cx.options.update(|settings| {
+            settings.columns = vec![
+                (Property::Title, 300),
+                (Property::Status, 130),
+                (subsystem, 120),
+                (Property::Due, 90),
+            ];
+        });
+        settle();
+        assert_eq!(names(&stage), ["Title", "Status", "Subsystem", "Due"]);
+        // The title is never hidden, whatever is asked for.
+        stage.run("hide-column");
+        assert_eq!(names(&stage).len(), 4);
+        stage.run("column-wider");
+        assert_eq!(stage.cx.options.get().columns[0], (Property::Title, 320));
+    });
+}
+
+#[test]
+fn a_hidden_view_waits_until_it_is_shown() {
+    in_compositor("a_hidden_view_waits_until_it_is_shown", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.view.set_visible(false);
+        let id = stage.task("Shoreline drift model");
+        let change = Edit::SetTitle(id, "Changed in the background".into());
+        stage.backend.colleague(people::THEO, &change).expect("allowed");
+        settle();
+        assert!(!stage.rows().contains(&"Changed in the background".to_owned()));
+        stage.view.set_visible(true);
+        settle();
+        assert!(stage.rows().contains(&"Changed in the background".to_owned()));
+        // Keeps the trait in use, so that the import says what the stage needs.
+        assert!(stage.backend.catalog().folders.contains_key(&folders::HARBOR_DRONE));
+    });
+}

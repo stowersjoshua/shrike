@@ -1,0 +1,13 @@
+# A named arrangement, kept and opened again.
+open "Harbor Drone" table
+key g
+type "status"
+key Return
+click saved-views
+type "By status"
+key Return
+key g
+type "none"
+key Return
+key v
+expect "By status"

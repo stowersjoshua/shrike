@@ -1,0 +1,10 @@
+# Two tasks picked, and one person added to both in a single step.
+open "Harbor Drone" table
+click box:"Water-ingress test"
+click box:"Shoreline drift model"
+click bulk-assignee
+type "greta"
+key Return
+key Escape
+expect "2 tasks selected"
+expect "Assignees changed for 2 tasks"
