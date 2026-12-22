@@ -9,6 +9,7 @@ use model::{
     WorkflowId,
 };
 
+use crate::field_form::{field_form, is_typed};
 use crate::filter_text::CHECKED;
 use crate::{
     Chip, Choice, LiveData, Mark, Pick, ViewOptions, date_range_picker, describe,
@@ -292,15 +293,11 @@ impl Inner {
         pop_at(popover, &self.root, at);
     }
 
-    /// Custom fields of the current folder whose values can be picked.
+    /// Custom fields of the current folder.
     fn fields<'a>(&self, catalog: &'a Catalog) -> Vec<&'a Field> {
         let Some(Scope::Folder(folder)) = self.data.scope() else { return Vec::new() };
         let columns = catalog.folders.get(&folder).map(|f| f.columns.as_slice()).unwrap_or(&[]);
-        columns
-            .iter()
-            .filter_map(|id| catalog.fields.get(id))
-            .filter(|field| can_pick(field))
-            .collect()
+        columns.iter().filter_map(|id| catalog.fields.get(id)).collect()
     }
 
     /// Opens the picker for a property, and stores what is chosen in place of the condition
@@ -317,7 +314,7 @@ impl Inner {
         let negate = old.is_some_and(|condition| condition.negate);
         let options = self.options.clone();
         let place = Rc::new(std::cell::Cell::new(at));
-        // Only for a checkbox can the picker itself turn a condition around.
+        // Only for some fields can one turn a condition around while picking or typing.
         let store_as = move |negate: bool, test: Option<Test>| {
             options.update(|options| {
                 let conditions = &mut options.filter.conditions;
@@ -390,6 +387,14 @@ impl Inner {
                     (!values.is_empty()).then_some(Test::FieldIsAnyOf(id, values))
                 };
                 match &field.kind {
+                    _ if is_typed(field) => {
+                        let popover = field_form(field, old, move |condition| {
+                            let negate = condition.as_ref().is_some_and(|c| c.negate);
+                            store_as(negate, condition.map(|c| c.test));
+                        });
+                        self.pop(&popover, chip);
+                        return;
+                    }
                     FieldKind::Date => {
                         let property = Property::Field(id);
                         let selected = match test {
@@ -475,11 +480,6 @@ fn options_of(field: &Field) -> &[model::FieldOption] {
     }
 }
 
-fn can_pick(field: &Field) -> bool {
-    matches!(field.kind, FieldKind::Date | FieldKind::Contacts | FieldKind::Checkbox)
-        || !options_of(field).is_empty()
-}
-
 fn subject(condition: &Condition) -> Option<Subject> {
     match &condition.test {
         Test::StatusIn(_) => Some(Subject::Status),
@@ -487,9 +487,11 @@ fn subject(condition: &Condition) -> Option<Subject> {
         Test::ImportanceIn(_) => Some(Subject::Importance),
         Test::DateWithin { property: Property::Due, .. } => Some(Subject::Due),
         Test::DateWithin { property: Property::Start, .. } => Some(Subject::Start),
-        Test::FieldIsAnyOf(id, _) | Test::DateWithin { property: Property::Field(id), .. } => {
-            Some(Subject::Field(*id))
-        }
+        Test::FieldIsAnyOf(id, _)
+        | Test::FieldContains(id, _)
+        | Test::FieldCompares(id, _)
+        | Test::Empty(Property::Field(id))
+        | Test::DateWithin { property: Property::Field(id), .. } => Some(Subject::Field(*id)),
         _ => None,
     }
 }

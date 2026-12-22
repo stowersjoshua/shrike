@@ -397,7 +397,7 @@ fn selected_day(calendar: &gtk::Calendar) -> Option<Date> {
     .ok()
 }
 
-fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
+pub(crate) fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
     gtk::Popover::builder().child(content).has_arrow(false).css_classes(["picker"]).build()
 }
 

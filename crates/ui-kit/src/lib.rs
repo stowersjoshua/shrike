@@ -29,6 +29,7 @@ pub mod color;
 mod command;
 pub mod describe;
 mod edits;
+mod field_form;
 mod filter_bar;
 mod filter_text;
 pub mod format;

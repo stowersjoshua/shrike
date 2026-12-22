@@ -117,7 +117,7 @@ box.chip.add { border-style: dashed; }
 .nothing-found { padding: 18px; }
 .mark { min-width: 20px; }
 popover.picker > contents { padding: 0; }
-.date-picker { padding: 10px; }
+.date-picker, .field-form { padding: 10px; }
 .date-picker calendar { border: none; background: none; }
 
 .key-hint {
