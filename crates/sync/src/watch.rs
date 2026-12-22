@@ -173,7 +173,12 @@ impl Engine {
     }
 
     /// Whether these are the dates that an edit gave a task, or what Wrike made of them.
-    fn is_in_place(&self, view: &View<'_>, edit: Option<EditId>, now: &Schedule) -> Result<bool> {
+    pub(crate) fn is_in_place(
+        &self,
+        view: &View<'_>,
+        edit: Option<EditId>,
+        now: &Schedule,
+    ) -> Result<bool> {
         let Some(edit) = edit else { return Ok(false) };
         let Edit::SetSchedule(_, wanted) = view.intent(edit)?.edit else {
             return Ok(false);
