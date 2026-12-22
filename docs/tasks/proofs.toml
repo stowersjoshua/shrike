@@ -1,0 +1,8 @@
+goal = "Every P0 promise about the look, the sizes, the updates of rows and the package has a test that fails when it breaks"
+capabilities = ["adaptive", "theming", "instant_views", "package"]
+owns = ["crates/app/tests/**", "crates/app/Cargo.toml", "crates/ui-kit/tests/**", "crates/ui-kit/src/theme.rs", "packaging/**", "xtask/src/caps.rs"]
+needs = []
+out_of_scope = ["The sync engine", "New features of the views"]
+context = ["docs/guides/ui-views.md"]
+review = true
+notes = "Other tasks change the views meanwhile. A bug found in one of them is reported, or fixed after the owner of the plan widened owns."
