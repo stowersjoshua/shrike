@@ -34,6 +34,7 @@ fn labels_name_the_people_or_the_milestone() {
 #[test]
 fn dates_and_durations_are_short() {
     assert_eq!(dates(&planned((1, 14), (2, 3)), TODAY), "Jan 14 → Feb 3");
+    assert_eq!(dates(&planned((1, 28), (1, 28)), TODAY), "Jan 28");
     assert_eq!(dates(&milestone(3, 1), TODAY), "Mar 1");
     assert_eq!(dates(&milestone(3, 1), jiff::civil::date(2026, 12, 1)), "Mar 1, 2027");
     assert_eq!(dates(&Schedule::UNSCHEDULED, TODAY), "No dates");
