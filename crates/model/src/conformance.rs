@@ -37,9 +37,13 @@ use crate::{
 
 mod counts;
 mod files;
+mod local;
+mod news;
 mod order;
 pub use counts::*;
 pub use files::*;
+pub use local::*;
+pub use news::*;
 pub use order::*;
 
 /// Makes one test per check. Takes an expression that is called without arguments and returns an
@@ -67,6 +71,7 @@ macro_rules! conformance_tests {
             titles_are_searchable,
             local_values_are_kept,
             synced_spaces_can_be_chosen,
+            what_the_user_does_is_no_news,
         }
     };
     (@each $make:expr; $($check:ident,)*) => {
@@ -430,27 +435,6 @@ pub fn titles_are_searchable(backend: Arc<dyn Backend>) {
 
     probe.submit(vec![Edit::SetTitle(id, "Something else".to_owned())]);
     assert!(!probe.finds("zanzibar", id), "found by its old title");
-}
-
-pub fn local_values_are_kept(backend: Arc<dyn Backend>) {
-    let load = |key: &str| ok(wait(backend.load_local(key.to_owned())), "load_local");
-    let save = |key: &str, value: &str| {
-        ok(wait(backend.save_local(key.to_owned(), value.to_owned())), "save_local");
-    };
-    assert_eq!(load("conformance/a"), None);
-    save("conformance/a", "[1]");
-    save("conformance/b", "{}");
-    save("conformance/a", "[2]");
-    assert_eq!(load("conformance/a").as_deref(), Some("[2]"));
-    assert_eq!(load("conformance/b").as_deref(), Some("{}"));
-}
-
-pub fn synced_spaces_can_be_chosen(backend: Arc<dyn Backend>) {
-    let Some(space) = backend.catalog().spaces.first().copied() else {
-        panic!("the backend needs at least one space");
-    };
-    ok(wait(backend.set_synced(vec![space])), "set_synced");
-    assert_eq!(backend.catalog().synced, [space]);
 }
 
 /// A backend with what the checks need to know about it.

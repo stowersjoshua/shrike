@@ -4,6 +4,9 @@
 //! base with the unsent edits replayed on top. Conflicts, refusals and undo then behave as they
 //! will in the finished application. Nothing here knows about threads, delays or events.
 
+mod news;
+mod resolve;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fmt;
 use std::path::PathBuf;
@@ -11,17 +14,16 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use model::{
-    Attachment, AttachmentId, AttentionItem, BackendError, Catalog, Comment, CommentId, ContactId,
-    Edit, EditBatch, EditId, Link, LinkId, NewTask, Problem, Receipt, Resolution, Scope, SyncState,
-    Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    Attachment, AttachmentId, AttentionItem, BackendError, Catalog, CommentId, ContactId, Edit,
+    EditBatch, EditId, Link, LinkId, Problem, Receipt, Resolution, Scope, SyncState, Task,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
-use model::replay::{self, Context};
-
 use crate::check;
-use crate::dataset::{DataSet, Record};
+use crate::dataset::DataSet;
 use crate::describe::describe;
 use crate::plan::{Op, Plan};
+use resolve::resolve;
 
 /// Decides whether the pretended server refuses an edit, and why.
 pub(crate) type Rule = Box<dyn Fn(&Edit) -> Option<String> + Send + Sync>;
@@ -36,6 +38,9 @@ pub(crate) struct World {
     next_id: i64,
     pub(crate) refuse_next: VecDeque<String>,
     pub(crate) rule: Option<Rule>,
+    /// What colleagues did that the user was not told yet: the task, and the comment or `None` for
+    /// an assignment.
+    news: Vec<(TaskId, Option<CommentId>)>,
 }
 
 /// One edit in the journal.
@@ -106,6 +111,7 @@ impl World {
             next_id: largest + 1,
             refuse_next: VecDeque::new(),
             rule: None,
+            news: Vec::new(),
         };
         for seed in data.seeds {
             let me = world.catalog.me;
@@ -481,6 +487,7 @@ impl World {
         let op = resolve(&self.catalog, &self.base, &mut self.next_id, edit, Some(who), now)?;
         check::edit(&self.catalog, &self.base, edit)?;
         let mut touched = self.touched_by([&op]);
+        self.notice(who, &op);
         self.base.apply(&self.catalog, &op, now, SyncState::Synced);
         let mut created = Vec::new();
         if let Op::Create(record) = &op {
@@ -600,100 +607,4 @@ fn same_value(a: &Op, b: &Op) -> bool {
         }
         _ => a == b,
     }
-}
-
-/// Assigns ids and positions, so that the edit can be replayed.
-fn resolve(
-    catalog: &Catalog,
-    plan: &Plan,
-    next_id: &mut i64,
-    edit: &Edit,
-    who: Option<ContactId>,
-    now: Timestamp,
-) -> Result<Op, BackendError> {
-    let mut new_id = || {
-        *next_id += 1;
-        *next_id
-    };
-    let link = |id: &LinkId| plan.links.get(id).copied().ok_or(BackendError::NotFound);
-    let comment = |id: &CommentId| {
-        let found = plan.records.values().find_map(|record| {
-            let comment = record.comments.iter().find(|comment| comment.id == *id)?;
-            Some((record.task.id, comment.clone()))
-        });
-        found.ok_or(BackendError::NotFound)
-    };
-    Ok(match edit {
-        Edit::CreateTask(new) => {
-            Op::Create(Box::new(new_record(catalog, plan, TaskId(new_id()), new, who, now)))
-        }
-        Edit::MoveNextTo { task, anchor, side } => {
-            let rank = plan.rank_next_to(*task, *anchor, *side).ok_or(BackendError::NotFound)?;
-            Op::Rank { task: *task, rank }
-        }
-        Edit::AddLink { predecessor, successor, kind, lag } => Op::PutLink(Link {
-            id: LinkId(new_id()),
-            predecessor: *predecessor,
-            successor: *successor,
-            kind: *kind,
-            lag: *lag,
-        }),
-        Edit::ChangeLink { link: id, kind, lag } => {
-            Op::PutLink(Link { kind: *kind, lag: *lag, ..link(id)? })
-        }
-        Edit::RemoveLink(id) => Op::DropLink(link(id)?.id),
-        Edit::AddComment { task, markup, reply_to } => Op::PutComment {
-            task: *task,
-            comment: Comment {
-                id: CommentId(new_id()),
-                author: who,
-                created: now,
-                edited: false,
-                markup: markup.clone(),
-                reply_to: *reply_to,
-                sync: SyncState::Pending,
-            },
-        },
-        Edit::ChangeComment { comment: id, markup } => {
-            let (task, old) = comment(id)?;
-            Op::PutComment {
-                task,
-                comment: Comment { edited: true, markup: markup.clone(), ..old },
-            }
-        }
-        Edit::DeleteComment(id) => {
-            let (task, old) = comment(id)?;
-            Op::DropComment { task, comment: old.id }
-        }
-        Edit::AddAttachment { task, path } => Op::PutAttachment {
-            task: *task,
-            attachment: Attachment {
-                id: AttachmentId(new_id()),
-                name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                content_type: None,
-                size: std::fs::metadata(path).ok().map(|file| file.len()),
-                author: who,
-                created: now,
-                version: 1,
-                sync: SyncState::Pending,
-            },
-        },
-        _ => Op::Task(edit.clone()),
-    })
-}
-
-fn new_record(
-    catalog: &Catalog,
-    plan: &Plan,
-    id: TaskId,
-    new: &NewTask,
-    who: Option<ContactId>,
-    now: Timestamp,
-) -> Record {
-    let parent = new.parent.and_then(|parent| plan.task(parent));
-    let rank = plan.rank_for_new(id, new.place);
-    let context = Context { catalog, at: now, rank: Some(&rank) };
-    let mut task = replay::create(id, new, parent, &context);
-    task.author = who;
-    Record { description: new.description.clone(), ..Record::new(task) }
 }

@@ -71,6 +71,24 @@ impl Tx<'_> {
             Side::Below => replay::rank_between(Some(&rank), other.as_deref()),
         }))
     }
+
+    /// A task directly below or above, and the side of it on which `task` is now.
+    pub(super) fn neighbor(&self, task: TaskId, rank: &str) -> Result<Option<(TaskId, Side)>> {
+        let below = value(
+            self.conn,
+            "SELECT lid FROM task WHERE rank < ?1 AND lid != ?2 ORDER BY rank DESC LIMIT 1",
+            params![rank, task.0],
+        )?;
+        if let Some(id) = below {
+            return Ok(Some((TaskId(id), Side::Above)));
+        }
+        let above = value(
+            self.conn,
+            "SELECT lid FROM task WHERE rank > ?1 AND lid != ?2 ORDER BY rank LIMIT 1",
+            params![rank, task.0],
+        )?;
+        Ok(above.map(|id| (TaskId(id), Side::Below)))
+    }
 }
 
 /// Takes the place out of a new task if Wrike does not have the task next to it, because it would

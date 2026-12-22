@@ -9,8 +9,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Edit, EditBatch, EditId, Event,
-    FolderCounts, FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus,
-    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery,
+    SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use store::{ChangeSet, Entity, Store, StoreError};
 use tokio::runtime::Handle;
@@ -351,6 +351,18 @@ impl Backend for LocalBackend {
 
     fn resolve(&self, edit: EditId, how: Resolution) -> Reply<()> {
         self.write(move |store| store.write(|tx| tx.resolve(edit, how)))
+    }
+
+    fn take_news(&self) -> Reply<Vec<News>> {
+        // This is asked after every change, and there is hardly ever any.
+        let has_news = self.0.readers.ask(|reader| reader.read(|view| view.has_news()));
+        let this = self.clone();
+        Box::pin(async move {
+            match has_news.await? {
+                true => this.write(|store| Ok((store.take_news()?, ChangeSet::default()))).await,
+                false => Ok(Vec::new()),
+            }
+        })
     }
 
     fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>) {

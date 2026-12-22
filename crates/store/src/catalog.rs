@@ -83,7 +83,14 @@ impl Tx<'_> {
 
     /// Chooses the spaces that are kept in sync.
     pub fn set_synced(&mut self, spaces: &[FolderId]) -> Result<()> {
-        self.set_catalog_meta("synced", &serde_json::to_string(spaces)?)
+        let spaces = serde_json::to_string(spaces)?;
+        // If one comes back later, what happened there meanwhile is no news.
+        run(
+            self.conn,
+            "DELETE FROM watched WHERE space != 0 AND space NOT IN (SELECT value FROM json_each(?1))",
+            [&spaces],
+        )?;
+        self.set_catalog_meta("synced", &spaces)
     }
 
     /// Takes in folders and projects. With `complete`, folders that are not listed are gone.
@@ -219,6 +226,7 @@ impl Tx<'_> {
                     tx.catalog_changed()?;
                     // "My work" is now about someone else.
                     tx.work.reset = true;
+                    tx.forget_news()?;
                     tx.touch_unsettled()?;
                 }
             }

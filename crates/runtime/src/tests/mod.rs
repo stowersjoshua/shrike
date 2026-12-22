@@ -12,6 +12,7 @@ mod files;
 mod leaving;
 mod load;
 mod log;
+mod news;
 mod speed;
 mod standin;
 mod stress;

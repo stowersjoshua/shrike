@@ -7,7 +7,7 @@ use std::collections::VecDeque;
 
 use api::request::{
     ContactQuery, FolderQuery, FolderScope, Item, MetadataChange, MetadataFilter, NewTask,
-    SpaceQuery, TaskChange, TaskListField, TaskQuery, TaskScope, UploadTarget,
+    RecentCommentQuery, SpaceQuery, TaskChange, TaskListField, TaskQuery, TaskScope, UploadTarget,
 };
 use api::{InstantRange, NetError, Reply, Request, wire};
 use jiff::{SignedDuration, Timestamp};
@@ -82,6 +82,8 @@ impl StandIn {
         .map(|request| Job::Reference(Box::new(request)))
         .into();
         self.jobs.push_back(Job::Tasks);
+        let comments = Request::ListRecentComments(RecentCommentQuery::default());
+        self.jobs.push_back(Job::Reference(Box::new(comments)));
         if let Some(task) = self.viewing {
             self.jobs.extend([Job::Comments(task), Job::Attachments(task), Job::Approvals(task)]);
         }
@@ -359,6 +361,7 @@ pub(super) fn apply(tx: &mut Tx<'_>, reply: &Reply, no: RequestNo) -> Result<(),
         Reply::Spaces(spaces) => tx.apply_spaces(spaces),
         Reply::Folders(page) => tx.apply_folders(&page.items, true),
         Reply::Tasks(page) => page.items.iter().try_for_each(|t| tx.apply_task(t, no).map(drop)),
+        Reply::Comments(comments) => tx.apply_comments(comments, no),
         _ => Ok(()),
     }
 }

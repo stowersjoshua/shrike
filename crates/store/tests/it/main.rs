@@ -6,6 +6,7 @@
 
 mod conformance;
 mod files;
+mod news;
 mod outbox;
 mod properties;
 mod queries;
