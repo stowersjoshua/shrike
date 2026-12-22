@@ -243,13 +243,14 @@ fn name(plan: &Plan, task: TaskId) -> String {
 pub fn stop_text(plan: &Plan, preview: &Preview) -> Option<String> {
     let stop = preview.stopped?;
     let limit = match stop.limit {
-        Limit::First => "January 1, 1970 is the first",
-        Limit::Last => "December 31, 2099 is the last",
+        Limit::First => "January 1, 1970 is the first date",
+        Limit::Last => "December 31, 2099 is the last date",
+        Limit::Longest => "3,749 working days are the longest duration",
     };
     Some(if stop.task == preview.task {
-        format!("{limit} date that Wrike accepts")
+        format!("{limit} that Wrike accepts")
     } else {
-        format!("{} can go no further: {limit} date that Wrike accepts", name(plan, stop.task))
+        format!("{} can go no further: {limit} that Wrike accepts", name(plan, stop.task))
     })
 }
 

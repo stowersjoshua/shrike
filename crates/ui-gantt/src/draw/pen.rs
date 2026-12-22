@@ -71,6 +71,8 @@ pub enum Shape {
     Dot,
 }
 
+/// From the start of one dash to the next.
+pub const DASHES: f64 = 7.0;
 /// About two screens; scrolling through thousands of rows must not keep all titles.
 const MAX_LINES: usize = 1_000;
 
@@ -176,7 +178,7 @@ impl Pen<'_> {
         let build = gsk::PathBuilder::new();
         let inside = area.inset_r(width / 2.0, width / 2.0);
         build.add_rounded_rect(&gsk::RoundedRect::from_rect(inside, radius));
-        let stroke = gsk::Stroke::builder(width).dash(&[4.0, 3.0]).build();
+        let stroke = gsk::Stroke::builder(width).dash(&[DASHES as f32 - 3.0, 3.0]).build();
         self.snapshot.append_stroke(&build.to_path(), &stroke, &color);
     }
 

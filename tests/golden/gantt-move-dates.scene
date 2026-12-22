@@ -1,0 +1,7 @@
+# Moves the selected bars by a number of working days, and shows them there already.
+style dark
+open "Harbor Drone" gantt
+click row:"Machine prototype frame"
+ctrl-click row:"Shoreline drift model"
+key shift+d
+expect chain-days

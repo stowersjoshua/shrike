@@ -7,7 +7,7 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Edit, EditBatch, LinkId, LinkKind, MINUTES_PER_DAY, TaskId};
 use timeline::{End, Hit, Point, check_link, describe_link, lag_text, parse_lag};
-use ui_kit::{Choice, Mark, Pick, describe, picker, pop_at};
+use ui_kit::{Choice, Mark, Pick, describe, focus_after, picker, pop_at, task_menu};
 
 use crate::canvas::Layer;
 use crate::chart::Zone;
@@ -22,6 +22,24 @@ const KINDS: [(LinkKind, &str); 4] = [
     (LinkKind::StartToFinish, "Finishes after the other starts"),
 ];
 
+/// What only this view has in its menu on tasks.
+const LINKS: [(&str, &str); 4] = [
+    ("Link to a task that waits…", "view.link-to"),
+    ("Link to a task before…", "view.link-from"),
+    ("Change or remove a link…", "view.edit-links"),
+    ("Move with linked tasks…", "view.move-chain"),
+];
+
+/// Folders cannot be changed here, only opened and closed.
+fn folder_menu() -> gtk::Popover {
+    let menu = gio::Menu::new();
+    menu.append(Some("Expand all"), Some("view.expand-all"));
+    menu.append(Some("Collapse all"), Some("view.collapse-all"));
+    let popover = gtk::PopoverMenu::from_model(Some(&menu));
+    popover.set_has_arrow(false);
+    popover.upcast()
+}
+
 impl Gantt {
     /// Opens a popover on the canvas and gives the focus back when it closes.
     fn open(&self, popover: &gtk::Popover, at: Option<gdk::Rectangle>) {
@@ -33,11 +51,7 @@ impl Gantt {
         let back = self.call(|this| {
             this.canvas.grab_focus();
         });
-        let back = Rc::new(back);
-        popover.connect_closed(move |_| {
-            let back = back.clone();
-            glib::idle_add_local_once(move || back());
-        });
+        focus_after(popover, &self.canvas, back);
     }
 
     /// Below the cursor's bar or row.
@@ -85,41 +99,12 @@ impl Gantt {
     }
 
     fn open_menu(&self, at: gdk::Rectangle) {
-        let popover = gtk::PopoverMenu::from_model(Some(&self.context_menu()));
-        popover.set_has_arrow(false);
-        self.open(popover.upcast_ref(), Some(at));
-    }
-
-    /// The commands of the application are named by their actions, so that the menu does the same
-    /// as the keys.
-    fn context_menu(&self) -> gio::Menu {
-        let menu = gio::Menu::new();
-        let add = |items: &[(&str, &str)]| {
-            let section = gio::Menu::new();
-            for (title, action) in items {
-                section.append(Some(title), Some(action));
-            }
-            menu.append_section(None, &section);
+        let popover = if self.context.selection.cursor().is_some() {
+            task_menu(&[&LINKS])
+        } else {
+            folder_menu()
         };
-        if self.context.selection.cursor().is_none() {
-            add(&[("Expand all", "view.expand-all"), ("Collapse all", "view.collapse-all")]);
-            return menu;
-        }
-        add(&[
-            ("Status…", "task.set-status"),
-            ("Assignees…", "task.set-assignees"),
-            ("Start date…", "task.set-start"),
-            ("Due date…", "task.set-due"),
-        ]);
-        add(&[
-            ("Link to a task that waits…", "view.link-to"),
-            ("Link to a task before…", "view.link-from"),
-            ("Change or remove a link…", "view.edit-links"),
-            ("Move with linked tasks…", "view.move-chain"),
-        ]);
-        add(&[("New subtask", "win.new-subtask"), ("Open in Wrike", "win.open-in-wrike")]);
-        add(&[("Move to the recycle bin", "view.delete-tasks")]);
-        menu
+        self.open(&popover, Some(at));
     }
 
     // ---- Links ----
@@ -352,19 +337,19 @@ impl Gantt {
         self.context.edits.submit(done, batch);
     }
 
-    // ---- The whole chain ----
+    // ---- By a number of days ----
 
-    /// Asks how far to move a task with everything that is linked to it, and shows the result
-    /// while the number is typed.
-    pub fn ask_chain(&self) {
-        let Some(movers) = self.movers(Kind::Chain) else { return };
+    /// Asks how far to move the selected tasks, for a chain with everything that is linked to
+    /// them, and shows the result while the number is typed.
+    pub fn ask_days(&self, kind: Kind) {
+        let Some(movers) = self.movers(kind) else { return };
         self.finish_nudge();
         if !self.try_nudge(movers.clone(), 1) {
             return;
         }
-        let days = gtk::SpinButton::with_range(-999.0, 999.0, 1.0);
+        let days = gtk::SpinButton::with_range(-(MOST_DAYS as f64), MOST_DAYS as f64, 1.0);
         days.set_value(1.0);
-        describe::set_label(&days, "Working days to move the chain by");
+        describe::set_label(&days, "Working days to move by");
         days.set_widget_name("chain-days");
         let move_it =
             gtk::Button::builder().label("Move").css_classes(["suggested-action"]).build();
@@ -373,9 +358,13 @@ impl Gantt {
         line.append(&days);
         line.append(&gtk::Label::new(Some("working days")));
         line.append(&move_it);
-        let (title, them) = match movers.count() {
-            1 => ("Move the task and everything linked to it".to_owned(), "it"),
-            count => (format!("Move {count} tasks and everything linked to them"), "them"),
+        let (tasks, them) = match movers.count() {
+            1 => ("the task".to_owned(), "it"),
+            count => (format!("{count} tasks"), "them"),
+        };
+        let title = match kind {
+            Kind::Chain => format!("Move {tasks} and everything linked to {them}"),
+            Kind::Move | Kind::Due => format!("Move {tasks}"),
         };
         let title = gtk::Label::builder().label(title).xalign(0.0).css_classes(["heading"]).build();
         let hint = gtk::Label::builder()
@@ -397,9 +386,24 @@ impl Gantt {
         let popover = gtk::Popover::builder().child(&content).has_arrow(false).build();
 
         let weak = self.this.clone();
-        days.connect_value_changed(move |days| {
+        let show = Rc::new(move |days: i64| {
             if let Some(this) = weak.upgrade() {
-                this.try_nudge(movers.clone(), days.value() as i64);
+                this.try_nudge(movers.clone(), days);
+            }
+        });
+        days.connect_value_changed({
+            let show = show.clone();
+            move |days| show(days.value() as i64)
+        });
+        // The value only follows the text when the field is left, but the bars follow every key.
+        days.connect_changed({
+            let show = show.clone();
+            move |days| {
+                let typed = days.text().trim().parse().ok();
+                if let Some(typed) = typed.filter(|typed| (-MOST_DAYS..=MOST_DAYS).contains(typed))
+                {
+                    show(typed);
+                }
             }
         });
         let confirm = {
@@ -408,6 +412,7 @@ impl Gantt {
             move || {
                 if let Some(days) = days.upgrade() {
                     days.update();
+                    show(days.value() as i64);
                 }
                 store();
                 if let Some(popover) = popover.upgrade() {
@@ -430,6 +435,9 @@ impl Gantt {
         self.open(&popover, self.at_cursor());
     }
 }
+
+/// The most working days that a form moves by.
+const MOST_DAYS: i64 = 999;
 
 /// What can be typed as a lag.
 const LAG: &str = "Type 2 d, 1.5 d or 4 h, or −1 d to overlap";

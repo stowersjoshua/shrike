@@ -290,6 +290,7 @@ fn the_pointer_stops_at_the_same_dates() {
     let tasks = vec![
         task(1, "Late", whole_days(date(2099, 12, 21), date(2099, 12, 28))),
         task(2, "Notes", Schedule::UNSCHEDULED),
+        task(3, "Early", whole_days(date(1970, 1, 5), date(1970, 1, 9))),
     ];
     let mut screen = Screen::new(plan(tasks, Vec::new()));
     let first = f64::from(timeline::day_number(date(2099, 12, 14)));
@@ -313,11 +314,99 @@ fn the_pointer_stops_at_the_same_dates() {
         assert_eq!(to.due().unwrap(), date(2099, 12, 31), "{change:?}");
         assert_eq!(preview.stopped.unwrap().limit, Limit::Last);
     }
-    let start = Point { x: bar.x + 1.0, ..middle };
-    let preview = run(&screen, start, -60_000.0);
+    screen.scale = timeline::Scale::new(16.0, 0.0, 0.0);
+    screen.draw(None);
+    let bar = screen.scene.bars.iter().find(|b| b.task() == Some(TaskId(3))).unwrap().rect;
+    let preview = run(&screen, Point { x: bar.x + 1.0, y: bar.middle() }, -60_000.0);
     assert_eq!(preview.stopped.unwrap().limit, Limit::First);
-    let to = preview.change_of(TaskId(1)).unwrap().to;
+    let to = preview.change_of(TaskId(3)).unwrap().to;
     assert_eq!(to.start().unwrap(), date(1970, 1, 1));
+}
+
+/// Whole weeks of five days from January 4, 2027, a Monday.
+fn weeks(id: i64, title: &str, count: i32) -> model::Task {
+    let last = timeline::date_of(timeline::day_number(day(1, 4)) + count * 7 - 3);
+    task(id, title, whole_days(day(1, 4), last))
+}
+
+#[test]
+fn a_task_gets_no_longer_than_wrike_accepts() {
+    // Wrike refuses 1,800,000 minutes, which are 750 of these weeks.
+    let tasks =
+        vec![weeks(1, "Long", 749), weeks(2, "Short", 1), task(3, "Notes", Schedule::UNSCHEDULED)];
+    let plan = plan(tasks, Vec::new());
+    let minutes =
+        |preview: &Preview, id| preview.change_of(TaskId(id)).unwrap().to.duration().unwrap();
+    let text = "3,749 working days are the longest duration that Wrike accepts";
+
+    let fits = nudge(&plan, TaskId(1), Command::Due(4)).unwrap();
+    assert_eq!((minutes(&fits, 1), fits.stopped), (3_749 * 480, None));
+    for days in [5, 6, 5_000] {
+        let beyond = nudge(&plan, TaskId(1), Command::Due(days)).unwrap();
+        assert_eq!(beyond.changes(), fits.changes(), "{days}");
+        assert_eq!(beyond.stopped.unwrap().limit, Limit::Longest);
+        assert_eq!(tooltip(&plan, &beyond, TODAY).last().unwrap(), text);
+        assert!(announce(&plan, &beyond, TODAY).ends_with(text));
+    }
+    // It can still move, and a move does not change how long it is.
+    let moved = nudge(&plan, TaskId(1), Command::Move(9)).unwrap();
+    assert_eq!((minutes(&moved, 1), moved.stopped), (3_745 * 480, None));
+
+    // By the pointer, from both ends and where a task had no dates.
+    let mut screen = Screen::new(plan);
+    let ppd = 1.0;
+    screen.scale = timeline::Scale::new(ppd, f64::from(timeline::day_number(day(1, 4))), 300.0);
+    screen.draw(None);
+    let bar = |id| screen.scene.bars.iter().find(|b| b.task() == Some(TaskId(id))).unwrap().rect;
+    let run = |from: Point, days: f64| {
+        let mut interaction = Interaction::new();
+        let to = Point { x: from.x + days * ppd, ..from };
+        interaction.handle(&screen.stage(), Input::Press { at: from, shift: false });
+        interaction.handle(&screen.stage(), Input::Motion { at: to, shift: false });
+        interaction.preview().unwrap().clone()
+    };
+    let long = bar(1);
+    let row = Point { x: 40.0, y: bar(2).middle() + timeline::Metrics::COMPACT.row_height };
+    for (from, days, change) in [
+        (Point { x: long.right() - 1.0, y: long.middle() }, 7_000.0, Change::Due),
+        (Point { x: long.x + 1.0, y: long.middle() }, -7_000.0, Change::Start),
+        (row, 7_000.0, Change::Schedule),
+        (Point { x: 9_000.0, ..row }, -7_000.0, Change::Schedule),
+    ] {
+        let preview = run(from, days);
+        assert_eq!(preview.change, change);
+        assert_eq!(minutes(&preview, preview.task.0), 3_749 * 480, "{change:?}");
+        assert_eq!(preview.stopped.unwrap().limit, Limit::Longest, "{change:?}");
+    }
+}
+
+#[test]
+fn a_task_outside_of_the_limits_only_moves_to_where_wrike_accepts_it() {
+    let tasks = vec![
+        task(1, "Late", whole_days(date(2100, 3, 1), date(2100, 3, 5))),
+        task(2, "Early", whole_days(date(1969, 6, 2), date(1970, 6, 5))),
+        weeks(3, "Endless", 800),
+    ];
+    let plan = plan(tasks, Vec::new());
+    for (id, command, limit) in [
+        // A day back is no help, and January 1, 1970 has nothing to do with it.
+        (1, Command::Move(-1), Limit::Last),
+        (1, Command::Move(1), Limit::Last),
+        (2, Command::Move(1), Limit::First),
+        // The start stays too early wherever the due date goes.
+        (2, Command::Due(5), Limit::First),
+        (3, Command::Move(3), Limit::Longest),
+    ] {
+        let preview = nudge(&plan, TaskId(id), command).unwrap();
+        assert_eq!(preview.stopped.unwrap().limit, limit, "{id} {command:?}");
+        assert_eq!(preview.batch(&plan), None, "{id} {command:?}");
+    }
+    let back = nudge(&plan, TaskId(1), Command::Move(-60)).unwrap();
+    assert_eq!(back.stopped, None);
+    assert!(back.batch(&plan).is_some());
+    let shorter = nudge(&plan, TaskId(3), Command::Due(-1_000)).unwrap();
+    assert_eq!(shorter.stopped, None);
+    assert!(shorter.batch(&plan).is_some());
 }
 
 // ---- Lag ----

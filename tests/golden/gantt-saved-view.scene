@@ -1,0 +1,25 @@
+# A saved view brings back the scale, the critical path, the columns and what is collapsed, also
+# when it is opened from the table.
+size 1200x700
+style light
+open "Harbor Drone" gantt
+key ctrl+4
+click gantt-critical
+key ctrl+minus
+key minus
+wait 300
+click saved-views
+type "Outline"
+key Return
+wait 100
+click gantt-critical
+key ctrl+0
+key +
+wait 300
+open "Harbor Drone" table
+click saved-views
+click "Outline"
+wait 100
+open "Harbor Drone" gantt
+wait 300
+click saved-views

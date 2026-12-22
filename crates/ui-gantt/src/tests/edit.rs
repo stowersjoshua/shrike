@@ -158,7 +158,7 @@ fn a_chain_moves_only_when_that_is_confirmed() {
         let gantt = &stage.gantt;
         gantt.context.selection.select_only(TASK);
         gantt.canvas.grab_focus();
-        assert!(stage.key(Key::D, ModifierType::SHIFT_MASK));
+        assert!(stage.key(Key::M, ModifierType::SHIFT_MASK));
         stage.rest();
         stage.wait(600);
         assert!(gantt.chart.borrow().held().is_some(), "the popover shows what would happen");

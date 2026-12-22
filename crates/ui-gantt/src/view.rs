@@ -6,6 +6,7 @@ use std::rc::{Rc, Weak};
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Property, Scope, TaskId};
+use serde::Deserialize;
 use timeline::{Plan, Scale, Zoom};
 use ui_kit::{
     Command, Palette, Position, TasksChange, View, ViewContext, ViewKind, chip_button, chip_menu,
@@ -14,6 +15,7 @@ use ui_kit::{
 
 use crate::canvas::{Canvas, Layer};
 use crate::chart::{Chart, Column};
+use crate::choice::Arrangement;
 use crate::draw::{self, Ink, Marks, Pen};
 use crate::edit::Nudge;
 use crate::pointer::Press;
@@ -64,6 +66,8 @@ pub struct Gantt {
     /// Where the animation ends, so that the next step starts there.
     pub goal: Cell<Option<Scale>>,
     pub save_timer: RefCell<Option<glib::SourceId>>,
+    /// The saved layout was read, or something newer came first.
+    pub layout_known: Cell<bool>,
 
     pub press: Cell<Press>,
     pub ticking: Cell<bool>,
@@ -135,6 +139,7 @@ impl Gantt {
                 animation: RefCell::default(),
                 goal: Cell::new(None),
                 save_timer: RefCell::default(),
+                layout_known: Cell::new(false),
                 press: Cell::default(),
                 ticking: Cell::new(false),
                 cursor_name: Cell::new("default"),
@@ -241,6 +246,9 @@ impl Gantt {
             move |_| run()
         });
         self.today.set_widget_name("gantt-today");
+        // A click leaves the keyboard on the chart, where the next key belongs.
+        self.critical.set_focus_on_click(false);
+        self.today.set_focus_on_click(false);
         self.connect_menus();
         self.connect_pointer();
         self.connect_keys();
@@ -445,6 +453,17 @@ impl View for Gantt {
 
     fn anchor(&self, task: TaskId, property: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
         Some((self.canvas.clone().upcast(), self.place_of_value(task, property)?))
+    }
+
+    fn arrangement(&self) -> Option<serde_json::Value> {
+        self.layout_known.get().then(|| serde_json::to_value(self.arranged()).ok())?
+    }
+
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        match Arrangement::deserialize(arrangement) {
+            Ok(arrangement) => self.arrange_as(arrangement),
+            Err(error) => tracing::warn!(%error, "a saved view has an unreadable Gantt chart"),
+        }
     }
 
     fn position(&self) -> Position {

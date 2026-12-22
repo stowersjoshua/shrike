@@ -1,6 +1,6 @@
 use jiff::civil::Weekday;
 use proptest::prelude::*;
-use timeline::{Metrics, Scale, Zoom, days_off, header, today_x};
+use timeline::{Metrics, Scale, Zoom, accepted_days, days_off, header, today_x};
 
 use crate::fixture::{TODAY, catalog, day};
 
@@ -58,6 +58,14 @@ proptest! {
         }
         prop_assert!(bands.bottom.iter().all(|cell| !cell.text.is_empty()));
     }
+}
+
+#[test]
+fn fit_shows_the_start_of_a_plan_that_is_too_long() {
+    // One task of 1971 and one of 2099, with nothing between them.
+    let scale = Scale::fit(400.0..47_400.0, 1_000.0, 20.0);
+    assert_eq!(scale.pixels_per_day(), Scale::MIN_PIXELS_PER_DAY);
+    assert!((scale.x_of(400.0) - 20.0).abs() < 1e-9);
 }
 
 #[test]
@@ -132,4 +140,19 @@ fn the_band_of_weeks_begins_where_the_users_region_begins_them() {
         let found: Vec<_> = band.iter().map(|cell| cell.text.as_str()).skip(1).take(2).collect();
         assert_eq!(found, dates, "{first:?}");
     }
+}
+
+#[test]
+fn scrolling_ends_soon_after_the_last_date_of_wrike_or_of_the_plan() {
+    let accepted = accepted_days();
+    let end = f64::from(accepted.end);
+    let near = |left: f64, plan: std::ops::Range<f64>| {
+        Scale::new(10.0, left, 0.0).kept_near(plan, 30.0, 400.0).visible(400.0)
+    };
+    let plan = first(1, 4)..first(2, 4);
+    let view = Scale::new(10.0, first(1, 4), 0.0).visible(400.0);
+    assert_eq!(near(first(1, 4), plan.clone()), view, "nothing changes inside");
+    assert_eq!(near(end + 9_000.0, plan.clone()).end, end + 30.0);
+    assert_eq!(near(-900_000.0, plan.clone()).start, f64::from(accepted.start) - 30.0);
+    assert_eq!(near(end + 9_000.0, plan.start..end + 500.0).end, end + 530.0);
 }

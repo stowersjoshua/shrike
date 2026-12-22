@@ -1,6 +1,6 @@
 //! The list of rows: folders, tasks and subtasks as a flattened tree.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
 use jiff::civil::{Date, Weekday};
@@ -23,6 +23,14 @@ const MAX_ROWS: usize = 100_000;
 /// updates and restarts, so it can be used to remember what is collapsed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RowId(pub u64);
+
+/// Which rows are collapsed, for a copy that is kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Collapsed {
+    pub all: bool,
+    /// Rows that differ from `all`, in the list right now or not.
+    pub except: BTreeSet<RowId>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Item {
@@ -200,6 +208,16 @@ impl Rows {
     pub fn expand_all(&mut self) {
         self.all_collapsed = false;
         self.exceptions.clear();
+    }
+
+    pub fn collapsed(&self) -> Collapsed {
+        Collapsed { all: self.all_collapsed, except: self.exceptions.iter().copied().collect() }
+    }
+
+    /// Takes effect with the next [`Self::refresh`] too.
+    pub fn restore_collapsed(&mut self, collapsed: Collapsed) {
+        self.all_collapsed = collapsed.all;
+        self.exceptions = collapsed.except.into_iter().collect();
     }
 
     /// Lists the plan again after it, the query or a collapsed row changed.

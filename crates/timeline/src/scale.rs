@@ -2,6 +2,11 @@
 
 use std::ops::Range;
 
+use jiff::civil::Date;
+
+use crate::day::day_number;
+use crate::range::accepted_days;
+
 /// Where a date is on screen. `x` is measured from the left edge of the timeline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale {
@@ -58,11 +63,16 @@ impl Scale {
         Self { left: day - x / pixels_per_day, pixels_per_day }
     }
 
-    /// Shows all `days` in `width` pixels, with some space on both sides.
+    /// Shows all `days` in `width` pixels, with some space on both sides. Shows the first of them
+    /// if they do not fit even at the smallest scale; the middle can be empty then.
     pub fn fit(days: Range<f64>, width: f64, space: f64) -> Self {
         let length = (days.end - days.start).max(1.0);
         let middle = (days.start + days.end) / 2.0;
-        Self::new((width - 2.0 * space).max(1.0) / length, middle, width / 2.0)
+        let wanted = (width - 2.0 * space).max(1.0) / length;
+        if wanted < Self::MIN_PIXELS_PER_DAY {
+            return Self::new(wanted, days.start, space);
+        }
+        Self::new(wanted, middle, width / 2.0)
     }
 
     pub fn pixels_per_day(self) -> f64 {
@@ -80,6 +90,32 @@ impl Scale {
     /// The days in view.
     pub fn visible(self, width: f64) -> Range<f64> {
         self.left..self.day_at(width)
+    }
+
+    /// The same scale where a plan is opened: at its beginning if that also shows today, otherwise
+    /// a while before today.
+    #[must_use]
+    pub fn opening(self, plan: Option<Range<f64>>, today: Date, width: f64) -> Self {
+        let per_day = self.pixels_per_day;
+        let today = f64::from(day_number(today)) + 0.5;
+        let around_today = Self::new(per_day, today, width / 3.0);
+        let Some(plan) = plan else { return around_today };
+        let from_start = Self::new(per_day, plan.start, 22.0);
+        let shows_both = (0.0..width * 0.7).contains(&from_start.x_of(today));
+        let nothing_around_today =
+            around_today.x_of(plan.end) < 0.0 || around_today.x_of(plan.start) > width;
+        if shows_both || nothing_around_today { from_start } else { around_today }
+    }
+
+    /// Goes back to where a task can be: some days around these and around all that Wrike accepts.
+    #[must_use]
+    pub fn kept_near(self, days: Range<f64>, room: f64, width: f64) -> Self {
+        let accepted = accepted_days();
+        let first = days.start.min(accepted.start.into()) - room;
+        let last = days.end.max(accepted.end.into()) + room;
+        let shown = self.visible(width);
+        let left = shown.start.min(last - (shown.end - shown.start)).max(first);
+        if left == self.left { self } else { Self::new(self.pixels_per_day, left, 0.0) }
     }
 
     /// Zooms by a factor and keeps the date at `x` where it is.

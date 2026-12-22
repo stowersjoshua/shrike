@@ -74,7 +74,7 @@ window 0,0 1440x900
     note "Jan 15 → Jan 29 · 11 days" [1 calendar day later, 4 linked tasks move too] 236,85 1x1
     split "list" 686,129 4x771
     label "Move the task and everything linked to it" 904,365 294x18
-    spinbutton "Working days to move the chain by" #chain-days 904,391 114x34
+    spinbutton "Working days to move by" #chain-days 904,391 114x34
       none "1" [focused] 904,391 48x34
       presentation "value-decrease-symbolic" 958,400 22x16
       presentation "value-increase-symbolic" 991,400 22x16
