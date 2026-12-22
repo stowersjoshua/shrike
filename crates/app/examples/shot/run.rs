@@ -90,6 +90,8 @@ struct Player {
     frames: Rc<Cell<u64>>,
     /// Turns of the main loop since the theme file was last changed, at most one in [`TURN`].
     turns: Rc<Cell<u32>>,
+    /// A key made GTK show the ring around the focus, and no click came after it.
+    ring: Rc<Cell<bool>>,
 }
 
 async fn play(
@@ -157,7 +159,12 @@ async fn play(
             }
         }
     });
+    let ring = Rc::new(Cell::new(false));
     window.window().present();
+    window.window().connect_focus_visible_notify({
+        let ring = ring.clone();
+        move |window| ring.set(ring.get() || GtkWindowExt::gets_focus_visible(window))
+    });
     let turns = Rc::new(Cell::new(0));
     glib::timeout_add_local(TURN, {
         let turns = turns.clone();
@@ -166,13 +173,14 @@ async fn play(
             glib::ControlFlow::Continue
         }
     });
-    let mut player = Player { input, window, backend: demo, frames, turns };
+    let mut player = Player { input, window, backend: demo, frames, turns, ring };
     player.settle().await;
     for step in &scene.steps {
         player.step(step).await.with_context(|| format!("step {step:?}"))?;
         // Two clicks on the same place are a double click only when asked for.
         player.input.pause();
     }
+    player.rest().await;
     player.capture(job, scene)
 }
 
@@ -198,6 +206,15 @@ impl Player {
         }
     }
 
+    /// Brings what GTK shows for some seconds only into the state that lasts, or the picture would
+    /// tell how busy the machine was: the bars for scrolling, and the ring around the focus, which
+    /// goes away three seconds after the last key and stays in the pictures.
+    async fn rest(&self) {
+        tree::hide_scroll_bars(&self.root());
+        self.window.window().set_focus_visible(self.ring.get());
+        self.settle().await;
+    }
+
     async fn go_to(&mut self, to: (f64, f64)) -> Result<()> {
         let from = self.input.position();
         // Small steps, because drags and hover effects follow the path.
@@ -211,6 +228,11 @@ impl Player {
     }
 
     async fn step(&mut self, step: &Step) -> Result<()> {
+        if matches!(step, Step::Click(..) | Step::Press(_)) {
+            // As if it came more than three seconds after the last key.
+            self.window.window().set_focus_visible(false);
+            self.ring.set(false);
+        }
         match step {
             Step::Open(place, view) => self.open(place, view.as_deref())?,
             Step::Task(title) => {

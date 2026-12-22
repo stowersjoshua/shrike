@@ -65,6 +65,14 @@ pub fn stop_spinners(widget: &gtk::Widget) {
     children(widget).for_each(|child| stop_spinners(&child));
 }
 
+/// Those that lie on top of the content, as if nothing had moved for a while.
+pub fn hide_scroll_bars(widget: &gtk::Widget) {
+    if widget.is::<gtk::Scrollbar>() && widget.has_css_class("overlay-indicator") {
+        widget.set_opacity(0.0);
+    }
+    children(widget).for_each(|child| hide_scroll_bars(&child));
+}
+
 /// GTK names every widget after its type unless it is given a name.
 fn name(widget: &gtk::Widget) -> Option<String> {
     let name = widget.widget_name();
