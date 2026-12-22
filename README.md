@@ -19,17 +19,26 @@ against the real one.
 
 ## Install
 
-There is no download yet. Build the package for Fedora 44 or 45; the computer needs only git, and
-podman or docker:
+Shrike needs a current Fedora, 44 or 45, on a PC (x86_64) with Wayland:
+
+```sh
+v=0.1.0; f=$(rpm -E %fedora)
+sudo dnf install "https://github.com/stowersjoshua/shrike/releases/download/v$v/shrike-$v-1.fc$f.x86_64.rpm"
+```
+
+All versions are on the [releases page](https://github.com/stowersjoshua/shrike/releases). They do not
+update by themselves, and they are not signed.
+
+To build the last commit instead, the computer needs only git, and podman or docker:
 
 ```sh
 packaging/build.sh 45                                       # 44, or nothing for both
 sudo dnf install ./target/packaging/45/shrike-0*.x86_64.rpm
 ```
 
-This builds the last commit in a clean container without a network, then installs and starts it in a
-fresh one. The `.src.rpm` beside the package builds in COPR as it is. The workflow `release` does the
-same on GitHub and attaches the packages to a private draft release.
+This builds in a clean container without a network, then installs and starts the package in a fresh
+one. The `.src.rpm` beside it builds in COPR as it is. For a version tag, the workflow `release` does the
+same on GitHub and attaches the packages to a draft release, which the owner then publishes.
 
 ## First start
 

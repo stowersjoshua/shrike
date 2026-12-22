@@ -1,27 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 512 512">
-  <!-- An original drawing: a shrike whose wing is a plan of three steps. -->
+  <!-- An original drawing: a shrike whose wing is a plan of three steps. Only
+       plain shapes and gradients: Qt ignores clip paths, masks and filters. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a55"/><stop offset=".7" stop-color="#ffbf73"/><stop offset="1" stop-color="#ffd694"/></linearGradient>
-    <linearGradient id="gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3b6c5"/><stop offset="1" stop-color="#6b8194"/></linearGradient>
-    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe5ec"/></linearGradient>
-    <clipPath id="tile"><rect x="40" y="32" width="432" height="424" rx="96"/></clipPath>
-    <clipPath id="bird"><path d="M36 480 C36 400 92 330 98 226 C104 138 172 78 262 78 C346 78 398 130 403 204 C405 232 400 250 397 264 C428 312 440 390 422 480 Z"/></clipPath>
+    <linearGradient id="gray" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="512"><stop offset="0" stop-color="#a3b6c5"/><stop offset="1" stop-color="#6b8194"/></linearGradient>
+    <linearGradient id="white" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="512"><stop offset=".3" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe5ec"/></linearGradient>
   </defs>
   <rect x="40" y="56" width="432" height="424" rx="96" fill="#b34f28"/>
   <rect x="40" y="32" width="432" height="424" rx="96" fill="url(#sky)"/>
-  <g clip-path="url(#tile)">
-    <g clip-path="url(#bird)">
-      <path fill="url(#white)" d="M0 0h512v512H0z"/>
-      <path fill="url(#gray)" d="M0 512 V60 H420 V190 C340 148 240 158 180 204 C136 240 130 300 146 350 C162 396 160 450 140 512 Z"/>
-      <path fill="#1c232a" d="M420 184 C344 150 250 160 190 204 C160 226 138 256 126 296 C160 276 206 284 254 280 C318 274 352 256 420 250 Z"/>
-    </g>
-    <path fill="#323d47" d="M390 188 C418 185 444 194 458 211 C468 224 470 241 462 258 C457 249 449 243 437 242 C421 241 406 243 391 243 Z"/>
-    <path fill="#5a6c7a" d="M392 189 C418 186 441 195 454 210 C434 204 412 204 392 209 Z"/>
-    <circle cx="320" cy="215" r="23" fill="#5a6c7a"/>
-    <circle cx="320" cy="215" r="18.5" fill="#080b0d"/>
-    <circle cx="327" cy="208" r="6.5" fill="#fff"/>
-    <rect x="76" y="316" width="124" height="38" rx="19" fill="#1c232a"/>
-    <rect x="96" y="362" width="182" height="38" rx="19" fill="#0f8b82"/>
-    <rect x="158" y="408" width="190" height="38" rx="19" fill="#ee5f38"/>
-  </g>
+  <path fill="url(#white)" d="M428.1,440.7 C413.1,450.4 395.2,456 376,456 L136,456 C98.5,456 66.1,434.5 50.3,403.2 C67.3,350.6 94,296 98,226 C104,138 172,78 262,78 C346,78 398,130 403,204 C404.8,229 401,246 398,259.3 C397.7,260.9 397.3,262.5 397,264 C423.4,304.9 436,367.4 428.1,440.7 Z"/>
+  <path fill="url(#gray)" d="M153.5,456 L136,456 C98.5,456 66.1,434.5 50.3,403.2 C67.3,350.6 94,296 98,226 C104,138 172,78 262,78 C336.8,78 386.3,119.3 399.7,180.6 C323.7,149.9 235,161.8 180,204 C136,240 130,300 146,350 Q162.5,397.3 153.5,456 Z"/>
+  <path fill="#1c232a" d="M398.5,175.7 C400.8,184.7 402.3,194.2 403,204 C404.5,224.8 402.1,240.1 399.6,252.3 C344.5,259.7 311.3,274.6 254,280 C239.7,281.2 225.5,281.3 211.8,281.4 C179.6,281.7 149.8,282 126,296 C138,256 160,226 190,204 C244.5,164.1 326.9,152.1 398.5,175.7 Z"/>
+  <path fill="#323d47" d="M390 188 C418 185 444 194 458 211 C468 224 470 241 462 258 C457 249 449 243 437 242 C421 241 406 243 391 243 Z"/>
+  <path fill="#5a6c7a" d="M392 189 C418 186 441 195 454 210 C434 204 412 204 392 209 Z"/>
+  <circle cx="320" cy="215" r="23" fill="#5a6c7a"/>
+  <circle cx="320" cy="215" r="18.5" fill="#080b0d"/>
+  <circle cx="327" cy="208" r="6.5" fill="#fff"/>
+  <rect x="76" y="316" width="124" height="38" rx="19" fill="#1c232a"/>
+  <rect x="96" y="362" width="182" height="38" rx="19" fill="#0f8b82"/>
+  <rect x="158" y="408" width="190" height="38" rx="19" fill="#ee5f38"/>
 </svg>

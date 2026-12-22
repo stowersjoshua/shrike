@@ -74,6 +74,10 @@ PY
 cap_package__rpm_is_in_the_launcher_with_its_icons() {
   display 20 python3 /tmp/launcher.py "$id" | tee /tmp/launcher.log || true
   grep -q LISTED /tmp/launcher.log || fail "a launcher does not find it"
+  # Bars and launchers made with Qt draw the icon without these, which leaves a gray block.
+  if grep -lE '<(clipPath|mask|filter|style|use)|clip-path' /usr/share/icons/hicolor/*/apps/"$id"*.svg; then
+    fail "Qt cannot draw this icon"
+  fi
   say "listed for launchers as '$(sed -n 's/^LISTED //p' /tmp/launcher.log)', with both icons"
 }
 prove cap_package__rpm_is_in_the_launcher_with_its_icons

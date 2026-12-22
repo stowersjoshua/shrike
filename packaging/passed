@@ -6,14 +6,14 @@
 45 cap_package__rpm_installs_with_what_it_needs
 45 cap_package__rpm_is_in_the_launcher_with_its_icons
 45 cap_package__rpm_starts_from_the_launcher
-100644 blob 8d0ec774930200ce919fef806851e38116c39255	data/icons/hicolor/scalable/apps/io.github.stowersjoshua.Shrike.svg
+100644 blob ca903c80fb29ace7eefce44422d3263344474a40	data/icons/hicolor/scalable/apps/io.github.stowersjoshua.Shrike.svg
 100644 blob 7a0c1b35982f7420060084a7375ad4b66efc8b64	data/icons/hicolor/symbolic/apps/io.github.stowersjoshua.Shrike-symbolic.svg
 100644 blob 9cf67772f21ab38421b7622d4fd1382e5b52812d	data/io.github.stowersjoshua.Shrike.desktop
-100644 blob baa661cb1861780c426c3b4de6700bfa7e8ebfce	data/io.github.stowersjoshua.Shrike.metainfo.xml
+100644 blob a100a4833994367295f21486d7c51f495840f95c	data/io.github.stowersjoshua.Shrike.metainfo.xml
 100644 blob 08a97d341d73de607a7be29bb104797ed106cfa4	data/matugen/config.toml
 100644 blob f3126b68deb2695192aa4ee631dce51b241e37ea	data/matugen/shrike.css
 100644 blob 722834cba774ad2b79fb736b195b7ed62bad455b	packaging/Containerfile
 100755 blob 9df2c1e84bcd73fd7510d53f2a28df1c9e736162	packaging/build.sh
 100644 blob 5bd5a1f4d6698ab1a7e25761d24a8329db104572	packaging/rpmlint.toml
 100644 blob e7d8950c20e38e7cb6ea47e23da1473606185757	packaging/shrike.spec
-100755 blob 3c9fb428795a66866a521099e449dc1ee041709a	packaging/test.sh
+100755 blob 2bd8133a16d0a728f1643e77cd63b075368aeb3c	packaging/test.sh
