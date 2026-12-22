@@ -152,11 +152,14 @@ impl World {
         let asked: BTreeSet<TaskId> = ids.iter().copied().collect();
         let (present, absent): (Vec<TaskId>, Vec<TaskId>) =
             asked.iter().partition(|id| inside.contains(id));
+        // A set holds links with an end inside, so a patch must not add any others to it.
+        let mut links = self.links_of(|id| asked.contains(&id));
+        links.retain(|l| inside.contains(&l.predecessor) || inside.contains(&l.successor));
         Ok(TaskPatch {
             generation: self.generation,
             present: present.iter().filter_map(|id| self.view.task(*id)).cloned().collect(),
             absent,
-            links: self.links_of(|id| asked.contains(&id)),
+            links,
         })
     }
 
