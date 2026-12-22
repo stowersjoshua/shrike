@@ -1,0 +1,21 @@
+window #trouble 0,0 560x760
+  presentation "dialog-error-symbolic" 231,168 96x96
+  label "Your data is damaged" 26,288 507x25
+  label "Wrike Client cannot read what it saved on this computer. Everything that is in Wrike can be loaded again.\n\nKeep a copy of the data and start again. Edits that were not sent yet are only in the copy." 26,325 507x103
+  button 141,452 277x44
+    label "Try again" 173,462 213x24
+  button 141,508 277x44
+    label "Keep a copy and start again…" 173,518 213x24
+  button 141,564 277x44
+    label "Sign out…" 173,574 213x24
+  button 141,620 277x18
+    label "Details" 157,620 48x18
+  button 520,6 34x34
+    presentation "window-close-symbolic" 525,11 24x24
+  alertdialog 0,0 560x760
+    label "Sign out?" 118,293 324x25
+    label "The token is removed from the keyring. The data is moved to a folder of its own and not deleted, because it can have edits that Wrike does not have." 94,328 372x83
+    button [focused] 118,432 156x44
+      label "Cancel" 138,442 116x24
+    button 286,432 156x44
+      label "Sign out" 306,442 116x24

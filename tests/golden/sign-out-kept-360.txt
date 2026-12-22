@@ -1,0 +1,133 @@
+window 0,0 360x640
+  generic #filter-bar 0,46 360x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 127x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 74x22
+    button "Remove Status is not completed" 253,54 22x22
+      presentation "window-close-symbolic" 255,59 14x12
+    label "26 active" 282,46 66x38
+  generic #my-work 0,85 360x555
+    treegrid "My Work" #table 0,85 360x555
+      row "Overdue, 2" 0,85 360x42
+      row "Drop duplicate packets at the gateway" 0,127 360x32
+        box "Drop duplicate packets at the gateway" 12,127 30x32
+        title "Drop duplicate packets at the gateway" 42,127 202x32
+        due "Drop duplicate packets at the gateway" [Jan 4] 244,127 104x32
+      row "Expenses for December" 0,159 360x32
+        box "Expenses for December" 12,159 30x32
+        title "Expenses for December" 42,159 202x32
+        due "Expenses for December" [Jan 15] 244,159 104x32
+      row "Today, 3" 0,191 360x42
+      row "Outlier filter" 0,233 360x32
+        box "Outlier filter" 12,233 30x32
+        title "Outlier filter" 42,233 202x32
+        due "Outlier filter" [Jan 18] 244,233 104x32
+      row "Write down the packet format" 0,265 360x32
+        box "Write down the packet format" 12,265 30x32
+        title "Write down the packet format" 42,265 202x32
+        due "Write down the packet format" [Jan 18] 244,265 104x32
+      row "Candidate B" 0,297 360x32
+        box "Candidate B" 12,297 30x32
+        title "Candidate B" 42,297 202x32
+        due "Candidate B" [Jan 18] 244,297 104x32
+      row "Add a task" 0,329 360x32
+      row "This week, 5" 0,361 360x42
+      row "Candidate A" 0,403 360x32
+        box "Candidate A" 12,403 30x32
+        title "Candidate A" 42,403 202x32
+        due "Candidate A" [Jan 20] 244,403 104x32
+      row "Alert when a boat stops reporting" 0,435 360x32
+        box "Alert when a boat stops reporting" 12,435 30x32
+        title "Alert when a boat stops reporting" [needs attention] 42,435 202x32
+        due "Alert when a boat stops reporting" [Jan 21] 244,435 104x32
+      row "Book the train to the coast" 0,467 360x32
+        box "Book the train to the coast" 12,467 30x32
+        title "Book the train to the coast" 42,467 202x32
+        due "Book the train to the coast" [Jan 21] 244,467 104x32
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 0,499 360x32
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 12,499 30x32
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 42,499 202x32
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 244,499 104x32
+      row "Answer the harbor office about data access" 0,531 360x32
+        box "Answer the harbor office about data access" 12,531 30x32
+        title "Answer the harbor office about data access" [needs attention] 42,531 202x32
+        due "Answer the harbor office about data access" [Jan 22] 244,531 104x32
+      row "Later, 13" 0,563 360x42
+      row "Keep raw packets for ninety days" 0,605 360x32
+        box "Keep raw packets for ninety days" 12,605 30x32
+        title "Keep raw packets for ninety days" [needs attention] 42,605 202x32
+        due "Keep raw packets for ninety days" [Jan 26] 244,605 104x32
+      row "Shoreline drift model" 0,637 360x32
+        box "Shoreline drift model" 12,637 30x32
+        title "Shoreline drift model" 42,637 202x32
+        due "Shoreline drift model" [Jan 28] 244,637 104x32
+    scrollbar 349,85 11x555
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back [disabled] 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "My Work" #page-title 123,0 58x46
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  dialog #preferences 0,0 360x640
+    list 12,150 336x164
+      listitem 12,150 336x55
+        label "Name" 26,160 308x14
+        label "Mara Okafor" 26,177 308x16
+      listitem 12,205 336x55
+        label "Company" 26,215 308x14
+        label "Tidewater Robotics" 26,232 308x16
+      listitem 12,260 336x54
+        label "Address" 26,270 308x14
+        label "app-eu.wrike.com" 26,287 308x16
+    label "The token is in your keyring. You can revoke it in Wrike at any time." 12,338 336x37
+    list 12,387 336x44
+      button 12,387 336x44
+        label "Enter a new access token" 98,389 164x40
+    label "Removes the token and all data of this account from this computer." 12,455 336x37
+    list 12,504 336x44
+      button 12,504 336x44
+        label "Sign out…" 147,506 66x40
+    label "Old data that could not be opened. It can have edits that Wrike does not have. Delete the folder yourself if you do not need it." 12,572 336x55
+    list 12,639 336x54
+      listitem 12,639 336x54
+        label "1 copy" 26,649 168x16
+        label "~/data/wrike-client/set-aside" 26,668 168x14
+        button 200,649 134x34
+          label "Open the folder" 217,654 100x24
+    scrollbar 349,126 11x468
+    tablist 27,597 306x40
+      tab 27,597 100x40
+        presentation "applications-graphics-symbolic" 69,601 16x16
+        label "Appearance" 41,617 72x20
+      tab 130,597 100x40
+        presentation "space-symbolic" 172,601 16x16
+        label "Spaces" 157,617 46x20
+      tab [checked] 233,597 100x40
+        presentation "avatar-default-symbolic" 275,601 16x16
+        label "Account" 257,617 52x20
+    label "Preferences" 46,95 268x16
+    button 320,86 34x34
+      presentation "window-close-symbolic" 325,91 24x24
+  alertdialog #sign-out 0,0 360x640
+    label "Sign out?" 54,152 252x22
+    label "All data of this account is removed from this computer, with comments and descriptions that you have not finished. The token is removed from the keyring. Nothing changes in Wrike." 30,184 300x92
+    label "1 copy of old data that could not be opened stays in ~/data/wrike-client/set-aside. This can have private text, and edits that Wrike does not have. If you do not need it, delete it yourself." 54,294 252x92
+    button 113,398 134x34
+      label "Open the folder" 130,403 100x24
+    button 54,453 120x44
+      label "Cancel" 74,463 80x24
+    button [focused] 186,453 120x44
+      label "Sign out" 206,463 80x24

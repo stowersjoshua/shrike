@@ -1,0 +1,4 @@
+size 360x640
+kept 2
+window sign-in
+expect "Open the folder"

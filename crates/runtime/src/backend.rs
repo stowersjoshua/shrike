@@ -23,14 +23,30 @@ use crate::engine::{Input, Maker};
 use crate::files::{Downloads, Form, Kept};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
+use crate::secrets::Prompt;
 use crate::settings::Settings;
 use crate::shared::Shared;
 use crate::working::Working;
 use crate::writer::{Command, Done, Writer, write};
 use crate::{AccountError, answer, clock, disk, signals};
 
-/// How long to wait before looking for a keyring again.
-const KEYRING_PAUSE: Duration = Duration::from_secs(30);
+/// The longest pause, as a multiple of the first one, before asking a keyring again that is there
+/// but does not answer.
+const LONGEST_PAUSE: u32 = 32;
+
+/// How long to wait before asking the keyring again by itself, if at all. `silent` is how often it
+/// has not answered before.
+fn pause_after(why: &AccountError, silent: u32, first: Duration) -> Option<Duration> {
+    match why {
+        // Asking whether there is one costs nothing.
+        AccountError::NoKeyring => Some(first),
+        AccountError::KeyringSilent => {
+            Some(first * 2_u32.saturating_pow(silent).min(LONGEST_PAUSE))
+        }
+        // The user has to do something, or has just said no.
+        _ => None,
+    }
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -61,6 +77,8 @@ struct Inner {
     tasks: Mutex<Vec<AbortHandle>>,
     /// Somebody wants to sync, but there is no token yet.
     token_wanted: Arc<Notify>,
+    /// Before a keyring that could not be asked is asked again.
+    keyring_pause: Duration,
 }
 
 impl fmt::Debug for Inner {
@@ -88,7 +106,7 @@ impl LocalBackend {
         settings: &Settings,
         maker: Maker,
     ) -> Result<Self, AccountError> {
-        disk::private_dir(&place.data).map_err(AccountError::storage)?;
+        disk::private_dir(&place.data)?;
         let tokio = Handle::current();
         let queue = Arc::new(Queue::default());
         let shared = Arc::new(Shared::new());
@@ -102,10 +120,9 @@ impl LocalBackend {
             maker,
             kept.clone(),
             place.lock,
-        )
-        .map_err(AccountError::storage)?;
+        )?;
         opened.await?;
-        let (readers, mut threads) = Readers::start(&place.data).map_err(AccountError::storage)?;
+        let (readers, mut threads) = Readers::start(&place.data)?;
         threads.push(writer);
 
         let to_engine = queue.clone();
@@ -130,32 +147,53 @@ impl LocalBackend {
             threads: Mutex::new(threads),
             tasks: Mutex::new(vec![listening.abort_handle()]),
             token_wanted: Arc::default(),
+            keyring_pause: settings.keyring.pause,
         })))
     }
 
-    /// Asks for the token until there is one: whenever the user wants to sync, and sometimes by
-    /// itself, because a keyring can start later than the application.
-    pub(crate) fn look_for_token<F>(&self, at_once: bool, find: impl Fn() -> F + Send + 'static)
-    where
+    /// Asks for the token until there is one: whenever the user wants to sync, and by itself if
+    /// the keyring was not there or did not answer, because it can start later than the
+    /// application.
+    ///
+    /// The keyring may show its prompt once each time that the user wants to sync, and never again
+    /// by itself, however often it is asked.
+    pub(crate) fn look_for_token<F>(
+        &self,
+        at_once: bool,
+        find: impl Fn(Arc<Prompt>) -> F + Send + 'static,
+    ) where
         F: Future<Output = Command> + Send,
     {
+        let first_pause = self.0.keyring_pause;
         let (queue, shared) = (self.0.queue.clone(), self.0.shared.clone());
         let wanted = self.0.token_wanted.clone();
         if at_once {
             wanted.notify_one();
         }
         let looking = self.0.tokio.spawn(async move {
-            let mut again = false;
+            // How long until it is asked by itself.
+            let mut pause = None;
+            let mut silent = 0;
+            let mut prompt = Arc::new(Prompt::once());
             loop {
-                if again {
-                    let _ = tokio::time::timeout(KEYRING_PAUSE, wanted.notified()).await;
-                } else {
-                    wanted.notified().await;
+                let is_wanted = match pause {
+                    Some(pause) => tokio::time::timeout(pause, wanted.notified()).await.is_ok(),
+                    None => {
+                        wanted.notified().await;
+                        true
+                    }
+                };
+                if is_wanted {
+                    prompt = Arc::new(Prompt::once());
+                    silent = 0;
                 }
+                pause = None;
                 if shared.client().is_none() {
-                    let command = find().await;
-                    // Asking a locked keyring again and again would open a window each time.
-                    again = matches!(command, Command::Unconnected(AccountError::NoKeyring));
+                    let command = find(prompt.clone()).await;
+                    if let Command::Unconnected(why) = &command {
+                        pause = pause_after(why, silent, first_pause);
+                        silent += u32::from(*why == AccountError::KeyringSilent);
+                    }
                     queue.add(Lane::Rest, command);
                 }
             }
@@ -362,5 +400,25 @@ impl Backend for LocalBackend {
 
     fn subscribe(&self) -> Receiver<Event> {
         self.0.shared.subscribe()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_silent_keyring_is_asked_less_and_less_often_and_a_locked_one_never() {
+        let after = |why, silent| pause_after(&why, silent, Duration::from_secs(30));
+        let seconds = [30, 60, 120, 240, 480, 960, 960];
+        for (silent, seconds) in (0..).zip(seconds) {
+            let pause = after(AccountError::KeyringSilent, silent);
+            assert_eq!(pause, Some(Duration::from_secs(seconds)));
+        }
+        assert_eq!(after(AccountError::KeyringSilent, u32::MAX), Some(Duration::from_secs(960)));
+        assert_eq!(after(AccountError::NoKeyring, 9), Some(Duration::from_secs(30)));
+        for final_one in [AccountError::KeyringLocked, AccountError::TokenMissing] {
+            assert_eq!(after(final_one, 0), None);
+        }
     }
 }

@@ -53,7 +53,7 @@ const OURS: [&str; 16] = [
 /// keeps what is written to the terminal in its journal, so the text is not there either, unless
 /// a developer asks for it with `RUST_BACKTRACE`.
 pub fn start_logging(settings: &Settings) -> Result<(), AccountError> {
-    let file = lines(&settings.state).map_err(AccountError::storage)?;
+    let file = lines(&settings.state)?;
     let ours = OURS.map(|name| (name, LevelFilter::INFO));
     let file = tracing_subscriber::fmt::layer()
         .with_ansi(false)

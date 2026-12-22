@@ -4,7 +4,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use model::{Backend, Edit, SyncPhase};
 use sim::http::{Options, Server};
@@ -12,7 +12,9 @@ use sim::{Fault, Sim};
 use tempfile::TempDir;
 
 use super::buses::{FakeKeyring, PrivateBus, with_keyring};
-use super::{Bench, PATIENCE, find, ready, stand_in, submit, until, wait};
+use super::{
+    Bench, PATIENCE, eventually, find, is_failed, pause, ready, stand_in, submit, until, wait,
+};
 use crate::account::start_with;
 use crate::settings::Bus;
 use crate::{AccountError, Accounts, LocalBackend, Settings, Start};
@@ -175,6 +177,54 @@ fn cap_sign_in__keyring_missing_or_locked_is_explained() {
     until(&backend, "it has no token", || backend.sync_status().phase == SyncPhase::NeedsSignIn);
     office.connect(&accounts, TOKEN).unwrap();
     until(&backend, "sent", || backend.unsent() == 0);
+}
+
+/// An account whose keyring has little time to answer.
+fn hasty(office: &Office) -> (Accounts, LocalBackend) {
+    let settings =
+        office.settings().with_patience(Duration::from_millis(300), Duration::from_millis(20));
+    ready(wait(start_with(settings, stand_in)).unwrap())
+}
+
+fn signed_in_before(office: &Office) {
+    let (accounts, _backend) = office.signed_in();
+    wait(accounts.close()).unwrap();
+}
+
+#[test]
+fn a_keyring_that_does_not_answer_is_asked_again_by_itself() {
+    let office = Office::new();
+    signed_in_before(&office);
+    office.keyring.silence(true);
+    let before = office.keyring.asked();
+    let (_accounts, backend) = hasty(&office);
+    until(&backend, "the silence is reported", || {
+        is_failed(&backend).is_some_and(|message| message.contains("does not answer"))
+    });
+    eventually("it is asked again", || office.keyring.asked() >= before + 3);
+    // It has only been slow to start. It is locked, so now it asks for the password.
+    office.keyring.lock(true);
+    office.keyring.silence(false);
+    until(&backend, "synced", || backend.sync_status().phase == SyncPhase::Idle);
+    assert_eq!(office.keyring.prompts(), 1);
+}
+
+#[test]
+fn a_keyring_never_shows_its_prompt_again_by_itself() {
+    let office = Office::new();
+    signed_in_before(&office);
+    office.keyring.hang_at_prompt();
+    let before = office.keyring.asked();
+    let (_accounts, backend) = hasty(&office);
+    until(&backend, "it is asked again", || office.keyring.asked() >= before + 2);
+    until(&backend, "it is locked", || {
+        is_failed(&backend).is_some_and(|message| message.contains("is locked"))
+    });
+    pause(300);
+    assert_eq!(office.keyring.prompts(), 1, "the user has seen it once");
+    // That is different if the user wants to sync.
+    backend.sync_now();
+    eventually("the prompt is there again", || office.keyring.prompts() == 2);
 }
 
 #[test]

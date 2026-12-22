@@ -10,6 +10,7 @@ use model::FolderId;
 use ui_kit::{Density, LiveData, Prefs, Saving, Style, ThemeFile, Toasts};
 
 use crate::account::{Account, Person};
+use crate::sign_out::Kept;
 
 /// A page of the dialog to open first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,7 +44,7 @@ pub fn dialog(
     if let Some(signed_in) = signed_in
         && let Some(person) = signed_in.person()
     {
-        dialog.add(&account(&person, signed_in.unsent()));
+        dialog.add(&account(&person, signed_in));
     }
     dialog
 }
@@ -120,7 +121,7 @@ fn combo(title: &str, choices: &[&str], selected: u32) -> adw::ComboRow {
 }
 
 /// Who is signed in, and the ways to change that.
-fn account(person: &Person, unsent: usize) -> adw::PreferencesPage {
+fn account(person: &Person, account: &Rc<dyn Account>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title("Account")
         .name(Tab::Account.id())
@@ -148,7 +149,7 @@ fn account(person: &Person, unsent: usize) -> adw::PreferencesPage {
     token.add(&button_row("Enter a new access token", "win.sign-in", None));
     page.add(&token);
     let leave = adw::PreferencesGroup::builder()
-        .description(match unsent {
+        .description(match account.unsent() {
             0 => "Removes the token and all data of this account from this computer.".to_owned(),
             n => format!(
                 "Removes the token and all data of this account from this computer, also {} that \
@@ -159,7 +160,33 @@ fn account(person: &Person, unsent: usize) -> adw::PreferencesPage {
         .build();
     leave.add(&button_row("Sign out…", "win.sign-out", Some("destructive-action")));
     page.add(&leave);
+    let (place, kept) = (page.downgrade(), Kept::of(account));
+    glib::spawn_future_local(async move {
+        if let (Some(kept), Some(page)) = (kept.await, place.upgrade()) {
+            page.add(&old_data(kept));
+        }
+    });
     page
+}
+
+/// Whoever closed the message about it finds it here.
+fn old_data(kept: Kept) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder()
+        .description(
+            "Old data that could not be opened. It can have edits that Wrike does not have. \
+             Delete the folder yourself if you do not need it.",
+        )
+        .build();
+    let row = adw::ActionRow::builder()
+        .title(kept.amount())
+        .subtitle(glib::markup_escape_text(&kept.path()))
+        .subtitle_selectable(true)
+        .build();
+    let open = gtk::Button::builder().label("Open the folder").valign(gtk::Align::Center).build();
+    open.connect_clicked(move |button| kept.open_folder(button.upcast_ref()));
+    row.add_suffix(&open);
+    group.add(&row);
+    group
 }
 
 fn button_row(title: &str, action: &str, class: Option<&str>) -> adw::ButtonRow {

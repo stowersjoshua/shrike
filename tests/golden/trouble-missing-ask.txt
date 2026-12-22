@@ -1,0 +1,19 @@
+window #trouble 0,0 360x640
+  presentation "dialog-error-symbolic" 132,82 96x96
+  label "Your data is missing" 12,202 336x25
+  label "The database in this folder is gone or empty:\n~/data/wrike-client\n\nIf you have a copy of it, put it back and try again.\n\nYou can also start again without it. Everything that is in Wrike is loaded again, but edits that were not sent yet were only in the database." 12,239 336x185
+  button 66,448 228x44
+    label "Try again" 98,458 164x24
+  button 66,504 228x44
+    label "Start again without it…" 98,514 164x24
+  button 66,560 228x44
+    label "Sign out…" 98,570 164x24
+  button 320,6 34x34
+    presentation "window-close-symbolic" 325,11 24x24
+  alertdialog 0,0 360x640
+    label "Start again without the database?" 54,194 252x42
+    label "What is left in the folder is moved to a folder of its own, in case it is of use.\n\nYou stay signed in if your account can still be read, and everything else is loaded from Wrike." 30,246 300x144
+    button 54,411 120x44
+      label "Cancel" 74,421 80x24
+    button [focused] 186,411 120x44
+      label "Start again" 206,421 80x24

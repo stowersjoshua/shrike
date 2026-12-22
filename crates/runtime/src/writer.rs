@@ -166,7 +166,7 @@ impl Writer {
             drop(lock);
             // Last, because whoever hears this may try again at once.
             if let Ok(Err((answer, error))) = ended {
-                answer.give(Err(AccountError::storage(error)));
+                answer.give(Err(error.into()));
             }
         };
         Ok((thread::Builder::new().name("writer".to_owned()).spawn(work)?, opened))

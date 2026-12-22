@@ -1,0 +1,8 @@
+size 360x640
+account 0
+kept 1
+open my-work
+key ctrl+comma
+click "Account"
+click "Sign out…"
+expect "Sign out?"

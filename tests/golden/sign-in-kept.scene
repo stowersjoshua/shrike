@@ -1,0 +1,7 @@
+# After signing out, this page is the only one that can say it.
+size 560x760
+style dark
+kept 1
+window sign-in
+expect "Connect to Wrike"
+expect "Open the folder"

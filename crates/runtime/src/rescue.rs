@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tokio::runtime::Builder;
 
-use crate::account::{ABOUT, Account, LEAVING, in_thread};
+use crate::account::{ABOUT, Account, FRESH, LEAVING, in_thread};
 use crate::disk::Lock;
 use crate::secrets::Secrets;
 use crate::{AccountError, Later, Settings, clock, disk};
@@ -22,15 +22,15 @@ const NEXT: &str = "next";
 /// user, because nothing deletes it, not even signing out. Then call [`crate::start`] again, which
 /// loads everything from Wrike.
 ///
-/// Offer this when [`crate::start`] gives [`AccountError::Storage`], but let the user try again
-/// first: the disk may only be full, and what was not sent yet stays behind in the old data. If
-/// the data turns out to be damaged later, await [`crate::Accounts::close`] before this.
+/// Offer this when [`crate::start`] gives [`AccountError::Damaged`], [`AccountError::Newer`] or
+/// [`AccountError::Missing`], but let the user try again first: what was not sent yet stays behind
+/// in the old data. If the data turns out to be damaged later, await [`crate::Accounts::close`] before this.
 ///
 /// If nobody can tell from the data whose it is, the account is signed out instead.
 pub fn set_aside(settings: Settings) -> Later<PathBuf> {
     in_thread(move || {
         let (_lock, dir) = take(&settings)?;
-        put_aside(&settings.data, &dir, true).map_err(AccountError::storage)
+        put_aside(&settings.data, &dir, true).map_err(AccountError::from)
     })
 }
 
@@ -41,12 +41,11 @@ pub fn sign_out_and_set_aside(settings: Settings) -> Later<PathBuf> {
     in_thread(move || {
         let (_lock, dir) = take(&settings)?;
         let key = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let runtime =
-            Builder::new_current_thread().enable_all().build().map_err(AccountError::storage)?;
+        let runtime = Builder::new_current_thread().enable_all().build()?;
         runtime.block_on(Secrets::new(&settings).delete(&key))?;
         disk::remove_dir(&settings.cache.join(&key))
             .and_then(|()| put_aside(&settings.data, &dir, false))
-            .map_err(AccountError::storage)
+            .map_err(AccountError::from)
     })
 }
 
@@ -68,12 +67,12 @@ pub(crate) fn kept_aside(data: &Path) -> io::Result<Vec<PathBuf>> {
 
 /// Keeps other processes out, and finds the directory of the account.
 fn take(settings: &Settings) -> Result<(Lock, PathBuf), AccountError> {
-    let lock = disk::lock(&settings.data.join("lock")).map_err(AccountError::storage)?;
+    let lock = disk::lock(&settings.data.join("lock"))?;
     let lock = lock.ok_or_else(|| {
         AccountError::Storage("the application is still running; close it first".to_owned())
     })?;
-    for entry in fs::read_dir(&settings.data).map_err(AccountError::storage)? {
-        let dir = entry.map_err(AccountError::storage)?.path();
+    for entry in fs::read_dir(&settings.data)? {
+        let dir = entry?.path();
         if dir.join(ABOUT).exists() && !dir.join(LEAVING).exists() {
             return Ok((lock, dir));
         }
@@ -92,6 +91,7 @@ fn put_aside(data: &Path, dir: &Path, stays: bool) -> io::Result<PathBuf> {
         disk::private_dir(&next)?;
         match fs::read(dir.join(ABOUT)) {
             Ok(about) if serde_json::from_slice::<Account>(&about).is_ok() => {
+                disk::write_new(&next.join(FRESH), b"")?;
                 disk::write_new(&next.join(ABOUT), &about)?;
             }
             // The next start removes the token.

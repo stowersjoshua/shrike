@@ -1,0 +1,10 @@
+# Nothing in the image can open a folder.
+size 1280x900
+account 0
+kept 1
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+scroll "Sign out…" 400
+click "Open the folder"
+expect "The folder could not be opened"

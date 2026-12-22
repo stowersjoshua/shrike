@@ -130,15 +130,12 @@ fn cap_offline_edits__restart_keeps_what_was_only_typed() -> Result<(), Failure>
     Ok(())
 }
 
-#[test]
-fn unreadable_data_is_kept_and_the_program_starts_again() -> Result<(), Failure> {
-    let (home, wrike) = (Home::new("broken")?, Wrike::start()?);
-    open(&home, &wrike.server.url())?.terminate()?;
-    let data = home.data().join("wrike-client-sim");
+/// Replaces the database of the only account by something else.
+fn damage(data: &Path) -> Result<(), Failure> {
     let mut broken = 0;
-    for account in std::fs::read_dir(&data)? {
+    for account in std::fs::read_dir(data)? {
         let account = account?.path();
-        if !account.is_dir() {
+        if !account.join("account.json").exists() {
             continue;
         }
         for file in std::fs::read_dir(account)? {
@@ -154,19 +151,39 @@ fn unreadable_data_is_kept_and_the_program_starts_again() -> Result<(), Failure>
         }
     }
     assert_eq!(broken, 1);
+    Ok(())
+}
 
-    let mut desktop = Desktop::start(&home, &[("WRIKE_CLIENT_SIM", &wrike.server.url())], &[])?;
-    desktop.until("could not start")?;
-    desktop.until("first frame")?;
-    assert_eq!(count(&home.data()), 1, "nothing happens without being asked for");
-    // "Try again" has the focus. The way out is below it, and asks once more.
-    let sure = ["-s", "500", "-k", "Tab", "-k", "Return", "-s", "500", "-k", "Return"];
-    desktop.keys(&sure)?;
-    desktop.until("startup: data open")?;
-    desktop.until("a toast")?;
-    desktop.terminate()?;
-    assert_eq!(count(&home.data()), 2);
-    assert!(has_text(&home.data(), "This was a database.")?, "the copy has everything");
+#[test]
+fn unreadable_data_is_kept_and_the_program_starts_again() -> Result<(), Failure> {
+    let (home, wrike) = (Home::new("broken")?, Wrike::start()?);
+    let address = wrike.server.url();
+    open(&home, &address)?.terminate()?;
+    let data = home.data().join("wrike-client-sim");
+    let aside = data.join("set-aside");
+    // "Try again" has the focus. The ways out are below it, and ask once more. Signing out does so
+    // with "Cancel" in focus.
+    let start_again = ["-s", "500", "-k", "Tab", "-k", "Return", "-s", "500", "-k", "Return"];
+    let sign_out = [
+        &["-s", "500", "-k", "Tab", "-k", "Tab", "-k", "Return"][..],
+        &["-s", "500", "-k", "Tab", "-k", "Return"],
+    ]
+    .concat();
+    for (way_out, before) in [(&start_again[..], 0), (&sign_out, 1)] {
+        damage(&data)?;
+        let mut desktop = Desktop::start(&home, &[("WRIKE_CLIENT_SIM", &address)], &[])?;
+        desktop.until("could not start")?;
+        desktop.until("first frame")?;
+        assert_eq!(count(&aside), before, "nothing happens without being asked for");
+        desktop.keys(way_out)?;
+        // The simulator signs in by itself.
+        desktop.until("startup: data open")?;
+        desktop.until("a toast")?;
+        desktop.terminate()?;
+        assert_eq!(count(&aside), before + 1);
+        assert_eq!(count(&home.data()), 1, "it is where the runtime finds it again");
+    }
+    assert!(has_text(&aside, "This was a database.")?, "the copy has everything");
     Ok(())
 }
 

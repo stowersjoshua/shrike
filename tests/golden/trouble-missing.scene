@@ -1,0 +1,5 @@
+size 560x760
+window missing
+expect "Your data is missing"
+expect "Start again without it…"
+expect-not "Details"

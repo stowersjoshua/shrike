@@ -1,9 +1,13 @@
 //! Private directories and files that are safe once written.
 
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+
+/// How long the beginning of a database is that describes it, with the number at byte 60 that the
+/// store counts its versions with: <https://www.sqlite.org/fileformat.html#the_database_header>
+const HEADER: u64 = 100;
 
 /// Creates the directory and those above it, for this user only.
 pub(crate) fn private_dir(dir: &Path) -> io::Result<()> {
@@ -51,6 +55,22 @@ fn ignore_absent(result: io::Result<()>) -> io::Result<()> {
 
 pub(crate) fn has_entries(dir: &Path) -> bool {
     fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+}
+
+/// Whether nothing was ever kept in a database, or it is gone. These are its files, as
+/// [`store::Store::files`] names them. One that is damaged or cut off is not without data.
+pub(crate) fn is_without_data([database, log, _]: &[PathBuf; 3]) -> io::Result<bool> {
+    let mut start = Vec::new();
+    match File::open(database) {
+        Ok(file) => file.take(HEADER).read_to_end(&mut start)?,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(error),
+    };
+    // All zero until the tables have reached this file. Until then they are in the log.
+    let has_no_tables = start.len() as u64 == HEADER && start[60..64] == [0; 4];
+    let has_no_log = || fs::metadata(log).map_or(true, |about| about.len() == 0);
+    Ok(start.is_empty()
+        || (has_no_tables && start.starts_with(b"SQLite format 3\0") && has_no_log()))
 }
 
 /// Which files have these names at the moment. If the answer changes, somebody deleted or replaced

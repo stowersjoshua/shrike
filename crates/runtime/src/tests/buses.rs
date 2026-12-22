@@ -90,6 +90,12 @@ pub(super) struct Drawer {
     pub waits: bool,
     /// How many prompts were shown.
     pub prompts: u32,
+    /// The service hangs whenever it is asked for the keyring.
+    pub is_silent: bool,
+    /// It hangs from the moment that it has shown a prompt.
+    pub hangs_at_prompt: bool,
+    /// How often somebody asked for the keyring.
+    pub asked: u32,
     next: u32,
 }
 
@@ -123,7 +129,11 @@ impl Service {
         Ok((Variant::from("").try_to_owned().unwrap(), path(SESSION)))
     }
 
-    fn read_alias(&self, name: &str) -> OwnedObjectPath {
+    async fn read_alias(&self, name: &str) -> OwnedObjectPath {
+        self.0.lock().unwrap().asked += 1;
+        while self.0.lock().unwrap().is_silent {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         path(if name == "default" { DRAWER } else { "/" })
     }
 
@@ -147,6 +157,9 @@ impl Prompt {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
         self.0.lock().unwrap().prompts += 1;
+        while self.0.lock().unwrap().hangs_at_prompt {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
         let (content, emitter) = (self.0.clone(), emitter.to_owned());
         tokio::spawn(async move {
             while content.lock().unwrap().waits {
@@ -280,6 +293,22 @@ impl FakeKeyring {
     pub fn react(&self, opens: bool) {
         let mut drawer = self.content.lock().unwrap();
         (drawer.opens, drawer.waits) = (opens, false);
+    }
+
+    /// From now on it does not answer, or it does again.
+    pub fn silence(&self, is_silent: bool) {
+        self.content.lock().unwrap().is_silent = is_silent;
+    }
+
+    /// Locked, and it shows its prompt but does not answer any more.
+    pub fn hang_at_prompt(&self) {
+        let mut drawer = self.content.lock().unwrap();
+        (drawer.locked, drawer.hangs_at_prompt, drawer.prompts) = (true, true, 0);
+    }
+
+    /// How often somebody asked for the keyring.
+    pub fn asked(&self) -> u32 {
+        self.content.lock().unwrap().asked
     }
 
     pub fn prompts(&self) -> u32 {

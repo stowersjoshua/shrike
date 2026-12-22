@@ -1,4 +1,0 @@
-size 560x760
-style dark
-window sign-in "The copy of your old data is in ~/.local/share/wrike-client-copy-2026-05-13"
-expect "Connect to Wrike"
