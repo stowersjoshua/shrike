@@ -186,16 +186,20 @@ window 0,0 1440x900
           label "Spaces" 14,202 208x28
       listitem 6,230 224x28
         button 6,230 224x28
-          label "Field Robotics" 36,230 186x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
       listitem 6,258 224x28
         button 6,258 224x28
-          label "Platform" 36,258 186x28
+          label "Platform" 36,258 163x28
+          label "26" 207,258 15x28
       listitem 6,286 224x28
         button 6,286 224x28
-          label "Operations" 36,286 186x28
+          label "Operations" 36,286 163x28
+          label "19" 207,286 15x28
       listitem 6,314 224x28
         button 6,314 224x28
-          label "Personal" 36,314 186x28
+          label "Personal" 36,314 170x28
+          label "3" 214,314 8x28
     button "Menu" #menu 11,0 34x46
       togglebutton 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42

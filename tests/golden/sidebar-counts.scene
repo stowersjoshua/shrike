@@ -1,0 +1,11 @@
+# The numbers next to folders are their open tasks, and follow an edit at once.
+size 1100x700
+style light
+open "Harbor Drone" table
+expect "84"
+click title:"Water-ingress test"
+key ctrl+Return
+wait 400
+expect "83"
+expect "18"
+expect-not "84"

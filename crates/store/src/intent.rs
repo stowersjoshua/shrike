@@ -247,7 +247,8 @@ pub struct Intent {
     pub id: EditId,
     pub entity: Entity,
     pub slot: Slot,
-    /// What to send. For a create this includes the later edits that travel with it.
+    /// What to send. For a create this includes the later edits that travel with it, and a place
+    /// only if Wrike has the task next to it.
     pub edit: Edit,
     /// What Wrike must still have for the edit to go through without asking.
     pub expected: Value,

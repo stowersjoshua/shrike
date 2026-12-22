@@ -160,6 +160,13 @@ pub enum StatusGroup {
     Canceled,
 }
 
+impl StatusGroup {
+    /// Whether there is still something to do. Deferred work is open, it only has to wait.
+    pub fn is_open(self) -> bool {
+        matches!(self, Self::Active | Self::Deferred)
+    }
+}
+
 /// 0xRRGGBB, as Wrike defines it. Views adapt it to the light or dark style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Color(pub u32);

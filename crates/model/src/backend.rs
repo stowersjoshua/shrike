@@ -1,5 +1,6 @@
 //! The only door between the user interface and the data side.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -11,6 +12,9 @@ use crate::{
     AttachmentId, AttentionItem, Catalog, EditBatch, EditId, FolderId, Receipt, Resolution, Scope,
     SearchHit, SearchQuery, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
+
+/// Open tasks in each folder; see [`Backend::folder_counts`].
+pub type FolderCounts = HashMap<FolderId, u32>;
 
 /// An answer that arrives later. Await it on the GTK main context; it never blocks the caller.
 pub type Reply<T> = Pin<Box<dyn Future<Output = Result<T, BackendError>> + Send + 'static>>;
@@ -29,6 +33,14 @@ pub trait Backend: Send + Sync {
 
     /// Answers for every id that was asked, either as present or as absent.
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch>;
+
+    /// How many open tasks each folder has, for the list of folders. Like the tasks of its scope,
+    /// they include subtasks and what is in folders below, each once. A folder without any is
+    /// left out, and so is one whose tasks are not kept here.
+    ///
+    /// Reads no tasks into memory, so it can be asked again after each [`Event::Changed`] and
+    /// [`Event::CatalogChanged`].
+    fn folder_counts(&self) -> Reply<FolderCounts>;
 
     /// [`BackendError::NotFound`] for an unknown task.
     fn detail(&self, task: TaskId) -> Reply<TaskDetail>;

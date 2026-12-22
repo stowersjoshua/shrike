@@ -397,8 +397,30 @@ fn selected_day(calendar: &gtk::Calendar) -> Option<Date> {
     .ok()
 }
 
-fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
+pub(crate) fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
     gtk::Popover::builder().child(content).has_arrow(false).css_classes(["picker"]).build()
+}
+
+/// A place further up if the popover fits neither below nor above this one. GTK would squeeze it,
+/// and the last entries of a menu would be out of sight.
+fn with_room(
+    popover: &gtk::Popover,
+    parent: &impl IsA<gtk::Widget>,
+    at: gdk::Rectangle,
+) -> gdk::Rectangle {
+    let window = parent.root().and_upcast::<gtk::Widget>();
+    let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
+    let above = window.as_ref().and_then(|w| Some((parent.compute_point(w, &corner)?, w.height())));
+    let Some((above, room)) = above.map(|(point, height)| (point.y() as i32, height)) else {
+        return at;
+    };
+    let wanted = popover.measure(gtk::Orientation::Vertical, -1).1;
+    let below = room - above - at.height();
+    if wanted <= below || wanted <= above {
+        return at;
+    }
+    let up = (wanted - below).min(above);
+    gdk::Rectangle::new(at.x(), at.y() - up, at.width(), at.height())
 }
 
 /// Opens a popover at a widget, or at a rectangle inside it, and lets go of it when it closes.
@@ -417,4 +439,8 @@ pub fn pop_at(popover: &gtk::Popover, parent: &impl IsA<gtk::Widget>, at: Option
         glib::idle_add_local_once(move || popover.unparent());
     });
     popover.popup();
+    // It has a size only now. Nothing was drawn yet.
+    if let Some(at) = at {
+        popover.set_pointing_to(Some(&with_room(popover, parent, at)));
+    }
 }

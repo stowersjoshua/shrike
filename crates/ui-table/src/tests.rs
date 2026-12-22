@@ -8,11 +8,12 @@ use model::{
     Catalog, Edit, FieldKind, FieldValue, Importance, Property, Schedule, Task, TaskId,
     ViewSettings,
 };
+use ui_kit::change::{parse_shift, shift};
+use ui_kit::copy::{self, Copied};
 
-use crate::change::{self, Typed, Values, parse_field, parse_shift};
+use crate::change::{self, Typed, Values, parse_field};
 use crate::columns::{self, Layout};
 use crate::content::path;
-use crate::copy::{self, Copied};
 use crate::lines::{Folds, Heights, Line, Lines, from_groups};
 
 const TODAY: Date = date(2027, 1, 18);
@@ -312,7 +313,7 @@ fn dates_move_by_working_days() {
         assert_eq!(parse_shift(bad), None, "{bad}");
     }
     let (all, catalog) = data();
-    let change = change::shift(&all, 1, &catalog).expect("some have dates");
+    let change = shift(&all, 1, &catalog).expect("some have dates");
     assert!(change.done.starts_with("Moved 1 working day later for "), "{}", change.done);
     let undated =
         |edit: &Edit| all.iter().any(|t| Some(t.id) == edit.task() && t.schedule.due().is_none());

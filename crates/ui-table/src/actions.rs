@@ -3,17 +3,20 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use gtk::{gdk, gio, glib};
+use gtk::{gdk, gio};
 use model::{Property, Sort, Task, TaskId};
-use ui_kit::{Choice, Command, CommandGroup, Mark, Pick, picker, pop_at, property_text};
+use ui_kit::change::{complete, delete, shift_picker, submit};
+use ui_kit::copy::{self, Copied};
+use ui_kit::{
+    Choice, Command, CommandGroup, Mark, Pick, focus_after, picker, pop_at, property_text,
+    task_menu,
+};
 
 use crate::columns::{self, available, default_width};
 use crate::content::part_kind;
-use crate::copy::{self, Copied};
 use crate::lines::Line;
 use crate::row::{PAD, Zone, text_start};
 use crate::view::TableView;
-use crate::{change, pick};
 
 impl TableView {
     /// The tasks a command changes: the selected ones, or else the one under the cursor.
@@ -135,22 +138,21 @@ impl TableView {
 
     pub fn complete(&self, ids: Vec<TaskId>) {
         let tasks: Vec<_> = ids.into_iter().filter_map(|id| self.cx.data.task(id)).collect();
-        pick::submit(&self.cx.edits, change::complete(&tasks, &self.cx.data.catalog()));
+        submit(&self.cx.edits, complete(&tasks, &self.cx.data.catalog()));
     }
 
     fn complete_subjects(&self) {
-        pick::submit(&self.cx.edits, change::complete(&self.subjects(), &self.cx.data.catalog()));
+        submit(&self.cx.edits, complete(&self.subjects(), &self.cx.data.catalog()));
     }
 
-    /// Without asking first: there is an Undo button, and the recycle bin.
     pub fn delete(&self) {
-        pick::submit(&self.cx.edits, change::delete(&self.subjects()));
+        submit(&self.cx.edits, delete(&self.subjects()));
     }
 
     pub fn shift_dates(&self, parent: &gtk::Widget, at: gdk::Rectangle) {
         let tasks = self.subjects();
         if !tasks.is_empty() {
-            self.pop(&pick::shift(tasks, &self.cx), parent, at);
+            self.pop(&shift_picker(tasks, &self.cx), parent, at);
         }
     }
 
@@ -358,30 +360,7 @@ impl TableView {
     }
 
     pub fn row_menu(&self, at: gdk::Rectangle) {
-        let menu = gio::Menu::new();
-        let sections: [&[(&str, &str)]; 4] = [
-            &[("Open", "view.open-task"), ("Complete", "view.complete")],
-            &[
-                ("Status…", "task.set-status"),
-                ("Assignees…", "task.set-assignees"),
-                ("Due date…", "task.set-due"),
-                ("Move the dates…", "view.move-dates"),
-                ("Importance…", "task.set-importance"),
-                ("Location…", "task.set-folders"),
-            ],
-            &[("Copy", "view.copy-tasks"), ("Copy as links", "view.copy-links")],
-            &[("Move to the recycle bin", "view.delete-tasks")],
-        ];
-        for entries in sections {
-            let section = gio::Menu::new();
-            for (title, action) in entries {
-                section.append(Some(title), Some(action));
-            }
-            menu.append_section(None, &section);
-        }
-        let popover = gtk::PopoverMenu::from_model(Some(&menu));
-        popover.set_has_arrow(false);
-        self.pop(popover.upcast_ref(), self.grid.upcast_ref(), at);
+        self.pop(&task_menu(&[]), self.grid.upcast_ref(), at);
     }
 
     /// Opens a popover at a place inside `near`. It hangs on the view itself, because a row can
@@ -400,29 +379,12 @@ impl TableView {
 
     /// Brings the focus back to the table when a popover closes.
     pub fn focus_after(&self, popover: &gtk::Popover) {
-        let weak = self.this.clone();
-        popover.connect_closed(move |_| {
-            let weak = weak.clone();
-            glib::idle_add_local_once(move || {
-                if let Some(this) = weak.upgrade() {
-                    this.take_focus_back();
-                }
-            });
+        let back = self.call(|this| {
+            if this.editing.borrow().is_none() {
+                this.grid.grab_focus();
+            }
         });
-    }
-
-    /// After a popover closed, unless the focus went on to something else on purpose.
-    fn take_focus_back(&self) {
-        let focus = self.root.root().and_then(|root| root.focus());
-        let is_elsewhere = focus.is_some_and(|focus| {
-            focus.is_mapped()
-                && (focus.ancestor(gtk::Popover::static_type()).is_some()
-                    || focus.ancestor(adw::Dialog::static_type()).is_some()
-                    || focus.is::<gtk::Text>())
-        });
-        if !is_elsewhere && self.editing.borrow().is_none() {
-            self.grid.grab_focus();
-        }
+        focus_after(popover, &self.root, back);
     }
 
     /// Where a picker for this property opens: at its cell, or at the title if it has none.

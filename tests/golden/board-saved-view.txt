@@ -1,0 +1,280 @@
+window 0,0 1100x700
+  generic #filter-bar 236,46 864x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    button "Group by status" 796,54 112x22
+      label "Group by" 805,54 53x22
+      label "status" 863,54 36x22
+    button "Lanes assignee" 916,54 110x22
+      label "Lanes" 925,54 34x22
+      label "assignee" 964,54 53x22
+    button #saved-views 1033,53 55x24
+      label "Views" 1043,54 35x22
+      button "By person" [focused] 852,85 206x26
+        label "By person" 860,85 190x26
+      button "Remove “By person”" 1060,85 32x26
+        presentation "user-trash-symbolic" 1068,92 16x11
+      textbox "Name for this view" 852,117 240x34
+        none "Save as…" 861,117 205x34
+          label "Save as…" 861,117 205x34
+        img "document-save-symbolic" 1072,117 11x34
+  listbox "Board" #board 236,85 864x615
+    generic "Backlog, 5 tasks" 248,95 273x38
+      label "Backlog" 282,103 51x26
+      label "5" 340,103 8x26
+      button "Collapse Backlog" 467,104 24x24
+        presentation "pan-start-symbolic" 467,109 24x14
+      button "New task in Backlog" 491,104 24x24
+        presentation "list-add-symbolic" 491,109 24x14
+    generic "Ready, 5 tasks" 531,95 273x38
+      label "Ready" 565,103 40x26
+      label "5" 612,103 8x26
+      button "Collapse Ready" 750,104 24x24
+        presentation "pan-start-symbolic" 750,109 24x14
+      button "New task in Ready" 774,104 24x24
+        presentation "list-add-symbolic" 774,109 24x14
+    generic "In Progress, 7 tasks" 814,95 273x38
+      label "In Progress" 848,103 72x26
+      label "7" 927,103 8x26
+      button "Collapse In Progress" 1033,104 24x24
+        presentation "pan-start-symbolic" 1033,109 24x14
+      button "New task in In Progress" 1057,104 24x24
+        presentation "list-add-symbolic" 1057,109 24x14
+    generic "In Review, 1 task" 1097,95 273x38
+      label "In Review" 1131,103 61x26
+      label "1" 1199,103 8x26
+      button "Collapse In Review" 1316,104 24x24
+        presentation "pan-start-symbolic" 1316,109 24x14
+      button "New task in In Review" 1340,104 24x24
+        presentation "list-add-symbolic" 1340,109 24x14
+    generic "Blocked, 1 task" 1380,95 273x38
+      label "Blocked" 1414,103 51x26
+      label "1" 1472,103 8x26
+      button "Collapse Blocked" 1599,104 24x24
+        presentation "pan-start-symbolic" 1599,109 24x14
+      button "New task in Blocked" 1623,104 24x24
+        presentation "list-add-symbolic" 1623,109 24x14
+    generic "Done, 0 tasks" 1663,95 273x38
+      label "Done" 1697,103 34x26
+      label "0" 1738,103 8x26
+      button "Collapse Done" 1882,104 24x24
+        presentation "pan-start-symbolic" 1882,109 24x14
+      button "New task in Done" 1906,104 24x24
+        presentation "list-add-symbolic" 1906,109 24x14
+    generic "On Hold, 0 tasks" 1946,95 273x38
+      label "On Hold" 1980,103 52x26
+      label "0" 2039,103 8x26
+      button "Collapse On Hold" 2165,104 24x24
+        presentation "pan-start-symbolic" 2165,109 24x14
+      button "New task in On Hold" 2189,104 24x24
+        presentation "list-add-symbolic" 2189,109 24x14
+    generic "Canceled, 0 tasks" 2229,95 273x38
+      label "Canceled" 2263,103 60x26
+      label "0" 2330,103 8x26
+      button "Collapse Canceled" 2448,104 24x24
+        presentation "pan-start-symbolic" 2448,109 24x14
+      button "New task in Canceled" 2472,104 24x24
+        presentation "list-add-symbolic" 2472,109 24x14
+    button "Collapse Ines Sato, 3 tasks" 248,137 136x26
+      img "pan-down-symbolic" 256,137 12x26
+      img "Ines Sato" 275,140 20x20
+      label "Ines Sato" 302,137 59x26
+      label "3" 368,137 8x26
+    group "Ines Sato, Backlog, 1 task" 248,167 273x147
+      option "Harbor trial dry run, due Feb 18, assigned to Ines Sato, subtask of Navigation" 256,175 257x60
+        card "Harbor trial dry run" 256,175 257x60
+    group "Ines Sato, Ready, 0 tasks" 531,167 273x147
+    group "Ines Sato, In Progress, 2 tasks" 814,167 273x147
+      option "Sonar driver port, due Jan 20, assigned to Ines Sato, subtask of Navigation, 0 of 1 subtask done" 822,175 257x60
+        card "Sonar driver port" 822,175 257x60
+      option "Depth filter tuning, due Jan 20, high importance, assigned to Ines Sato, subtask of Sonar driver port" 822,242 257x60
+        card "Depth filter tuning" 822,242 257x60
+    group "Ines Sato, In Review, 0 tasks" 1097,167 273x147
+    group "Ines Sato, Blocked, 0 tasks" 1380,167 273x147
+    group "Ines Sato, Done, 0 tasks" 1663,167 273x147
+    group "Ines Sato, On Hold, 0 tasks" 1946,167 273x147
+    group "Ines Sato, Canceled, 0 tasks" 2229,167 273x147
+    button "Collapse Mara Okafor, 4 tasks" 248,324 156x26
+      img "pan-down-symbolic" 256,324 12x26
+      img "Mara Okafor" 275,327 20x20
+      label "Mara Okafor" 302,324 79x26
+      label "4" 388,324 8x26
+    group "Mara Okafor, Backlog, 1 task" 248,354 273x147
+      option "Accessibility pass, due Feb 14, assigned to Mara Okafor, subtask of Operator console" 256,362 257x60
+        card "Accessibility pass" 256,362 257x60
+    group "Mara Okafor, Ready, 2 tasks" 531,354 273x147
+      option "Seal supplier selected, due Jan 29, assigned to Mara Okafor, subtask of Airframe" 539,362 257x60
+        card "Seal supplier selected" 539,362 257x60
+      option "Alarm acknowledgement flow, due Feb 7, assigned to Mara Okafor, subtask of Operator console" 539,429 257x60
+        card "Alarm acknowledgement flow" 539,429 257x60
+    group "Mara Okafor, In Progress, 1 task" 814,354 273x147
+      option "Live track overlay, due Jan 22, high importance, assigned to Mara Okafor, subtask of Operator console" 822,362 257x60
+        card "Live track overlay" 822,362 257x60
+    group "Mara Okafor, In Review, 0 tasks" 1097,354 273x147
+    group "Mara Okafor, Blocked, 0 tasks" 1380,354 273x147
+    group "Mara Okafor, Done, 0 tasks" 1663,354 273x147
+    group "Mara Okafor, On Hold, 0 tasks" 1946,354 273x147
+    group "Mara Okafor, Canceled, 0 tasks" 2229,354 273x147
+    button "Collapse Ravi Venn, 3 tasks" 248,511 140x26
+      img "pan-down-symbolic" 256,511 12x26
+      img "Ravi Venn" 275,514 20x20
+      label "Ravi Venn" 302,511 63x26
+      label "3" 372,511 8x26
+    group "Ravi Venn, Backlog, 0 tasks" 248,541 273x80
+    group "Ravi Venn, Ready, 1 task" 531,541 273x80
+      option "Replay harness for logs, due Feb 9, assigned to Ravi Venn, subtask of Navigation" 539,549 257x60
+        card "Replay harness for logs" 539,549 257x60
+    group "Ravi Venn, In Progress, 0 tasks" 814,541 273x80
+    group "Ravi Venn, In Review, 1 task" 1097,541 273x80
+      option "Shoreline drift model, due Jan 28, assigned to Ravi Venn, subtask of Navigation, 3 comments" 1105,549 257x60
+        card "Shoreline drift model" 1105,549 257x60
+    group "Ravi Venn, Blocked, 1 task" 1380,541 273x80
+    group "Ravi Venn, Done, 0 tasks" 1663,541 273x80
+    group "Ravi Venn, On Hold, 0 tasks" 1946,541 273x80
+    group "Ravi Venn, Canceled, 0 tasks" 2229,541 273x80
+    button "Collapse Theo Brandt, 6 tasks" 248,631 155x26
+      img "pan-down-symbolic" 256,631 12x26
+      img "Theo Brandt" 275,634 20x20
+      label "Theo Brandt" 302,631 78x26
+      label "6" 387,631 8x26
+    group "Theo Brandt, Backlog, 3 tasks" 248,661 273x214
+      option "Certification paperwork, due Feb 17, high importance, assigned to Theo Brandt, 0 of 2 subtasks done" 256,669 257x60
+        card "Certification paperwork" 256,669 257x60
+      option "Draft hazard log, due Feb 10, assigned to Theo Brandt, subtask of Certification paperwork" 256,736 257x60
+        card "Draft hazard log" 256,736 257x60
+      option "Insurance certificate, due Feb 17, assigned to Theo Brandt, subtask of Certification paperwork" 256,803 257x60
+        card "Insurance certificate" 256,803 257x60
+    group "Theo Brandt, Ready, 2 tasks" 531,661 273x214
+      option "Water-ingress test, due Jan 28, assigned to Theo Brandt, subtask of Airframe" 539,669 257x60
+        card "Water-ingress test" 539,669 257x60
+      option "Pilot readiness review, due Feb 19, assigned to Theo Brandt" 539,736 257x60
+        card "Pilot readiness review" 539,736 257x60
+    group "Theo Brandt, In Progress, 1 task" 814,661 273x214
+      option "Machine prototype frame, due Jan 21, high importance, assigned to Theo Brandt, subtask of Airframe" 822,669 257x60
+        card "Machine prototype frame" 822,669 257x60
+    group "Theo Brandt, In Review, 0 tasks" 1097,661 273x214
+    group "Theo Brandt, Blocked, 0 tasks" 1380,661 273x214
+    group "Theo Brandt, Done, 0 tasks" 1663,661 273x214
+    group "Theo Brandt, On Hold, 0 tasks" 1946,661 273x214
+    group "Theo Brandt, Canceled, 0 tasks" 2229,661 273x214
+    button "Collapse Nobody assigned, 3 tasks" 248,885 161x26
+      img "pan-down-symbolic" 256,885 12x26
+      label "Nobody assigned" 275,885 111x26
+      label "3" 393,885 8x26
+    group "Nobody assigned, Backlog, 0 tasks" 248,915 273x214
+    group "Nobody assigned, Ready, 0 tasks" 531,915 273x214
+    group "Nobody assigned, In Progress, 3 tasks" 814,915 273x214
+    group "Nobody assigned, In Review, 0 tasks" 1097,915 273x214
+    group "Nobody assigned, Blocked, 0 tasks" 1380,915 273x214
+    group "Nobody assigned, Done, 0 tasks" 1663,915 273x214
+    group "Nobody assigned, On Hold, 0 tasks" 1946,915 273x214
+    group "Nobody assigned, Canceled, 0 tasks" 2229,915 273x214
+    scrollbar 236,689 864x11
+    scrollbar 1089,133 11x567
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Harbor Drone" #page-title 317,0 87x46
+  generic #view-switcher 483,6 295x34
+    tablist 483,6 295x34
+      tab 486,9 64x28
+        label "Table" 494,15 48x16
+      separator 551,12 1x22
+      tab [checked] 553,9 66x28
+        label "Board" 561,15 50x16
+      separator 620,12 1x22
+      tab 622,9 63x28
+        label "Gantt" 630,15 47x16
+      separator 686,12 1x22
+      tab 688,9 87x28
+        label "Calendar" 696,15 71x16
+  button "4 edits need you" #problems 778,10 128x26
+    img "dialog-warning-symbolic" 784,10 16x26
+    label "4 edits need you" 805,10 95x26
+  button "Synced 8 s ago" #sync 908,10 28x26
+    togglebutton 908,10 28x26
+      img "sync-ok-symbolic" 914,10 16x26
+  button "New task" #new-task 942,8 101x30
+    img "list-add-symbolic" 952,10 16x26
+    label "New task" 974,10 59x26
+  button 1055,0 34x46
+    presentation "window-close-symbolic" 1060,11 24x24
+  group #sidebar 0,0 236x700
+    list "Places" #sidebar-list 0,46 236x654
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 143x28
+          label "76" 207,258 15x28
+      listitem 6,286 224x28
+        button [current] 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 123x28
+          label "19" 207,286 15x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 123x28
+          label "57" 207,314 15x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 150x28
+          label "9" 214,370 8x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 163x28
+          label "26" 207,398 15x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 163x28
+          label "19" 207,426 15x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 170x28
+          label "3" 214,454 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

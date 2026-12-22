@@ -94,6 +94,7 @@ impl Tx<'_> {
                 .transpose()?
                 .map(ItemTypeId),
             attachment_count: count(told.attachment_count),
+            comment_count: 0,
             recurring: told.recurrent.unwrap_or(false),
             permalink: told.permalink,
             sync: SyncState::Synced,
@@ -200,7 +201,12 @@ impl Tx<'_> {
     pub(crate) fn project_task(&mut self, id: i64) -> Result<()> {
         let base = self.base_record(id)?;
         let entries = unsettled_of_task(self.conn, id)?;
-        let new = self.replay_task(id, base, &entries)?;
+        let mut new = self.replay_task(id, base, &entries)?;
+        if let Some(new) = &mut new {
+            // Wrike does not tell the number, so it is what we have ourselves.
+            let sql = "SELECT count(*) FROM comment WHERE task = ?1";
+            new.task.comment_count = value(self.conn, sql, [id])?.unwrap_or(0);
+        }
         let old = record::record(self.conn, id)?;
         if old == new {
             return Ok(());
@@ -456,6 +462,10 @@ impl Tx<'_> {
                 "INSERT INTO search_comment(rowid, body) VALUES (?1, ?2)",
                 params![id, plain(&comment.markup)],
             )?;
+        }
+        if old.is_some() != new.is_some() {
+            // Its row has the number of comments.
+            self.work.tasks.extend(old.iter().chain(&new).map(|(task, _)| task.0));
         }
         note(&mut self.work.comment_pairs, id, old, new);
         Ok(())

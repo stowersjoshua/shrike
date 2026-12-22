@@ -117,8 +117,35 @@ pub enum Test {
     /// The text form of a custom field contains this, ignoring case.
     FieldContains(FieldId, String),
     FieldIsAnyOf(FieldId, Vec<String>),
+    /// The number, percentage, amount of money or duration in a custom field compares like this.
+    /// Never holds without such a value. Durations count in minutes.
+    FieldCompares(FieldId, Comparison),
     /// The property has no value.
     Empty(Property),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Comparison {
+    Equal(f64),
+    LessThan(f64),
+    AtMost(f64),
+    MoreThan(f64),
+    AtLeast(f64),
+    /// Both ends included, whichever comes first.
+    Between(f64, f64),
+}
+
+impl Comparison {
+    pub fn holds(self, value: f64) -> bool {
+        match self {
+            Self::Equal(wanted) => value == wanted,
+            Self::LessThan(limit) => value < limit,
+            Self::AtMost(limit) => value <= limit,
+            Self::MoreThan(limit) => value > limit,
+            Self::AtLeast(limit) => value >= limit,
+            Self::Between(one, other) => (one.min(other)..=one.max(other)).contains(&value),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -35,8 +35,12 @@ use crate::{
     query,
 };
 
+mod counts;
 mod files;
+mod order;
+pub use counts::*;
 pub use files::*;
+pub use order::*;
 
 /// Makes one test per check. Takes an expression that is called without arguments and returns an
 /// `Arc` of a new backend.
@@ -51,8 +55,10 @@ macro_rules! conformance_tests {
             changes_are_announced_to_every_subscriber,
             patches_lead_to_the_same_set_as_reading_everything,
             deleted_tasks_leave_every_view,
+            folders_count_their_open_tasks,
             my_work_holds_active_tasks_of_the_user,
             the_manual_order_follows_moves,
+            a_new_task_goes_where_it_was_typed,
             links_are_in_sets_and_details,
             comments_are_in_the_detail,
             undo_reverts_a_whole_batch,
@@ -313,32 +319,6 @@ pub fn my_work_holds_active_tasks_of_the_user(backend: Arc<dyn Backend>) {
     }
 }
 
-pub fn the_manual_order_follows_moves(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let [a, b, c] = ["A", "B", "C"].map(|title| probe.create(probe.new_task(title)));
-    let catalog = probe.backend.catalog();
-    let place = |id: TaskId| {
-        let set = probe.tasks(Scope::Folder(probe.folder));
-        let (today, first_weekday) = (date(2027, 3, 1), jiff::civil::Weekday::Monday);
-        let cx = query::Context { catalog: &catalog, today, zone: &TimeZone::UTC, first_weekday };
-        let mut order: Vec<usize> = (0..set.tasks.len()).collect();
-        query::sort(&set.tasks, &mut order, Sort::Manual, &cx);
-        order.iter().position(|&i| set.tasks[i].id == id)
-    };
-    for (task, anchor, side) in
-        [(c, a, Side::Above), (c, a, Side::Below), (b, a, Side::Below), (a, c, Side::Below)]
-    {
-        probe.submit(vec![Edit::MoveNextTo { task, anchor, side }]);
-        let (Some(task), Some(anchor)) = (place(task), place(anchor)) else {
-            panic!("a moved task is gone");
-        };
-        match side {
-            Side::Above => assert_eq!(task + 1, anchor, "directly above its anchor"),
-            Side::Below => assert_eq!(anchor + 1, task, "directly below its anchor"),
-        }
-    }
-}
-
 pub fn links_are_in_sets_and_details(backend: Arc<dyn Backend>) {
     let probe = Probe::new(backend);
     let a = probe.create(probe.planned("A"));
@@ -382,6 +362,7 @@ pub fn comments_are_in_the_detail(backend: Arc<dyn Backend>) {
     let first = first.id;
     add("Second", Some(first));
     assert_eq!(texts(), ["First", "Second"], "oldest first");
+    assert_eq!(probe.task(id).comment_count, 2, "the row of the task has the number");
     assert_eq!(probe.detail(id).comments[1].reply_to, Some(first));
 
     probe.submit(vec![Edit::ChangeComment { comment: first, markup: "Changed".to_owned() }]);
@@ -389,6 +370,7 @@ pub fn comments_are_in_the_detail(backend: Arc<dyn Backend>) {
     let second = probe.detail(id).comments[1].id;
     probe.submit(vec![Edit::DeleteComment(second)]);
     assert_eq!(texts(), ["Changed"]);
+    assert_eq!(probe.task(id).comment_count, 1);
 }
 
 pub fn undo_reverts_a_whole_batch(backend: Arc<dyn Backend>) {
@@ -526,6 +508,7 @@ impl Probe {
             assignees: Vec::new(),
             importance: Importance::Normal,
             description: String::new(),
+            place: None,
         }
     }
 

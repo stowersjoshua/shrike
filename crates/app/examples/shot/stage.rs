@@ -11,8 +11,8 @@ use app::{Account, Person, Trouble};
 use demo::DemoBackend;
 use gtk::glib;
 use model::{
-    AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderId,
-    Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
+    AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderCounts,
+    FolderId, Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
     SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use runtime::{AccountError, Later};
@@ -65,6 +65,7 @@ fn new_task(title: String) -> NewTask {
         assignees: Vec::new(),
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     }
 }
 
@@ -85,6 +86,18 @@ impl Backend for Staged {
 
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
         self.demo.patch(scope, ids)
+    }
+
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        let known = self.demo.catalog().folders.keys().copied().collect::<Vec<_>>();
+        let empty: Vec<_> =
+            known.into_iter().filter(|id| self.is_empty(Scope::Folder(*id))).collect();
+        let counts = self.demo.folder_counts();
+        Box::pin(async move {
+            let mut counts = counts.await?;
+            counts.retain(|folder, _| !empty.contains(folder));
+            Ok(counts)
+        })
     }
 
     fn detail(&self, task: TaskId) -> Reply<TaskDetail> {

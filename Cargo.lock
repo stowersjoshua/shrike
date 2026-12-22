@@ -3022,6 +3022,7 @@ dependencies = [
  "libadwaita",
  "model",
  "serde",
+ "serde_json",
  "tracing",
 ]
 

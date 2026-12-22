@@ -15,9 +15,9 @@ use model::query::Context;
 use model::replay::{self, Effect};
 use model::{
     Attachment, AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment,
-    CommentId, Edit, EditBatch, EditId, Event, FolderId, FolderKind, Link, LinkId, Receipt, Reply,
-    Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncPhase, SyncState,
-    SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    CommentId, Edit, EditBatch, EditId, Event, FolderCounts, FolderId, FolderKind, Link, LinkId,
+    Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup,
+    SyncPhase, SyncState, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,7 +33,9 @@ enum Fault {
     UndoesOneEditOnly,
     ReversesComments,
     IgnoresTheLimit,
+    IgnoresThePlace,
     KeepsCompletedWork,
+    CountsEveryPlace,
     KeepsOneFileOfEachName,
     TrustsFileNames,
 }
@@ -50,6 +52,10 @@ struct Item {
 impl Item {
     fn new(task: Task, description: String) -> Self {
         Self { task, description, comments: Vec::new(), files: Vec::new(), deleted: false }
+    }
+
+    fn row(&self) -> Task {
+        Task { comment_count: self.comments.len() as u32, ..self.task.clone() }
     }
 }
 
@@ -215,9 +221,14 @@ impl MemoryBackend {
                 let others = others.map(|i| i.task.rank.as_str());
                 Some(replay::rank_next_to(anchor, *side, others))
             }
-            Edit::CreateTask(_) => {
-                let top = state.items.values().map(|i| i.task.rank.as_str()).max();
-                Some(replay::rank_between(None, top))
+            Edit::CreateTask(new) => {
+                let ranks = || state.items.values().map(|i| i.task.rank.as_str());
+                let place = new.place.filter(|_| self.fault != Fault::IgnoresThePlace);
+                let anchor = place.and_then(|(id, side)| Some((state.items.get(&id)?, side)));
+                Some(match anchor {
+                    Some((item, side)) => replay::rank_next_to(&item.task.rank, side, ranks()),
+                    None => replay::rank_between(None, ranks().max()),
+                })
             }
             _ => None,
         };
@@ -312,7 +323,7 @@ impl Backend for MemoryBackend {
         let ids = inner.state.items.keys().copied();
         let tasks: Vec<Task> = ids
             .filter(|id| self.in_scope(&inner, scope, *id))
-            .map(|id| inner.state.items[&id].task.clone())
+            .map(|id| inner.state.items[&id].row())
             .collect();
         let has = |id| tasks.iter().any(|t| t.id == id);
         let live = |id| inner.state.items.get(&id).is_some_and(|i| !i.deleted);
@@ -328,7 +339,7 @@ impl Backend for MemoryBackend {
         let inner = self.lock();
         let (present, mut absent): (Vec<TaskId>, Vec<TaskId>) =
             ids.iter().partition(|id| self.in_scope(&inner, scope, **id));
-        let present = present.iter().map(|id| inner.state.items[id].task.clone()).collect();
+        let present = present.iter().map(|id| inner.state.items[id].row()).collect();
         if self.fault == Fault::ForgetsAbsentTasks {
             absent.clear();
         }
@@ -345,13 +356,31 @@ impl Backend for MemoryBackend {
         reply(Ok(TaskPatch { generation: inner.state.generation, present, absent, links }))
     }
 
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        let inner = self.lock();
+        let mut counts = FolderCounts::new();
+        for id in inner.catalog.folders.keys() {
+            let open = inner.state.items.values().filter(|item| {
+                inner.catalog.status_group(item.task.status).is_open()
+                    && self.in_scope(&inner, Scope::Folder(*id), item.task.id)
+            });
+            let count = open.map(|item| match self.fault {
+                Fault::CountsEveryPlace => item.task.folders.len() + item.task.parents.len(),
+                _ => 1,
+            });
+            counts.insert(*id, count.sum::<usize>() as u32);
+        }
+        counts.retain(|_, count| *count > 0);
+        reply(Ok(counts))
+    }
+
     fn detail(&self, id: TaskId) -> Reply<TaskDetail> {
         let inner = self.lock();
         let Some(item) = inner.state.items.get(&id).cloned() else {
             return reply(Err(BackendError::NotFound));
         };
-        let live = inner.state.items.values().filter(|i| !i.deleted).map(|i| &i.task);
-        let find = |id| live.clone().find(|t| t.id == id).cloned();
+        let live = inner.state.items.values().filter(|i| !i.deleted).map(Item::row);
+        let find = |id| live.clone().find(|t| t.id == id);
         let links = inner.state.links.iter().filter_map(|l| {
             let other = match id {
                 _ if l.predecessor == id => l.successor,
@@ -360,13 +389,14 @@ impl Backend for MemoryBackend {
             };
             Some((*l, find(other)?))
         });
+        let task = item.row();
         let mut comments = item.comments;
         if self.fault == Fault::ReversesComments {
             comments.reverse();
         }
         reply(Ok(TaskDetail {
             description: item.description,
-            subtasks: live.clone().filter(|t| t.parents.contains(&id)).cloned().collect(),
+            subtasks: live.clone().filter(|t| t.parents.contains(&id)).collect(),
             parents: item.task.parents.iter().filter_map(|id| find(*id)).collect(),
             links: links.collect(),
             followers: Vec::new(),
@@ -374,7 +404,7 @@ impl Backend for MemoryBackend {
             attachments: item.files.iter().map(|(id, path)| attachment(*id, path)).collect(),
             approvals: Vec::new(),
             complete: true,
-            task: item.task,
+            task,
         }))
     }
 
@@ -533,7 +563,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 13] = [
+    let caught: [(Fault, Check); 15] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -544,7 +574,9 @@ fn every_fault_is_noticed() {
         (Fault::UndoesOneEditOnly, suite::undo_reverts_a_whole_batch),
         (Fault::ReversesComments, suite::comments_are_in_the_detail),
         (Fault::IgnoresTheLimit, suite::titles_are_searchable),
+        (Fault::IgnoresThePlace, suite::a_new_task_goes_where_it_was_typed),
         (Fault::KeepsCompletedWork, suite::my_work_holds_active_tasks_of_the_user),
+        (Fault::CountsEveryPlace, suite::folders_count_their_open_tasks),
         (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),
         (Fault::TrustsFileNames, suite::kept_files_have_safe_names),
     ];

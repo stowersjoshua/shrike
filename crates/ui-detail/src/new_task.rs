@@ -532,6 +532,7 @@ impl Form {
             assignees: choices.assignees,
             importance: Importance::Normal,
             description: self.description.markup(),
+            place: None,
         });
         if let Err(BackendError::Invalid(why)) = replay::check(&edit) {
             self.trouble.set(Some(&why));

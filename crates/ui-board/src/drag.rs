@@ -175,6 +175,18 @@ fn install_click(board: &Rc<Board>, pressed: &Rc<RefCell<Option<Press>>>) {
         }
     });
     board.root.add_controller(click);
+
+    let menu = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
+    let weak = Rc::downgrade(board);
+    menu.connect_pressed(move |_, _, x, y| {
+        // Not while cards are in the air, which would lose the pointer to the menu.
+        let Some(board) = weak.upgrade() else { return };
+        let dragging = board.drag.borrow().as_ref().is_some_and(|drag| !drag.dropped);
+        if !dragging {
+            board.menu_at(x, y);
+        }
+    });
+    board.root.add_controller(menu);
 }
 
 impl Board {
@@ -183,7 +195,7 @@ impl Board {
     }
 
     /// The card at a point, and its corner.
-    fn card_at(&self, x: f64, y: f64) -> Option<((Place, usize), Point)> {
+    pub fn card_at(&self, x: f64, y: f64) -> Option<((Place, usize), Point)> {
         let page = self.page()?;
         let root = self.root.upcast_ref::<gtk::Widget>();
         let (place, inside) = page.place_at(root, x, y).filter(|at| page.shows(root, at.0, y))?;

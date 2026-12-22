@@ -107,9 +107,9 @@ codes!(
 
 pub(crate) const TASK_COLUMNS: &str = "t.lid, t.title, t.status, t.importance, t.schedule, \
     t.start, t.due, t.duration, t.weekends, t.assignees, t.folders, t.parents, t.rank, t.author, \
-    t.created, t.updated, t.completed, t.fields, t.item_type, t.attachment_count, t.recurring, \
-    t.permalink, t.sync";
-const TASK_COLUMN_COUNT: usize = 23;
+    t.created, t.updated, t.completed, t.fields, t.item_type, t.attachment_count, \
+    t.comment_count, t.recurring, t.permalink, t.sync";
+const TASK_COLUMN_COUNT: usize = 24;
 
 /// Reads a row that starts with [`TASK_COLUMNS`].
 pub(crate) fn read_task(row: &Row<'_>) -> Result<Task> {
@@ -149,9 +149,10 @@ pub(crate) fn read_task(row: &Row<'_>) -> Result<Task> {
         fields,
         item_type: row.get::<_, Option<i64>>(18)?.map(ItemTypeId),
         attachment_count: row.get(19)?,
-        recurring: row.get(20)?,
-        permalink: row.get(21)?,
-        sync: sync_from(row.get(22)?)?,
+        comment_count: row.get(20)?,
+        recurring: row.get(21)?,
+        permalink: row.get(22)?,
+        sync: sync_from(row.get(23)?)?,
     })
 }
 
@@ -192,12 +193,13 @@ pub(crate) fn write_task(conn: &Connection, task: &Task) -> Result<()> {
     };
     conn.prepare_cached(
         "INSERT INTO task VALUES
-           (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)
+           (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,
+            ?24)
          ON CONFLICT(lid) DO UPDATE SET
            title=?2, status=?3, importance=?4, schedule=?5, start=?6, due=?7, duration=?8,
            weekends=?9, assignees=?10, folders=?11, parents=?12, rank=?13, author=?14, created=?15,
            updated=?16, completed=?17, fields=?18, item_type=?19, attachment_count=?20,
-           recurring=?21, permalink=?22, sync=?23",
+           comment_count=?21, recurring=?22, permalink=?23, sync=?24",
     )?
     .execute(params![
         task.id.0,
@@ -220,6 +222,7 @@ pub(crate) fn write_task(conn: &Connection, task: &Task) -> Result<()> {
         fields,
         task.item_type.map(|i| i.0),
         task.attachment_count,
+        task.comment_count,
         task.recurring,
         task.permalink,
         sync_code(task.sync),

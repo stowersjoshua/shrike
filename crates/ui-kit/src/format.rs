@@ -2,7 +2,8 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use model::{MINUTES_PER_DAY, Schedule};
+use model::fields_input::format_clock_time;
+use model::{FieldKind, MINUTES_PER_DAY, Schedule};
 
 /// "Jan 14", with the year only when it is not this year.
 pub fn short_date(date: Date, today: Date) -> String {
@@ -72,6 +73,30 @@ pub fn ago(then: Timestamp, now: Timestamp) -> String {
         3600..86_400 => format!("{} h ago", seconds / 3600),
         86_400..172_800 => "yesterday".into(),
         _ => format!("{} days ago", seconds / 86_400),
+    }
+}
+
+/// An amount that somebody typed for a custom field, with its unit and all of its digits:
+/// "12,450.5 EUR", "50 %", "1:30".
+pub fn field_amount(value: f64, kind: Option<&FieldKind>) -> String {
+    let grouped = || {
+        let text = value.abs().to_string();
+        let (whole, rest) = text.split_at(text.find('.').unwrap_or(text.len()));
+        let mut out = String::from(if value < 0.0 { "−" } else { "" });
+        for (at, digit) in whole.chars().enumerate() {
+            if at > 0 && (whole.len() - at).is_multiple_of(3) {
+                out.push(',');
+            }
+            out.push(digit);
+        }
+        out + rest
+    };
+    match kind {
+        Some(FieldKind::Duration) => format_clock_time(value as i64),
+        Some(FieldKind::Percentage { .. }) => format!("{value} %"),
+        Some(FieldKind::Currency { code, .. }) => format!("{} {code}", grouped()),
+        Some(FieldKind::Number { thousands: true, .. }) => grouped(),
+        _ => value.to_string(),
     }
 }
 

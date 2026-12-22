@@ -9,6 +9,7 @@ use adw::prelude::*;
 use gtk::{accessible, gdk, glib};
 use model::query::Context;
 use model::{Edit, Filter, Problem, Property, Scope, TaskId};
+use serde::Deserialize;
 use ui_kit::{
     Command, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
     nothing_to_show, why_missing,
@@ -24,7 +25,7 @@ use crate::measure::{Measurer, Metrics};
 use crate::memory::Memory;
 use crate::page::{Page, Place, Press, Scrolled, Shape};
 use crate::plan::{self, Plan};
-use crate::{change, drag, keys};
+use crate::{actions, change, drag, keys};
 
 pub struct Board {
     pub this: Weak<Self>,
@@ -64,7 +65,6 @@ pub struct Board {
     /// How far each folder was scrolled when it was left, the last one at the end.
     scrolled: RefCell<Vec<(Scope, Position, Scrolled)>>,
     restoring: RefCell<Option<Scrolled>>,
-    pub counting: Cell<bool>,
     pub measuring: Cell<bool>,
 }
 
@@ -133,7 +133,6 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         told: RefCell::default(),
         scrolled: RefCell::default(),
         restoring: RefCell::default(),
-        counting: Cell::new(false),
         measuring: Cell::new(false),
     });
     board.listen();
@@ -169,16 +168,6 @@ impl Board {
             .tie(&self.root);
         context.selection.on_change(self.call(Self::selection_changed)).tie(&self.root);
         context.data.on_sync(self.call(Self::check_moves)).tie(&self.root);
-        let weak = self.this.clone();
-        context
-            .data
-            .on_any_task(move |ids| {
-                if let Some(board) = weak.upgrade() {
-                    board.shared.source.recount(ids);
-                }
-            })
-            .tie(&self.root);
-        self.shared.source.on_wanted(self.call(Self::count_later)).tie(&self.root);
 
         let focus = gtk::EventControllerFocus::new();
         let weak = self.this.clone();
@@ -352,6 +341,17 @@ impl Board {
         self.changed();
     }
 
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        match Memory::deserialize(arrangement) {
+            Ok(saved) => {
+                // Also if the memory of this folder is still being read.
+                self.memory.borrow_mut().get_or_insert_default();
+                self.remember(|memory| *memory = saved);
+            }
+            Err(error) => tracing::warn!(%error, "a saved view has an unreadable board"),
+        }
+    }
+
     fn set_scope(&self, scope: Scope) {
         if self.scope.replace(Some(scope)) == Some(scope) {
             return;
@@ -377,6 +377,7 @@ impl Board {
             let memory = Memory::load(&backend, scope).await;
             if let Some(board) = weak.upgrade()
                 && board.scope.get() == Some(scope)
+                && board.memory.borrow().is_none()
             {
                 board.memory.replace(Some(memory));
                 board.changed();
@@ -474,35 +475,22 @@ impl View for Handle {
         self.0.chips.widgets()
     }
 
+    fn arrangement(&self) -> Option<serde_json::Value> {
+        serde_json::to_value(self.0.memory.borrow().as_ref()?).ok()
+    }
+
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        self.0.arrange(arrangement);
+    }
+
     fn commands(&self) -> Vec<Command> {
-        keys::commands(&self.0)
+        let mut commands = actions::commands(&self.0);
+        commands.extend(keys::commands(&self.0));
+        commands
     }
 
     fn anchor(&self, task: TaskId, property: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
-        let board = &self.0;
-        let page = board.page()?;
-        let key = board.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
-        let (place, index) = page.find(task, key.as_ref())?;
-        let root = board.root.upcast_ref::<gtk::Widget>();
-        let bounds = page.card_bounds(root, place, index)?;
-        let value = page.cell(place)?.card(task).and_then(|card| card.place_of(property));
-        let bounds = value.map_or(bounds, |value| value.offset_r(bounds.x(), bounds.y()));
-        // Scrolling moves the widgets only in the next frame, so add the way they will go.
-        let at = |page: &Page| {
-            (page.sideways().value(), page.upright(place).map_or(0.0, |up| up.value()))
-        };
-        let before = at(&page);
-        page.reveal(place, index);
-        let after = at(&page);
-        let bounds = bounds.offset_r((before.0 - after.0) as f32, (before.1 - after.1) as f32);
-        let seen = page.root.compute_bounds(root)?.intersection(&bounds)?;
-        let rectangle = gdk::Rectangle::new(
-            seen.x() as i32,
-            seen.y() as i32,
-            seen.width() as i32,
-            seen.height() as i32,
-        );
-        Some((root.clone(), rectangle))
+        Some((self.widget(), self.0.area_of(task, property)?))
     }
 
     fn position(&self) -> Position {

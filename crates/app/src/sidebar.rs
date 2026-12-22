@@ -7,7 +7,7 @@ use std::sync::Arc;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Catalog, FolderId, FolderKind};
-use ui_kit::{Signal, Subscription, places};
+use ui_kit::{LiveData, OpenCounts, Signal, Subscription, places};
 
 use crate::history::Page;
 use crate::local::Item;
@@ -63,12 +63,14 @@ struct Inner {
     rows: RefCell<Vec<RowWidgets>>,
     current: Cell<Option<Page>>,
     starred: RefCell<Vec<Item>>,
+    counts: Rc<OpenCounts>,
     open: Signal<Target>,
     action: Signal<(Item, Action)>,
 }
 
 #[derive(Clone, Debug)]
 struct RowWidgets {
+    item: gtk::ListItem,
     root: gtk::TreeExpander,
     icon: gtk::Image,
     title: gtk::Label,
@@ -77,8 +79,8 @@ struct RowWidgets {
 }
 
 impl Sidebar {
-    pub fn new(catalog: Arc<Catalog>) -> Self {
-        let catalog = Rc::new(RefCell::new(catalog));
+    pub fn new(data: &LiveData) -> Self {
+        let catalog = Rc::new(RefCell::new(data.catalog()));
         let store = gio::ListStore::new::<glib::BoxedAnyObject>();
         let tree = gtk::TreeListModel::new(store.clone(), false, false, {
             let catalog = catalog.clone();
@@ -105,6 +107,7 @@ impl Sidebar {
             rows: RefCell::default(),
             current: Cell::new(None),
             starred: RefCell::default(),
+            counts: OpenCounts::new(data),
             open: Signal::new(),
             action: Signal::new(),
         });
@@ -119,6 +122,15 @@ impl Sidebar {
         });
         inner.connect_keys();
         inner.connect_menu();
+        let weak = Rc::downgrade(&inner);
+        inner
+            .counts
+            .on_change(move || {
+                if let Some(this) = weak.upgrade() {
+                    this.show_counts();
+                }
+            })
+            .tie(&inner.root);
         Self { inner }
     }
 
@@ -374,6 +386,23 @@ impl Inner {
         }
     }
 
+    /// Changes only the numbers, so that open folders, the focus and the scroll position stay.
+    fn show_counts(&self) {
+        for row in self.rows.borrow().iter() {
+            if let Some(node @ Node::Folder { .. }) = row.node.borrow().as_ref() {
+                row.show_count(self.count_of(node), &row.title.text());
+            }
+        }
+    }
+
+    fn count_of(&self, node: &Node) -> usize {
+        match node {
+            Node::Page { count, .. } => *count,
+            Node::Folder { path } => path.last().map_or(0, |id| self.counts.of(*id)),
+            _ => 0,
+        }
+    }
+
     fn is_current(&self, node: &Node) -> bool {
         let Some(current) = self.current.get() else { return false };
         match (node, current) {
@@ -393,6 +422,20 @@ impl Inner {
             let current = row.node.borrow().as_ref().is_some_and(|node| self.is_current(node));
             mark(&row.root, current);
         }
+    }
+}
+
+impl RowWidgets {
+    /// Shows a number, or nothing instead of a zero.
+    fn show_count(&self, count: usize, title: &str) {
+        self.count.set_text(&count.to_string());
+        self.count.set_visible(count > 0);
+        let label = match (&*self.node.borrow(), count) {
+            (Some(Node::Folder { .. }), 1) => format!("{title}, 1 open task"),
+            (Some(Node::Folder { .. }), 2..) => format!("{title}, {count} open tasks"),
+            _ => title.to_owned(),
+        };
+        self.item.set_accessible_label(&label);
     }
 }
 
@@ -466,6 +509,7 @@ fn factory(inner: &Rc<Inner>) -> gtk::SignalListItemFactory {
                 .build();
             item.set_child(Some(&root));
             this.rows.borrow_mut().push(RowWidgets {
+                item: item.clone(),
                 root,
                 icon,
                 title,
@@ -505,10 +549,10 @@ fn factory(inner: &Rc<Inner>) -> gtk::SignalListItemFactory {
 
 impl Inner {
     fn bind(&self, item: &gtk::ListItem, row: &gtk::TreeListRow, widgets: &RowWidgets, node: Node) {
-        let (mut icon, mut count) = (None, 0);
+        let mut icon = None;
         let title = match &node {
-            Node::Page { title, icon: name, count: n, .. } => {
-                (icon, count) = (Some(*name), *n);
+            Node::Page { title, icon: name, .. } => {
+                icon = Some(*name);
                 (*title).to_owned()
             }
             Node::Heading(title) | Node::Hint(title) => (*title).to_owned(),
@@ -531,12 +575,9 @@ impl Inner {
         widgets.icon.set_icon_name(icon);
         widgets.icon.set_visible(icon.is_some());
         widgets.title.set_text(&title);
-        widgets.count.set_text(&count.to_string());
-        widgets.count.set_visible(count > 0);
         let active = target_of(&node).is_some();
         item.set_activatable(active);
         item.set_focusable(active);
-        item.set_accessible_label(&title);
         for (class, on) in [
             ("heading-row", matches!(node, Node::Heading(_))),
             ("hint-row", matches!(node, Node::Hint(_))),
@@ -550,6 +591,8 @@ impl Inner {
         // Never ask for `parent()` while binding: GTK has not taken its reference to the row yet,
         // so ours would be the only one, and letting go of it would destroy the row.
         mark(&widgets.root, self.is_current(&node));
+        let count = self.count_of(&node);
         widgets.node.replace(Some(node));
+        widgets.show_count(count, &title);
     }
 }

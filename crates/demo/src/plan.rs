@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use jiff::Timestamp;
 use model::{
-    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderId,
-    Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
+    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderCounts,
+    FolderId, Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
 };
 
 use model::replay::{self, Context, Effect, Inverse};
@@ -133,6 +133,7 @@ impl Op {
                 assignees: record.task.assignees.clone(),
                 importance: record.task.importance,
                 description: record.description.clone(),
+                place: None,
             }),
             Self::DropLink(link) => Edit::RemoveLink(*link),
             Self::PutLink(link) if matches!(original, Edit::ChangeLink { .. }) => {
@@ -214,6 +215,19 @@ impl Plan {
         }
     }
 
+    /// Every folder is walked on its own. The invented accounts are small enough for that.
+    pub(crate) fn folder_counts(&self, catalog: &Catalog) -> FolderCounts {
+        let open = |id: &TaskId| {
+            self.task(*id).is_some_and(|task| catalog.status_group(task.status).is_open())
+        };
+        let count = |folder: &FolderId| {
+            let ids = self.scope(catalog, Scope::Folder(*folder));
+            let count = u32::try_from(ids.iter().filter(|id| open(id)).count()).ok()?;
+            (count > 0).then_some((*folder, count))
+        };
+        catalog.folders.keys().filter_map(count).collect()
+    }
+
     /// The operation that takes back `op`, or `None` if `op` would change nothing.
     pub(crate) fn inverse(&self, op: &Op) -> Option<Op> {
         match op {
@@ -291,9 +305,11 @@ impl Plan {
                 record.comments.retain(|other| other.id != comment.id);
                 record.comments.push(Comment { sync: mark, ..comment.clone() });
                 record.comments.sort_by_key(|comment| (comment.created, comment.id));
+                record.count_comments();
             }
             Op::DropComment { comment, .. } => {
                 record.comments.retain(|other| other.id != *comment);
+                record.count_comments();
             }
             Op::PutAttachment { attachment, .. } => {
                 record.attachments.push(Attachment { sync: mark, ..attachment.clone() });
@@ -321,8 +337,13 @@ impl Plan {
         Some(replay::rank_next_to(&self.task(anchor)?.rank, side, ranks))
     }
 
-    /// Above every other task.
-    pub(crate) fn first_rank(&self) -> String {
+    /// Where a new task goes: next to the task it was put beside, or above every other one.
+    pub(crate) fn rank_for_new(&self, task: TaskId, place: Option<(TaskId, Side)>) -> String {
+        let beside = place.and_then(|(anchor, side)| self.rank_next_to(task, anchor, side));
+        beside.unwrap_or_else(|| self.first_rank())
+    }
+
+    fn first_rank(&self) -> String {
         let highest = self.records.values().map(|record| record.task.rank.as_str()).max();
         replay::rank_between(None, highest)
     }

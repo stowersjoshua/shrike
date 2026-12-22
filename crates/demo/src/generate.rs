@@ -208,6 +208,7 @@ fn task(
         fields: values,
         item_type: None,
         attachment_count: 0,
+        comment_count: 0,
         recurring: random.chance(2),
         permalink: Some(permalink(id.0)),
         sync: SyncState::Synced,

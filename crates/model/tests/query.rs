@@ -10,8 +10,9 @@ use jiff::civil::{Weekday, date};
 use model::calendar::add_days;
 use model::query::{self, Key, Table, When};
 use model::{
-    Condition, ContactId, DateRange, FieldValue, Filter, FolderId, Importance, Property, Schedule,
-    Sort, StatusGroup, Task, TaskId, TaskPatch, TaskSet, Test, ViewSettings, WorkCalendar,
+    Comparison, Condition, ContactId, DateRange, FieldValue, Filter, FolderId, Importance,
+    Property, Schedule, Sort, StatusGroup, Task, TaskId, TaskPatch, TaskSet, Test, ViewSettings,
+    WorkCalendar,
 };
 use proptest::prelude::*;
 
@@ -191,6 +192,35 @@ fn field_conditions() {
     assert_eq!(run(Test::FieldIsAnyOf(TEAM, vec!["Sensors".into(), "Console".into()])), [1]);
     assert_eq!(run(Test::FieldIsAnyOf(TEAM, vec!["Émile Roy".into()])), [2]);
     assert_eq!(run(Test::Empty(Property::Field(TEAM))), [3]);
+}
+
+#[test]
+fn cap_filter_search__filter_compares_numbers_and_durations() {
+    let catalog = catalog();
+    let mut tasks: Vec<Task> = (1..=5).map(task).collect();
+    tasks[0].fields.insert(COST, FieldValue::Number("9.5".into()));
+    tasks[1].fields.insert(COST, FieldValue::Number("10".into()));
+    tasks[2].fields.insert(COST, FieldValue::Number("-200".into()));
+    tasks[3].fields.insert(COST, FieldValue::Raw("about 10".into()));
+    let run = |negate, comparison| {
+        let test = Test::FieldCompares(COST, comparison);
+        let filter = Filter { conditions: vec![Condition { negate, test }], ..Filter::default() };
+        ids(&tasks, &query::filter(&tasks, &filter, &context(&catalog)))
+    };
+    // As numbers, not as text, and never where there is none.
+    assert_eq!(run(false, Comparison::LessThan(10.0)), [1, 3]);
+    assert_eq!(run(false, Comparison::AtMost(10.0)), [1, 2, 3]);
+    assert_eq!(run(false, Comparison::MoreThan(9.5)), [2]);
+    assert_eq!(run(false, Comparison::AtLeast(9.5)), [1, 2]);
+    assert_eq!(run(false, Comparison::Equal(10.0)), [2]);
+    assert_eq!(run(false, Comparison::Between(10.0, 0.0)), [1, 2], "whichever comes first");
+    assert_eq!(run(true, Comparison::AtLeast(9.5)), [3, 4, 5]);
+
+    let mut long = task(6);
+    long.fields.insert(COST, FieldValue::Duration(91));
+    let test = Test::FieldCompares(COST, Comparison::MoreThan(90.0));
+    let filter = Filter { conditions: vec![is(test)], ..Filter::default() };
+    assert_eq!(query::filter(&[long], &filter, &context(&catalog)), [0], "in minutes");
 }
 
 #[test]

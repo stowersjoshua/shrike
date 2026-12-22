@@ -282,27 +282,34 @@ window 0,0 1180x1200
           label "Spaces" 14,202 208x28
       listitem 6,230 224x28
         button 6,230 224x28
-          label "Field Robotics" 36,230 186x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
       listitem 6,258 224x28
         button 6,258 224x28
-          label "Platform" 36,258 186x28
+          label "Platform" 36,258 163x28
+          label "26" 207,258 15x28
       listitem 6,286 224x28
         button 6,286 224x28
           img "folder-symbolic" 34,286 14x28
-          label "Sensors backlog" 56,286 166x28
+          label "Sensors backlog" 56,286 150x28
+          label "9" 214,286 8x28
       listitem 6,314 224x28
         button [current] 6,314 224x28
           img "project-symbolic" 34,314 14x28
-          label "Telemetry pipeline" 56,314 166x28
+          label "Telemetry pipeline" 56,314 143x28
+          label "10" 207,314 15x28
       listitem 6,342 224x28
         button 6,342 224x28
-          label "Shared tooling" 56,342 166x28
+          label "Shared tooling" 56,342 150x28
+          label "8" 214,342 8x28
       listitem 6,370 224x28
         button 6,370 224x28
-          label "Operations" 36,370 186x28
+          label "Operations" 36,370 163x28
+          label "19" 207,370 15x28
       listitem 6,398 224x28
         button 6,398 224x28
-          label "Personal" 36,398 186x28
+          label "Personal" 36,398 170x28
+          label "3" 214,398 8x28
     button "Menu" #menu 11,0 34x46
       togglebutton 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42

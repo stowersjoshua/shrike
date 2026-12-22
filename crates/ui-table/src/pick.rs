@@ -5,24 +5,13 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use model::{Color, Field, FieldKind, FieldValue, Property, Task};
+use ui_kit::change::{current, submit};
 use ui_kit::{
-    Choice, Edits, LiveData, Mark, Pick, ViewContext, chip_button, date_picker, describe,
-    folder_picker, importance_picker, person_picker, picker, status_picker,
+    Choice, Mark, Pick, ViewContext, date_picker, folder_picker, importance_picker, person_picker,
+    picker, status_picker,
 };
 
-use crate::change::{self, Change, Values, common};
-
-pub fn submit(edits: &Edits, change: Option<Change>) {
-    if let Some(change) = change {
-        edits.submit(change.done, change.batch);
-    }
-}
-
-/// The tasks as they are now. A picker can be open for a while, and dates and fields with several
-/// values are stored as a whole, so that old ones would undo what a colleague changed.
-fn current(tasks: &[Task], data: &LiveData) -> Vec<Task> {
-    tasks.iter().map(|task| data.task(task.id).unwrap_or_else(|| task.clone())).collect()
-}
+use crate::change::{self, Values, common};
 
 /// `None` if the property is typed instead, or cannot be changed.
 pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popover> {
@@ -186,57 +175,6 @@ fn many<T: Clone + PartialEq + 'static>(
         if now != before {
             done(&now);
         }
-    });
-    popover
-}
-
-/// Moves dates by a number of working days that is typed or clicked.
-pub fn shift(tasks: Vec<Task>, cx: &ViewContext) -> gtk::Popover {
-    let entry = gtk::Entry::builder().placeholder_text("3, -2 or 1w").build();
-    describe::set_label(&entry, "Working days to move by");
-    let hint = gtk::Label::builder()
-        .label("Working days. A minus moves to earlier dates.")
-        .xalign(0.0)
-        .css_classes(["dimmed", "caption"])
-        .build();
-    let quick = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let content = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(8)
-        .css_classes(["date-picker"])
-        .build();
-    content.append(&entry);
-    content.append(&hint);
-    content.append(&quick);
-    let popover =
-        gtk::Popover::builder().child(&content).has_arrow(false).css_classes(["picker"]).build();
-    let apply = {
-        let (edits, data) = (cx.edits.clone(), cx.data.clone());
-        let catalog = cx.data.catalog();
-        let popover = popover.downgrade();
-        Rc::new(move |days: i64| {
-            if let Some(popover) = popover.upgrade() {
-                popover.popdown();
-            }
-            submit(&edits, change::shift(&current(&tasks, &data), days, &catalog));
-        })
-    };
-    entry.connect_changed(|entry| entry.remove_css_class("error"));
-    entry.connect_activate({
-        let apply = apply.clone();
-        move |entry| match change::parse_shift(&entry.text()) {
-            Some(days) => apply(days),
-            None => entry.add_css_class("error"),
-        }
-    });
-    for (label, days) in [("−1 week", -5), ("−1 day", -1), ("+1 day", 1), ("+1 week", 5)] {
-        let button = chip_button(label);
-        let apply = apply.clone();
-        button.connect_clicked(move |_| apply(days));
-        quick.append(&button);
-    }
-    popover.connect_show(move |_| {
-        entry.grab_focus();
     });
     popover
 }

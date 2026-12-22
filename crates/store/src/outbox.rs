@@ -1,12 +1,14 @@
 //! Accepting, combining and settling the user's edits.
 
+pub(crate) mod place;
+pub(crate) mod retarget;
 mod undo;
 
 use jiff::Timestamp;
 use model::replay;
 use model::{
-    AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, NewTask, Receipt,
-    Resolution, Side, TaskId, UndoToken,
+    AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, Receipt, Resolution,
+    Side, TaskId, UndoToken,
 };
 use rusqlite::params;
 
@@ -270,48 +272,6 @@ impl Tx<'_> {
         }
         run(self.conn, &format!("INSERT INTO {}(remote_id) VALUES (NULL)", kind.table()), [])?;
         Entity::from_code(kind.code().0, self.conn.last_insert_rowid())
-    }
-
-    /// What only Wrike can decide, guessed for display: the place of a moved or new task and the
-    /// status of a new one.
-    fn provisional(&self, edit: &Edit) -> Result<(Option<String>, Option<model::StatusId>)> {
-        match edit {
-            Edit::MoveNextTo { task, anchor, side } => {
-                let rank = self.need_task(*anchor)?.task.rank;
-                let sql = match side {
-                    Side::Above => {
-                        "SELECT rank FROM task WHERE rank > ?1 AND lid != ?2 ORDER BY rank LIMIT 1"
-                    }
-                    Side::Below => {
-                        "SELECT rank FROM task WHERE rank < ?1 AND lid != ?2
-                         ORDER BY rank DESC LIMIT 1"
-                    }
-                };
-                let other: Option<String> = value(self.conn, sql, params![rank, task.0])?;
-                let place = match side {
-                    Side::Above => replay::rank_between(other.as_deref(), Some(&rank)),
-                    Side::Below => replay::rank_between(Some(&rank), other.as_deref()),
-                };
-                Ok((Some(place), None))
-            }
-            Edit::CreateTask(NewTask { status, folder, parent, .. }) => {
-                let top: Option<String> =
-                    value(self.conn, "SELECT rank FROM task ORDER BY rank DESC LIMIT 1", [])?;
-                let catalog = self.catalog()?;
-                let status = match (status, folder, parent) {
-                    (Some(status), ..) => Some(*status),
-                    (None, Some(folder), _) => catalog.default_status(catalog.workflow_of(*folder)),
-                    (None, None, Some(parent)) => {
-                        let parent = self.need_task(*parent)?.task.status;
-                        let workflow = catalog.statuses.get(&parent).map(|s| s.workflow);
-                        catalog.default_status(workflow)
-                    }
-                    (None, None, None) => None,
-                };
-                Ok((Some(replay::rank_between(None, top.as_deref())), status))
-            }
-            _ => Ok((None, None)),
-        }
     }
 
     /// The value of a slot as views show it.

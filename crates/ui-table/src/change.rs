@@ -2,39 +2,14 @@
 
 use jiff::civil::Date;
 use model::dates_input::{format_duration, parse_duration};
+use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::query::{Key, When};
 use model::{
-    Catalog, ContactId, Edit, EditBatch, Field, FieldId, FieldKind, FieldValue, FolderId,
-    Importance, MINUTES_PER_DAY, NewTask, Property, Schedule, StatusGroup, StatusId, Task, TaskId,
+    Catalog, ContactId, Edit, Field, FieldId, FieldKind, FieldValue, FolderId, Importance,
+    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task, TaskId,
 };
+use ui_kit::change::{Change, schedules};
 use ui_kit::{format, importance_text};
-
-/// A batch and what to say when it is stored.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Change {
-    pub done: String,
-    pub batch: EditBatch,
-}
-
-impl Change {
-    /// `None` if there is nothing to change, so that no empty step gets into the undo history.
-    fn new(what: &str, tasks: usize, edits: Vec<Edit>) -> Option<Self> {
-        if edits.is_empty() {
-            return None;
-        }
-        let done = match tasks {
-            1 => what.to_owned(),
-            many => format!("{what} for {many} tasks"),
-        };
-        Some(Self { batch: EditBatch { label: done.clone(), edits }, done })
-    }
-
-    /// One edit per task that `edit` has something to change on.
-    fn each(what: &str, tasks: &[Task], edit: impl Fn(&Task) -> Option<Edit>) -> Option<Self> {
-        let edits: Vec<_> = tasks.iter().filter_map(edit).collect();
-        Self::new(what, edits.len(), edits)
-    }
-}
 
 /// Tasks of another workflow do not have the status and stay as they are.
 pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change> {
@@ -43,23 +18,6 @@ pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change>
     Change::each(&format!("Status set to {name}"), tasks, |task| {
         let fits = task.status != to && workflow(task.status) == workflow(to);
         fits.then_some(Edit::SetStatus(task.id, to))
-    })
-}
-
-/// Marks tasks as done, each with the first completed status of its own workflow.
-pub fn complete(tasks: &[Task], catalog: &Catalog) -> Option<Change> {
-    let what = match tasks {
-        [task] => format!("Completed “{}”", task.title),
-        _ => "Completed".to_owned(),
-    };
-    Change::each(&what, tasks, |task| {
-        let workflow = catalog.statuses.get(&task.status)?.workflow;
-        let statuses = &catalog.workflows.get(&workflow)?.statuses;
-        let done = statuses
-            .iter()
-            .filter_map(|id| catalog.statuses.get(id))
-            .find(|status| status.group == StatusGroup::Completed && !status.hidden)?;
-        (task.status != done.id).then_some(Edit::SetStatus(task.id, done.id))
     })
 }
 
@@ -135,33 +93,6 @@ pub fn date(
     })
 }
 
-/// Moves tasks by working days, keeping their durations. Tasks without dates stay as they are.
-pub fn shift(tasks: &[Task], days: i64, catalog: &Catalog) -> Option<Change> {
-    let count = format::count(usize::try_from(days.unsigned_abs()).unwrap_or(0), "working day");
-    let direction = if days < 0 { "earlier" } else { "later" };
-    schedules(&format!("Moved {count} {direction}"), tasks, |schedule| {
-        catalog.calendar.move_by(schedule, days)
-    })
-}
-
-fn schedules(what: &str, tasks: &[Task], to: impl Fn(Schedule) -> Schedule) -> Option<Change> {
-    Change::each(what, tasks, |task| {
-        let new = to(task.schedule);
-        (new != task.schedule).then_some(Edit::SetSchedule(task.id, new))
-    })
-}
-
-/// Working days to move by, from text such as `3`, `-2d` or `1w`.
-pub fn parse_shift(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let (sign, rest) = match text.strip_prefix(['-', '−']) {
-        Some(rest) => (-1, rest),
-        None => (1, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let minutes = parse_duration(rest)?;
-    (minutes % MINUTES_PER_DAY == 0 && minutes > 0).then_some(sign * minutes / MINUTES_PER_DAY)
-}
-
 /// A value in a format that is not understood is shown, but never written over.
 pub fn is_unknown(task: &Task, field: FieldId) -> bool {
     matches!(task.fields.get(&field), Some(FieldValue::Raw(_)))
@@ -235,16 +166,6 @@ impl Values {
     }
 }
 
-pub fn delete(tasks: &[Task]) -> Option<Change> {
-    let what = match tasks {
-        [task] => format!("Moved “{}” to the recycle bin", task.title),
-        many => format!("Moved {} tasks to the recycle bin", many.len()),
-    };
-    let edits: Vec<_> = tasks.iter().map(|task| Edit::DeleteTask(task.id)).collect();
-    // The number is in the sentence already.
-    Change::new(&what, 1, edits)
-}
-
 /// What is typed into a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Typed {
@@ -264,7 +185,7 @@ impl Typed {
                     text.clone()
                 }
                 Some(FieldValue::Choice(text)) => text.clone(),
-                Some(FieldValue::Duration(minutes)) => clock_text(*minutes),
+                Some(FieldValue::Duration(minutes)) => format_clock_time(*minutes),
                 _ => String::new(),
             },
         }
@@ -317,61 +238,15 @@ pub fn parse_field(text: &str, kind: &FieldKind) -> Result<Option<FieldValue>, S
     }
     Ok(Some(match kind {
         FieldKind::Number { .. } | FieldKind::Percentage { .. } | FieldKind::Currency { .. } => {
-            FieldValue::Number(parse_number(text).ok_or("Not a number. Try 1250.5.")?)
+            FieldValue::Number(parse_number(text).map_err(|error| error.to_string())?)
         }
         FieldKind::Duration => {
-            FieldValue::Duration(parse_clock(text).ok_or("Not a time. Try 1:30, 2h or 45m.")?)
+            FieldValue::Duration(parse_clock_time(text).map_err(|error| error.to_string())?)
         }
         FieldKind::Dropdown { .. } => FieldValue::Choice(text.to_owned()),
         FieldKind::Text => FieldValue::Text(text.to_owned()),
         _ => return Err("This field cannot be typed.".to_owned()),
     }))
-}
-
-/// Plain decimal text. A comma is accepted only where it can mean nothing but thousands.
-fn parse_number(text: &str) -> Option<String> {
-    let text = text.trim_end_matches('%').trim().replace([' ', '\u{a0}'], "").replace('−', "-");
-    let (sign, digits) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.as_str()),
-    };
-    let (whole, rest) = digits.split_once('.').map_or((digits, None), |(a, b)| (a, Some(b)));
-    let groups: Vec<_> = whole.split(',').collect();
-    let grouped = groups.len() == 1
-        || (!groups[0].is_empty() && groups[0].len() <= 3)
-            && groups[1..].iter().all(|group| group.len() == 3);
-    let whole = groups.concat();
-    let is_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    let some = !whole.is_empty() || rest.is_some_and(|rest| !rest.is_empty());
-    if !grouped || !some || !is_digits(&whole) || !rest.is_none_or(is_digits) {
-        return None;
-    }
-    let whole = if whole.is_empty() { "0" } else { whole.as_str() };
-    Some(match rest.filter(|rest| !rest.is_empty()) {
-        Some(rest) => format!("{sign}{whole}.{rest}"),
-        None => format!("{sign}{whole}"),
-    })
-}
-
-/// Minutes of clock time: `1:30`, `2h`, `1h 15m`, `45m`. A bare number means hours.
-fn parse_clock(text: &str) -> Option<i64> {
-    let text = text.to_lowercase();
-    if let Some((hours, minutes)) = text.split_once(':') {
-        let (hours, minutes) = (hours.trim().parse::<u32>().ok()?, minutes.trim());
-        let minutes = minutes.parse::<u32>().ok().filter(|m| *m < 60 && minutes.len() == 2)?;
-        return Some(i64::from(hours) * 60 + i64::from(minutes));
-    }
-    if let Ok(hours) = text.trim().replace(',', ".").parse::<f64>() {
-        return (0.0..100_000.0).contains(&hours).then(|| (hours * 60.0).round() as i64);
-    }
-    // Days and weeks would be working time, which this is not.
-    if text.contains(['d', 'w']) { None } else { parse_duration(&text) }
-}
-
-fn clock_text(minutes: i64) -> String {
-    let sign = if minutes < 0 { "-" } else { "" };
-    let minutes = minutes.unsigned_abs();
-    format!("{sign}{}:{:02}", minutes / 60, minutes % 60)
 }
 
 /// Whether a new task can be put into this group right away.
@@ -399,6 +274,7 @@ pub fn new_task(
         assignees: Vec::new(),
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     };
     match group {
         Some(Key::Status(id)) => task.status = Some(*id),

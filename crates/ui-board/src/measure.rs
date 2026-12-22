@@ -1,5 +1,5 @@
 //! Sizes of cards. The height of a card depends on how its title wraps, and wrapping thousands of
-//! titles takes too long for one frame. So lines are estimated first and counted exactly when a
+//! titles takes too long for one frame. So heights are estimated first and measured exactly when a
 //! card comes into view, or when there is nothing else to do.
 
 use std::cell::{Cell, RefCell};
@@ -25,6 +25,7 @@ pub struct Metrics {
     pub pad_y: i32,
     /// Between cards.
     pub gap: i32,
+    /// One line of a title in Latin letters. Other scripts can need more.
     pub line: i32,
     /// The row with avatars and the date, and the space above it.
     pub details: i32,
@@ -59,9 +60,10 @@ impl Metrics {
         self.card_width - 2 * self.pad_x
     }
 
-    pub fn height(&self, lines: u8, details: bool) -> i32 {
+    /// Of a card whose title is this high.
+    pub fn height(&self, title: i32, details: bool) -> i32 {
         let below = if details { self.details_gap + self.details } else { 0 };
-        2 * self.pad_y + i32::from(lines) * self.line + below
+        2 * self.pad_y + title + below
     }
 }
 
@@ -76,19 +78,19 @@ pub fn title_layout(widget: &impl IsA<gtk::Widget>, title: &str, width: i32) -> 
     layout
 }
 
-/// Counts the lines of titles and remembers them.
+/// Measures titles and remembers their heights.
 #[derive(Debug, Default)]
 pub struct Measurer {
     metrics: Cell<Metrics>,
-    known: RefCell<HashMap<TaskId, (u64, u8)>>,
+    known: RefCell<HashMap<TaskId, (u64, i32)>>,
     /// Width of single characters, for the estimate.
     widths: RefCell<HashMap<char, f32>>,
 }
 
-/// Number of lines, and whether it was counted rather than estimated.
+/// Height of a title, and whether it was measured rather than estimated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Lines {
-    pub count: u8,
+pub struct Title {
+    pub height: i32,
     pub exact: bool,
 }
 
@@ -108,11 +110,11 @@ impl Measurer {
         old != metrics
     }
 
-    pub fn estimate(&self, widget: &impl IsA<gtk::Widget>, id: TaskId, title: &str) -> Lines {
-        if let Some((known, count)) = self.known.borrow().get(&id)
+    pub fn estimate(&self, widget: &impl IsA<gtk::Widget>, id: TaskId, title: &str) -> Title {
+        if let Some((known, height)) = self.known.borrow().get(&id)
             && *known == hash(title)
         {
-            return Lines { count: *count, exact: true };
+            return Title { height: *height, exact: true };
         }
         let mut widths = self.widths.borrow_mut();
         let mut width_of = |c: char| {
@@ -121,11 +123,12 @@ impl Measurer {
                 layout.size().0 as f32 / pango::SCALE as f32
             })
         };
-        let count = wrap(title, self.metrics.get().text_width() as f32, &mut width_of);
-        Lines { count, exact: false }
+        let metrics = self.metrics.get();
+        let lines = wrap(title, metrics.text_width() as f32, &mut width_of);
+        Title { height: i32::from(lines) * metrics.line, exact: false }
     }
 
-    pub fn exact(&self, widget: &impl IsA<gtk::Widget>, id: TaskId, title: &str) -> u8 {
+    pub fn exact(&self, widget: &impl IsA<gtk::Widget>, id: TaskId, title: &str) -> i32 {
         self.exact_with_layout(widget, id, title).0
     }
 
@@ -136,22 +139,22 @@ impl Measurer {
         widget: &impl IsA<gtk::Widget>,
         id: TaskId,
         title: &str,
-    ) -> (u8, Option<pango::Layout>) {
+    ) -> (i32, Option<pango::Layout>) {
         let hash = hash(title);
-        if let Some((known, count)) = self.known.borrow().get(&id)
+        if let Some((known, height)) = self.known.borrow().get(&id)
             && *known == hash
         {
-            return (*count, None);
+            return (*height, None);
         }
         let layout = title_layout(widget, title, self.metrics.get().text_width());
-        let count = u8::try_from(layout.line_count()).unwrap_or(MAX_LINES).clamp(1, MAX_LINES);
-        self.known.borrow_mut().insert(id, (hash, count));
-        (count, Some(layout))
+        let height = layout.pixel_size().1;
+        self.known.borrow_mut().insert(id, (hash, height));
+        (height, Some(layout))
     }
 
-    /// The number of lines that was counted last.
-    pub fn known(&self, id: TaskId) -> Option<u8> {
-        self.known.borrow().get(&id).map(|(_, count)| *count)
+    /// The height that was measured last.
+    pub fn known(&self, id: TaskId) -> Option<i32> {
+        self.known.borrow().get(&id).map(|(_, height)| *height)
     }
 
     /// Starts over once many tasks are known, most of them from folders seen long ago.

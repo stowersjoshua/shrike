@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use async_channel::Receiver;
 use model::{
-    AttachmentId, AttentionItem, Backend, Catalog, EditBatch, EditId, Event, FolderId, Receipt,
-    Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch,
-    TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Backend, Catalog, EditBatch, EditId, Event, FolderCounts,
+    FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail,
+    TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use super::{Bench, wait};
@@ -56,6 +56,7 @@ pass_on! {
     fn catalog() -> Arc<Catalog>;
     fn tasks(scope: Scope) -> Reply<TaskSet>;
     fn patch(scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch>;
+    fn folder_counts() -> Reply<FolderCounts>;
     fn detail(task: TaskId) -> Reply<TaskDetail>;
     fn search(query: SearchQuery) -> Reply<Vec<SearchHit>>;
     fn submit(batch: EditBatch) -> Reply<Receipt>;

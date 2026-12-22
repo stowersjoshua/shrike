@@ -1,8 +1,8 @@
 //! Conditions in words, for the chips of the filter bar.
 
-use model::{Catalog, Condition, FieldId, FieldKind, Property, StatusGroup, Test};
+use model::{Catalog, Comparison, Condition, FieldId, FieldKind, Property, StatusGroup, Test};
 
-use crate::{importance_text, range_text};
+use crate::{format, importance_text, range_text};
 
 /// How `model` writes a checkbox that is on.
 pub(crate) const CHECKED: &str = "Yes";
@@ -35,14 +35,33 @@ pub fn describe_condition(condition: &Condition, catalog: &Catalog) -> (String, 
         Test::ImportanceIn(levels) => {
             ("Importance".into(), any_of(levels.iter().map(|i| importance_text(*i).to_owned())))
         }
-        Test::FieldContains(id, text) => (field(id), format!("contains “{text}”")),
+        Test::FieldContains(id, text) => {
+            let verb = if condition.negate { "does not contain" } else { "contains" };
+            return (field(id), format!("{verb} “{text}”"));
+        }
+        Test::FieldCompares(id, comparison) => {
+            let kind = catalog.fields.get(id).map(|field| &field.kind);
+            let amount = |value: f64| format::field_amount(value, kind);
+            let text = match *comparison {
+                Comparison::Equal(value) => amount(value),
+                Comparison::LessThan(limit) => format!("less than {}", amount(limit)),
+                Comparison::AtMost(limit) => format!("at most {}", amount(limit)),
+                Comparison::MoreThan(limit) => format!("more than {}", amount(limit)),
+                Comparison::AtLeast(limit) => format!("at least {}", amount(limit)),
+                Comparison::Between(from, to) => format!("{} to {}", amount(from), amount(to)),
+            };
+            (field(id), text)
+        }
         // "not Yes" is a riddle.
         Test::FieldIsAnyOf(id, values) if is_checkbox(*id, catalog) => {
             let on = values.iter().any(|value| value == CHECKED) != condition.negate;
             return (field(id), if on { "yes" } else { "no" }.into());
         }
         Test::FieldIsAnyOf(id, values) => (field(id), any_of(values.iter().cloned())),
-        Test::Empty(property) => (property_text(*property, catalog), "is empty".into()),
+        Test::Empty(property) => {
+            let text = if condition.negate { "is not empty" } else { "is empty" };
+            return (property_text(*property, catalog), text.into());
+        }
     };
     if condition.negate { (label, format!("not {value}")) } else { (label, value) }
 }
@@ -89,4 +108,39 @@ pub fn property_text(property: Property, catalog: &Catalog) -> String {
         }
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use model::Field;
+
+    use super::*;
+
+    #[test]
+    fn conditions_on_fields_read_as_words() {
+        let mut catalog = Catalog::default();
+        let mut add = |id, title: &str, kind| {
+            let field = Field { id: FieldId(id), title: title.into(), kind, read_only: false };
+            catalog.fields.insert(field.id, field);
+            FieldId(id)
+        };
+        let supplier = add(1, "Supplier", FieldKind::Text);
+        let budget = add(2, "Budget", FieldKind::Currency { code: "EUR".into(), decimals: 2 });
+        let done = add(3, "Done", FieldKind::Percentage { decimals: 0 });
+        let bench = add(4, "Bench time", FieldKind::Duration);
+        let says = |negate, test| {
+            let (label, value) = describe_condition(&Condition { negate, test }, &catalog);
+            format!("{label} {value}")
+        };
+        let compares = |field, comparison| says(false, Test::FieldCompares(field, comparison));
+        let empty = Test::Empty(Property::Field(supplier));
+        assert_eq!(says(false, empty.clone()), "Supplier is empty");
+        assert_eq!(says(true, empty), "Supplier is not empty");
+        let contains = Test::FieldContains(supplier, "kelp".into());
+        assert_eq!(says(true, contains), "Supplier does not contain “kelp”");
+        let more = Comparison::MoreThan(12_450.5);
+        assert_eq!(compares(budget, more), "Budget more than 12,450.5 EUR");
+        assert_eq!(compares(done, Comparison::Between(10.0, 50.0)), "Done 10 % to 50 %");
+        assert_eq!(compares(bench, Comparison::AtMost(90.0)), "Bench time at most 1:30");
+    }
 }

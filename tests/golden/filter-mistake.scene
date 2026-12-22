@@ -1,0 +1,12 @@
+# A number that could mean two things is asked about, and filters nothing until then.
+size 1000x500
+style dark
+open "Estuary Mapper" gantt
+click add-filter
+type "budget"
+key Return
+wait 100
+type "1,5"
+wait 50
+expect "Use a point for decimals, as in 1250.5."
+expect-not "Remove Budget 1 EUR"

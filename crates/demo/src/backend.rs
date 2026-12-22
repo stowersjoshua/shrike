@@ -11,8 +11,8 @@ use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId, Edit,
-    EditBatch, EditId, Event, FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery,
-    SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    EditBatch, EditId, Event, FolderCounts, FolderId, Receipt, Reply, Resolution, Scope, SearchHit,
+    SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use crate::clock::Clock;
@@ -314,6 +314,13 @@ impl Backend for DemoBackend {
 
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
         self.reply(move |inner| inner.lock().world.patch(scope, &ids))
+    }
+
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        self.reply(|inner| {
+            let state = inner.lock();
+            Ok(state.world.view().folder_counts(&state.world.catalog))
+        })
     }
 
     fn detail(&self, task: TaskId) -> Reply<TaskDetail> {

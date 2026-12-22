@@ -6,6 +6,7 @@ use jiff::tz::TimeZone;
 
 use super::Context;
 use crate::calendar::add_days;
+use crate::fields_input::format_clock_time;
 use crate::text::{fold, fold_into};
 use crate::{DateRange, FieldId, FieldValue, Filter, Property, StatusGroup, Task, Test};
 
@@ -102,9 +103,23 @@ fn plain(test: &Test, task: &Task, cx: &Context) -> bool {
                 wanted.iter().any(|w| *w == text)
             }
         },
+        Test::FieldCompares(field, comparison) => {
+            task.fields.get(field).and_then(amount).is_some_and(|value| comparison.holds(value))
+        }
         Test::Empty(property) => is_empty(task, *property),
         // Prepared in `Matcher::new`.
         Test::DateWithin { .. } | Test::FieldContains(..) => false,
+    }
+}
+
+/// What can be compared as a number.
+fn amount(value: &FieldValue) -> Option<f64> {
+    match value {
+        FieldValue::Number(text) => {
+            text.trim().parse().ok().filter(|value: &f64| value.is_finite())
+        }
+        FieldValue::Duration(minutes) => Some(*minutes as f64),
+        _ => None,
     }
 }
 
@@ -131,11 +146,7 @@ pub fn field_text<'t>(value: &'t FieldValue, cx: &Context<'t>) -> Cow<'t, str> {
         | FieldValue::Choice(text)
         | FieldValue::Raw(text) => Cow::Borrowed(text),
         FieldValue::Date(date) => Cow::Owned(date.to_string()),
-        FieldValue::Duration(minutes) => {
-            let sign = if *minutes < 0 { "-" } else { "" };
-            let minutes = minutes.unsigned_abs();
-            Cow::Owned(format!("{sign}{}:{:02}", minutes / 60, minutes % 60))
-        }
+        FieldValue::Duration(minutes) => Cow::Owned(format_clock_time(*minutes)),
         FieldValue::Checkbox(true) => Cow::Borrowed("Yes"),
         FieldValue::Checkbox(false) => Cow::Borrowed("No"),
         FieldValue::Choices(choices) => Cow::Owned(choices.join(", ")),

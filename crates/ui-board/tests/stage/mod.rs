@@ -172,7 +172,12 @@ impl Stage {
     /// Pressing, moving and letting go as the pointer would. Scenes do it with a real one, but
     /// there nobody else can change something in the middle.
     pub fn press(&self, (x, y): (f64, f64)) {
-        for click in self.controllers::<gtk::GestureClick>() {
+        self.press_with(gdk::BUTTON_PRIMARY, (x, y));
+    }
+
+    pub fn press_with(&self, button: u32, (x, y): (f64, f64)) {
+        let clicks = self.controllers::<gtk::GestureClick>().into_iter();
+        for click in clicks.filter(|click| click.button() == button) {
             click.emit_by_name::<()>("pressed", &[&1_i32, &x, &y]);
         }
     }
@@ -198,9 +203,12 @@ impl Stage {
     }
 
     pub async fn key(&self, key: gdk::Key) {
-        let none = gdk::ModifierType::empty();
+        self.key_with(key, gdk::ModifierType::empty()).await;
+    }
+
+    pub async fn key_with(&self, key: gdk::Key, state: gdk::ModifierType) {
         let _handled = self.controllers::<gtk::EventControllerKey>().iter().any(|keys| {
-            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &none])
+            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &state])
         });
         wait(50).await;
     }

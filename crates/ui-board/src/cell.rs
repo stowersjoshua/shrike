@@ -57,8 +57,9 @@ impl Shared {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Item {
     pub id: TaskId,
-    pub lines: u8,
-    /// Whether `lines` was counted and not estimated.
+    /// Height of the title.
+    pub title: i32,
+    /// Whether the title was measured and not estimated.
     pub exact: bool,
     pub details: bool,
 }
@@ -236,7 +237,7 @@ impl Cell {
         let item = *imp.items.borrow().get(index)?;
         let top = *imp.tops.borrow().get(index)?;
         let top = top + self.pushed(index);
-        let height = metrics.height(item.lines, item.details);
+        let height = metrics.height(item.title, item.details);
         // In a wide window cards are wider than they ask for.
         let width = self.width().max(metrics.card_width);
         Some(Rect::new(0.0, top as f32, width as f32, height as f32))
@@ -286,7 +287,7 @@ impl Cell {
         let Some(shared) = shared.as_ref() else { return 0 };
         let metrics = shared.measurer.metrics();
         // Room for one line of cards, so that there is something to drop on.
-        let least = metrics.height(1, true);
+        let least = metrics.height(metrics.line, true);
         let room = imp.slot.get().map_or(0, |(_, room)| room);
         let cards = imp.tops.borrow().last().copied().unwrap_or(0);
         // Space below the last card, for its shadow.
@@ -320,7 +321,7 @@ impl Cell {
         let mut top = if from == 0 { 0 } else { tops[from] };
         for (index, item) in items.iter().enumerate().skip(from) {
             tops[index] = top;
-            top += metrics.height(item.lines, item.details) + metrics.gap;
+            top += metrics.height(item.title, item.details) + metrics.gap;
         }
         tops[items.len()] = top;
     }
@@ -378,25 +379,26 @@ impl Cell {
                     break;
                 }
                 if !dirty && let Some(card) = old.remove(&item.id) {
-                    let height = metrics.height(item.lines, item.details);
+                    let height = metrics.height(item.title, item.details);
                     placed.push((item.id, None, Some(card), top, height));
                     top += height + metrics.gap;
                     continue;
                 }
                 let Some(facts) = shared.source.facts(item.id) else {
                     // Deleted during a drag. The board holds still, so its place stays empty.
-                    top += metrics.height(item.lines, item.details) + metrics.gap;
+                    top += metrics.height(item.title, item.details) + metrics.gap;
                     continue;
                 };
-                let (lines, title) = shared.measurer.exact_with_layout(self, item.id, &facts.title);
+                let (title, layout) =
+                    shared.measurer.exact_with_layout(self, item.id, &facts.title);
                 let details = facts.has_details();
-                if (lines, details) != (item.lines, item.details) {
+                if (title, details) != (item.title, item.details) {
                     moved = moved.or(Some(index));
                 }
-                *item = Item { lines, details, exact: true, ..*item };
-                let height = metrics.height(lines, details);
+                *item = Item { title, details, exact: true, ..*item };
+                let height = metrics.height(title, details);
                 let card = old.remove(&item.id);
-                placed.push((item.id, Some((facts, title)), card, top, height));
+                placed.push((item.id, Some((facts, layout)), card, top, height));
                 top += height + metrics.gap;
             }
         }
@@ -409,8 +411,8 @@ impl Cell {
                 card.set_parent(self);
                 card
             });
-            if let Some((facts, title)) = facts {
-                card.bind(facts, title);
+            if let Some((facts, layout)) = facts {
+                card.bind(facts, layout);
             }
             card.set_look(shared.look(id, &spot));
             card.set_child_visible(true);
@@ -468,11 +470,6 @@ impl Cell {
 
     pub fn items(&self) -> Vec<Item> {
         self.imp().items.borrow().clone()
-    }
-
-    /// Tasks whose cards have a widget now.
-    pub fn live(&self) -> Vec<TaskId> {
-        self.imp().live.borrow().keys().copied().collect()
     }
 
     /// The widget of a card, if it is in view.

@@ -8,6 +8,8 @@
 //! |---|---|
 //! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | The menu on a task, and giving the focus back after it | [`task_menu`], [`focus_after`] |
+//! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
 //! | A layout for narrow windows | [`max_width`], which keeps the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
@@ -15,6 +17,7 @@
 //! | Save something the user typed | [`Saving`], so that quitting waits for it |
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
+//! | How much is open in a folder | [`OpenCounts`] |
 //! | Dates and durations as text | [`format`] |
 //! | Rules of your own | [`add_style`] |
 //!
@@ -22,17 +25,21 @@
 
 mod adapt;
 mod announce;
+pub mod change;
 mod chip;
 mod clock;
 pub mod color;
 mod command;
+pub mod copy;
 pub mod describe;
 mod edits;
+mod field_form;
 mod filter_bar;
 mod filter_text;
 pub mod format;
 mod live;
 mod marks;
+mod open_counts;
 pub mod paint;
 mod palette;
 mod picker;
@@ -44,6 +51,7 @@ mod search_list;
 mod selection;
 mod signal;
 mod states;
+mod task_menu;
 mod theme;
 mod toast;
 mod view;
@@ -58,6 +66,7 @@ pub use filter_bar::*;
 pub use filter_text::{describe_condition, property_text};
 pub use live::*;
 pub use marks::*;
+pub use open_counts::*;
 pub use palette::*;
 pub use picker::*;
 pub use preedit::*;
@@ -67,6 +76,7 @@ pub use search_list::*;
 pub use selection::*;
 pub use signal::*;
 pub use states::*;
+pub use task_menu::*;
 pub use theme::{ThemeFile, add_style, theme_path};
 pub use toast::*;
 pub use view::*;

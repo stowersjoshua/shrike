@@ -201,6 +201,8 @@ impl Run {
                 assignees: vec![person],
                 importance: Importance::Normal,
                 description: "new".into(),
+                place: [None, Some((id, Side::Above)), Some((other, Side::Below))]
+                    [usize::from(c / 6) % 3],
             }),
             15 => Edit::DeleteTask(id),
             16 => Edit::RestoreTask(id),
@@ -269,6 +271,7 @@ impl Run {
                 assignees: vec![person],
                 importance: [Importance::High, Importance::Normal][usize::from(c) % 2],
                 description: ["", "new"][usize::from(c) % 2].into(),
+                place: (c % 4 > 1).then_some((id, Side::Below)),
             }),
             2 => Edit::SetTitle(id, format!("New {}", c % 3)),
             3 => {
@@ -455,6 +458,9 @@ impl Run {
         let of_task = |id: TaskId| view.remote_id(Entity::Task(id)).unwrap().unwrap();
         let of_folder = |id| view.remote_folder(id).unwrap().unwrap();
         let of_person = |id| view.remote_contact(id).unwrap().unwrap();
+        if let Some((anchor, _)) = edit.place {
+            let _known: api::Id = of_task(anchor);
+        }
         let mut told = task(&format!("T{}", 100 + second), second);
         told.title = Some(edit.title.clone());
         told.description = Some(edit.description.clone());
@@ -668,6 +674,8 @@ impl Run {
             let shown = view.task(id).unwrap();
             if let (Some(expected), Some(shown)) = (&mut expected, &shown) {
                 expected.sync = shown.sync;
+                // An edit does not say it for the row, but the comments themselves are there.
+                expected.comment_count = view.detail(id).unwrap().unwrap().comments.len() as u32;
                 if shown.permalink.is_none() {
                     expected.status = shown.status;
                 }

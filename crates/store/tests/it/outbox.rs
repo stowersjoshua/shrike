@@ -17,6 +17,7 @@ fn new_task(world: &World, title: &str) -> NewTask {
         assignees: vec![],
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     }
 }
 
@@ -1339,4 +1340,92 @@ fn edits_that_do_not_need_a_refused_create_go_on() {
     let ready: Vec<_> = w.sendable().into_iter().map(|i| i.edit).collect();
     assert_eq!(ready, [Edit::SetTitle(w.id("T1"), "Oak".into())]);
     w.check();
+}
+
+fn beside(world: &World, title: &str, anchor: TaskId, side: Side) -> Edit {
+    Edit::CreateTask(NewTask { place: Some((anchor, side)), ..new_task(world, title) })
+}
+
+/// The place in the create that can be sent first.
+fn sent_place(w: &World) -> Option<(TaskId, Side)> {
+    match w.sendable().first().map(|intent| &intent.edit) {
+        Some(Edit::CreateTask(new)) => new.place,
+        other => panic!("not a create: {other:?}"),
+    }
+}
+
+#[test]
+fn a_new_task_shows_where_it_was_typed_before_it_is_sent() {
+    let mut w = World::with_tasks(3);
+    let ids = ["T1", "T2", "T3"].map(|t| w.id(t));
+    let below = w.edit(beside(&w, "Below", ids[1], Side::Below)).created[0];
+    let above = w.edit(beside(&w, "Above", ids[1], Side::Above)).created[0];
+    let mut order = [ids[0], ids[1], ids[2], below, above];
+    order.sort_by_key(|id| std::cmp::Reverse(w.see(*id).unwrap().rank));
+    assert_eq!(order, [ids[2], above, ids[1], below, ids[0]]);
+    let places: Vec<_> = w.sendable().into_iter().map(|i| i.edit).collect();
+    assert!(matches!(&places[0], Edit::CreateTask(n) if n.place == Some((ids[1], Side::Below))));
+    assert!(matches!(&places[1], Edit::CreateTask(n) if n.place == Some((ids[1], Side::Above))));
+    w.check();
+}
+
+#[test]
+fn a_new_task_waits_for_its_unsent_neighbor_and_goes_below_it() {
+    let mut w = World::with_tasks(1);
+    let first = w.edit(Edit::CreateTask(new_task(&w, "First"))).created[0];
+    let create = w.only().id;
+    w.edit(beside(&w, "Second", first, Side::Below));
+    assert_eq!(w.sendable().len(), 1, "the neighbor goes first");
+    w.send(create);
+    assert!(w.sendable().is_empty(), "its id is not known yet");
+    let mut answer = task("T9", 20);
+    answer.title = Some("First".into());
+    w.confirm(create, Confirmed::Task(&answer));
+    assert_eq!(sent_place(&w), Some((first, Side::Below)));
+    w.check();
+}
+
+#[test]
+fn a_new_task_is_sent_without_a_neighbor_that_does_not_come() {
+    // Taken back before it was sent.
+    let mut w = World::with_tasks(1);
+    let receipt = w.edit(Edit::CreateTask(new_task(&w, "First")));
+    let second = w.edit(beside(&w, "Second", receipt.created[0], Side::Below)).created[0];
+    w.undo(&receipt);
+    assert_eq!(w.see(second).unwrap().title, "Second");
+    assert_eq!(sent_place(&w), None);
+    w.check();
+
+    // Refused by Wrike.
+    let mut w = World::with_tasks(1);
+    let first = w.edit(Edit::CreateTask(new_task(&w, "First"))).created[0];
+    let create = w.only().id;
+    w.edit(beside(&w, "Second", first, Side::Below));
+    w.send(create);
+    let why = Trouble::Rejected("No access to the folder.".into());
+    w.store.write(|tx| tx.set_aside(&[create], &why)).unwrap();
+    assert_eq!(sent_place(&w), None);
+    w.check();
+
+    // Deleted at Wrike in the meantime.
+    let mut w = World::with_tasks(2);
+    let gone = w.id("T1");
+    w.edit(beside(&w, "Second", gone, Side::Below));
+    assert_eq!(sent_place(&w), Some((gone, Side::Below)));
+    w.edit(Edit::DeleteTask(gone));
+    let delete = w.sendable().into_iter().find(|i| i.edit == Edit::DeleteTask(gone)).unwrap().id;
+    let mut answer = task("T1", 20);
+    answer.scope = Some(api::wire::ItemScope::RbTask);
+    w.confirm(delete, Confirmed::Task(&answer));
+    assert_eq!(sent_place(&w), None);
+    w.check();
+}
+
+#[test]
+fn a_create_from_before_places_existed_can_still_be_read() {
+    let w = World::with_tasks(0);
+    let mut stored = serde_json::to_value(Edit::CreateTask(new_task(&w, "Shed"))).unwrap();
+    stored["CreateTask"].as_object_mut().unwrap().remove("place");
+    let read: Edit = serde_json::from_value(stored).unwrap();
+    assert_eq!(read, Edit::CreateTask(new_task(&w, "Shed")));
 }

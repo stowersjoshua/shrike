@@ -1,4 +1,4 @@
-//! What the board remembers per folder on this computer.
+//! What the board remembers per folder on this computer, also as part of a saved view.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

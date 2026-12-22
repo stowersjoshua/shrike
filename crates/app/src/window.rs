@@ -179,7 +179,7 @@ impl Window {
             header: Header::new(&folder_views, data.clock()),
             filter_bar: FilterBar::new(&context.options, &data),
             saved_views: SavedViews::new(&data, &context.options),
-            sidebar: Sidebar::new(data.catalog()),
+            sidebar: Sidebar::new(&data),
             palette: CommandPalette::new(&data, &local, &registry),
             notice: Notice::new(),
             recent: RecentPage::new(&local),
@@ -721,7 +721,7 @@ impl Shell {
                 let settings = view.settings_popover();
                 let mut tools = view.toolbar();
                 if view.kind() != ViewKind::MyWork {
-                    tools.push(self.saved_views.button().clone());
+                    tools.push(self.saved_views.button_for(&view).clone());
                 }
                 self.filter_bar.set_tools(&tools, settings.as_ref());
                 self.registry.install_for(VIEW, view.commands(), &view.widget());

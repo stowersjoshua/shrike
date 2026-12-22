@@ -217,6 +217,7 @@ impl Inner {
             assignees: Vec::new(),
             importance: Importance::Normal,
             description: String::new(),
+            place: None,
         };
         let batch = EditBatch::one("Add subtask", Edit::CreateTask(task));
         let stored = self.cx.view.edits.submit_and_wait(format!("Added “{title}”"), batch);

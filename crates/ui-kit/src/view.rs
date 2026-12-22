@@ -154,6 +154,19 @@ pub trait View {
         None
     }
 
+    /// What the user chose in this view alone for the current scope, such as the lanes of a board.
+    /// It goes into a saved view, next to the [`ViewOptions`] that all views share. `None` if
+    /// there is no such choice, or while it is still being read.
+    fn arrangement(&self) -> Option<serde_json::Value> {
+        None
+    }
+
+    /// Brings back an [`arrangement`](Self::arrangement), for a saved view that was opened. Keep
+    /// it like a choice of the user. It may come from an older or newer version, so ignore what
+    /// cannot be read, and it may come right after [`set_scope`](Self::set_scope), so do not
+    /// overwrite it with what is being read for the scope.
+    fn arrange(&self, _: &serde_json::Value) {}
+
     /// Commands for the palette, the shortcuts window and the keyboard. Asked for each time the
     /// view is shown.
     ///
