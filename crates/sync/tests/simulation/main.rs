@@ -1,0 +1,133 @@
+//! The user and a colleague change things at random while requests fail at random, Wrike behaves in
+//! any way that is not ruled out, parts of it fail for hours, the clock is set, and the application
+//! crashes, also in the middle of a step. Afterward nothing may be lost, sent twice or different,
+//! without a user who helps by signing in or asking for a full check.
+//!
+//! A run follows from its seed. The normal test run tries a few seeds; for a long simulation set
+//! how many: `PROPTEST_CASES=5000 ./dev/run cargo test --release -p sync --test simulation`. To
+//! share the work between processes, give each of them a range: `PROPTEST_CASES=1000..2000`.
+//! A failure names its seeds. To look at one, add it to a regression test below.
+
+#![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
+#![allow(non_snake_case, clippy::allow_attributes, reason = "the names of capability tests")]
+
+#[path = "../common/mod.rs"]
+mod common;
+mod judge;
+mod scenario;
+mod trouble;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use scenario::Scenario;
+
+/// How many seeds are tried if nobody asks for more.
+const CASES: u64 = 24;
+
+/// The seeds to try, by default this many.
+fn wanted(count: u64) -> std::ops::Range<u64> {
+    let Ok(text) = std::env::var("PROPTEST_CASES") else { return 0..count };
+    match text.split_once("..") {
+        Some((from, to)) => from.parse().unwrap()..to.parse().unwrap(),
+        None => 0..text.parse().unwrap(),
+    }
+}
+
+/// Nobody helps by signing in or asking for a full check before it is judged.
+fn harsh(seed: u64) {
+    let mut scenario = Scenario::harsh(seed);
+    scenario.play_harshly(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.run.check_comments();
+}
+
+fn gentle(seed: u64) {
+    let mut scenario = Scenario::gentle(seed);
+    scenario.play();
+    scenario.settle();
+    scenario.check();
+}
+
+/// Runs seeds on several threads and names all that failed.
+#[expect(clippy::print_stdout, reason = "belongs to the panic above it")]
+fn simulate_all(simulate: fn(u64), seeds: &[u64]) {
+    let next = AtomicUsize::new(0);
+    let failed = Mutex::new(Vec::new());
+    let work = || {
+        while let Some(seed) = seeds.get(next.fetch_add(1, Ordering::Relaxed)) {
+            // The panic itself is printed as usual.
+            if std::panic::catch_unwind(|| simulate(*seed)).is_err() {
+                println!("The last panic of this thread belongs to seed {seed}");
+                failed.lock().unwrap().push(*seed);
+            }
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(4, |count| count.get().min(6));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(work);
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "failed seeds: {failed:?}");
+}
+
+#[test]
+fn cap_offline_edits__converges_under_random_faults() {
+    simulate_all(harsh, &wanted(CASES).collect::<Vec<_>>());
+}
+
+// Seeds that failed once. What they found also has a test of its own in another file,
+// because a seed can lead somewhere else after the engine or the simulator changes.
+
+#[test]
+fn regression_a_create_is_always_settled() {
+    simulate_all(gentle, &[50336, 51685]);
+}
+
+/// Here the new task was erased before the application knew that it had arrived.
+#[test]
+fn regression_a_create_is_repeated_only_if_nothing_is_left_of_it() {
+    simulate_all(gentle, &[5080]);
+}
+
+#[test]
+fn regression_no_subtask_keeps_a_parent_that_is_gone() {
+    simulate_all(gentle, &[20132, 20420, 31189, 31209, 50112, 50888, 50918, 52122]);
+}
+
+#[test]
+fn regression_a_late_refusal_does_not_stop_everything() {
+    simulate_all(gentle, &[1085, 1197]);
+}
+
+#[test]
+fn the_same_seed_gives_the_same_run() {
+    let record = |seed| {
+        let mut scenario = Scenario::harsh(seed);
+        scenario.play_harshly(seed);
+        scenario.settle_quietly();
+        // Every store makes up a name for its marks.
+        let mark = scenario.run.edits().first().map(|intent| intent.mark.clone()).unwrap();
+        let device = mark.split('-').next().unwrap().to_owned();
+        let sent = scenario.run.sent.iter();
+        sent.map(|sent| format!("{sent:?}").replace(&device, "device")).collect::<Vec<_>>()
+    };
+    for seed in [7, 8] {
+        let (first, second) = (record(seed), record(seed));
+        let difference = first.iter().zip(&second).find(|(a, b)| a != b);
+        assert!(difference.is_none(), "{difference:#?}");
+        assert_eq!(first.len(), second.len());
+    }
+}
+
+/// Here the clock jumped forward while the answer to a create was missing.
+#[test]
+fn cap_offline_edits__no_duplicates_although_the_clock_jumps_again_and_again() {
+    let mut scenario = Scenario::gentle(200_094);
+    scenario.play_with_jumps(120);
+    scenario.settle_quietly();
+    scenario.check_created();
+}

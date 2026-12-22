@@ -134,9 +134,13 @@ quirks! {
         /// More ids than this in one read make the address too long, and a proxy answers with an
         /// HTML page. 500 worked and 1000 did not. Default: 500.
         most_ids_per_read: usize = 500,
-        /// P35. How long after a write lists still show the old state. Reads by id are always up to
-        /// date. Default: no delay, as observed.
+        /// P35. How long after a write lists still show the old state. Default: no delay, as
+        /// observed.
         list_delay: Duration = Duration::ZERO,
+        /// P35. How long after a write reads of tasks by id still show the old state, or do not know
+        /// a new task yet. The answer to the write itself is always right. Default: no delay, as
+        /// observed.
+        read_delay: Duration = Duration::ZERO,
         /// P2. Requests beyond this get 429. Default: 400 in 60 seconds, the documented limit.
         rate_limit: Option<RateLimit> = Some(RateLimit { requests: 400, per: Duration::from_secs(60) }),
         /// The normal value of [`Answer::took`](crate::Answer::took). Default: 0.35 s, as observed.
@@ -184,6 +188,7 @@ impl Quirks {
         quirks.last_parent =
             [LastParent::ToRoot, LastParent::Refused, LastParent::ToBin][rng.below(3)];
         quirks.list_delay = Duration::from_secs([0, 0, 2, 10][rng.below(4)]);
+        quirks.read_delay = Duration::from_secs([0, 0, 2, 10][rng.below(4)]);
         quirks
     }
 }

@@ -75,6 +75,8 @@ pub struct Run {
     pub life: usize,
     /// No request gets out.
     pub offline: bool,
+    /// The store may fail. Then the application ends and starts again.
+    pub is_fragile: bool,
     pub status: Option<SyncStatus>,
     /// How far the clock of this computer is ahead of Wrike's.
     pub clock_ahead: SignedDuration,
@@ -109,6 +111,7 @@ impl Run {
             sent: Vec::new(),
             life: 0,
             offline: false,
+            is_fragile: false,
             status: None,
             clock_ahead: SignedDuration::ZERO,
             clock: Vec::new(),
@@ -151,6 +154,13 @@ impl Run {
         self.step(Input::Tick);
     }
 
+    /// The same, but not even the runtime notices.
+    pub fn set_clock_unnoticed(&mut self, ahead: SignedDuration) {
+        self.clock_ahead = ahead;
+        self.clock.push((self.sim.now(), ahead));
+        self.step(Input::Tick);
+    }
+
     pub fn dir(&self) -> &std::path::Path {
         self.dir.path()
     }
@@ -188,7 +198,10 @@ impl Run {
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
         let started = std::time::Instant::now();
         let kind = format!("{input:.90?}");
-        let output = engine.step(store, input, now).unwrap();
+        let output = match engine.step(store, input, now) {
+            Err(_) if self.is_fragile => return self.crash(),
+            output => output.unwrap(),
+        };
         let took = started.elapsed();
         if took > Duration::from_millis(50) {
             self.slow.push((took, kind));
@@ -201,7 +214,10 @@ impl Run {
         if let Some(status) = output.status {
             // As the runtime does it.
             if status.last_success > self.status.as_ref().and_then(|old| old.last_success) {
-                self.store().synced_at(now.wall).unwrap();
+                match self.store().synced_at(now.wall) {
+                    Err(_) if self.is_fragile => return self.crash(),
+                    noted => noted.unwrap(),
+                }
             }
             self.status = Some(status);
         }
@@ -412,6 +428,35 @@ impl Run {
             }
         }
         missing
+    }
+
+    /// Opens every task as a user would, and compares its comments with Wrike's.
+    pub fn check_comments(&mut self) {
+        type Said = BTreeMap<Id, (Document, Option<Id>)>;
+        let mut there: BTreeMap<Id, Said> = BTreeMap::new();
+        for comment in self.sim.world().comments() {
+            let Some(task) = comment.task_id else { continue };
+            let text = Document::parse(&comment.text.unwrap_or_default());
+            let root = comment.root_comment_id.filter(|id| !id.is_empty());
+            there.entry(task).or_default().insert(comment.id, (text, root));
+        }
+        let ids: Vec<Id> = self.sim.world().tasks().into_iter().map(|task| task.id).collect();
+        for id in ids {
+            let Some(task) = self.task(&id).map(|task| task.id) else { continue };
+            self.open(&id);
+            self.pass(90);
+            let view = self.view();
+            let remote = |comment| view.remote_id(Entity::Comment(comment)).unwrap();
+            let comments = view.detail(task).unwrap().unwrap().comments;
+            let here: Said = comments
+                .into_iter()
+                .map(|own| {
+                    let root = own.reply_to.and_then(remote);
+                    (remote(own.id).unwrap_or_default(), (Document::parse(&own.markup), root))
+                })
+                .collect();
+            assert_eq!(here, there.remove(&id).unwrap_or_default(), "the comments of {id:?}");
+        }
     }
 
     /// Never more than 320 requests in 60 seconds, and never the same one again and again.

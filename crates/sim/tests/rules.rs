@@ -552,6 +552,24 @@ fn quirk_list_delay() {
 }
 
 #[test]
+fn quirk_read_delay() {
+    let (mut sim, ids) = small(|quirks| quirks.read_delay = 5 * SECOND);
+    let title = |answer| tasks(answer).remove(0).title;
+    let old = title(sim.handle(&get(&[&ids.sand])).unwrap());
+    let changed = sim.handle(&retitle(&ids.sand, "Later")).unwrap();
+    assert_eq!(title(changed).as_deref(), Some("Later"), "the answer itself is right");
+    let task = NewTask { title: "Fresh".into(), ..Default::default() };
+    let made = sim.handle(&Request::CreateTask { folder: ids.ideas, task }).unwrap();
+    let new = tasks(made).remove(0).id;
+    assert_eq!(title(sim.handle(&get(&[&ids.sand])).unwrap()), old);
+    assert_eq!(code(sim.handle(&get(&[&ids.sand, &new]))), 404);
+    sim.advance(5 * SECOND);
+    assert!(sim.is_settled());
+    assert_eq!(title(sim.handle(&get(&[&ids.sand])).unwrap()).as_deref(), Some("Later"));
+    assert!(sim.handle(&get(&[&new])).is_ok());
+}
+
+#[test]
 fn quirk_rate_limit() {
     let limit = RateLimit { requests: 3, per: MINUTE };
     let (mut sim, ids) = small(|quirks| quirks.rate_limit = Some(limit));
