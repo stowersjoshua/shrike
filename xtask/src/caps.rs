@@ -2,6 +2,10 @@
 //!
 //! Status is computed from test names and stored nowhere. A test on main has passed, because
 //! `land` runs all of them, so finding `cap_<capability>__<criterion>_…` in the source is proof.
+//!
+//! The package is the exception: its tests need clean containers and take too long for `land`.
+//! `packaging/build.sh` writes down which of them passed and with which files, and that counts
+//! until one of these files changes.
 
 use crate::repo;
 use crate::report::{Problem, Res};
@@ -10,6 +14,9 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const DIR: &str = "docs/capabilities";
+const PACKAGE_RECORD: &str = "packaging/passed";
+/// The package has to pass on each of them.
+const FEDORA: [&str; 2] = ["44", "45"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -158,20 +165,43 @@ fn shape() -> String {
 pub fn proofs(capabilities: &BTreeMap<String, Capability>) -> Res<(Proofs, BadNames)> {
     let mut proofs: Proofs = BTreeMap::new();
     let mut bad = BadNames::new();
+    let mut names = Vec::from_iter(passed_in_package().unwrap_or_default());
     for path in repo::all_files()? {
-        if !path.ends_with(".rs") || path.starts_with("xtask/") {
-            continue;
+        if path.ends_with(".rs") && !path.starts_with("xtask/") {
+            names.extend(test_names(&repo::read(&path)?));
         }
-        for name in test_names(&repo::read(&path)?) {
-            match resolve(&name, capabilities) {
-                Ok(key) => proofs.entry(key).or_default().push(name),
-                Err(problem) => {
-                    bad.insert(name, problem);
-                }
+    }
+    for name in names {
+        match resolve(&name, capabilities) {
+            Ok(key) => proofs.entry(key).or_default().push(name),
+            Err(problem) => {
+                bad.insert(name, problem);
             }
         }
     }
     Ok((proofs, bad))
+}
+
+/// Names of the package tests that passed on every Fedora with the files as they are now.
+/// `files` is what git says about them. None if the record is missing, or older than a file.
+fn passed(record: &str, files: &str) -> Option<BTreeSet<String>> {
+    let lines = || record.lines().filter(|line| !line.starts_with('#'));
+    let on = |fedora: &str| -> BTreeSet<String> {
+        let names = lines().filter_map(|line| line.strip_prefix(fedora)?.strip_prefix(" cap_"));
+        names.map(|rest| format!("cap_{rest}")).collect()
+    };
+    let is_test = |line: &&str| line.split_once(' ').is_some_and(|(_, n)| n.starts_with("cap_"));
+    let current = files.lines().filter(|line| !line.ends_with(PACKAGE_RECORD));
+    if !lines().filter(|line| !is_test(line)).eq(current) {
+        return None;
+    }
+    let every = FEDORA.map(on).into_iter().reduce(|a, b| &a & &b)?;
+    Some(every).filter(|names| !names.is_empty())
+}
+
+fn passed_in_package() -> Option<BTreeSet<String>> {
+    let record = git_maybe(&["show", &format!("HEAD:{PACKAGE_RECORD}")])?;
+    passed(&record, &git_maybe(&["ls-tree", "-r", "HEAD", "--", "data", "packaging"])?)
 }
 
 /// Names of capability tests at a commit.
@@ -241,6 +271,9 @@ pub fn status() -> Res<bool> {
         );
     }
     println!("{done} of {total} criteria have a test");
+    if passed_in_package().is_none() {
+        println!("the package was not tested as it is now: run packaging/build.sh on the host");
+    }
     Ok(crate::report::finish(&problems))
 }
 
@@ -290,6 +323,23 @@ mod tests {
                       fn cap_a__b_two() {}\n#[tokio::test]\nasync fn cap_a__b_three() {}\n\
                       let s = \"fn cap_a__b_four\";";
         assert_eq!(test_names(source), ["cap_a__b_one", "cap_a__b_three"]);
+    }
+
+    #[test]
+    fn a_package_test_counts_where_it_passed_and_until_a_file_changes() {
+        let files = "100644 blob aa\tdata/icon.svg\n100755 blob bb\tpackaging/test.sh";
+        let now = format!("{files}\n100644 blob cc\t{PACKAGE_RECORD}");
+        let record = |tests: &str| format!("# Do not edit.\n{tests}{files}\n");
+        let names = |tests: &str| passed(&record(tests), &now).map(Vec::from_iter);
+
+        let both = "44 cap_package__rpm_a\n44 cap_package__rpm_b\n45 cap_package__rpm_a\n";
+        assert_eq!(names(both), Some(vec!["cap_package__rpm_a".into()]));
+        assert_eq!(names("44 cap_package__rpm_a\n"), None, "only one of the two");
+        assert_eq!(names(""), None, "nothing ran");
+        assert_eq!(passed("", &now), None, "no record");
+        assert_eq!(passed(&record(both), &now.replace("bb", "bd")), None, "a file changed");
+        let more = format!("{now}\n100644 blob dd\tdata/new.svg");
+        assert_eq!(passed(&record(both), &more), None, "a file is new");
     }
 
     #[test]

@@ -3,6 +3,7 @@
 #   packaging/build.sh             Fedora 44 and 45     packaging/build.sh 45      only one
 #   packaging/build.sh --no-test   build only           packaging/build.sh --test  test what was built
 # Results are in target/packaging/<release>/. The .src.rpm there builds without a network, also in COPR.
+# When both releases are built and pass, packaging/passed says so. Commit it: `cargo xtask caps` reads it.
 # The host needs only git and podman or docker. CARGO_BUILD_JOBS limits all compilers together.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -13,7 +14,7 @@ for word in "$@"; do
     --no-test) test=;;
     --test) build=;;
     [0-9]*) releases+=("$word");;
-    *) sed -n '2,6s/^# //p' "$0" >&2; exit 2;;
+    *) sed -n '2,7s/^# //p' "$0" >&2; exit 2;;
   esac
 done
 [[ ${#releases[@]} -gt 0 ]] || releases=(44 45)
@@ -88,6 +89,12 @@ one() {
   ls "$out/$1"/*.rpm
 }
 
+# What the record is about. The commit may change while this runs, so it is asked for first.
+record="packaging/passed"
+tested="$(git ls-tree -r HEAD -- data packaging | grep -v "$record\$")"
+[[ -n "$build" && -n "$test" && "${releases[*]}" == "44 45" ]] &&
+  git diff --quiet HEAD -- data packaging ":!$record" || tested=''
+
 mkdir -p "$out"
 if [[ -n "$build" ]]; then
   pids=()
@@ -107,4 +114,11 @@ fi
 pids=() failed=0
 for release in "${releases[@]}"; do one "$release" & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+if [[ "$failed" == 0 && -n "$tested" ]]; then
+  { echo "# Written by packaging/build.sh when the tests in clean containers have passed. Do not edit."
+    echo "# It is about these files; after a change to one of them, run it again."
+    sed -n 's/^== Fedora \([0-9]*\): passed \(cap_.*\)/\1 \2/p' "$out"/test-{44,45}.log
+    echo "$tested"; } >"$record"
+  echo "commit $record: it proves to 'cargo xtask caps' that the package was tested"
+fi
 exit "$failed"
