@@ -1,6 +1,6 @@
 //! Taking in what Wrike answered.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use api::{Id, wire};
 use model::{CommentId, Edit, LinkId, TaskId};
@@ -429,7 +429,8 @@ impl Tx<'_> {
             let known = Known { lid: row.get(1)?, state: row.get(2)?, fresh: newest >= asked };
             Ok((row.get::<_, String>(0)?, known))
         };
-        let named: HashSet<&str> = tasks
+        // Sorted, so that new links get their numbers in the same order in every run.
+        let named: BTreeSet<&str> = tasks
             .iter()
             .flat_map(|task| task.dependency_ids.iter().flatten())
             .map(Id::as_str)
@@ -453,7 +454,9 @@ impl Tx<'_> {
         }
         for (remote, link) in &known {
             if link.state == PRESENT && !link.fresh && !named.contains(remote.as_str()) {
-                run(self.conn, "UPDATE link_base SET state = 3 WHERE lid = ?1", [link.lid])?;
+                // Right after our own write, a list can still show what was before. So ask again.
+                let sql = "UPDATE link_base SET state = 3, refetch = acked_no > 0 WHERE lid = ?1";
+                run(self.conn, sql, [link.lid])?;
                 self.work.links.insert(link.lid);
             }
         }

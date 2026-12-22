@@ -9,7 +9,7 @@ use crate::error::{Result, StoreError};
 pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("schema/0001_server_state_and_outbox.sql"),
     include_str!("schema/0002_news.sql"),
-    include_str!("schema/0003_what_a_deletion_saw.sql"),
+    include_str!("schema/0003_what_the_user_knew.sql"),
 ];
 
 const DERIVED: &str = include_str!("schema/derived.sql");

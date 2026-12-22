@@ -168,9 +168,11 @@ impl Tx<'_> {
                     params![id.0, serde_json::to_string(&problem)?],
                 )?;
                 tx.move_to(&entry, to)?;
-                tx.forget_seen(&entry)?;
+                tx.undo_to_server(&entry)?;
                 if !matches!(trouble, Trouble::Conflict) {
-                    // In a conflict, the user does not know yet what is there instead.
+                    // In a conflict, the user does not know yet what is there instead. So later
+                    // edits, which were made on top of this one, still expect what it wanted.
+                    tx.rebase(&entry, true)?;
                     let server = tx.server_value(entry.entity, entry.slot)?;
                     tx.now_seen(&entry, &server)?;
                 }
@@ -181,8 +183,7 @@ impl Tx<'_> {
 
     /// The next edit of the slot was made while this one was shown, but its value never became
     /// true. Undoing the next one must therefore not return to it.
-    pub(super) fn forget_seen(&mut self, dropped: &Entry) -> Result<()> {
-        self.rebase(dropped, true)?;
+    fn undo_to_server(&mut self, dropped: &Entry) -> Result<()> {
         let (kind, lid) = dropped.entity.code();
         let next: Option<i64> = value(
             self.conn,
@@ -242,16 +243,17 @@ impl Tx<'_> {
             }
             Resolution::Discard => self.discard(entry),
             Resolution::UseMine => {
+                self.insist(entry.id)?;
+                let sql = "UPDATE outbox SET attempts = 0, next_at = NULL WHERE seq = ?1";
+                run(self.conn, sql, [entry.id.0])?;
                 if entry.problem == Some(StoredProblem::TaskGone) {
                     self.restore_for(entry)?;
+                    // The question did not show what else has changed. If that matters, there is
+                    // another one once the task is back.
+                    return self.requeue_entry(entry);
                 }
                 let server = self.server_value(entry.entity, entry.slot)?;
-                run(
-                    self.conn,
-                    "UPDATE outbox SET expected = ?2, attempts = 0, next_at = NULL
-                     WHERE seq = ?1",
-                    params![entry.id.0, serde_json::to_string(&server)?],
-                )?;
+                self.set_expected(entry.id, &server)?;
                 if !entry.creates() && !matches!(server, Value::Link(None) | Value::Comment(None)) {
                     // The user has now seen it, and it is what the edit replaces.
                     self.return_to_server(entry.id, entry)?;
@@ -265,7 +267,12 @@ impl Tx<'_> {
     pub(super) fn discard(&mut self, entry: &Entry) -> Result<()> {
         self.move_to(entry, IntentState::Discarded)?;
         self.keep_old_place(entry)?;
-        self.forget_seen(entry)?;
+        if entry.problem.is_none() {
+            self.rebase(entry, true)?;
+        }
+        // Otherwise the user has answered for this edit only. What Wrike has now may be the very
+        // thing that they want to keep, so a later edit must not take it for approved.
+        self.undo_to_server(entry)?;
         let server = self.server_value(entry.entity, entry.slot)?;
         self.now_seen(entry, &server)
     }

@@ -121,6 +121,8 @@ impl Engine {
         let line = &self.push.line;
         let mut judged =
             Judged { plan: Plan { until: Ms::MAX, ..Plan::default() }, ..Judged::default() };
+        judged.plan.wake = self.next_look();
+        judged.plan.until = judged.plan.wake.unwrap_or(Ms::MAX);
         if line.all().next().is_none() {
             return Ok(judged);
         }

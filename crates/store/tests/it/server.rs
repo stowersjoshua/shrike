@@ -212,6 +212,37 @@ fn a_scan_that_left_before_our_own_link_does_not_remove_it() {
     assert_eq!(w.store.view().detail(w.id("T1")).unwrap().unwrap().links.len(), 1);
 }
 
+/// Right after a write, Wrike may still answer with what was before. Until that is clear, moving the
+/// first task counts as moving the second one.
+#[test]
+fn our_own_link_that_a_list_does_not_show_is_asked_for() {
+    let mut w = World::new();
+    let dates = Some(planned(day(3, 2), day(3, 4)));
+    for id in ["T1", "T2"] {
+        w.fetch(&wire::Task { dates: dates.clone(), ..task(id, 10) });
+    }
+    let (one, two) = (w.id("T1"), w.id("T2"));
+    let kind = model::LinkKind::FinishToStart;
+    w.edit(Edit::AddLink { predecessor: one, successor: two, kind, lag: 0 });
+    let id = w.only().id;
+    w.send(id);
+    let made = link("L1", "T1", "T2");
+    w.confirm(id, Confirmed::Link(&made));
+    let shown = |second| wire::Task { dates: dates.clone(), ..task("T1", second) };
+    w.fetch(&wire::Task { dependency_ids: Some(vec![]), ..shown(20) });
+    assert_eq!(w.store.view().links_to_fetch().unwrap(), ["L1".into()]);
+    assert_eq!(w.store.view().successors(one).unwrap(), [two]);
+
+    let asked = w.store.next_request();
+    w.store.write(|tx| tx.apply_links(&[made], asked)).unwrap();
+    assert_eq!(w.store.view().detail(one).unwrap().unwrap().links.len(), 1);
+    w.fetch(&wire::Task { dependency_ids: Some(vec![]), ..shown(30) });
+    let asked = w.store.next_request();
+    w.store.write(|tx| tx.links_gone(&["L1".into()], asked)).unwrap();
+    assert!(w.store.view().links_to_fetch().unwrap().is_empty());
+    assert!(w.store.view().successors(one).unwrap().is_empty());
+}
+
 #[test]
 fn links_wait_until_both_of_their_tasks_are_here() {
     let mut w = World::with_tasks(1);

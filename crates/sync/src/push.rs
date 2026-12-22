@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use api::{Reply, Request};
 use jiff::Timestamp;
-use model::{Edit, EditId};
+use model::{Edit, EditId, TaskId};
 use store::{
     Confirmed, Entity, Intent, IntentState, RequestNo, Slot, Store, StoreError, Trouble, Tx, Value,
 };
@@ -63,6 +63,8 @@ pub(crate) struct Push {
     /// What edits wait for, and since when an answer counts.
     pub needs: BTreeMap<Subject, Ms>,
     pub settled_at: BTreeMap<EditId, Ms>,
+    /// How long to watch a task that can have moved. A look from after that is the last word.
+    pub watch_until: BTreeMap<TaskId, Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
     /// Creates that were not found among the living tasks, and when that was asked.
@@ -151,7 +153,7 @@ impl Engine {
                     }
                     Outcome::Aside(trouble) => tx.set_aside(&edit, trouble)?,
                 }
-                Ok(())
+                if is_settled { engine.has_dates(&tx.view()?, &intent) } else { Ok(()) }
             })?;
             self.push.lost.remove(&intent.id);
             self.push.refused.remove(&intent.id);
@@ -218,7 +220,7 @@ impl Engine {
         let moving: BTreeSet<EditId> = push.notes.moves.iter().map(|note| note.by).collect();
         push.settled_at.retain(|id, _| moving.contains(id));
         push.left.retain(|id, _| moving.contains(id));
-        if moving.is_empty() && line.pending() == 0 {
+        if moving.is_empty() && push.notes.watched.is_empty() && line.pending() == 0 {
             // Only what still moves can move a task away from there.
             push.notes.given.clear();
         }
@@ -496,6 +498,9 @@ impl Engine {
                     tx.apply_links(std::slice::from_ref(told), asked)?;
                 }
                 _ => tx.acknowledge(&ids, &confirmed, Some(asked))?,
+            }
+            for intent in &taken {
+                engine.has_dates(&tx.view()?, intent)?;
             }
             Ok(taken)
         })?;
