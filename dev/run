@@ -5,7 +5,7 @@
 set -euo pipefail
 fedora="${FEDORA:-45}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-repo="$(cd "$(git -C "$here" rev-parse --git-common-dir)" && pwd -P)"
+repo="$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)" && pwd -P)"
 image="wrike-client-dev:${fedora}-$(sha256sum "$here/dev/Containerfile" | cut -c1-12)"
 engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
 if ! "$engine" image inspect "$image" >/dev/null 2>&1; then

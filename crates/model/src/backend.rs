@@ -69,6 +69,9 @@ pub trait Backend: Send + Sync {
 
     fn save_local(&self, key: String, value: String) -> Reply<()>;
 
+    /// What the last [`Event::Sync`] said, for a view that has only just subscribed. Cheap.
+    fn sync_status(&self) -> SyncStatus;
+
     /// Every subscriber gets every event. Dropping the receiver unsubscribes.
     fn subscribe(&self) -> async_channel::Receiver<Event>;
 }

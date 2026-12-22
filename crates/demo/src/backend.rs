@@ -122,11 +122,6 @@ impl DemoBackend {
         &self.0.clock
     }
 
-    /// What the last [`Event::Sync`] said, or would have said.
-    pub fn status(&self) -> SyncStatus {
-        self.0.lock().status()
-    }
-
     /// The last value given to [`Backend::set_viewing`].
     pub fn viewing(&self) -> (Option<Scope>, Option<TaskId>) {
         self.0.lock().viewing
@@ -413,6 +408,10 @@ impl Backend for DemoBackend {
             inner.lock().local.insert(key, value);
             Ok(())
         })
+    }
+
+    fn sync_status(&self) -> SyncStatus {
+        self.0.lock().status()
     }
 
     fn subscribe(&self) -> Receiver<Event> {

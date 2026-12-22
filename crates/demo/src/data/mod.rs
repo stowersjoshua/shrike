@@ -17,10 +17,12 @@ pub(crate) fn fill(b: &mut Builder) {
     operations::fill(b);
 }
 
-/// Mention markup, as the backend expects it in comments.
-///
-/// Wrike wants its own contact id in `rel`. Views only know local ids, so `rel` holds the local
-/// id here and the data side has to translate it when sending.
+/// What the invented Wrike calls this person in its markup.
+pub(crate) fn mention_key(who: model::ContactId) -> String {
+    format!("KDEMO{:03}", who.0)
+}
+
+/// Mention markup, as it is stored and sent.
 pub fn mention(who: model::ContactId, name: &str) -> String {
-    format!(r#"<a class="stream-user-id avatar" rel="{}">@{name}</a>"#, who.0)
+    format!(r#"<a class="stream-user-id avatar" rel="{}">@{name}</a>"#, mention_key(who))
 }

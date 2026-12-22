@@ -63,6 +63,7 @@ pub fn catalog() -> Catalog {
             id,
             name: name.to_owned(),
             initials: name.chars().take(1).collect::<String>().to_uppercase(),
+            mention_key: format!("K{}", id.0),
             is_group: false,
             active: true,
         };

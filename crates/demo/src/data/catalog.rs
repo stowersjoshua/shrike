@@ -1,5 +1,6 @@
 //! Spaces, people, workflows and fields.
 
+use super::mention_key;
 use std::collections::HashMap;
 
 use model::{
@@ -226,6 +227,7 @@ fn contacts() -> HashMap<ContactId, Contact> {
         id: ContactId(id),
         name: (*name).to_owned(),
         initials: (*initials).to_owned(),
+        mention_key: mention_key(ContactId(id)),
         is_group: false,
         active: true,
     };
@@ -233,6 +235,7 @@ fn contacts() -> HashMap<ContactId, Contact> {
         id,
         name: name.to_owned(),
         initials: initials.to_owned(),
+        mention_key: mention_key(id),
         is_group: true,
         active: true,
     };
@@ -240,6 +243,7 @@ fn contacts() -> HashMap<ContactId, Contact> {
         id: p::FORMER,
         name: "Gideon Sparrow".to_owned(),
         initials: "GS".to_owned(),
+        mention_key: mention_key(p::FORMER),
         is_group: false,
         active: false,
     };

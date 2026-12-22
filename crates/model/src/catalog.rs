@@ -126,6 +126,8 @@ pub struct Contact {
     pub name: String,
     /// One or two capital letters for the avatar.
     pub initials: String,
+    /// What Wrike's markup uses in place of `id`: the `rel` of a mention. Never shown.
+    pub mention_key: String,
     pub is_group: bool,
     /// Deleted people still appear on old items but cannot be assigned.
     pub active: bool,

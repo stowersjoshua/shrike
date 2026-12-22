@@ -82,7 +82,7 @@ fn my_work_has_something_in_every_group() {
 #[test]
 fn starts_with_pending_and_troubled_edits() {
     let backend = DemoBackend::new();
-    assert_eq!(backend.status().pending, 2);
+    assert_eq!(backend.sync_status().pending, 2);
     let pending = task(&backend, tasks::CHART_PACKS);
     assert_eq!((pending.status, pending.sync), (statuses::BLOCKED, SyncState::Pending));
 
@@ -181,14 +181,14 @@ fn cap_undo__unsent_and_sent_edits_of_every_kind_can_be_undone_and_redone() {
         for edit in all_kinds() {
             let backend = with(sending);
             let before = snapshot(&backend);
-            let pending = backend.status().pending;
+            let pending = backend.sync_status().pending;
             let done = wait(backend.submit(one(edit.clone()))).unwrap();
             let after = snapshot(&backend);
             assert_ne!(before, after, "{edit:?} did nothing");
 
             let undone = wait(backend.undo(done.undo)).unwrap();
             assert_eq!(snapshot(&backend), before, "undo of {edit:?}, {sending:?}");
-            assert_eq!(backend.status().pending, pending, "nothing is left to send");
+            assert_eq!(backend.sync_status().pending, pending, "nothing is left to send");
 
             let redone = wait(backend.undo(undone.undo)).unwrap();
             assert_eq!(snapshot(&backend), after, "redo of {edit:?}, {sending:?}");
@@ -424,7 +424,7 @@ fn edits_wait_while_offline() {
     wait(backend.submit(one(Edit::SetImportance(id, Importance::High)))).unwrap();
     backend.sync_now();
     assert_eq!(task(&backend, id).sync, SyncState::Pending);
-    assert_eq!(backend.status().pending, 3);
+    assert_eq!(backend.sync_status().pending, 3);
     let file = wait(backend.detail(tasks::HULL_TOLERANCES)).unwrap().attachments[0].id;
     assert_eq!(wait(backend.attachment_file(file)), Err(BackendError::Offline));
 
@@ -437,7 +437,7 @@ fn edits_wait_while_offline() {
     assert_eq!(told.collect::<Vec<_>>(), [2, 3, 3, 3, 2]);
 
     backend.send_now();
-    assert_eq!(backend.status().pending, 0);
+    assert_eq!(backend.sync_status().pending, 0);
     assert_eq!(task(&backend, tasks::CHART_PACKS).sync, SyncState::Synced);
 }
 
@@ -494,7 +494,7 @@ fn a_script_plays_in_the_background() {
 fn threads_can_share_one_backend() {
     let backend = with(Sending::OnRequest);
     let set = ids(&wait(backend.tasks(Scope::Folder(folders::ESTUARY_MAPPER))).unwrap());
-    let before = backend.status().pending;
+    let before = backend.sync_status().pending;
     std::thread::scope(|scope| {
         for part in set.chunks(16) {
             let backend = backend.clone();
@@ -509,7 +509,7 @@ fn threads_can_share_one_backend() {
         }
     });
     assert!(set.iter().all(|id| task(&backend, *id).title == format!("Task {}", id.0)));
-    assert_eq!(backend.status().pending, before);
+    assert_eq!(backend.sync_status().pending, before);
 }
 
 #[test]

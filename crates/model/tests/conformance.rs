@@ -15,8 +15,8 @@ use model::replay::{self, Effect};
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment, CommentId, Edit,
     EditBatch, EditId, Event, FolderId, FolderKind, Link, LinkId, Receipt, Reply, Resolution,
-    Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncState, Task, TaskDetail, TaskId,
-    TaskPatch, TaskSet, UndoToken,
+    Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncPhase, SyncState, SyncStatus,
+    Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -448,6 +448,10 @@ impl Backend for MemoryBackend {
     fn save_local(&self, key: String, value: String) -> Reply<()> {
         self.lock().local.insert(key, value);
         reply(Ok(()))
+    }
+
+    fn sync_status(&self) -> SyncStatus {
+        SyncStatus { phase: SyncPhase::Idle, last_success: None, pending: 0 }
     }
 
     fn subscribe(&self) -> async_channel::Receiver<Event> {
