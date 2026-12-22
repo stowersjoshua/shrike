@@ -1,7 +1,7 @@
 goal = "RPM for Fedora 44 and 45, desktop integration and a release workflow"
 capabilities = ["package"]
-owns = ["packaging/**", "data/**"]
-needs = ["ui-foundation"]
+owns = ["packaging/**", "data/**", "README.md"]
+needs = []
 out_of_scope = ["Publishing anywhere without the owner's decision"]
 context = ["docs/research/rust-gtk-stack.md"]
 review = false

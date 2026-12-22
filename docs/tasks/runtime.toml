@@ -1,7 +1,8 @@
-goal = "The real Backend: engine thread, HTTP, timers, network and sleep signals, keyring, account setup"
-capabilities = ["sign_in", "sync", "undo"]
-owns = ["crates/runtime/**"]
+goal = "The real Backend: threads, HTTP, timers, network and sleep signals, keyring, account setup, files"
+capabilities = ["sign_in", "sync", "undo", "attachments"]
+owns = ["crates/runtime/**", "crates/model/src/backend.rs", "crates/model/src/conformance.rs", "crates/model/tests/conformance.rs", "crates/demo/**"]
 needs = ["sync"]
-out_of_scope = []
+out_of_scope = ["Widgets; the sign-in window is task ui-account"]
 context = ["docs/research/sync-engine.md", "docs/research/rust-gtk-stack.md"]
 review = true
+notes = "Start before sync is finished: everything but the engine loop only needs store and api. Adds `Backend::keep_file` for pasted bytes."

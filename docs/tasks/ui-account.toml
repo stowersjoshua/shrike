@@ -1,0 +1,7 @@
+goal = "Connecting an account, the first sync, choosing spaces, signing out, and pending edits with the real backend"
+capabilities = ["sign_in", "sync", "offline_edits"]
+owns = ["crates/app/**", "crates/ui-kit/**", "tests/golden/**", "docs/screenshots/**"]
+needs = ["runtime"]
+out_of_scope = []
+context = ["docs/research/product-ux.md", "docs/guides/ui-views.md"]
+review = false

@@ -63,6 +63,12 @@ impl Grid {
 
     /// Whether the user points or types. The ring around the cell is only for the keyboard.
     pub fn set_by_key(&self, on: bool) {
+        // GTK takes the focus for a pointer's when a widget handles the arrow keys itself, and
+        // would then hide it in the place the user goes to next. It decides right after this
+        // key, so this has to come later.
+        if on && let Some(window) = self.root().and_downcast::<gtk::Window>() {
+            glib::idle_add_local_once(move || window.set_focus_visible(true));
+        }
         if self.imp().by_key.replace(on) != on {
             self.imp().show_cursor();
         }
