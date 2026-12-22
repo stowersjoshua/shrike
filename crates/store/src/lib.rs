@@ -19,10 +19,13 @@ mod display;
 mod error;
 mod folder_counts;
 mod intent;
+mod ledger;
+mod missing;
 mod news;
 mod notes;
 mod outbox;
 mod project;
+mod questions;
 mod record;
 mod schema;
 mod search;
@@ -35,11 +38,12 @@ use std::fs::{self, OpenOptions, Permissions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use jiff::Timestamp;
 use model::{
-    AttentionItem, Catalog, EditBatch, FolderCounts, Receipt, Scope, SearchHit, SearchQuery,
-    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttentionItem, Catalog, EditBatch, EditId, FolderCounts, LinkId, Receipt, Scope, SearchHit,
+    SearchQuery, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
@@ -52,7 +56,8 @@ pub use view::View;
 pub use wire::MARK_KEY;
 
 use error::Result;
-use tx::{Cache, Counts};
+use ledger::Ledger;
+use tx::Cache;
 use view::CatalogCache;
 
 const FILE: &str = "wrike.sqlite";
@@ -64,6 +69,9 @@ pub struct Store {
     cache: Cache,
     dir: PathBuf,
     requests: u64,
+    ledger: Ledger,
+    /// For tests: how many more writes succeed.
+    writes_left: Option<u32>,
 }
 
 impl Store {
@@ -105,8 +113,16 @@ impl Store {
         conn.pragma_update(None, "synchronous", "FULL")?;
 
         let migrated = schema::migrate(&mut conn, migrations)?;
-        let mut store = Self { conn, cache: Cache::default(), dir: dir.to_owned(), requests: 0 };
+        let mut store = Self {
+            conn,
+            cache: Cache::default(),
+            dir: dir.to_owned(),
+            requests: 0,
+            ledger: Ledger::default(),
+            writes_left: None,
+        };
         store.start(migrated)?;
+        store.ledger.watch(&mut store.conn)?;
         store.conn.execute_batch("PRAGMA optimize = 0x10002")?;
         Ok(store)
     }
@@ -148,16 +164,20 @@ impl Store {
         let result = self.try_write(f);
         if result.is_err() {
             self.cache.forget();
+            self.ledger.read_all(&self.conn)?;
         }
         result
     }
 
     fn try_write<R>(&mut self, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<(R, ChangeSet)> {
         let transaction = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let before = Counts::read(&transaction)?;
+        if let Some(left) = &mut self.writes_left {
+            *left = left.checked_sub(1).ok_or_else(|| std::io::Error::other("the disk is full"))?;
+        }
+        let before = self.ledger.counts(&transaction)?;
         let mut tx = Tx::new(&transaction, &mut self.cache, self.requests);
         let out = f(&mut tx)?;
-        let changes = tx.finish(before)?;
+        let changes = tx.finish(before, &mut self.ledger)?;
         let requests = i64::try_from(self.requests).unwrap_or(i64::MAX);
         if view::meta(&transaction, "requests")? != Some(requests) {
             view::set_meta(&transaction, "requests", requests)?;
@@ -174,6 +194,38 @@ impl Store {
     /// See [`Tx::undo`].
     pub fn undo(&mut self, token: UndoToken, now: Timestamp) -> Result<(Receipt, ChangeSet)> {
         self.write(|tx| tx.undo(token, now))
+    }
+
+    /// The edits that were added, changed or settled since the last call, whoever did it. Together
+    /// with one look at [`View::unsettled`] at the start, this is all that has to be read to know
+    /// what waits, however much that is.
+    pub fn changed_edits(&mut self) -> Vec<EditId> {
+        self.ledger.take_edits()
+    }
+
+    /// The links of which Wrike told something new since the last call.
+    pub fn changed_links(&mut self) -> Vec<LinkId> {
+        self.ledger.take_links()
+    }
+
+    /// For tests: counts how much SQLite has to do from now on, in steps of its virtual machine.
+    /// Unlike time, this number is the same in every run.
+    pub fn count_work(&mut self) -> Result<Arc<AtomicU64>> {
+        let count = Arc::new(AtomicU64::new(0));
+        let counted = count.clone();
+        self.conn.progress_handler(
+            1,
+            Some(move || {
+                counted.fetch_add(1, Ordering::Relaxed);
+                false
+            }),
+        )?;
+        Ok(count)
+    }
+
+    /// For tests: after this many writes, all others fail as if the disk was full.
+    pub fn fail_after(&mut self, writes: u32) {
+        self.writes_left = Some(writes);
     }
 
     /// Reads through the writing connection.
@@ -194,6 +246,10 @@ impl Store {
         let mut wrong: Vec<String> =
             before.difference(&after).map(|row| format!("stored but wrong: {row}")).collect();
         wrong.extend(after.difference(&before).map(|row| format!("missing: {row}")));
+        let (kept, counted) = (self.ledger.counts(&self.conn)?, tx::Counts::read(&self.conn)?);
+        if kept != counted {
+            wrong.push(format!("the numbers are {counted:?}, not {kept:?}"));
+        }
         Ok(wrong)
     }
 
