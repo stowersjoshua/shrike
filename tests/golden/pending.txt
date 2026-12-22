@@ -1,0 +1,87 @@
+window 0,0 1440x900
+  generic #pending [focused] 236,46 1204x854
+    label "2 edits waiting to be sent" 477,64 721x16
+    label "Needs a decision" 477,90 721x16
+    button 489,128 216x24
+      label "Alert when a boat stops reporting" 489,128 216x24
+    label "Also changed in Wrike.\nYours: Alert when a boat stops reporting for 5 min\nIn Wrike: Alert when a boat stops reporting" 489,160 697x48
+    button 489,216 102x34
+      label "Keep mine" 506,221 68x24
+    button 599,216 100x34
+      label "Use theirs" 616,221 66x24
+    button 489,284 215x24
+      label "Keep raw packets for ninety days" 489,284 215x24
+    label "Wrike refused this edit: Wrike did not accept the status “Done” because the field “Reviewers” is empty. Fill it in, then try again." 489,316 697x32
+    button 489,356 94x34
+      label "Try again" 506,361 60x24
+    button 591,356 83x34
+      label "Discard" 608,361 49x24
+    button 489,424 290x24
+      label "Answer the harbour office about data access" 489,424 290x24
+    label "This comment may have been sent already. Sending it again could notify people twice." 489,456 697x16
+    button 489,480 106x34
+      label "Send again" 506,485 72x24
+    button 603,480 111x34
+      label "Do not send" 620,485 77x24
+    button 489,548 271x24
+      label "Move the old dashboard to the new server" 489,548 271x24
+    label "The task was deleted in Wrike." 489,580 697x16
+    button 489,604 134x34
+      label "Discard my edit" 506,609 100x24
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Pending edits" #page-title 317,0 88x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button [current] 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 186x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 186x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          label "Personal" 36,314 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

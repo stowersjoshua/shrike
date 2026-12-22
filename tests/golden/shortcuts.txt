@@ -1,0 +1,355 @@
+window 0,0 1280x900
+  generic #filter-bar 236,46 1044x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #table 236,85 1044x815
+    label "Table · 19 tasks, 1 hidden by the filter" 375,99 766x19
+    label "Backlog 5" 391,126 62x16
+    label "Ready 5" 485,126 51x16
+    label "In Progress 7" 568,126 82x16
+    label "In Review 1" 682,126 71x16
+    label "Blocked 1" 785,126 62x16
+    label "Done 1" 879,126 45x16
+    button 375,154 766x28
+      label "Airframe" 400,154 661x28
+      label "5 Feb" 1077,154 56x28
+    button 375,182 766x28
+      label "Machine prototype frame" 418,182 623x28
+      img "Theo Brandt" 1049,186 20x20
+      label "21 Jan" 1077,182 56x28
+    button 375,210 766x28
+      label "Water-ingress test" 418,210 623x28
+      img "Theo Brandt" 1049,214 20x20
+      label "28 Jan" 1077,210 56x28
+    button 375,238 766x28
+      label "Seal supplier selected" 418,238 623x28
+      img "Mara Okafor" 1049,242 20x20
+      label "29 Jan" 1077,238 56x28
+    button 375,266 766x28
+      label "Navigation" 400,266 661x28
+      label "18 Feb" 1077,266 56x28
+    button 375,294 766x28
+      label "Sonar driver port" 418,294 623x28
+      img "Ines Sato" 1049,298 20x20
+      label "20 Jan" 1077,294 56x28
+    button 375,322 766x28
+      label "Depth filter tuning" 436,322 605x28
+      img "Ines Sato" 1049,326 20x20
+      label "20 Jan" 1077,322 56x28
+    button 375,350 766x28
+      label "Shoreline drift model" 418,350 623x28
+      img "Ravi Venn" 1049,354 20x20
+      label "28 Jan" 1077,350 56x28
+    button 375,378 766x28
+      label "Replay harness for logs" 418,378 623x28
+      img "Ravi Venn" 1049,382 20x20
+      label "9 Feb" 1077,378 56x28
+    button 375,406 766x28
+      label "Harbour trial dry run" 418,406 623x28
+      img "Ines Sato" 1049,410 20x20
+      label "18 Feb" 1077,406 56x28
+    button 375,434 766x28
+      label "Operator console" 400,434 661x28
+      label "17 Feb" 1077,434 56x28
+    button 375,462 766x28
+      label "Live track overlay" 418,462 623x28
+      img "Mara Okafor" 1049,466 20x20
+      label "22 Jan" 1077,462 56x28
+    button 375,490 766x28
+      label "Offline chart packs" 418,490 623x28
+      img "Ravi Venn" 1049,494 20x20
+      label "30 Jan" 1077,490 56x28
+    button 375,518 766x28
+      label "Alarm acknowledgement flow" 418,518 623x28
+      img "Mara Okafor" 1049,522 20x20
+      label "7 Feb" 1077,518 56x28
+    button 375,546 766x28
+      label "Accessibility pass" 418,546 623x28
+      img "Mara Okafor" 1049,550 20x20
+      label "14 Feb" 1077,546 56x28
+    button 375,574 766x28
+      label "Pilot readiness review" 400,574 641x28
+      img "Theo Brandt" 1049,578 20x20
+      label "19 Feb" 1077,574 56x28
+    button 375,602 766x28
+      label "Certification paperwork" 400,602 641x28
+      img "Theo Brandt" 1049,606 20x20
+      label "17 Feb" 1077,602 56x28
+    button 375,630 766x28
+      label "Draft hazard log" 418,630 623x28
+      img "Theo Brandt" 1049,634 20x20
+      label "10 Feb" 1077,630 56x28
+    button 375,658 766x28
+      label "Insurance certificate" 418,658 623x28
+      img "Theo Brandt" 1049,662 20x20
+      label "17 Feb" 1077,658 56x28
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Harbor Drone" #page-title 317,0 87x46
+  label "Field Robotics / Programs" 411,0 159x46
+  generic #view-switcher 588,6 295x34
+    tablist 588,6 295x34
+      tab [checked] 591,9 64x28
+        label "Table" 599,15 48x16
+      separator 656,12 1x22
+      tab 658,9 66x28
+        label "Board" 666,15 50x16
+      separator 725,12 1x22
+      tab 727,9 63x28
+        label "Gantt" 735,15 47x16
+      separator 791,12 1x22
+      tab 793,9 87x28
+        label "Calendar" 801,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 988,10 128x26
+    togglebutton 988,10 128x26
+      img "dialog-warning-symbolic" 994,10 16x26
+      label "4 edits need you" 1015,10 95x26
+  button "New task" #new-task 1122,8 101x30
+    img "list-add-symbolic" 1132,10 16x26
+    label "New task" 1154,10 59x26
+  button 1235,0 34x46
+    presentation "window-close-symbolic" 1240,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button [current] 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16
+  dialog 0,0 1280x900
+    togglebutton 445,103 75x30
+      label "General" 457,106 51x24
+    togglebutton 526,103 93x30
+      label "Navigation" 538,106 69x24
+    togglebutton 625,103 62x30
+      label "Tasks" 637,106 38x24
+    togglebutton 693,103 56x30
+      label "View" 705,106 32x24
+    togglebutton 755,103 80x30
+      label "Timeline" 767,106 56x24
+    label "General" 382,166 516x16
+    list 382,197 516x494
+      listitem 382,197 516x55
+        label "Go to or do anything" 394,216 410x16
+        label 813,210 73x28
+          label "Ctrl" 813,210 35x28
+          label "K" 854,210 32x28
+      listitem 382,252 516x55
+        label "Search descriptions and comments" 394,271 364x16
+        label 767,265 119x28
+          label "Ctrl" 767,265 35x28
+          label "Shift" 808,265 40x28
+          label "F" 854,265 32x28
+      listitem 382,307 516x55
+        label "Undo" 394,326 410x16
+        label 813,320 73x28
+          label "Ctrl" 813,320 35x28
+          label "Z" 854,320 32x28
+      listitem 382,362 516x55
+        label "Redo" 394,381 364x16
+        label 767,375 119x28
+          label "Ctrl" 767,375 35x28
+          label "Shift" 808,375 40x28
+          label "Z" 854,375 32x28
+      listitem 382,417 516x55
+        label "Sync now" 394,436 410x16
+        label 813,430 73x28
+          label "Ctrl" 813,430 35x28
+          label "R" 854,430 32x28
+      listitem 382,472 516x55
+        label "Preferences" 394,491 410x16
+        label 813,485 73x28
+          label "Ctrl" 813,485 35x28
+          label "," 854,485 32x28
+      listitem 382,527 516x55
+        label "Keyboard shortcuts" 394,546 410x16
+        label 813,540 73x28
+          label "Ctrl" 813,540 35x28
+          label "?" 854,540 32x28
+      listitem 382,582 516x55
+        label "Open the menu" 394,601 446x16
+        label 849,595 37x28
+          label "F10" 849,595 37x28
+      listitem 382,637 516x54
+        label "Quit" 394,656 320x16
+        label 723,650 163x28
+          label "Ctrl" 723,650 35x28
+          label "Q" 764,650 32x28
+          label "/" 802,650 5x28
+          label "Ctrl" 813,650 35x28
+          label "W" 854,650 32x28
+    label "Navigation" 382,724 516x16
+    list 382,755 516x604
+      listitem 382,755 516x55
+        label "Recent items" 394,774 410x16
+        label 813,768 73x28
+          label "Ctrl" 813,768 35x28
+          label "E" 854,768 32x28
+      listitem 382,810 516x55
+        label "Back" 394,829 413x16
+        label 816,823 70x28
+          label "Alt" 816,823 32x28
+          label "←" 854,823 32x28
+      listitem 382,865 516x55
+        label "Forward" 394,884 413x16
+        label 816,878 70x28
+          label "Alt" 816,878 32x28
+          label "→" 854,878 32x28
+      listitem 382,920 516x55
+        label "Go to the folder above" 394,939 413x16
+        label 816,933 70x28
+          label "Alt" 816,933 32x28
+          label "↑" 854,933 32x28
+      listitem 382,975 516x55
+        label "Next pane" 394,994 451x16
+        label 854,988 32x28
+          label "F6" 854,988 32x28
+      listitem 382,1030 516x55
+        label "Star or unstar this folder" 394,1049 410x16
+        label 813,1043 73x28
+          label "Ctrl" 813,1043 35x28
+          label "D" 854,1043 32x28
+      listitem 382,1085 516x55
+        label "Go to My Work" 394,1104 410x16
+        label 813,1098 73x28
+          label "Ctrl" 813,1098 35x28
+          label "1" 854,1098 32x28
+      listitem 382,1140 516x55
+        label "Go to Table" 394,1159 410x16
+        label 813,1153 73x28
+          label "Ctrl" 813,1153 35x28
+          label "2" 854,1153 32x28
+      listitem 382,1195 516x55
+        label "Go to Board" 394,1214 410x16
+        label 813,1208 73x28
+          label "Ctrl" 813,1208 35x28
+          label "3" 854,1208 32x28
+      listitem 382,1250 516x55
+        label "Go to Gantt" 394,1269 410x16
+        label 813,1263 73x28
+          label "Ctrl" 813,1263 35x28
+          label "4" 854,1263 32x28
+      listitem 382,1305 516x54
+        label "Go to Calendar" 394,1324 410x16
+        label 813,1318 73x28
+          label "Ctrl" 813,1318 35x28
+          label "5" 854,1318 32x28
+    label "Tasks" 382,1392 516x16
+    list 382,1423 516x219
+      listitem 382,1423 516x55
+        label "New task" 394,1442 410x16
+        label 813,1436 73x28
+          label "Ctrl" 813,1436 35x28
+          label "N" 854,1436 32x28
+      listitem 382,1478 516x55
+        label "New subtask" 394,1497 364x16
+        label 767,1491 119x28
+          label "Ctrl" 767,1491 35x28
+          label "Shift" 808,1491 40x28
+          label "N" 854,1491 32x28
+      listitem 382,1533 516x55
+        label "Open in Wrike" 394,1552 364x16
+        label 767,1546 119x28
+          label "Ctrl" 767,1546 35x28
+          label "Shift" 808,1546 40x28
+          label "O" 854,1546 32x28
+      listitem 382,1588 516x54
+        label "Copy link" 394,1607 364x16
+        label 767,1601 119x28
+          label "Ctrl" 767,1601 35x28
+          label "Shift" 808,1601 40x28
+          label "C" 854,1601 32x28
+    label "View" 382,1675 516x16
+    list 382,1706 516x164
+      listitem 382,1706 516x55
+        label "Show or hide the sidebar" 394,1725 405x16
+        label 808,1719 78x28
+          label "Shift" 808,1719 40x28
+          label "F9" 854,1719 32x28
+      listitem 382,1761 516x55
+        label "Show or hide the detail pane" 394,1780 451x16
+        label 854,1774 32x28
+          label "F9" 854,1774 32x28
+      listitem 382,1816 516x54
+        label "Filter this view" 394,1835 410x16
+        label 813,1829 73x28
+          label "Ctrl" 813,1829 35x28
+          label "F" 854,1829 32x28
+    label "Timeline" 382,1903 516x16
+    list 382,1934 516x54
+      listitem 382,1934 516x54
+        label "Go to today" 394,1953 451x16
+        label 854,1947 32x28
+          label "T" 854,1947 32x28
+    scrollbar 929,91 11x764
+    searchbox 440,51 400x34
+      presentation "system-search-symbolic" 449,51 16x34
+      none "Search shortcuts" [focused] 471,51 360x34
+        label "Search shortcuts" 471,51 360x34
+    button 900,51 34x34
+      presentation "window-close-symbolic" 905,56 24x24

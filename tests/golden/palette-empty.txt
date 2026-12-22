@@ -1,0 +1,241 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #table 236,85 1204x815
+    label "Table · 19 tasks, 1 hidden by the filter" 437,99 802x19
+    label "Backlog 5" 453,126 62x16
+    label "Ready 5" 547,126 51x16
+    label "In Progress 7" 630,126 82x16
+    label "In Review 1" 744,126 71x16
+    label "Blocked 1" 847,126 62x16
+    label "Done 1" 941,126 45x16
+    button 437,154 802x28
+      label "Airframe" 462,154 697x28
+      label "5 Feb" 1175,154 56x28
+    button 437,182 802x28
+      label "Machine prototype frame" 480,182 659x28
+      img "Theo Brandt" 1147,186 20x20
+      label "21 Jan" 1175,182 56x28
+    button 437,210 802x28
+      label "Water-ingress test" 480,210 659x28
+      img "Theo Brandt" 1147,214 20x20
+      label "28 Jan" 1175,210 56x28
+    button 437,238 802x28
+      label "Seal supplier selected" 480,238 659x28
+      img "Mara Okafor" 1147,242 20x20
+      label "29 Jan" 1175,238 56x28
+    button 437,266 802x28
+      label "Navigation" 462,266 697x28
+      label "18 Feb" 1175,266 56x28
+    button 437,294 802x28
+      label "Sonar driver port" 480,294 659x28
+      img "Ines Sato" 1147,298 20x20
+      label "20 Jan" 1175,294 56x28
+    button 437,322 802x28
+      label "Depth filter tuning" 498,322 641x28
+      img "Ines Sato" 1147,326 20x20
+      label "20 Jan" 1175,322 56x28
+    button 437,350 802x28
+      label "Shoreline drift model" 480,350 659x28
+      img "Ravi Venn" 1147,354 20x20
+      label "28 Jan" 1175,350 56x28
+    button 437,378 802x28
+      label "Replay harness for logs" 480,378 659x28
+      img "Ravi Venn" 1147,382 20x20
+      label "9 Feb" 1175,378 56x28
+    button 437,406 802x28
+      label "Harbour trial dry run" 480,406 659x28
+      img "Ines Sato" 1147,410 20x20
+      label "18 Feb" 1175,406 56x28
+    button 437,434 802x28
+      label "Operator console" 462,434 697x28
+      label "17 Feb" 1175,434 56x28
+    button 437,462 802x28
+      label "Live track overlay" 480,462 659x28
+      img "Mara Okafor" 1147,466 20x20
+      label "22 Jan" 1175,462 56x28
+    button 437,490 802x28
+      label "Offline chart packs" 480,490 659x28
+      img "Ravi Venn" 1147,494 20x20
+      label "30 Jan" 1175,490 56x28
+    button 437,518 802x28
+      label "Alarm acknowledgement flow" 480,518 659x28
+      img "Mara Okafor" 1147,522 20x20
+      label "7 Feb" 1175,518 56x28
+    button 437,546 802x28
+      label "Accessibility pass" 480,546 659x28
+      img "Mara Okafor" 1147,550 20x20
+      label "14 Feb" 1175,546 56x28
+    button 437,574 802x28
+      label "Pilot readiness review" 462,574 677x28
+      img "Theo Brandt" 1147,578 20x20
+      label "19 Feb" 1175,574 56x28
+    button 437,602 802x28
+      label "Certification paperwork" 462,602 677x28
+      img "Theo Brandt" 1147,606 20x20
+      label "17 Feb" 1175,602 56x28
+    button 437,630 802x28
+      label "Draft hazard log" 480,630 659x28
+      img "Theo Brandt" 1147,634 20x20
+      label "10 Feb" 1175,630 56x28
+    button 437,658 802x28
+      label "Insurance certificate" 480,658 659x28
+      img "Theo Brandt" 1147,662 20x20
+      label "17 Feb" 1175,658 56x28
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Harbor Drone" #page-title 317,0 87x46
+  label "Field Robotics / Programs" 411,0 159x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab [checked] 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button [current] 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16
+  generic #palette 0,0 1440x900
+    img "system-search-symbolic" 404,85 16x19
+    none "Go to a task or folder, or type a command" #palette-entry [focused] 428,85 608x19
+      label "Go to a task or folder, or type a command" 428,85 608x19
+    list 390,118 660x380
+      listitem [selected] 394,122 652x36
+        img "project-symbolic" 406,132 16x16
+        label "Harbor Drone" 434,122 84x36
+        label "Field Robotics / Programs" 877,122 159x36
+      listitem 394,158 652x36
+        img "project-symbolic" 406,168 16x16
+        label "Estuary Mapper" 434,158 98x36
+        label "Field Robotics / Programs" 877,158 159x36
+      listitem 394,194 652x36
+        img "command-symbolic" 406,204 16x16
+        label "Search descriptions and comments" 434,194 218x36
+        label "Command" 872,194 64x36
+        label "Ctrl Shift F" 946,201 90x22
+      listitem 394,230 652x36
+        img "command-symbolic" 406,240 16x16
+        label "Undo" 434,230 34x36
+        label "Command" 911,230 64x36
+        label "Ctrl Z" 985,237 51x22
+      listitem 394,266 652x36
+        img "command-symbolic" 406,276 16x16
+        label "Redo" 434,266 32x36
+        label "Command" 872,266 64x36
+        label "Ctrl Shift Z" 946,273 90x22
+      listitem 394,302 652x36
+        img "command-symbolic" 406,312 16x16
+        label "Sync now" 434,302 61x36
+        label "Command" 911,302 64x36
+        label "Ctrl R" 985,309 51x22
+      listitem 394,338 652x36
+        img "command-symbolic" 406,348 16x16
+        label "Preferences" 434,338 75x36
+        label "Command" 911,338 64x36
+        label "Ctrl ," 985,345 51x22
+      listitem 394,374 652x36
+        img "command-symbolic" 406,384 16x16
+        label "Keyboard shortcuts" 434,374 121x36
+        label "Command" 911,374 64x36
+        label "Ctrl ?" 985,381 51x22
+      listitem 394,410 652x36
+        img "command-symbolic" 406,420 16x16
+        label "Open the menu" 434,410 95x36
+        label "Command" 930,410 64x36
+        label "F10" 1004,417 32x22
+      listitem 394,446 652x36
+        img "command-symbolic" 406,456 16x16
+        label "About Wrike Client" 434,446 115x36
+        label "Command" 972,446 64x36
+      listitem 394,482 652x36
+        img "command-symbolic" 406,492 16x16
+        label "Quit" 434,482 26x36
+        label "Command" 911,482 64x36
+        label "Ctrl Q" 985,489 51x22
+    scrollbar 1039,118 11x380

@@ -1,0 +1,8 @@
+# Alt+Left twice returns to the first place, in the view and position it was left.
+open "Estuary Mapper" board
+scroll board 300
+open "Harbor Drone" gantt
+open my-work
+key alt+Left
+key alt+Left
+expect "Estuary Mapper"

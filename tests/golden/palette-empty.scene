@@ -1,0 +1,4 @@
+# Without a text: what was open lately, then commands.
+open "Estuary Mapper" table
+open "Harbor Drone" table
+key ctrl+k

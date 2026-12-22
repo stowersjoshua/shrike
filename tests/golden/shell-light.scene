@@ -1,0 +1,3 @@
+# The whole window: sidebar, header, filter bar and content.
+open "Harbor Drone" table
+expect add-filter

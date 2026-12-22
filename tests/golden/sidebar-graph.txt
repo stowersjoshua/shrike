@@ -1,0 +1,211 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #my-work 236,85 1204x815
+    label "My Work · 26 tasks" 437,99 802x19
+    label "Backlog 5" 453,126 62x16
+    label "Ready 3" 547,126 51x16
+    label "In Progress 8" 630,126 82x16
+    label "In Review 2" 744,126 71x16
+    label "Blocked 1" 847,126 62x16
+    label "Scheduled 2" 941,126 78x16
+    label "Phone Call 1" 1051,126 79x16
+    label "On Site 1" 1162,126 57x16
+    label "To Do 3" 453,148 48x16
+    button 437,176 802x28
+      label "Shoreline drift model" 462,176 677x28
+      img "Ravi Venn" 1147,180 20x20
+      label "28 Jan" 1175,176 56x28
+    button 437,204 802x28
+      label "Replay harness for logs" 462,204 677x28
+      img "Ravi Venn" 1147,208 20x20
+      label "9 Feb" 1175,204 56x28
+    button 437,232 802x28
+      label "Offline chart packs" 462,232 677x28
+      img "Ravi Venn" 1147,236 20x20
+      label "30 Jan" 1175,232 56x28
+    button 437,260 802x28
+      label "Survey plan for the spring campaign" 462,260 663x28
+      img "Ines Sato, Ravi Venn" 1133,264 34x20
+      label "29 Jan" 1175,260 56x28
+    button 437,288 802x28
+      label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 462,288 677x28
+      img "Ravi Venn" 1147,292 20x20
+      label "22 Jan" 1175,288 56x28
+    button 437,316 802x28
+      label "Mapping software" 462,316 677x28
+      img "Ravi Venn" 1147,320 20x20
+      label "12 Mar" 1175,316 56x28
+    button 437,344 802x28
+      label "Gridding with uncertainty" 480,344 645x28
+      img "Ravi Venn, Odalys Fenn" 1133,348 34x20
+      label "11 Feb" 1175,344 56x28
+    button 437,372 802x28
+      label "Outlier filter" 498,372 641x28
+      img "Ravi Venn" 1147,376 20x20
+      label "18 Jan" 1175,372 56x28
+    button 437,400 802x28
+      label "Public map tiles" 462,400 677x28
+      img "Ravi Venn" 1147,404 20x20
+      label "30 Apr" 1175,400 56x28
+    button 437,428 802x28
+      label "Shared time source for all sensors" 462,428 663x28
+      img "Ravi Venn, Pell Adeyinka" 1133,432 34x20
+      label 1175,428 56x28
+    button 437,456 802x28
+      label "Ingest" 462,456 677x28
+      img "Ravi Venn" 1147,460 20x20
+      label "11 Feb" 1175,456 56x28
+    button 437,484 802x28
+      label "Drop duplicate packets at the gateway" 480,484 659x28
+      img "Ravi Venn" 1147,488 20x20
+      label "4 Jan" 1175,484 56x28
+    button 437,512 802x28
+      label "Write down the packet format" 480,512 659x28
+      img "Ravi Venn" 1147,516 20x20
+      label "18 Jan" 1175,512 56x28
+    button 437,540 802x28
+      label "Alert when a boat stops reporting" 462,540 677x28
+      img "Ravi Venn" 1147,544 20x20
+      label "21 Jan" 1175,540 56x28
+    button 437,568 802x28
+      label "Keep raw packets for ninety days" 462,568 677x28
+      img "Ravi Venn" 1147,572 20x20
+      label "26 Jan" 1175,568 56x28
+    button 437,596 802x28
+      label "Answer the harbour office about data access" 462,596 677x28
+      img "Ravi Venn" 1147,600 20x20
+      label "22 Jan" 1175,596 56x28
+    button 437,624 802x28
+      label "Read the paper on tide prediction" 462,624 677x28
+      img "Ravi Venn" 1147,628 20x20
+      label 1175,624 56x28
+    button 437,652 802x28
+      label "Telemetry ready for the season" 462,652 677x28
+      img "Ravi Venn" 1147,656 20x20
+      label "19 Feb" 1175,652 56x28
+    button 437,680 802x28
+      label "Load test with twenty simulated boats" 462,680 663x28
+      img "Cosmo Janda, Ravi Venn" 1133,684 34x20
+      label "10 Feb" 1175,680 56x28
+    button 437,708 802x28
+      label "🚢 Demo day for the harbour authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 462,708 663x28
+      img "Mara Okafor, Ravi Venn" 1133,712 34x20
+      label "17 Feb" 1175,708 56x28
+    button 437,736 802x28
+      label "Yearly safety briefing for everybody on site" 462,736 649x28
+      img "Mara Okafor, Theo Brandt, Ines Sato, Ravi Venn, Odalys Fenn, Bram Quist, Yuna Halloran, Pell Adeyinka, Noor Castellane, Wilhelmina-Josephine van der Oosterlaken-Montgomery, ليلى المرساوي, 林小舟, Zephyrine, Lotte Weir, Cosmo Janda, Tamsin Groth, Idris Malvern, Åse Fjordholm, Dario Pellucci, Hanne Overbeck, Kofi Trelawny, Saoirse Dunmore, Milo Varga-Reyes, Priya Lindgren, Jonas Achterberg, Efua Winterbourne, Rafael Osei, Greta Nakamura, Tobiah Lune, Çağla Örs" 1119,740 48x20
+      label "28 Jan" 1175,736 56x28
+    button 437,764 802x28
+      label "Candidate A" 462,764 663x28
+      img "Theo Brandt, Ravi Venn" 1133,768 34x20
+      label "20 Jan" 1175,764 56x28
+    button 437,792 802x28
+      label "Candidate B" 462,792 677x28
+      img "Ravi Venn" 1147,796 20x20
+      label "18 Jan" 1175,792 56x28
+    button 437,820 802x28
+      label "Book the train to the coast" 462,820 677x28
+      img "Ravi Venn" 1147,824 20x20
+      label "21 Jan" 1175,820 56x28
+    button 437,848 802x28
+      label "Expenses for December" 462,848 677x28
+      img "Ravi Venn" 1147,852 20x20
+      label "15 Jan" 1175,848 56x28
+    button 437,876 802x28
+      label "New rain jacket" 462,876 677x28
+      img "Ravi Venn" 1147,880 20x20
+      label 1175,876 56x28
+    scrollbar 1429,85 11x815
+  button "Back" #back [disabled] 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "My Work" #page-title 317,0 58x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button [current] 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Archive" 56,286 166x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "folder-symbolic" 34,314 14x28
+          label "Sensors backlog" 56,314 166x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Platform" 36,342 186x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          img "project-symbolic" 34,398 14x28
+          label "Telemetry pipeline" 56,398 166x28
+      listitem [focused] 6,426 224x28
+        button 6,426 224x28
+          label "Shared tooling" 56,426 166x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          img "folder-symbolic" 54,454 14x28
+          label "Release engineering" 76,454 146x28
+      listitem 6,482 224x28
+        button 6,482 224x28
+          label "Operations" 36,482 186x28
+      listitem 6,510 224x28
+        button 6,510 224x28
+          label "Personal" 36,510 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

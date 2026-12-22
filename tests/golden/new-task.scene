@@ -1,0 +1,4 @@
+style dark
+open "Harbor Drone" table
+key ctrl+n
+type "Order spare thrusters"

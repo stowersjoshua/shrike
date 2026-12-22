@@ -1,0 +1,7 @@
+# Enter opens the first result, by keyboard alone.
+open my-work
+key ctrl+k
+type "shoreline"
+key Return
+expect-not palette-entry
+expect "Harbor Drone / Navigation"

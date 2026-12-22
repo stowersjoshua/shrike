@@ -1,0 +1,121 @@
+window 0,0 640x800
+  generic #filter-bar 0,46 640x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 150x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 97x22
+    button "Remove Status is not completed" 276,54 22x22
+      presentation "window-close-symbolic" 278,59 14x12
+  generic #board [focused] 0,85 640x715
+    label "Board · 19 tasks, 1 hidden by the filter" 32,99 576x19
+    label "Backlog 5" 48,126 62x16
+    label "Ready 5" 142,126 51x16
+    label "In Progress 7" 225,126 82x16
+    label "In Review 1" 339,126 71x16
+    label "Blocked 1" 442,126 62x16
+    label "Done 1" 536,126 45x16
+    button 32,154 576x28
+      label "Airframe" 57,154 471x28
+      label "5 Feb" 544,154 56x28
+    button 32,182 576x28
+      label "Machine prototype frame" 75,182 433x28
+      img "Theo Brandt" 516,186 20x20
+      label "21 Jan" 544,182 56x28
+    button 32,210 576x28
+      label "Water-ingress test" 75,210 433x28
+      img "Theo Brandt" 516,214 20x20
+      label "28 Jan" 544,210 56x28
+    button 32,238 576x28
+      label "Seal supplier selected" 75,238 433x28
+      img "Mara Okafor" 516,242 20x20
+      label "29 Jan" 544,238 56x28
+    button 32,266 576x28
+      label "Navigation" 57,266 471x28
+      label "18 Feb" 544,266 56x28
+    button 32,294 576x28
+      label "Sonar driver port" 75,294 433x28
+      img "Ines Sato" 516,298 20x20
+      label "20 Jan" 544,294 56x28
+    button 32,322 576x28
+      label "Depth filter tuning" 93,322 415x28
+      img "Ines Sato" 516,326 20x20
+      label "20 Jan" 544,322 56x28
+    button 32,350 576x28
+      label "Shoreline drift model" 75,350 433x28
+      img "Ravi Venn" 516,354 20x20
+      label "28 Jan" 544,350 56x28
+    button 32,378 576x28
+      label "Replay harness for logs" 75,378 433x28
+      img "Ravi Venn" 516,382 20x20
+      label "9 Feb" 544,378 56x28
+    button 32,406 576x28
+      label "Harbour trial dry run" 75,406 433x28
+      img "Ines Sato" 516,410 20x20
+      label "18 Feb" 544,406 56x28
+    button 32,434 576x28
+      label "Operator console" 57,434 471x28
+      label "17 Feb" 544,434 56x28
+    button 32,462 576x28
+      label "Live track overlay" 75,462 433x28
+      img "Mara Okafor" 516,466 20x20
+      label "22 Jan" 544,462 56x28
+    button 32,490 576x28
+      label "Offline chart packs" 75,490 433x28
+      img "Ravi Venn" 516,494 20x20
+      label "30 Jan" 544,490 56x28
+    button 32,518 576x28
+      label "Alarm acknowledgement flow" 75,518 433x28
+      img "Mara Okafor" 516,522 20x20
+      label "7 Feb" 544,518 56x28
+    button 32,546 576x28
+      label "Accessibility pass" 75,546 433x28
+      img "Mara Okafor" 516,550 20x20
+      label "14 Feb" 544,546 56x28
+    button 32,574 576x28
+      label "Pilot readiness review" 57,574 451x28
+      img "Theo Brandt" 516,578 20x20
+      label "19 Feb" 544,574 56x28
+    button 32,602 576x28
+      label "Certification paperwork" 57,602 451x28
+      img "Theo Brandt" 516,606 20x20
+      label "17 Feb" 544,602 56x28
+    button 32,630 576x28
+      label "Draft hazard log" 75,630 433x28
+      img "Theo Brandt" 516,634 20x20
+      label "10 Feb" 544,630 56x28
+    button 32,658 576x28
+      label "Insurance certificate" 75,658 433x28
+      img "Theo Brandt" 516,662 20x20
+      label "17 Feb" 544,658 56x28
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Harbor Drone" #page-title 123,0 87x46
+  generic #view-switcher 218,6 295x34
+    tablist 218,6 295x34
+      tab 221,9 64x28
+        label "Table" 229,15 48x16
+      separator 286,12 1x22
+      tab [checked] 288,9 66x28
+        label "Board" 296,15 50x16
+      separator 355,12 1x22
+      tab 357,9 63x28
+        label "Gantt" 365,15 47x16
+      separator 421,12 1x22
+      tab 423,9 87x28
+        label "Calendar" 431,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 513,10 28x26
+    togglebutton 513,10 28x26
+      img "dialog-warning-symbolic" 519,10 16x26
+  button "New task" #new-task 547,8 36x30
+    img "list-add-symbolic" 557,10 16x26
+  button 595,0 34x46
+    presentation "window-close-symbolic" 600,11 24x24
