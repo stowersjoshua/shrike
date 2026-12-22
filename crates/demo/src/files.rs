@@ -60,6 +60,18 @@ impl Files {
         Ok(path)
     }
 
+    /// Pasted content. The demo keeps it until the backend goes away.
+    pub(crate) fn keep(&self, name: &str, bytes: &[u8]) -> Result<PathBuf, BackendError> {
+        static NUMBER: AtomicU64 = AtomicU64::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        let directory = self.directory().join("pasted").join(number.to_string());
+        let path = directory.join(model::safe_file_name(name));
+        std::fs::create_dir_all(&directory)
+            .and_then(|()| std::fs::write(&path, bytes))
+            .map_err(|error| BackendError::Storage(error.to_string()))?;
+        Ok(path)
+    }
+
     fn directory(&self) -> &PathBuf {
         static NUMBER: AtomicU64 = AtomicU64::new(0);
         self.0.get_or_init(|| {

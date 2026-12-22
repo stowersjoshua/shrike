@@ -35,6 +35,9 @@ use crate::{
     query,
 };
 
+mod files;
+pub use files::*;
+
 /// Makes one test per check. Takes an expression that is called without arguments and returns an
 /// `Arc` of a new backend.
 #[macro_export]
@@ -597,10 +600,7 @@ fn comparable(task: &Task) -> Task {
 }
 
 fn find(set: &TaskSet, id: TaskId) -> &Task {
-    match set.tasks.iter().find(|task| task.id == id) {
-        Some(task) => task,
-        None => panic!("{id:?} is not in the set"),
-    }
+    set.tasks.iter().find(|t| t.id == id).unwrap_or_else(|| panic!("{id:?} is not in the set"))
 }
 
 fn has(set: &TaskSet, id: TaskId) -> bool {
