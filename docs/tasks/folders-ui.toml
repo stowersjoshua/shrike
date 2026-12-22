@@ -1,7 +1,0 @@
-goal = "Folders are created, renamed and deleted from the sidebar, the palette and the keyboard"
-capabilities = ["folders", "navigation"]
-owns = ["crates/ui-*/**", "crates/app/**", "tests/golden/**"]
-needs = ["folders-contract"]
-out_of_scope = ["The sync engine, the store and the runtime", "Dragging folders"]
-context = ["docs/guides/ui-views.md"]
-review = true
