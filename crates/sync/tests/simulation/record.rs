@@ -119,7 +119,9 @@ fn days(schedule: &Schedule) -> String {
 /// Whether a question shows these dates with this text.
 fn reads_like(schedule: &Schedule, text: &str) -> bool {
     let Schedule::Planned { start, due, .. } = whole(*schedule) else { return false };
-    [start, due].map(|day| day.strftime("%b %-d, %Y").to_string()).join(" – ") == text
+    let mut days = [start, due].map(|day| day.strftime("%b %-d, %Y").to_string()).to_vec();
+    days.dedup();
+    days.join(" – ") == text
 }
 
 fn told(dates: &Dates) -> Schedule {
