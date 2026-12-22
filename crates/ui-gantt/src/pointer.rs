@@ -475,42 +475,46 @@ impl Gantt {
         }
     }
 
-    /// Selects a row the way lists do: Control adds or removes it, Shift selects up to it.
+    /// Selects a row the way lists do: Control adds or removes it, Shift selects from the row
+    /// that was chosen last without it. Folders cannot be selected, only passed.
     pub fn select_row(&self, at: usize, keys: gdk::ModifierType) {
         let (row, task) = {
             let chart = self.chart.borrow();
             let Some(row) = chart.row(at) else { return };
             (row.id, row.task())
         };
-        let before = self.marks.borrow().cursor;
-        self.marks.borrow_mut().cursor = Some(row);
-        let Some(task) = task else {
-            self.choose(Vec::new(), None);
-            return;
+        let from = {
+            let mut marks = self.marks.borrow_mut();
+            let before = marks.cursor.replace(row);
+            if keys.contains(SHIFT) {
+                marks.range_from = marks.range_from.or(before);
+            } else {
+                marks.range_from = Some(row);
+            }
+            marks.range_from
         };
-        let selection = &self.context.selection;
-        if keys.contains(SHIFT) {
-            let ids = self.tasks_between(before, at);
-            self.choose(ids, Some(task));
+        let ids = if keys.contains(SHIFT) {
+            self.tasks_between(from, at)
         } else if keys.contains(CONTROL) {
-            let mut ids = selection.ids();
-            match ids.iter().position(|id| *id == task) {
+            let mut ids = self.context.selection.ids();
+            match ids.iter().position(|id| Some(*id) == task) {
                 Some(at) => {
                     ids.remove(at);
                 }
-                None => ids.push(task),
+                None => ids.extend(task),
             }
-            self.choose(ids, Some(task));
+            ids
         } else {
-            self.choose(vec![task], Some(task));
-        }
+            task.into_iter().collect()
+        };
+        self.choose(ids, task);
     }
 
-    /// The selected tasks and those from the cursor to a row.
+    /// The tasks from one row to another.
     fn tasks_between(&self, from: Option<timeline::RowId>, to: usize) -> Vec<TaskId> {
         let chart = self.chart.borrow();
         let from = from.and_then(|id| chart.rows.position(id)).unwrap_or(to);
-        let mut ids = self.context.selection.ids();
+        let mut ids = Vec::new();
         let rows = chart.rows.as_slice().get(from.min(to)..=from.max(to)).unwrap_or_default();
         for task in rows.iter().filter_map(timeline::Row::task) {
             if !ids.contains(&task) {

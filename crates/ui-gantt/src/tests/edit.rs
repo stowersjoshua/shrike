@@ -4,7 +4,7 @@ use adw::prelude::*;
 use demo::known::{people, tasks};
 use gtk::gdk::{Key, ModifierType};
 use jiff::civil::date;
-use model::{Edit, Schedule, TaskId};
+use model::{Edit, LinkId, LinkKind, Schedule, TaskId};
 
 use super::stage::{Stage, on_stage};
 use crate::canvas::Layer;
@@ -209,5 +209,128 @@ fn a_drag_redraws_only_what_moves() {
         assert_eq!(layers, [Layer::Front]);
         assert!(stage.key(Key::Escape, NONE));
         stage.release((x, y));
+    });
+}
+
+#[test]
+fn cap_gantt_edit__cancel_works_while_a_modifier_is_held() {
+    on_stage(|| {
+        let stage = Stage::new();
+        let before = schedules(&stage);
+        let shift = ModifierType::SHIFT_MASK;
+        let (x, y) = stage.bar(TASK);
+        stage.press((x, y));
+        stage.gantt.moved(x + 90.0, y, shift);
+        assert!(stage.key(Key::Escape, shift), "Shift takes the chain along");
+        stage.gantt.released(x + 90.0, y, shift);
+        stage.rest();
+        assert_eq!(schedules(&stage), before);
+
+        // Letting go of Ctrl stores the steps, so Escape has to work before that.
+        stage.gantt.context.selection.select_only(TASK);
+        assert!(stage.key(Key::Right, CONTROL));
+        assert!(stage.key(Key::Escape, CONTROL));
+        stage.wait(700);
+        assert_eq!(schedules(&stage), before);
+        assert_eq!(stage.gantt.context.edits.can_undo(), None);
+        // With nothing to cancel it is not a key of the chart.
+        assert!(!stage.key(Key::Escape, shift));
+    });
+}
+
+#[test]
+fn a_step_back_answers_at_once_after_the_shortest_length() {
+    on_stage(|| {
+        let stage = Stage::new();
+        let both = CONTROL | ModifierType::SHIFT_MASK;
+        stage.gantt.context.selection.select_only(TASK);
+        // Many more than it is long.
+        for _ in 0..20 {
+            stage.key(Key::Left, both);
+        }
+        stage.key(Key::Right, both);
+        stage.until("it is stored", |s| s.schedule(TASK).due() == Some(date(2027, 1, 12)));
+    });
+}
+
+/// The form for a link, as long as it is open.
+fn link_form(stage: &Stage, link: LinkId) -> gtk::Popover {
+    stage.gantt.edit_link(link, None);
+    stage.rest();
+    let last = stage.gantt.canvas.last_child();
+    last.and_downcast().expect("the form is open")
+}
+
+fn named<W: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, name: &str) -> W {
+    let mut open = vec![root.clone().upcast::<gtk::Widget>()];
+    while let Some(widget) = open.pop() {
+        if widget.widget_name() == name {
+            return widget.downcast().expect("the kind of widget");
+        }
+        open.extend(std::iter::successors(widget.first_child(), |w| w.next_sibling()));
+    }
+    panic!("no {name}");
+}
+
+/// A link of the plan, with this lag.
+fn link_with_lag(stage: &Stage, lag: i64) -> LinkId {
+    let link = stage.gantt.chart.borrow().plan.links()[0];
+    let edit = Edit::ChangeLink { link: link.id, kind: link.kind, lag };
+    stage.backend.colleague(people::MARA, &edit).unwrap();
+    stage.until("the lag is here", |s| lag_of(s, link.id) == lag);
+    link.id
+}
+
+fn lag_of(stage: &Stage, link: LinkId) -> i64 {
+    stage.gantt.chart.borrow().plan.link(link).expect("the link is in the plan").lag
+}
+
+fn kind_of(stage: &Stage, link: LinkId) -> LinkKind {
+    stage.gantt.chart.borrow().plan.link(link).expect("the link is in the plan").kind
+}
+
+#[test]
+fn looking_at_a_link_does_not_round_its_lag() {
+    on_stage(|| {
+        let stage = Stage::new();
+        // An hour and a bit, which is no round part of a day.
+        let link = link_with_lag(&stage, 100);
+        link_form(&stage, link).popdown();
+        stage.rest();
+        assert_eq!(stage.gantt.context.edits.can_undo(), None);
+        assert_eq!(lag_of(&stage, link), 100);
+
+        let form = link_form(&stage, link);
+        named::<gtk::DropDown>(&form, "link-kind").set_selected(2);
+        form.popdown();
+        stage.until("the kind is stored", |s| kind_of(s, link) == LinkKind::FinishToFinish);
+        assert_eq!(lag_of(&stage, link), 100, "only the kind was changed");
+    });
+}
+
+#[test]
+fn a_link_form_keeps_what_somebody_else_changed_meanwhile() {
+    on_stage(|| {
+        let stage = Stage::new();
+        let link = link_with_lag(&stage, 480);
+        let form = link_form(&stage, link);
+        let kind = kind_of(&stage, link);
+        let edit = Edit::ChangeLink { link, kind, lag: 3 * 480 };
+        stage.backend.colleague(people::MARA, &edit).unwrap();
+        stage.until("the new lag is here", |s| lag_of(s, link) == 3 * 480);
+        named::<gtk::DropDown>(&form, "link-kind").set_selected(2);
+        form.popdown();
+        stage.until("the kind is stored", |s| kind_of(s, link) == LinkKind::FinishToFinish);
+        assert_eq!(lag_of(&stage, link), 3 * 480);
+
+        // Nothing is sent for a link that is gone.
+        let form = link_form(&stage, link);
+        let before = stage.gantt.context.edits.can_undo();
+        stage.backend.colleague(people::MARA, &Edit::RemoveLink(link)).unwrap();
+        stage.until("it is gone", |s| s.gantt.chart.borrow().plan.link(link).is_none());
+        named::<gtk::SpinButton>(&form, "link-lag").set_value(7.0);
+        form.popdown();
+        stage.rest();
+        assert_eq!(stage.gantt.context.edits.can_undo(), before);
     });
 }

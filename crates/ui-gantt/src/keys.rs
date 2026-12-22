@@ -239,6 +239,12 @@ impl Gantt {
     /// Keys that every list has.
     fn navigate(&self, key: gdk::Key, state: gdk::ModifierType) -> bool {
         use gdk::Key;
+        if key == Key::Escape {
+            // With any modifier: Shift is held to drag a chain, and Ctrl to move by keys.
+            return self.cancel_drag() || self.cancel_nudge() || self.forget_link();
+        }
+        // Caps Lock changes the letters.
+        let key = key.to_lower();
         let page = {
             let chart = self.chart.borrow();
             ((chart.frame.view().1 / chart.metrics.row_height) as isize - 1).max(1)
@@ -252,6 +258,10 @@ impl Gantt {
             Key::End | Key::KP_End => Some(isize::MAX / 2),
             _ => None,
         };
+        if matches!((key, state), (Key::Menu, NONE) | (Key::F10, SHIFT)) {
+            self.menu_at_cursor();
+            return true;
+        }
         match (step, state) {
             (Some(step), NONE | SHIFT) => {
                 self.finish_nudge();
@@ -266,10 +276,6 @@ impl Gantt {
             Key::Right | Key::KP_Right => self.open_or_enter(),
             Key::Return | Key::KP_Enter => self.open_cursor(),
             Key::x => self.toggle_cursor(),
-            Key::Menu => self.menu_at_cursor(),
-            Key::Escape => {
-                return self.cancel_drag() || self.cancel_nudge() || self.forget_link();
-            }
             Key::Delete if self.marks.borrow().link.is_some() => self.remove_marked_link(),
             _ => return false,
         }

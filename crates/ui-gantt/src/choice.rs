@@ -21,6 +21,7 @@ impl Gantt {
         if self.choosing.get() {
             return;
         }
+        self.marks.borrow_mut().range_from = None;
         let task = self.context.selection.cursor();
         if self.visible.get() && self.opened.get() && self.chart.borrow().frame.width > 0.0 {
             if let Some(task) = task {

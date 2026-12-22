@@ -12,9 +12,9 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use model::{Scope, Task, TaskId, ViewSettings};
 use timeline::{
-    CriticalPath, Header, Input, Interaction, Item, Metrics, Plan, Point, Preview, Reaction, Rect,
-    Row, RowId, RowQuery, Rows, Scale, Scene, Scroll, Splice, Stage, Viewport, Zoom, critical_path,
-    date_of, day_number, header, layout,
+    BarShape, CriticalPath, Header, Input, Interaction, Item, Metrics, Plan, Point, Preview,
+    Reaction, Rect, Row, RowId, RowQuery, Rows, Scale, Scene, Scroll, Splice, Stage, Viewport,
+    Zoom, critical_path, date_of, day_number, header, layout,
 };
 use ui_kit::Density;
 
@@ -539,8 +539,17 @@ impl Chart {
 
     /// The visible part of a task's bar, on the canvas.
     pub fn bar_of(&self, task: TaskId) -> Option<Rect> {
+        self.visible_bar(|bar| bar.task() == Some(task))
+    }
+
+    /// The same for the bar of a row.
+    pub fn bar_in(&self, row: usize) -> Option<Rect> {
+        self.visible_bar(|bar| bar.row == row)
+    }
+
+    fn visible_bar(&self, which: impl Fn(&BarShape) -> bool) -> Option<Rect> {
         let scene = self.live();
-        let bar = scene.bars.iter().find(|b| b.task() == Some(task))?;
+        let bar = scene.bars.iter().find(|bar| which(bar))?;
         let (width, _) = self.frame.view();
         let left = bar.rect.x.max(0.0);
         let right = bar.rect.right().min(width);

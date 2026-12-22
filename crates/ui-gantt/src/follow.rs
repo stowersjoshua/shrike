@@ -66,6 +66,7 @@ impl Gantt {
         self.settle();
         // What was below the pointer may be somewhere else now.
         self.act(Input::Refresh);
+        self.hover_row();
     }
 
     /// Shows the chart, or why there is none, and finds the place to start.
