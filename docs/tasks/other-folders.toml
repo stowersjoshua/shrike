@@ -1,7 +1,0 @@
-goal = "Folders that are in no space are as easy to reach as spaces"
-capabilities = ["navigation"]
-owns = ["crates/model/src/catalog.rs", "crates/app/**", "crates/ui-kit/src/places.rs", "docs/capabilities/navigation.toml", "docs/tasks/**", "tests/golden/**"]
-needs = []
-out_of_scope = ["The sync engine"]
-context = ["docs/guides/ui-views.md"]
-review = true
