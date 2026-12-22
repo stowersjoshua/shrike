@@ -187,7 +187,7 @@ fn any_edit() -> impl Strategy<Value = Edit> {
 
 proptest! {
     #[test]
-    fn cap_undo__inverse_edits_restore_the_task(
+    fn cap_undo__sent_edits_are_reversed_by_inverse_edits(
         seed in any::<u64>(),
         edits in prop::collection::vec(any_edit(), 0..12),
     ) {
