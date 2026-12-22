@@ -2,6 +2,7 @@
 
 use std::env;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use api::{Host, Timeouts};
 
@@ -25,6 +26,21 @@ pub enum Bus {
     None,
 }
 
+/// How long to wait for the keyring, and then until it is asked again.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Patience {
+    /// For answers of the service itself, not of the user.
+    pub answer: Duration,
+    /// After the first time that it could not be asked.
+    pub pause: Duration,
+}
+
+impl Default for Patience {
+    fn default() -> Self {
+        Self { answer: Duration::from_secs(20), pause: Duration::from_secs(30) }
+    }
+}
+
 /// Everything about the surroundings that the runtime does not decide itself.
 ///
 /// The application takes [`Settings::from_env`]. Tests take [`Settings::in_dir`], which touches
@@ -42,6 +58,7 @@ pub struct Settings {
     pub(crate) session_bus: Bus,
     /// Tells about the network and about sleep.
     pub(crate) system_bus: Bus,
+    pub(crate) keyring: Patience,
     pub(crate) cache_limit: u64,
     pub(crate) timeouts: Timeouts,
 }
@@ -70,15 +87,15 @@ impl Settings {
             let given = env::var_os(variable).map(PathBuf::from).filter(|path| path.is_absolute());
             given.or_else(|| Some(home.as_ref()?.join(default))).map(|path| path.join(name))
         };
-        let no_home = || AccountError::Storage("there is no home directory; set HOME".to_owned());
         let settings = Self {
-            data: place("XDG_DATA_HOME", ".local/share").ok_or_else(no_home)?,
-            cache: place("XDG_CACHE_HOME", ".cache").ok_or_else(no_home)?,
-            state: place("XDG_STATE_HOME", ".local/state").ok_or_else(no_home)?,
+            data: place("XDG_DATA_HOME", ".local/share").ok_or(AccountError::NoHome)?,
+            cache: place("XDG_CACHE_HOME", ".cache").ok_or(AccountError::NoHome)?,
+            state: place("XDG_STATE_HOME", ".local/state").ok_or(AccountError::NoHome)?,
             simulator: None,
             allows_loopback: false,
             session_bus: Bus::Usual,
             system_bus: Bus::Usual,
+            keyring: Patience::default(),
             cache_limit: 1 << 30,
             timeouts: Timeouts::default(),
         };
@@ -101,6 +118,7 @@ impl Settings {
             allows_loopback: false,
             session_bus: Bus::None,
             system_bus: Bus::None,
+            keyring: Patience::default(),
             cache_limit: 1 << 30,
             timeouts: Timeouts::default(),
         }
@@ -126,6 +144,13 @@ impl Settings {
     #[cfg(test)]
     pub(crate) fn with_loopback(mut self) -> Self {
         self.allows_loopback = true;
+        self
+    }
+
+    /// For testing a keyring that does not answer.
+    #[cfg(test)]
+    pub(crate) fn with_patience(mut self, answer: Duration, pause: Duration) -> Self {
+        self.keyring = Patience { answer, pause };
         self
     }
 

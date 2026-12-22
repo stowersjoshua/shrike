@@ -117,6 +117,7 @@ async fn play(
     let account: Rc<dyn Account> = Rc::new(StandIn {
         person: scene.account.map(|_| stage::person()),
         unsent: scene.account.unwrap_or(0),
+        kept: scene.kept,
         answer: scene.answer.clone(),
         backend: backend.clone(),
     });
@@ -142,7 +143,7 @@ async fn play(
                 false => adw::ColorScheme::ForceLight,
             };
             adw::StyleManager::default().set_color_scheme(style);
-            Shown::Page(stage::open(page, application, account, &demo)?)
+            Shown::Page(stage::open(page, application, account)?)
         }
         None => Shown::Main(Box::new(app::open(application, options).await)),
     };

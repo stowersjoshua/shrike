@@ -1,0 +1,5 @@
+size 360x640
+style dark
+window missing
+click "Start again without it…"
+expect "Start again without the database?"

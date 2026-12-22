@@ -30,9 +30,10 @@
 //! # }
 //! ```
 //!
-//! If [`start`] gives [`AccountError::Storage`], the data on this computer cannot be opened. Show the
-//! reason and offer to try again. If that does not help, [`set_aside`] keeps the data in another
-//! place and begins anew, and [`sign_out_and_set_aside`] signs out.
+//! If [`start`] gives an error, show the reason and offer to try again. If the data is
+//! [`AccountError::Damaged`], [`AccountError::Newer`] or [`AccountError::Missing`], that may not help.
+//! Then [`set_aside`] keeps it in another place and begins anew, and [`sign_out_and_set_aside`]
+//! signs out.
 //!
 //! Nothing here waits on the calling thread. Every answer is a future that works on any executor,
 //! also on the GTK main context.

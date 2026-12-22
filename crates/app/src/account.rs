@@ -1,5 +1,6 @@
 //! The account that is signed in, as far as the interface needs to know it.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use model::Backend;
@@ -42,6 +43,9 @@ pub trait Account {
 
     /// Removes everything of the account from this computer.
     fn sign_out(&self) -> Later<()>;
+
+    /// Where data is that could not be opened. Signing out does not remove it.
+    fn kept_aside(&self) -> Later<Vec<PathBuf>>;
 
     /// Waits until everything is saved, and ends.
     fn close(&self) -> Later<()>;
@@ -98,6 +102,10 @@ impl Account for LocalAccount {
 
     fn sign_out(&self) -> Later<()> {
         self.accounts.sign_out()
+    }
+
+    fn kept_aside(&self) -> Later<Vec<PathBuf>> {
+        self.accounts.kept_aside()
     }
 
     fn close(&self) -> Later<()> {

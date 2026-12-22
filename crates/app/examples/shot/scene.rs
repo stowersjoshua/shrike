@@ -13,7 +13,8 @@
 //! answer refused             # to a token or to signing out: ok, never, or a name in stage.rs
 //! first-sync my-work Harbor  # has not finished: only these have tasks; nothing: no spaces yet
 //! uncertain                  # nobody knows whether a new task was created
-//! window sign-in "news"      # instead of the main window: also running, slow, or a problem
+//! window sign-in             # instead of the main window: also running, slow, or a problem
+//! kept 2                     # so many copies of old data that could not be opened
 //!
 //! open "Harbor Drone" gantt  # a folder in a view, or: my-work, recent, pending
 //! task "Shoreline drift model"   # opens the detail pane
@@ -59,6 +60,8 @@ pub struct Scene {
     pub theme: Option<PathBuf>,
     /// How many edits signing out would lose, if somebody is signed in.
     pub account: Option<usize>,
+    /// How many copies of old data are still there.
+    pub kept: usize,
     pub answer: String,
     pub first_sync: Option<FirstSync>,
     pub is_uncertain: bool,
@@ -148,6 +151,7 @@ impl Scene {
             comfortable: false,
             theme: None,
             account: None,
+            kept: 0,
             answer: "ok".to_owned(),
             first_sync: None,
             is_uncertain: false,
@@ -203,6 +207,10 @@ impl Scene {
                 self.account = Some(first()?.parse()?);
                 return Ok(());
             }
+            "kept" => {
+                self.kept = first()?.parse()?;
+                return Ok(());
+            }
             "answer" => {
                 first()?.clone_into(&mut self.answer);
                 return Ok(());
@@ -219,7 +227,7 @@ impl Scene {
                 return Ok(());
             }
             "window" => {
-                self.page = Some(Page { name: first()?.to_owned(), news: rest.get(1).cloned() });
+                self.page = Some(Page { name: first()?.to_owned() });
                 return Ok(());
             }
             "theme" => Step::Theme(ThemeChange::Rename(themes.join(first()?))),

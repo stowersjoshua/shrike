@@ -2,7 +2,7 @@
 //! knows, and does not end before everything is saved.
 
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -11,7 +11,7 @@ use adw::prelude::*;
 use demo::DemoBackend;
 use gtk::{gio, glib};
 use model::Backend;
-use runtime::{AccountError, Settings, Start};
+use runtime::{AccountError, Later, Settings, Start};
 use tracing_subscriber::EnvFilter;
 use ui_kit::Clock;
 
@@ -307,7 +307,8 @@ impl Program {
 
     fn show_sign_in(&self, account: Rc<dyn Account>) {
         tracing::debug!("asking for a token");
-        let news = self.0.news.take();
+        // The page says itself what is kept on this computer.
+        self.0.news.take();
         let done = {
             let (this, account) = (self.clone(), account.clone());
             move |backend| {
@@ -320,7 +321,7 @@ impl Program {
                 });
             }
         };
-        let window = sign_in::window(&self.0.app, &account, news.as_deref(), done);
+        let window = sign_in::window(&self.0.app, &account, done);
         self.show_page(window, Some(account));
     }
 
@@ -329,13 +330,22 @@ impl Program {
         tracing::error!(%error, "could not start");
         let folder = trouble::data_folder(self.0.simulator.is_some());
         let free = trouble::free_space(&folder).await;
+        let settings = self.0.settings.clone().unwrap_or(Err(AccountError::NoHome));
+        let aside = |work: fn(Settings) -> Later<PathBuf>| -> Rc<dyn Fn() -> Later<PathBuf>> {
+            let settings = settings.clone();
+            Rc::new(move || match settings.clone() {
+                Ok(settings) => work(settings),
+                Err(error) => Box::pin(std::future::ready(Err(error))),
+            })
+        };
         let (again, moved) = (self.clone(), self.clone());
         let trouble = Trouble {
             error,
             folder,
             free,
-            today: Clock::system().today(),
             again: Rc::new(move || again.start_over()),
+            set_aside: aside(runtime::set_aside),
+            sign_out: aside(runtime::sign_out_and_set_aside),
             moved: Rc::new(move |copy: &Path| {
                 let copy = crate::preferences::short_path(copy);
                 moved.0.news.replace(Some(format!("The copy of your old data is in {copy}")));

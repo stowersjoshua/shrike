@@ -1,0 +1,7 @@
+# The keyring may ask for its password meanwhile.
+size 560x760
+style dark
+window newer
+click "Sign out…"
+click "Sign out"
+expect "Signing out…"

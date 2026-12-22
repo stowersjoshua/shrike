@@ -10,13 +10,14 @@ use std::thread;
 use api::request::ContactQuery;
 use api::{Client, Host, Reply, Request, Token, wire};
 use serde::{Deserialize, Serialize};
+use store::Store;
 use tokio::runtime::{Builder, Handle, Runtime};
 
 use crate::answer::{Later, later};
 use crate::backend::{LocalBackend, Place};
 use crate::disk::Lock;
 use crate::engine::Maker;
-use crate::secrets::{self, Secrets, TokenText, Unlocked};
+use crate::secrets::{self, Prompt, Secrets, TokenText, Unlocked};
 use crate::settings::Settings;
 use crate::working::Working;
 use crate::writer::{Command, Connector};
@@ -25,6 +26,8 @@ use crate::{AccountError, disk, rescue};
 pub(crate) const ABOUT: &str = "account.json";
 /// Its presence means that the user signed out and that everything next to it must go.
 pub(crate) const LEAVING: &str = "signed-out";
+/// Its presence means that the account has no database yet, so that none is missing.
+pub(crate) const FRESH: &str = "no-data-yet";
 
 /// What the start of the runtime found.
 #[derive(Debug)]
@@ -97,7 +100,7 @@ pub(crate) fn in_thread<T: Send + 'static>(
     let (answer, reply) = later();
     match thread::Builder::new().name("start".to_owned()).spawn(move || answer.give(work())) {
         Ok(_) => reply,
-        Err(error) => Box::pin(std::future::ready(Err(AccountError::storage(error)))),
+        Err(error) => Box::pin(std::future::ready(Err(error.into()))),
     }
 }
 
@@ -106,15 +109,14 @@ fn begin(
     maker: Box<dyn Fn() -> Maker + Send + Sync>,
 ) -> Result<Start, AccountError> {
     secrets::keep_out_of_core_dumps();
-    disk::private_dir(&settings.data).map_err(AccountError::storage)?;
-    let lock = disk::lock(&settings.data.join("lock")).map_err(AccountError::storage)?;
+    disk::private_dir(&settings.data)?;
+    let lock = disk::lock(&settings.data.join("lock"))?;
     let Some(lock) = lock else { return Ok(Start::AlreadyRunning) };
     let runtime = Builder::new_multi_thread()
         .worker_threads(2)
         .thread_name("network")
         .enable_all()
-        .build()
-        .map_err(AccountError::storage)?;
+        .build()?;
     let handle = runtime.handle().clone();
     let accounts = Accounts(Arc::new(Core {
         secrets: Secrets::new(&settings),
@@ -145,7 +147,9 @@ impl Accounts {
     /// somebody else gives [`AccountError::OtherAccount`].
     pub fn connect(&self, host: String, token: String) -> Later<LocalBackend> {
         let this = self.clone();
-        self.spawn(async move { this.sign_in(&host, &TokenText::new(&token)).await })
+        // At once, so that it is cleared also if this is never carried out.
+        let token = TokenText::take(token);
+        self.spawn(async move { this.sign_in(&host, &token).await })
     }
 
     /// Removes the token from the keyring and everything of the account from this computer. The
@@ -167,7 +171,7 @@ impl Accounts {
     /// so tell the user about them, at the latest when they sign out.
     pub fn kept_aside(&self) -> Later<Vec<PathBuf>> {
         let data = self.0.settings.data.clone();
-        in_thread(move || rescue::kept_aside(&data).map_err(AccountError::storage))
+        in_thread(move || rescue::kept_aside(&data).map_err(AccountError::from))
     }
 
     /// Waits until everything the user did is saved, and stops for good. Await it before the
@@ -225,9 +229,15 @@ impl Accounts {
 
     /// Opens the account that was open last time.
     async fn resume(self) -> Result<Start, AccountError> {
-        let found = self.find().map_err(AccountError::storage)?;
+        let found = self.find()?;
         let backend = match (found, &self.0.settings.simulator) {
             (Some(account), _) => {
+                let dir = self.0.settings.data.join(&account.key);
+                // Opening would make a new one. The user would not hear that edits are gone, and
+                // SQLite would delete a log that is left and may have some of them.
+                if !dir.join(FRESH).exists() && disk::is_without_data(&Store::files(&dir))? {
+                    return Err(AccountError::Missing);
+                }
                 let backend = self.open_backend(&account, true).await?;
                 *self.open() = Some((account, backend.clone()));
                 backend
@@ -301,7 +311,7 @@ impl Accounts {
             let shift = changes.begin().ok_or_else(about_to_end)?;
             shift.until_over(secrets.delete(&key)).await.ok_or_else(about_to_end)??;
             let _lock = core.upgrade().map(Self).ok_or_else(about_to_end)?.stay()?;
-            disk::remove_dir(&dir).map_err(AccountError::storage)
+            disk::remove_dir(&dir).map_err(AccountError::from)
         };
         if let Some(handle) = self.handle() {
             handle.spawn(async move {
@@ -370,16 +380,17 @@ impl Accounts {
         is_new: bool,
     ) -> Result<(), AccountError> {
         let about = serde_json::to_vec_pretty(account).map_err(AccountError::storage)?;
-        disk::private_dir(dir).map_err(AccountError::storage)?;
+        disk::private_dir(dir)?;
         if is_new {
-            disk::replace(&dir.join(LEAVING), b"").map_err(AccountError::storage)?;
+            disk::replace(&dir.join(LEAVING), b"")?;
+            disk::replace(&dir.join(FRESH), b"")?;
         }
         let label = format!("Wrike ({} at {})", account.user, account.name);
         self.unless_closed(keyring.store(&account.key, &label, token)).await?;
         disk::replace(&dir.join(ABOUT), &about)
             .and_then(|()| disk::remove_file(&dir.join(LEAVING)))
             .and_then(|()| disk::sync_dir(Some(dir)))
-            .map_err(AccountError::storage)
+            .map_err(AccountError::from)
     }
 
     /// Asks Wrike who this is.
@@ -420,13 +431,18 @@ impl Accounts {
             is_local: *allows_loopback,
             lock,
         };
+        let fresh = place.data.join(FRESH);
         let backend = LocalBackend::open(place, &self.0.settings, (self.0.maker)()).await?;
+        if let Err(error) = disk::remove_file(&fresh) {
+            // Only a database that goes missing later would not be noticed.
+            tracing::warn!(kind = ?error.kind(), "the mark of a new account could not be removed");
+        }
         let (core, account) = (Arc::downgrade(&self.0), account.clone());
-        backend.look_for_token(find_token, move || {
+        backend.look_for_token(find_token, move |prompt| {
             let (this, account) = (core.upgrade().map(Self), account.clone());
             async move {
                 match this {
-                    Some(this) => this.find_token(&account).await,
+                    Some(this) => this.find_token(&account, &prompt).await,
                     None => Command::Unconnected(AccountError::TokenMissing),
                 }
             }
@@ -435,11 +451,11 @@ impl Accounts {
     }
 
     /// Gets the token from the keyring, which may ask the user for a password.
-    async fn find_token(&self, account: &Account) -> Command {
+    async fn find_token(&self, account: &Account, prompt: &Prompt) -> Command {
         if let Some(simulator) = &self.0.settings.simulator {
             return self.connector(account, simulator.token.token());
         }
-        match self.0.secrets.load(&account.key).await {
+        match self.0.secrets.load(&account.key, prompt).await {
             Ok(Some(token)) => self.connector(account, token.token()),
             Ok(None) => Command::Unconnected(AccountError::TokenMissing),
             Err(error) => {
@@ -473,12 +489,11 @@ impl Accounts {
         let marker = dir.join(LEAVING);
         disk::replace(&marker, b"")
             // On a full disk there is no room for another file, and leaving is what helps.
-            .or_else(|_| fs::rename(dir.join(ABOUT), &marker))
-            .map_err(AccountError::storage)?;
+            .or_else(|_| fs::rename(dir.join(ABOUT), &marker))?;
         self.shut().await?;
         self.remove_data(&account.key)
             .and_then(|()| disk::remove_dir(&dir))
-            .map_err(AccountError::storage)
+            .map_err(AccountError::from)
     }
 
     async fn shut(&self) -> Result<(), AccountError> {

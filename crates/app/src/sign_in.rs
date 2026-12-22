@@ -12,6 +12,7 @@ use runtime::AccountError;
 use ui_kit::{announce, describe};
 
 use crate::account::{Account, Person};
+use crate::sign_out::Kept;
 
 const USUAL_ADDRESS: &str = "www.wrike.com";
 const ADDRESS_HINT: &str = "What your browser shows while Wrike is open, such as app-eu.wrike.com. \
@@ -407,7 +408,14 @@ fn fields_of(error: &AccountError) -> &'static [Field] {
         AccountError::Unavailable
         | AccountError::NoKeyring
         | AccountError::KeyringLocked
+        | AccountError::KeyringSilent
         | AccountError::Keyring(_)
+        | AccountError::NoHome
+        | AccountError::DiskFull(_)
+        | AccountError::NotAllowed(_)
+        | AccountError::Newer(_)
+        | AccountError::Damaged(_)
+        | AccountError::Missing
         | AccountError::Storage(_) => &[],
     }
 }
@@ -481,12 +489,11 @@ fn page(title: &str, text: &str, form: &SignInForm) -> gtk::Widget {
         .upcast()
 }
 
-/// The window of somebody who is not signed in. `news` is about what happened before, such as
-/// where a copy of old data is.
+/// The window of somebody who is not signed in. It also says where old data is that nothing
+/// deletes, because there is no other place for that now.
 pub fn window(
     app: &adw::Application,
     account: &Rc<dyn Account>,
-    news: Option<&str>,
     done: impl Fn(Arc<dyn Backend>) + 'static,
 ) -> adw::ApplicationWindow {
     let form = SignInForm::new(account, done);
@@ -498,15 +505,12 @@ pub fn window(
         ))
         .build();
     content.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
-    if let Some(news) = news {
-        let banner = adw::Banner::builder()
-            .title(glib::markup_escape_text(news))
-            .button_label("Close")
-            .revealed(true)
-            .build();
-        banner.connect_button_clicked(|banner| banner.set_revealed(false));
-        content.add_top_bar(&banner);
-    }
+    let (place, kept) = (content.downgrade(), Kept::of(account));
+    glib::spawn_future_local(async move {
+        if let (Some(kept), Some(content)) = (kept.await, place.upgrade()) {
+            content.add_top_bar(&kept.banner());
+        }
+    });
     let window = crate::small_window(app, &content);
     window.set_widget_name("sign-in");
     form.focus();

@@ -1,0 +1,9 @@
+style dark
+account 3
+kept 2
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+click "Sign out…"
+expect "Sign out and lose 3 edits?"
+expect "Open the folder"

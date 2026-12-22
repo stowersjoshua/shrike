@@ -189,6 +189,8 @@ impl Backend for Staged {
 pub struct StandIn {
     pub person: Option<Person>,
     pub unsent: usize,
+    /// How many copies of old data there are.
+    pub kept: usize,
     pub answer: String,
     pub backend: Arc<dyn Backend>,
 }
@@ -215,16 +217,18 @@ fn problem(answer: &str, host: String) -> Result<AccountError> {
         "no-keyring" => AccountError::NoKeyring,
         "locked" => AccountError::KeyringLocked,
         "keyring" => AccountError::Keyring("it closed the connection".to_owned()),
-        "disk-full" => AccountError::Storage("No space left on device (os error 28)".to_owned()),
+        "silent" => AccountError::KeyringSilent,
+        "disk-full" => AccountError::DiskFull("No space left on device (os error 28)".to_owned()),
         "damaged" => {
-            AccountError::Storage("the database failed: file is not a database".to_owned())
+            AccountError::Damaged("the database failed: file is not a database".to_owned())
         }
-        "newer" => AccountError::Storage(
+        "newer" => AccountError::Newer(
             "the local data was written by a newer version (format 9, this version knows 4)"
                 .to_owned(),
         ),
-        "not-allowed" => AccountError::Storage("Permission denied (os error 13)".to_owned()),
-        "no-home" => AccountError::Storage("there is no home directory; set HOME".to_owned()),
+        "missing" => AccountError::Missing,
+        "not-allowed" => AccountError::NotAllowed("Permission denied (os error 13)".to_owned()),
+        "no-home" => AccountError::NoHome,
         "broken" => AccountError::Storage("the database failed: database is locked".to_owned()),
         other => bail!("{other} is not a problem"),
     })
@@ -259,6 +263,12 @@ impl Account for StandIn {
         }
     }
 
+    fn kept_aside(&self) -> Later<Vec<PathBuf>> {
+        let aside = data_folder().join("set-aside");
+        let places = (1..=self.kept).map(|number| aside.join(format!("2026-05-12-{number}")));
+        Box::pin(ready(Ok(places.collect())))
+    }
+
     fn close(&self) -> Later<()> {
         Box::pin(ready(Ok(())))
     }
@@ -268,17 +278,19 @@ impl Account for StandIn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     pub name: String,
-    pub news: Option<String>,
+}
+
+fn data_folder() -> PathBuf {
+    glib::user_data_dir().join("wrike-client")
 }
 
 pub fn open(
     page: &Page,
     application: &adw::Application,
     account: Rc<dyn Account>,
-    demo: &DemoBackend,
 ) -> Result<adw::ApplicationWindow> {
     Ok(match page.name.as_str() {
-        "sign-in" => app::sign_in_window(application, &account, page.news.as_deref(), |_| {}),
+        "sign-in" => app::sign_in_window(application, &account, |_| {}),
         "running" => app::already_running(application, || {}),
         "slow" => app::patience(application),
         name => {
@@ -287,10 +299,11 @@ pub fn open(
                 application,
                 Trouble {
                     error,
-                    folder: glib::user_data_dir().join("wrike-client"),
+                    folder: data_folder(),
                     free: None,
-                    today: demo.clock().today(),
                     again: Rc::new(|| {}),
+                    set_aside: Rc::new(|| Box::pin(pending())),
+                    sign_out: Rc::new(|| Box::pin(pending())),
                     moved: Rc::new(|_| {}),
                 },
             )

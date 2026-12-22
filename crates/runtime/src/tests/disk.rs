@@ -124,10 +124,23 @@ fn the_process_with_a_full_disk() {
     wait(accounts.close()).unwrap();
     drop((accounts, backend));
 
-    let (_accounts, backend) = ready(wait(start_with(settings(), stand_in)).unwrap());
+    let (accounts, backend) = ready(wait(start_with(settings(), stand_in)).unwrap());
     for title in &saved {
         assert!(find(&backend, title).is_some(), "{title} is lost");
     }
+    wait(accounts.close()).unwrap();
+    drop((accounts, backend));
+
+    // Full from the beginning.
+    let mut ballast = fs::File::create(dir.join("ballast")).unwrap();
+    for size in [4096, 1] {
+        while ballast.write_all(&vec![1; size]).is_ok() {}
+    }
+    let error = wait(start_with(settings(), stand_in)).unwrap_err();
+    assert!(matches!(error, AccountError::DiskFull(_)), "{error:?}");
+    fs::remove_file(dir.join("ballast")).unwrap();
+    drop(ballast);
+    ready(wait(start_with(settings(), stand_in)).unwrap());
     println!("\nfine: {} saved", saved.len());
 }
 
@@ -193,6 +206,12 @@ fn an_edit_in_a_deleted_database_is_not_called_saved() {
         wait(accounts.close()).unwrap();
         drop((accounts, backend));
 
+        if names.len() == whole.len() {
+            // Nothing is made up in its place before the user has heard of it.
+            let error = wait(start_with(bench.settings(), stand_in)).unwrap_err();
+            assert_eq!(error, AccountError::Missing);
+            wait(crate::set_aside(bench.settings())).unwrap();
+        }
         let (_accounts, backend) = bench.start();
         assert_eq!(is_failed(&backend), None);
         assert_eq!(wait(backend.save_local("stars".into(), "1".into())), Ok(()));
@@ -231,7 +250,7 @@ fn damaged(office: &Office) -> PathBuf {
     fs::write(&database, "not a database, but long enough to be taken for one, and damaged")
         .unwrap();
     let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
-    assert!(matches!(error, AccountError::Storage(_)), "{error:?}");
+    assert!(matches!(error, AccountError::Damaged(_)), "{error:?}");
     database
 }
 
@@ -308,7 +327,8 @@ fn an_account_that_nobody_can_read_is_set_aside_and_its_token_removed() {
     let office = Office::new();
     let database = damaged(&office);
     fs::write(database.with_file_name("account.json"), "{").unwrap();
-    assert!(wait(start_with(office.settings(), stand_in)).is_err());
+    let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
+    assert!(matches!(error, AccountError::Damaged(_)), "{error:?}");
     let place = wait(crate::set_aside(office.settings())).unwrap();
     assert_kept(&office, &database, &place);
     let accounts = office.signed_out();
@@ -330,14 +350,100 @@ fn data_that_is_cut_off_or_newer_can_be_set_aside() {
     newer[60..64].copy_from_slice(&99_u32.to_be_bytes());
     let cut = |length: usize| whole[..length].to_vec();
     let (half, page) = (whole.len() / 2, whole.len() - 4096);
-    for damaged in [newer, cut(50), cut(4096), cut(half), cut(page)] {
-        fs::write(&database, &damaged).unwrap();
+    for (number, content) in [newer, cut(50), cut(4096), cut(half), cut(page)].iter().enumerate() {
+        fs::write(&database, content).unwrap();
         let error = wait(start_with(bench.settings(), stand_in)).unwrap_err();
-        assert!(matches!(error, AccountError::Storage(_)), "{error:?}");
+        match number {
+            0 => assert!(matches!(error, AccountError::Newer(_)), "{error:?}"),
+            _ => assert!(matches!(error, AccountError::Damaged(_)), "{number}: {error:?}"),
+        }
         let place = wait(crate::set_aside(bench.settings())).unwrap();
         assert!(place.join("wrike.sqlite").exists());
         let (accounts, backend) = bench.synced();
         assert!(find(&backend, "Buy paint").is_some());
         wait(accounts.close()).unwrap();
     }
+}
+
+#[test]
+fn a_database_that_is_gone_is_not_replaced_without_a_word() {
+    let office = Office::new();
+    let (accounts, backend) = office.signed_in();
+    wait(accounts.close()).unwrap();
+    drop((accounts, backend));
+    let dir = office.account_dir();
+    let [database, log, shared] = store::Store::files(&dir);
+    // The log is still there if a reader was the last to close the database.
+    let whole = [&database, &log].map(|file| fs::read(file).unwrap_or_default());
+    let set = |file: &Path, content: Option<&[u8]>| match content {
+        Some(content) => fs::write(file, content).unwrap(),
+        None if file.exists() => fs::remove_file(file).unwrap(),
+        None => {}
+    };
+    // As SQLite makes it before the first table is there.
+    let mut no_tables = whole[0][..4096].to_vec();
+    no_tables[60..64].fill(0);
+    // A log can have edits, and SQLite would delete it together with an empty database.
+    let edits = Some(&b"the last edits"[..]);
+    let cases = [(None, edits), (Some(&[][..]), edits), (Some(&no_tables[..]), None)];
+    for (left, left_log) in cases {
+        set(&shared, None);
+        set(&database, left);
+        set(&log, left_log);
+        for _ in 0..2 {
+            let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
+            assert_eq!(error, AccountError::Missing);
+            assert_eq!(fs::read(&database).ok().as_deref(), left, "nothing has been made");
+            assert_eq!(fs::read(&log).ok().as_deref(), left_log, "nothing has been deleted");
+        }
+        // The user finds a copy, and everything is there again.
+        set(&database, Some(&whole[0]));
+        set(&log, Some(&whole[1]));
+        let (accounts, backend) = ready(office.start());
+        assert!(find(&backend, "Buy paint").is_some());
+        wait(accounts.close()).unwrap();
+    }
+
+    set(&database, None);
+    set(&log, edits);
+    let place = wait(crate::set_aside(office.settings())).unwrap();
+    assert_eq!(fs::read(place.join(log.file_name().unwrap())).unwrap(), b"the last edits");
+    // There is no database now either, but that is as it should be. The token is still there.
+    let (_accounts, backend) = ready(office.start());
+    until(&backend, "loaded again", || backend.sync_status().last_success.is_some());
+    assert!(find(&backend, "Buy paint").is_some());
+}
+
+#[test]
+fn a_disk_or_a_folder_that_cannot_be_used_is_told_apart() {
+    let kind = |number| AccountError::from(std::io::Error::from_raw_os_error(number));
+    // As Linux numbers them: ENOSPC and EDQUOT, EPERM, EACCES and EROFS, EIO.
+    for number in [28, 122] {
+        assert!(matches!(kind(number), AccountError::DiskFull(_)), "{number}");
+    }
+    for number in [1, 13, 30] {
+        assert!(matches!(kind(number), AccountError::NotAllowed(_)), "{number}");
+    }
+    assert!(matches!(kind(5), AccountError::Storage(_)));
+}
+
+#[test]
+#[ignore = "started by the test below"]
+fn the_process_without_a_home() {
+    if std::env::var_os(DIR).is_some() {
+        assert_eq!(Settings::from_env().unwrap_err(), AccountError::NoHome);
+        println!("\nfine");
+    }
+}
+
+#[test]
+fn a_missing_home_directory_is_told_apart() {
+    let mut process = this_test("the_process_without_a_home");
+    for place in ["XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"] {
+        process.env_remove(place);
+    }
+    // Without the variable the system would be asked, which knows one.
+    let output = process.env(DIR, "").env("HOME", "nowhere").output().unwrap();
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && text.contains("fine"), "{text}");
 }

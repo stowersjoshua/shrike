@@ -1,0 +1,4 @@
+size 560x760
+window damaged
+click "Sign out…"
+expect "Sign out?"
