@@ -1,19 +1,6 @@
 /* The rows are drawn by hand; this is for the widgets around and on top of them. */
 
 .table-view { background: var(--view-bg-color); }
-/* 14 pixels high, which grid.rs keeps free of rows. libadwaita's slider also takes the pointer in
-   an invisible border of 8 pixels, which would lie over the lowest row. */
-.table-view scrollbar.overlay-indicator.horizontal.hovering > range > trough {
-  margin-top: 3px;
-  margin-bottom: 3px;
-}
-.table-view scrollbar.overlay-indicator.horizontal > range > trough > slider {
-  margin-top: -3px;
-  margin-bottom: -3px;
-  border-top-width: 3px;
-  border-bottom-width: 3px;
-  outline-offset: -3px;
-}
 
 .cell-editor {
   background: var(--view-bg-color);

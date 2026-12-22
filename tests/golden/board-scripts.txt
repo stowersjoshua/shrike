@@ -72,7 +72,7 @@ window 0,0 1000x500
         presentation "pan-start-symbolic" 1882,109 24x14
       button "New task in Dropped" 1906,104 24x24
         presentation "list-add-symbolic" 1906,109 24x14
-    scrollbar 236,476 764x24
+    scrollbar 236,486 764x14
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

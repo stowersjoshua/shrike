@@ -110,8 +110,8 @@ window 0,0 640x900
         presentation "pan-start-symbolic" 2212,109 24x14
       button "New task in Canceled" 2236,104 24x24
         presentation "list-add-symbolic" 2236,109 24x14
-    scrollbar 0,876 640x24
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    scrollbar 0,886 640x14
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

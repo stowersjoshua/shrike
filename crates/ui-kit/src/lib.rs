@@ -12,6 +12,7 @@
 //! | The menu on a task, and giving the focus back after it | [`task_menu`], [`focus_after`] |
 //! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
 //! | A layout for small windows | [`max_width`] and [`max_height`], which keep the focus |
+//! | A sideways scroll bar that covers nothing | [`slim_sideways_bar`] and [`SIDEWAYS_BAR`] |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | A form in a popover that also fits a narrow window | [`fit_narrow`], [`chip_row`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
@@ -53,6 +54,7 @@ mod prefs;
 mod saving;
 mod search_list;
 mod selection;
+mod sideways;
 mod signal;
 mod states;
 mod task_menu;
@@ -80,6 +82,7 @@ pub use prefs::*;
 pub use saving::{Saving, all_saved, forget_problems};
 pub use search_list::*;
 pub use selection::*;
+pub use sideways::*;
 pub use signal::*;
 pub use states::*;
 pub use task_menu::*;

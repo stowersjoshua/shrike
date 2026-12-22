@@ -15,6 +15,7 @@ use gtk::graphene::Rect;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{accessible, gdk, glib};
+use ui_kit::SIDEWAYS_BAR;
 use ui_kit::paint::TextCache;
 
 use crate::columns::Layout;
@@ -25,10 +26,6 @@ use crate::row::{Focus, Row, Zone};
 
 /// Free space below the last line, so that a message on top of the view does not cover it.
 const BELOW: i32 = 56;
-
-/// Height of the sideways scroll bar under the pointer, as `style.css` has it. GTK lays it over the
-/// content, where it would take the clicks for the lowest row.
-const SCROLL_BAR: i32 = 14;
 
 /// Answers what to show and handles the pointer.
 pub trait Source {
@@ -286,7 +283,7 @@ mod imp {
         }
 
         fn page_of(&self, width: i32, height: i32) -> i32 {
-            let bar = if self.layout.borrow().right > width { SCROLL_BAR } else { 0 };
+            let bar = if self.layout.borrow().right > width { SIDEWAYS_BAR } else { 0 };
             (height - self.top() - bar).max(0)
         }
 

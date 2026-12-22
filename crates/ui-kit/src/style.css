@@ -128,6 +128,20 @@ popover.menu check, popover.menu radio { background-image: none; }
 .palette-probe.today { color: var(--today-color); }
 .palette-probe.critical { color: var(--critical-color); }
 
+/* 14 pixels high, which `SIDEWAYS_BAR` says to whoever keeps them free of content. libadwaita's
+   slider also takes the pointer in an invisible border of 8 pixels, which would lie over it. */
+.slim-sideways-bar > scrollbar.overlay-indicator.horizontal.hovering > range > trough {
+  margin-top: 3px;
+  margin-bottom: 3px;
+}
+.slim-sideways-bar > scrollbar.overlay-indicator.horizontal > range > trough > slider {
+  margin-top: -3px;
+  margin-bottom: -3px;
+  border-top-width: 3px;
+  border-bottom-width: 3px;
+  outline-offset: -3px;
+}
+
 /* Filter bar and chips */
 .filter-bar {
   min-height: 38px;
