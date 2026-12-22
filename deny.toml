@@ -1,0 +1,41 @@
+# Run by `cargo xtask check --full`. Each exception needs a reason, so that it can be retired.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Free licenses that allow distribution in Fedora.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "CDLA-Permissive-2.0",
+]
+unused-allowed-license = "allow"
+private = { ignore = true }
+
+[bans]
+# Two versions of one crate are common and mostly harmless; the lock file shows them.
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  { name = "openssl-sys", reason = "TLS is rustls with the system's certificates" },
+  { name = "native-tls", reason = "TLS is rustls with the system's certificates" },
+  { name = "chrono", reason = "dates are jiff" },
+  { name = "relm4", reason = "plain gtk4-rs, see docs/adr/2026-12-21-ui-in-rust.md" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

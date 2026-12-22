@@ -23,6 +23,7 @@ impl Clock {
         self.fixed.is_some()
     }
 
+    #[expect(clippy::disallowed_methods, reason = "this is the clock that others are given")]
     pub fn now(&self) -> ZonedDateTime {
         self.fixed.clone().unwrap_or_else(ZonedDateTime::now)
     }
