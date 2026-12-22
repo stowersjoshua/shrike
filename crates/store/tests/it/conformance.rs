@@ -8,8 +8,8 @@ use crate::support::World;
 use jiff::{SignedDuration, Timestamp};
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, EditBatch, EditId, Event,
-    FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
-    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    FolderCounts, FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase,
+    SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use store::{ChangeSet, Reader, StoreError, Tx};
 
@@ -81,6 +81,10 @@ impl Backend for Direct {
 
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
         self.read(|r| r.patch(scope, &ids))
+    }
+
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        self.read(Reader::folder_counts)
     }
 
     fn detail(&self, task: TaskId) -> Reply<TaskDetail> {

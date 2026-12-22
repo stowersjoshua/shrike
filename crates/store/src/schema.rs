@@ -11,7 +11,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[include_str!("schema/0001_server_state_
 const DERIVED: &str = include_str!("schema/derived.sql");
 
 /// Increase it when the derived tables, or the way they are computed, change.
-pub(crate) const DERIVED_VERSION: i64 = 1;
+pub(crate) const DERIVED_VERSION: i64 = 2;
 
 const DERIVED_TABLES: &[&str] = &[
     "task",

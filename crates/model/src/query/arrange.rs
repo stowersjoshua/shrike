@@ -158,13 +158,8 @@ pub fn my_work(tasks: &[Task], filter: &Filter, cx: &Context) -> Vec<Group> {
 
 fn matching(tasks: &[Task], settings: &ViewSettings, cx: &Context) -> Vec<bool> {
     let mut matcher = Matcher::new(&settings.filter, cx);
-    let shown = |task: &Task| {
-        settings.show_completed
-            || !matches!(
-                cx.catalog.status_group(task.status),
-                StatusGroup::Completed | StatusGroup::Canceled
-            )
-    };
+    let shown =
+        |task: &Task| settings.show_completed || cx.catalog.status_group(task.status).is_open();
     tasks.iter().map(|task| shown(task) && matcher.matches(task)).collect()
 }
 

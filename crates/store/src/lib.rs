@@ -17,6 +17,7 @@ mod apply;
 mod catalog;
 mod display;
 mod error;
+mod folder_counts;
 mod intent;
 mod outbox;
 mod project;
@@ -35,8 +36,8 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use model::{
-    AttentionItem, Catalog, EditBatch, Receipt, Scope, SearchHit, SearchQuery, TaskDetail, TaskId,
-    TaskPatch, TaskSet, UndoToken,
+    AttentionItem, Catalog, EditBatch, FolderCounts, Receipt, Scope, SearchHit, SearchQuery,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
@@ -263,6 +264,10 @@ impl Reader {
 
     pub fn patch(&self, scope: Scope, ids: &[TaskId]) -> Result<TaskPatch> {
         self.read(|view| view.patch(scope, ids))
+    }
+
+    pub fn folder_counts(&self) -> Result<FolderCounts> {
+        self.read(|view| view.folder_counts())
     }
 
     pub fn detail(&self, task: TaskId) -> Result<Option<TaskDetail>> {

@@ -12,6 +12,8 @@ CREATE TABLE task(
   fields TEXT, item_type INTEGER, attachment_count INTEGER NOT NULL, recurring INTEGER NOT NULL,
   permalink TEXT, sync INTEGER NOT NULL) STRICT;
 CREATE INDEX task_rank ON task(rank);
+-- Lets the open tasks be counted without reading the wide rows.
+CREATE INDEX task_status ON task(status);
 CREATE TABLE task_text(
   lid INTEGER PRIMARY KEY, followers TEXT NOT NULL, description TEXT NOT NULL) STRICT;
 -- Folders that hold the task directly or through any of its parent tasks.

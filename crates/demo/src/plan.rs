@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use jiff::Timestamp;
 use model::{
-    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderId,
-    Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
+    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderCounts,
+    FolderId, Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
 };
 
 use model::replay::{self, Context, Effect, Inverse};
@@ -212,6 +212,19 @@ impl Plan {
                 tasks
             }
         }
+    }
+
+    /// Every folder is walked on its own. The invented accounts are small enough for that.
+    pub(crate) fn folder_counts(&self, catalog: &Catalog) -> FolderCounts {
+        let open = |id: &TaskId| {
+            self.task(*id).is_some_and(|task| catalog.status_group(task.status).is_open())
+        };
+        let count = |folder: &FolderId| {
+            let ids = self.scope(catalog, Scope::Folder(*folder));
+            let count = u32::try_from(ids.iter().filter(|id| open(id)).count()).ok()?;
+            (count > 0).then_some((*folder, count))
+        };
+        catalog.folders.keys().filter_map(count).collect()
     }
 
     /// The operation that takes back `op`, or `None` if `op` would change nothing.

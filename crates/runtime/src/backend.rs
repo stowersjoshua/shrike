@@ -9,8 +9,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Edit, EditBatch, EditId, Event,
-    FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail,
-    TaskId, TaskPatch, TaskSet, UndoToken,
+    FolderCounts, FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use store::{ChangeSet, Entity, Store, StoreError};
 use tokio::runtime::Handle;
@@ -318,6 +318,10 @@ impl Backend for LocalBackend {
 
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
         self.0.readers.ask(move |reader| reader.patch(scope, &ids))
+    }
+
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        self.0.readers.ask(|reader| reader.folder_counts())
     }
 
     fn detail(&self, task: TaskId) -> Reply<TaskDetail> {

@@ -12,6 +12,10 @@ use serde_json::json;
 use store::Store;
 
 const TASKS: usize = 20_000;
+/// In each of the four spaces.
+const FOLDERS: usize = 125;
+/// So many of them are directly in the space. The others are below those, up to four levels deep.
+const TOP: usize = 25;
 
 const WORDS: [&str; 24] = [
     "oak", "elm", "timber", "delivery", "roof", "beam", "paint", "sonar", "harbor", "drone",
@@ -36,7 +40,7 @@ impl Dice {
     }
 }
 
-/// Four spaces of 5,000 tasks with 25 folders each. Every fifth task is a subtask.
+/// Four spaces of 5,000 tasks with 125 folders each. Every fifth task is a subtask.
 fn invent(dice: &mut Dice, n: usize, second: i64) -> wire::Task {
     let space = n % 4;
     let mut out = task(&format!("T{n}"), second);
@@ -49,7 +53,8 @@ fn invent(dice: &mut Dice, n: usize, second: i64) -> wire::Task {
         out.parent_ids = Some(vec![]);
         out.super_task_ids = Some(vec![format!("T{}", n - 4).as_str().into()]);
     } else {
-        out.parent_ids = Some(vec![format!("F{}", space * 25 + dice.roll(25)).as_str().into()]);
+        out.parent_ids =
+            Some(vec![format!("F{}", space * FOLDERS + dice.roll(FOLDERS)).as_str().into()]);
     }
     let (start, length) = (dice.roll(20), dice.roll(6));
     let date = |n: usize| day(3, i8::try_from(n + 1).unwrap());
@@ -66,20 +71,36 @@ fn invent(dice: &mut Dice, n: usize, second: i64) -> wire::Task {
     out
 }
 
+/// The folders below one that is the `n`th of its space, or below the space itself.
+fn below(space: usize, n: Option<usize>) -> Vec<String> {
+    let places = match n {
+        None => 0..TOP,
+        Some(n) => (TOP + n * 4).min(FOLDERS)..(TOP + n * 4 + 4).min(FOLDERS),
+    };
+    places.map(|n| format!("F{}", space * FOLDERS + n)).collect()
+}
+
 fn fill(store: &mut Store) {
     let mut all = folders();
-    all[0].child_ids.as_mut().unwrap().extend((0..25).map(|n| Id::from(format!("F{n}"))));
+    all[0].child_ids.as_mut().unwrap().extend(below(0, None).into_iter().map(Id::from));
     let mut spaces = vec![from(json!({"id": "HOME", "title": "Home"}))];
-    for space in 1..4 {
-        let id = format!("S{space}");
-        let children: Vec<String> = (0..25).map(|n| format!("F{}", space * 25 + n)).collect();
-        let children: Vec<&str> = children.iter().map(String::as_str).collect();
-        all.push(folder(&id, &["ROOT"], &children));
-        spaces.push(from(json!({"id": id, "title": format!("Space {space}")})));
-    }
-    for n in 0..100 {
-        let space = if n < 25 { "HOME".to_owned() } else { format!("S{}", n / 25) };
-        all.push(folder(&format!("F{n}"), &[&space], &[]));
+    let children = |ids: &[String], id: &str, parent: &str| {
+        folder(id, &[parent], &ids.iter().map(String::as_str).collect::<Vec<_>>())
+    };
+    for space in 0..4 {
+        let id = if space == 0 { "HOME".to_owned() } else { format!("S{space}") };
+        if space > 0 {
+            all.push(children(&below(space, None), &id, "ROOT"));
+            spaces.push(from(json!({"id": id, "title": format!("Space {space}")})));
+        }
+        for n in 0..FOLDERS {
+            let parent = match n.checked_sub(TOP) {
+                None => id.clone(),
+                Some(rest) => format!("F{}", space * FOLDERS + rest / 4),
+            };
+            let own = format!("F{}", space * FOLDERS + n);
+            all.push(children(&below(space, Some(n)), &own, &parent));
+        }
     }
     store
         .write(|tx| {
@@ -142,12 +163,18 @@ fn twenty_thousand_tasks_answer_at_once() {
     let space = Scope::Folder(w.folder("S1"));
     assert_eq!(reader.tasks(space).unwrap().tasks.len(), TASKS / 4);
 
+    let counts = reader.folder_counts().unwrap();
+    assert!(counts.len() > 4 * FOLDERS, "{} folders have open tasks", counts.len());
+
     let mut good = true;
     let mut time = |name: &str, target, runs, work: &mut dyn FnMut(usize)| {
         good &= time(name, target, runs, work);
     };
     time("folder of 5,000 tasks", Some(25), 51, &mut |_| {
         black_box(reader.tasks(space).unwrap());
+    });
+    time("open tasks of every folder", Some(5), 51, &mut |_| {
+        black_box(reader.folder_counts().unwrap());
     });
     time("my work", None, 51, &mut |_| {
         black_box(reader.tasks(Scope::MyWork).unwrap());

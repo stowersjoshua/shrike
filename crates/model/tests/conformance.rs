@@ -15,9 +15,9 @@ use model::query::Context;
 use model::replay::{self, Effect};
 use model::{
     Attachment, AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment,
-    CommentId, Edit, EditBatch, EditId, Event, FolderId, FolderKind, Link, LinkId, Receipt, Reply,
-    Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncPhase, SyncState,
-    SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    CommentId, Edit, EditBatch, EditId, Event, FolderCounts, FolderId, FolderKind, Link, LinkId,
+    Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup,
+    SyncPhase, SyncState, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +34,7 @@ enum Fault {
     ReversesComments,
     IgnoresTheLimit,
     KeepsCompletedWork,
+    CountsEveryPlace,
     KeepsOneFileOfEachName,
     TrustsFileNames,
 }
@@ -345,6 +346,24 @@ impl Backend for MemoryBackend {
         reply(Ok(TaskPatch { generation: inner.state.generation, present, absent, links }))
     }
 
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        let inner = self.lock();
+        let mut counts = FolderCounts::new();
+        for id in inner.catalog.folders.keys() {
+            let open = inner.state.items.values().filter(|item| {
+                inner.catalog.status_group(item.task.status).is_open()
+                    && self.in_scope(&inner, Scope::Folder(*id), item.task.id)
+            });
+            let count = open.map(|item| match self.fault {
+                Fault::CountsEveryPlace => item.task.folders.len() + item.task.parents.len(),
+                _ => 1,
+            });
+            counts.insert(*id, count.sum::<usize>() as u32);
+        }
+        counts.retain(|_, count| *count > 0);
+        reply(Ok(counts))
+    }
+
     fn detail(&self, id: TaskId) -> Reply<TaskDetail> {
         let inner = self.lock();
         let Some(item) = inner.state.items.get(&id).cloned() else {
@@ -533,7 +552,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 13] = [
+    let caught: [(Fault, Check); 14] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -545,6 +564,7 @@ fn every_fault_is_noticed() {
         (Fault::ReversesComments, suite::comments_are_in_the_detail),
         (Fault::IgnoresTheLimit, suite::titles_are_searchable),
         (Fault::KeepsCompletedWork, suite::my_work_holds_active_tasks_of_the_user),
+        (Fault::CountsEveryPlace, suite::folders_count_their_open_tasks),
         (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),
         (Fault::TrustsFileNames, suite::kept_files_have_safe_names),
     ];
