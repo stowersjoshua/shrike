@@ -9,6 +9,12 @@ when = "the sidebar is built"
 then = "each parent lists the folder and nothing loops"
 
 [[criteria]]
+id = "outside"
+given = "a folder that is in no space"
+when = "the sidebar is built"
+then = "the folder is listed below the spaces"
+
+[[criteria]]
 id = "history"
 given = "three places were visited"
 when = "Alt+Left is pressed twice"
