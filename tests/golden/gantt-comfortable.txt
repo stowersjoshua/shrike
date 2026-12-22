@@ -132,34 +132,42 @@ window 0,0 1440x900
           label "Spaces" 14,242 208x36
       listitem 6,278 224x36
         button 6,278 224x36
-          label "Field Robotics" 36,278 186x36
+          label "Field Robotics" 36,278 163x36
+          label "84" 207,278 15x36
       listitem 6,314 224x36
         button 6,314 224x36
-          label "Programs" 56,314 166x36
+          label "Programs" 56,314 143x36
+          label "76" 207,314 15x36
       listitem 6,350 224x36
         button [current] 6,350 224x36
           img "project-symbolic" 54,350 14x36
-          label "Harbor Drone" 76,350 146x36
+          label "Harbor Drone" 76,350 123x36
+          label "19" 207,350 15x36
       listitem 6,386 224x36
         button 6,386 224x36
           img "project-symbolic" 54,386 14x36
-          label "Estuary Mapper" 76,386 146x36
+          label "Estuary Mapper" 76,386 123x36
+          label "57" 207,386 15x36
       listitem 6,422 224x36
         button 6,422 224x36
           label "Archive" 56,422 166x36
       listitem 6,458 224x36
         button 6,458 224x36
           img "folder-symbolic" 34,458 14x36
-          label "Sensors backlog" 56,458 166x36
+          label "Sensors backlog" 56,458 150x36
+          label "9" 214,458 8x36
       listitem 6,494 224x36
         button 6,494 224x36
-          label "Platform" 36,494 186x36
+          label "Platform" 36,494 163x36
+          label "26" 207,494 15x36
       listitem 6,530 224x36
         button 6,530 224x36
-          label "Operations" 36,530 186x36
+          label "Operations" 36,530 163x36
+          label "19" 207,530 15x36
       listitem 6,566 224x36
         button 6,566 224x36
-          label "Personal" 36,566 186x36
+          label "Personal" 36,566 170x36
+          label "3" 214,566 8x36
     button "Menu" #menu 11,0 34x46
       togglebutton 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42

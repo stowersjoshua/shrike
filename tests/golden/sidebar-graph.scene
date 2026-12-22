@@ -1,6 +1,6 @@
 # Sensors backlog is listed under both of its spaces, and Release engineering, which contains
 # Shared tooling that contains it, does not open for ever.
 open my-work
-click "Field Robotics"+-108,0
-click "Platform"+-108,0
-click "Shared tooling"+-98,0
+click "Field Robotics"+-96,0
+click "Platform"+-96,0
+click "Shared tooling"+-90,0

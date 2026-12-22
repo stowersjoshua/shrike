@@ -1,0 +1,170 @@
+window 0,0 1000x500
+  generic #filter-bar 236,46 764x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    button "Group by status" 732,54 112x22
+      label "Group by" 741,54 53x22
+      label "status" 799,54 36x22
+    button "Lanes off" 852,54 74x22
+      label "Lanes" 861,54 34x22
+      label "off" 900,54 17x22
+    button #saved-views 933,53 55x24
+      label "Views" 943,54 35x22
+  listbox "Board" #board [focused] 236,85 764x415
+    group "Requested, 2 tasks" 248,95 273x391
+      label "Requested" 282,103 68x26
+      label "2" 357,103 8x26
+      button "Collapse Requested" 467,104 24x24
+        presentation "pan-start-symbolic" 467,109 24x14
+      button "New task in Requested" 491,104 24x24
+        presentation "list-add-symbolic" 491,109 24x14
+      option "סיור ברציף 7 עם Harbor Office (בשעה 14:30), due Feb 9, assigned to Noor Castellane" 256,135 257x76
+        card "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [cursor] 256,135 257x76
+      option "港口水深测量现场说明会, due Feb 24, assigned to 林小舟" 256,218 257x62
+        card "港口水深测量现场说明会" 256,218 257x62
+    group "Scheduled, 3 tasks" 531,95 273x391
+      label "Scheduled" 565,103 68x26
+      label "3" 640,103 8x26
+      button "Collapse Scheduled" 750,104 24x24
+        presentation "pan-start-symbolic" 750,109 24x14
+      button "New task in Scheduled" 774,104 24x24
+        presentation "list-add-symbolic" 774,109 24x14
+      option "اختبار أجهزة الاستشعار في الميناء القديم, due Feb 4, assigned to Ines Sato" 539,135 257x69
+        card "اختبار أجهزة الاستشعار في الميناء القديم" 539,135 257x69
+      option "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}, due Feb 17, assigned to Mara Okafor, Ravi Venn" 539,211 257x76
+        card "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 539,211 257x76
+      option "Yearly safety briefing for everybody on site, due Jan 28, assigned to Mara Okafor, Theo Brandt, Ines Sato, 27 more" 539,294 257x76
+        card "Yearly safety briefing for everybody on site" 539,294 257x76
+    group "Under Way, 0 tasks" 814,95 273x391
+      label "Under Way" 848,103 70x26
+      label "0" 925,103 8x26
+      button "Collapse Under Way" 1033,104 24x24
+        presentation "pan-start-symbolic" 1033,109 24x14
+      button "New task in Under Way" 1057,104 24x24
+        presentation "list-add-symbolic" 1057,109 24x14
+    group "Waiting on Somebody Outside the Company, 0 tasks" 1097,95 273x391
+      label "Waiting on Somebody Outside the Company" 1131,103 170x26
+      label "0" 1308,103 8x26
+      button "Collapse Waiting on Somebody Outside the Company" 1316,104 24x24
+        presentation "pan-start-symbolic" 1316,109 24x14
+      button "New task in Waiting on Somebody Outside the Company" 1340,104 24x24
+        presentation "list-add-symbolic" 1340,109 24x14
+    group "Closed, 0 tasks" 1380,95 273x391
+      label "Closed" 1414,103 45x26
+      label "0" 1466,103 8x26
+      button "Collapse Closed" 1599,104 24x24
+        presentation "pan-start-symbolic" 1599,109 24x14
+      button "New task in Closed" 1623,104 24x24
+        presentation "list-add-symbolic" 1623,109 24x14
+    group "Dropped, 0 tasks" 1663,95 273x391
+      label "Dropped" 1697,103 55x26
+      label "0" 1759,103 8x26
+      button "Collapse Dropped" 1882,104 24x24
+        presentation "pan-start-symbolic" 1882,109 24x14
+      button "New task in Dropped" 1906,104 24x24
+        presentation "list-add-symbolic" 1906,109 24x14
+    scrollbar 236,476 764x24
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Site days 🌊" #page-title 317,0 79x46
+  generic #view-switcher 448,6 295x34
+    tablist 448,6 295x34
+      tab 451,9 64x28
+        label "Table" 459,15 48x16
+      separator 516,12 1x22
+      tab [checked] 518,9 66x28
+        label "Board" 526,15 50x16
+      separator 585,12 1x22
+      tab 587,9 63x28
+        label "Gantt" 595,15 47x16
+      separator 651,12 1x22
+      tab 653,9 87x28
+        label "Calendar" 661,15 71x16
+  button "4 edits need you" #problems 778,10 28x26
+    img "dialog-warning-symbolic" 784,10 16x26
+  button "Synced 8 s ago" #sync 808,10 28x26
+    togglebutton 808,10 28x26
+      img "sync-ok-symbolic" 814,10 16x26
+  button "New task" #new-task 842,8 101x30
+    img "list-add-symbolic" 852,10 16x26
+    label "New task" 874,10 59x26
+  button 955,0 34x46
+    presentation "window-close-symbolic" 960,11 24x24
+  group #sidebar 0,0 236x500
+    list "Places" #sidebar-list 0,46 236x454
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 163x28
+          label "26" 207,258 15x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 163x28
+          label "19" 207,286 15x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 34,314 14x28
+          label "Q1 Hiring" 56,314 150x28
+          label "6" 214,314 8x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          img "project-symbolic" 34,342 14x28
+          label "Workshop move" 56,342 150x28
+          label "6" 214,342 8x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" 56,370 150x28
+          label "2" 214,370 8x28
+      listitem 6,398 224x28
+        button [current] 6,398 224x28
+          img "folder-symbolic" 34,398 14x28
+          label "Site days 🌊" 56,398 150x28
+          label "5" 214,398 8x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Personal" 36,426 170x28
+          label "3" 214,426 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16
