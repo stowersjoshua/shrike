@@ -179,7 +179,7 @@ impl Window {
             header: Header::new(&folder_views, data.clock()),
             filter_bar: FilterBar::new(&context.options, &data),
             saved_views: SavedViews::new(&data, &context.options),
-            sidebar: Sidebar::new(data.catalog()),
+            sidebar: Sidebar::new(&data),
             palette: CommandPalette::new(&data, &local, &registry),
             notice: Notice::new(),
             recent: RecentPage::new(&local),
