@@ -44,6 +44,7 @@ mod memory;
 mod moves;
 mod page;
 mod plan;
+mod unanswered;
 
 use std::rc::Rc;
 

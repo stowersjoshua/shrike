@@ -242,10 +242,15 @@ impl Stage {
     }
 
     pub async fn release(&self) {
+        self.let_go();
+        self.settle().await;
+    }
+
+    /// Without waiting for what comes of it.
+    pub fn let_go(&self) {
         for drag in self.controllers::<gtk::GestureDrag>() {
             drag.emit_by_name::<()>("drag-end", &[&0.0, &0.0]);
         }
-        self.settle().await;
     }
 
     pub async fn drag_card(&self, from: (f64, f64), to: (f64, f64)) {
