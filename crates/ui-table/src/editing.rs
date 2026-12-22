@@ -320,7 +320,7 @@ impl TableView {
             return;
         };
         let then = move |this: &Rc<Self>, _: &Rc<Editing>| this.finish(leave);
-        self.submit_typed(editing, change.done, (change.batch, None), then);
+        self.submit_typed(editing, change.done, change.batch, then);
     }
 
     fn finish(&self, leave: Leave) {
@@ -342,11 +342,11 @@ impl TableView {
             _ => None,
         };
         let today = self.cx.data.clock().today();
-        let task = new_task(&title, folder, group.as_ref(), today);
+        let mut task = new_task(&title, folder, group.as_ref(), today);
+        task.place = self.place_for_new(editing).map(|above| (above, Side::Below));
         let done = format!("Added “{title}”");
         let batch = EditBatch { label: done.clone(), edits: vec![Edit::CreateTask(task)] };
-        let above = self.place_for_new(editing);
-        self.submit_typed(editing, done, (batch, above), move |this, editing| {
+        self.submit_typed(editing, done, batch, move |this, editing| {
             // Ready for the next one.
             this.keep_draft(editing, group.clone(), String::new());
             editing.editor.set_text("");
@@ -366,25 +366,18 @@ impl TableView {
         unlisted.or_else(|| lines.last_above(lines.find(&editing.key)?))
     }
 
-    /// Stores what was typed. The entry keeps it until it is safe on disk. A new task goes below
-    /// `above`.
+    /// Stores what was typed. The entry keeps it until it is safe on disk.
     fn submit_typed(
         &self,
         editing: &Rc<Editing>,
         done: String,
-        (batch, above): (EditBatch, Option<TaskId>),
+        batch: EditBatch,
         then: impl Fn(&Rc<Self>, &Rc<Editing>) + 'static,
     ) {
         editing.busy.set(true);
         editing.editor.set_busy(true);
         let (weak, editing) = (self.this.clone(), editing.clone());
-        let label = done.clone();
-        let place = move |created: &[TaskId]| {
-            let (task, anchor) = (*created.first()?, above?);
-            let edit = Edit::MoveNextTo { task, anchor, side: Side::Below };
-            Some(EditBatch::one(label, edit))
-        };
-        let stored = self.cx.edits.submit_and_then(done, batch, place);
+        let stored = self.cx.edits.submit_and_wait(done, batch);
         glib::spawn_future_local(async move {
             let stored = stored.await;
             if let Some(id) = stored.as_ref().and_then(|created| created.first()) {
