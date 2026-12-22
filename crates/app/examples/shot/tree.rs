@@ -38,6 +38,11 @@ fn label(widget: &gtk::Widget) -> Option<String> {
     }
     let text = if let Some(label) = widget.downcast_ref::<gtk::Label>() {
         label.text()
+    } else if let Some(text) = widget.downcast_ref::<gtk::Text>()
+        && !text.property::<bool>("visibility")
+    {
+        // As on screen: what is typed here is nobody's business.
+        "•".repeat(text.text().chars().count()).into()
     } else if let Some(text) = widget.downcast_ref::<gtk::Text>() {
         Some(text.text()).filter(|typed| !typed.is_empty()).or(text.placeholder_text())?
     } else if let Some(text) = widget.downcast_ref::<gtk::Inscription>() {
@@ -50,6 +55,14 @@ fn label(widget: &gtk::Widget) -> Option<String> {
 
 fn children(widget: &gtk::Widget) -> impl Iterator<Item = gtk::Widget> + use<> {
     std::iter::successors(widget.first_child(), WidgetExt::next_sibling)
+}
+
+/// They turn even without animations, so each picture would be another one. Leaves their place empty.
+pub fn stop_spinners(widget: &gtk::Widget) {
+    if widget.is::<adw::Spinner>() {
+        widget.set_child_visible(false);
+    }
+    children(widget).for_each(|child| stop_spinners(&child));
 }
 
 /// GTK names every widget after its type unless it is given a name.
@@ -74,9 +87,13 @@ pub fn find(window: &gtk::Widget, target: &Target) -> Result<(f64, f64)> {
                 if name(widget).as_deref() == Some(wanted) {
                     found.push((0, bounds(widget)));
                 } else if label(widget).as_deref() == Some(wanted) {
-                    // A popover on top of the content is meant rather than what it covers.
-                    let depth =
-                        if widget.ancestor(gtk::Popover::static_type()).is_some() { 1 } else { 2 };
+                    // What is on top of the content is meant rather than what it covers.
+                    let on = |above| widget.ancestor(above).is_some();
+                    let depth = match () {
+                        () if on(gtk::Popover::static_type()) => 1,
+                        () if on(adw::Dialog::static_type()) => 2,
+                        () => 3,
+                    };
                     found.push((depth, bounds(widget)));
                 }
             });

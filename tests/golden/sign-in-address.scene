@@ -1,0 +1,12 @@
+# A pasted link becomes the name of the server.
+size 560x860
+style dark
+window sign-in
+answer unreachable
+click address
+key ctrl+a
+type "https://app-eu.wrike.com/open.htm?id=12"
+click token
+type "invented-token"
+key Return
+expect "app-eu.wrike.com"

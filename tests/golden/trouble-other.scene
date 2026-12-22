@@ -1,0 +1,3 @@
+size 560x760
+window broken
+expect "Try again"

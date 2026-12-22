@@ -1,0 +1,6 @@
+# The first seconds: not even the spaces are known, and nothing claims that there are no tasks.
+account 0
+first-sync nothing
+open my-work
+expect "First sync"
+expect "Tasks are still on their way"

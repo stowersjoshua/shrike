@@ -281,8 +281,7 @@ fn cards_stay_on_screen_when_the_board_gets_another_size() {
             .height_request(100)
             .child(&stage.meter)
             .build();
-        let narrow = adw::BreakpointCondition::parse("max-width: 1000sp").expect("a condition");
-        content.add_breakpoint(adw::Breakpoint::new(narrow));
+        content.add_breakpoint(ui_kit::max_width(&content, 1000.0));
         let split = adw::OverlaySplitView::builder()
             .sidebar_position(gtk::PackType::End)
             .min_sidebar_width(340.0)

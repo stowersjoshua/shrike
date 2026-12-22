@@ -1,0 +1,33 @@
+window #sign-in 0,0 560x760
+  heading "Connect to Wrike" 59,167 441x33
+  label "Your tasks are kept on this computer, so everything opens at once and works offline." 59,206 441x42
+  label "1" 73,280 10x18
+  label "Open Wrike's page for access tokens." 93,280 393x18
+  button #open-wrike 93,304 224x34
+    label "Open Wrike in the browser" 110,309 190x24
+  label "2" 73,344 10x18
+  label "Create an app there, with any name, or open one that you have." 93,344 393x36
+  label "3" 73,386 10x18
+  label "Create a permanent access token in it, and copy it. Wrike shows it only once." 93,386 393x36
+  list 59,448 441x54
+    listitem #address 59,448 441x54
+      label "Address" 73,457 48x15
+      label "Address" 73,457 48x15
+      textbox "www.wrike.com" 73,450 373x50
+      presentation "adw-entry-edit-symbolic" 452,458 34x34
+  label "What your browser shows while Wrike is open, such as app-eu.wrike.com. You can paste a whole link." 59,502 441x53
+  list 59,555 441x54
+    listitem #token 59,555 441x54
+      label "Permanent access token" 73,564 143x15
+      label "Permanent access token" 73,564 143x15
+      textbox [focused] 73,557 373x50
+      button 452,565 34x34
+        presentation "view-reveal-symbolic" 457,574 24x16
+  label "It is like a password: whoever has it can see and change everything that you can. It is kept in your keyring and nowhere else." 59,609 441x53
+  button #connect 217,674 125x44
+    label "Connect" 249,684 61x24
+  button 520,6 34x34
+    presentation "window-close-symbolic" 525,11 24x24
+  label "The copy of your old data is in ~/.local/share/wrike-client-copy-2026-05-13" 12,55 536x36
+  button 200,100 160x34
+    label "Close" 217,105 126x24

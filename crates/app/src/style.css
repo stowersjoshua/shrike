@@ -49,10 +49,17 @@ button.search label { font-weight: normal; }
 /* Pages of the application itself */
 .page { padding: 18px 16px; }
 .page > * { margin-bottom: 10px; }
-.attention { padding: 12px; }
+.attention > button.flat { margin-bottom: 2px; }
 .attention > button.flat { padding: 0; min-height: 24px; background: none; }
 .attention > button.flat:hover { text-decoration: underline; }
 .new-task { padding: 6px 18px 18px; }
+
+/* Signing in and out, and what can go wrong before there is a window */
+window.small { background: var(--window-bg-color); color: var(--window-fg-color); }
+.sign-in-page { padding: 6px 18px 30px; }
+.sign-in .steps { padding: 14px; }
+.sign-in .fields > label { padding: 6px 12px 12px; }
+.signing-out { padding: 30px 36px; }
 
 /* Saved views */
 .saved-views { padding: 8px; min-width: 240px; }

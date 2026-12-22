@@ -7,6 +7,7 @@ mod golden;
 mod input;
 mod run;
 mod scene;
+mod stage;
 mod tree;
 
 use std::io::Write;

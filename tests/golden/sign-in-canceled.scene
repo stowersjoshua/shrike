@@ -1,0 +1,11 @@
+# What was typed is still there after giving up.
+size 560x760
+style dark
+window sign-in
+answer never
+click token
+type "invented-token"
+key Return
+click cancel-checking
+expect connect
+expect "••••••••••••••"

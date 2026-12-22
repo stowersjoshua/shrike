@@ -1,0 +1,4 @@
+account 0
+first-sync my-work
+open "Harbor Drone" board
+expect "Tasks are still on their way"

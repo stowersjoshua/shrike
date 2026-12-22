@@ -5,11 +5,15 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::time::Duration;
 
 use gtk::glib;
-use model::{Backend, Catalog, Event, Scope, SyncStatus, Task, TaskId, TaskSet};
+use model::{Backend, Catalog, Event, Scope, SyncPhase, SyncStatus, Task, TaskId, TaskSet};
 
 use crate::{Clock, Signal, Subscription};
+
+/// How long the start may take to find the token before that is worth a word.
+const CONNECTING: Duration = Duration::from_secs(4);
 
 /// The current scope's tasks, the catalog and the sync state, with signals for each.
 ///
@@ -31,6 +35,8 @@ struct Inner {
     working: Cell<bool>,
     sync: RefCell<SyncStatus>,
     attention: Cell<usize>,
+    /// See [`LiveData::is_connecting`].
+    connecting: Cell<bool>,
     on_tasks: Signal<TasksChange>,
     on_any_task: Signal<Vec<TaskId>>,
     on_catalog: Signal<()>,
@@ -77,6 +83,7 @@ impl LiveData {
             load: RefCell::new(Load::Loading),
             wanted: RefCell::default(),
             working: Cell::new(false),
+            connecting: Cell::new(is_unknown(&sync)),
             sync: RefCell::new(sync),
             attention: Cell::new(0),
             on_tasks: Signal::new(),
@@ -94,7 +101,18 @@ impl LiveData {
                 inner.handle(event);
             }
         });
-        Self { inner }
+        let this = Self { inner };
+        if this.is_connecting() {
+            let weak = Rc::downgrade(&this.inner);
+            glib::timeout_add_local_once(CONNECTING, move || {
+                if let Some(inner) = weak.upgrade()
+                    && inner.connecting.take()
+                {
+                    inner.on_sync.emit(&());
+                }
+            });
+        }
+        this
     }
 
     pub fn backend(&self) -> &Arc<dyn Backend> {
@@ -129,6 +147,18 @@ impl LiveData {
 
     pub fn sync(&self) -> SyncStatus {
         self.inner.sync.borrow().clone()
+    }
+
+    /// The application has just started and does not know yet how the sync is doing. A backend
+    /// says that it is offline until the keyring has given the token, which is not worth telling
+    /// anybody unless it takes long.
+    pub fn is_connecting(&self) -> bool {
+        self.inner.connecting.get()
+    }
+
+    /// Whether everything was loaded at least once. Until then an empty list means nothing.
+    pub fn is_complete(&self) -> bool {
+        self.inner.sync.borrow().last_success.is_some()
     }
 
     /// How many edits failed or conflict.
@@ -173,6 +203,10 @@ impl LiveData {
     }
 }
 
+fn is_unknown(status: &SyncStatus) -> bool {
+    status.phase == SyncPhase::Offline && status.last_success.is_none()
+}
+
 impl Inner {
     fn handle(self: &Rc<Self>, event: Event) {
         match event {
@@ -185,6 +219,9 @@ impl Inner {
                 self.on_catalog.emit(&());
             }
             Event::Sync(status) => {
+                if !is_unknown(&status) {
+                    self.connecting.set(false);
+                }
                 self.sync.replace(status);
                 self.on_sync.emit(&());
             }

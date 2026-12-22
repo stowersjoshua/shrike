@@ -388,91 +388,91 @@ window 0,0 1440x900
     label "New task" 982,10 59x26
   group #detail 1068,0 372x900
     generic #detail-pane 1069,46 371x854
-      textbox "Title" #detail-title 1079,-302 347x28
-      label "Status" 1085,-274 104x26
-      button "Status: In Progress" #detail-status 1189,-274 231x26
-        label "In Progress" 1212,-271 70x20
-      label "Assignees" 1085,-246 104x26
-      button "Assignees: Odalys Fenn" #detail-assignees 1189,-246 231x26
-        img "Odalys Fenn" 1196,-243 20x20
-        label "Odalys Fenn" 1223,-243 77x20
-      label "Dates" 1085,-218 104x26
-      button "Dates: Jan 11 → Jan 22 · 10 days" #detail-dates 1189,-218 231x26
-        label "Jan 11 → Jan 22 · 10 days" 1196,-215 166x20
-      label "Importance" 1085,-190 104x26
-      button "Importance: Normal" #detail-importance 1189,-190 231x26
-        label "Normal" 1196,-187 46x20
-      label "Folders" 1085,-162 104x26
-      group #detail-folders 1189,-162 231x28
-        button "Add to a folder" #detail-add-folder 1196,-159 22x22
-          presentation "list-add-symbolic" 1196,-155 22x14
-      label "Subtask of" 1085,-132 104x26
-      group #detail-parents 1189,-132 231x30
-        button "Sonar stack" 1197,-128 87x22
-          label "Sonar stack" 1206,-128 69x22
-        button "Add a parent task" #detail-add-parent 1289,-128 22x22
-          presentation "list-add-symbolic" 1289,-124 22x14
-      label "Subsystem" 1085,-102 104x26
-      button "Subsystem: Sensors" #field-1 1189,-102 231x26
-        label "Sensors" 1212,-99 51x20
-      button #detail-empty-fields 1077,-74 151x28
-        label "Show 13 empty fields" 1085,-71 135x22
-      generic #detail-description 1085,-32 335x67
-        heading "Description" 1085,-21 74x26
-        label 1165,-21 223x26
-        button "Edit the description" #detail-edit-description 1394,-21 26x26
-          presentation "document-edit-symbolic" 1394,-15 26x14
-        button #detail-add-description 1077,7 125x28
-          label "Add a description" 1085,10 109x22
-      generic #detail-subtasks 1085,49 335x73
-        heading "Subtasks" 1085,60 60x26
-        label 1151,60 237x26
-        button "New subtask with details" #detail-new-subtask 1394,60 26x26
-          presentation "document-new-symbolic" 1394,66 26x14
-        textbox "Add a subtask" #detail-add-subtask 1085,92 335x30
-          none "Add a subtask" 1095,93 315x28
-            label "Add a subtask" 1095,93 315x28
-      generic #detail-links 1085,136 335x73
-        heading "Dependencies" 1085,147 92x26
-        label 1183,147 205x26
-        button "Link to another task" #detail-add-link 1394,147 26x26
-          presentation "list-add-symbolic" 1394,153 26x14
-        label "→ before" 1085,175 64x34
-        button "Outlier filter" 1166,175 158x34
-          label "Outlier filter" 1172,176 146x32
-        button "Kind of link to Outlier filter: SS + 3d" 1328,175 66x34
-          label "SS + 3d" 1338,180 46x24
-        button "Remove the link to Outlier filter" 1398,181 22x22
-          presentation "window-close-symbolic" 1398,184 22x16
-      generic #detail-attachments 1085,223 335x454
-        heading "Attachments" 1085,234 83x26
-        label "9" 1174,234 214x26
-        button "Attach files" #detail-attach 1394,234 26x26
-          presentation "list-add-symbolic" 1394,240 26x14
-        img "x-office-spreadsheet-symbolic" 1085,276 16x16
-        button "cast-01.csv" 1107,264 271x24
-          label "cast-01.csv" 1113,265 259x22
-        label "18 kB · Odalys Fenn · 8 days ago" 1107,288 271x16
-        button "Save cast-01.csv as…" 1384,267 36x34
-          presentation "document-save-symbolic" 1394,276 16x16
-        img "x-office-spreadsheet-symbolic" 1085,322 16x16
-        button "cast-02.csv" 1107,310 271x24
-          label "cast-02.csv" 1113,311 259x22
-        label "18 kB · Odalys Fenn · 7 days ago" 1107,334 271x16
-        button "Save cast-02.csv as…" 1384,313 36x34
-          presentation "document-save-symbolic" 1394,322 16x16
-        img "image-x-generic-symbolic" 1085,368 16x16
-        button "profile-plot.png" 1107,356 271x24
-          label "profile-plot.png" 1113,357 259x22
-        label "240 kB · version 4 · Odalys Fenn · 6 days ago" 1107,380 271x16
-        button "Save profile-plot.png as…" 1384,359 36x34
-          presentation "document-save-symbolic" 1394,368 16x16
-        img "image-x-generic-symbolic" 1085,414 16x16
-        button "winch.jpg" 1107,402 271x24
-          label "winch.jpg" 1113,403 259x22
-        label "3.5 MB · Odalys Fenn · 6 days ago" 1107,426 271x16
-        button "Save winch.jpg as…" 1384,405 36x34
-          presentation "document-save-symbolic" 1394,414 16x16
+      textbox "Title" #detail-title 1079,-318 347x28
+      label "Status" 1085,-290 104x26
+      button "Status: In Progress" #detail-status 1189,-290 231x26
+        label "In Progress" 1212,-287 70x20
+      label "Assignees" 1085,-262 104x26
+      button "Assignees: Odalys Fenn" #detail-assignees 1189,-262 231x26
+        img "Odalys Fenn" 1196,-259 20x20
+        label "Odalys Fenn" 1223,-259 77x20
+      label "Dates" 1085,-234 104x26
+      button "Dates: Jan 11 → Jan 22 · 10 days" #detail-dates 1189,-234 231x26
+        label "Jan 11 → Jan 22 · 10 days" 1196,-231 166x20
+      label "Importance" 1085,-206 104x26
+      button "Importance: Normal" #detail-importance 1189,-206 231x26
+        label "Normal" 1196,-203 46x20
+      label "Folders" 1085,-178 104x26
+      group #detail-folders 1189,-178 231x28
+        button "Add to a folder" #detail-add-folder 1196,-175 22x22
+          presentation "list-add-symbolic" 1196,-171 22x14
+      label "Subtask of" 1085,-148 104x26
+      group #detail-parents 1189,-148 231x30
+        button "Sonar stack" 1197,-144 87x22
+          label "Sonar stack" 1206,-144 69x22
+        button "Add a parent task" #detail-add-parent 1289,-144 22x22
+          presentation "list-add-symbolic" 1289,-140 22x14
+      label "Subsystem" 1085,-118 104x26
+      button "Subsystem: Sensors" #field-1 1189,-118 231x26
+        label "Sensors" 1212,-115 51x20
+      button #detail-empty-fields 1077,-90 151x28
+        label "Show 13 empty fields" 1085,-87 135x22
+      generic #detail-description 1085,-48 335x67
+        heading "Description" 1085,-37 74x26
+        label 1165,-37 223x26
+        button "Edit the description" #detail-edit-description 1394,-37 26x26
+          presentation "document-edit-symbolic" 1394,-31 26x14
+        button #detail-add-description 1077,-9 125x28
+          label "Add a description" 1085,-6 109x22
+      generic #detail-subtasks 1085,33 335x73
+        heading "Subtasks" 1085,44 60x26
+        label 1151,44 237x26
+        button "New subtask with details" #detail-new-subtask 1394,44 26x26
+          presentation "document-new-symbolic" 1394,50 26x14
+        textbox "Add a subtask" #detail-add-subtask 1085,76 335x30
+          none "Add a subtask" 1095,77 315x28
+            label "Add a subtask" 1095,77 315x28
+      generic #detail-links 1085,120 335x73
+        heading "Dependencies" 1085,131 92x26
+        label 1183,131 205x26
+        button "Link to another task" #detail-add-link 1394,131 26x26
+          presentation "list-add-symbolic" 1394,137 26x14
+        label "→ before" 1085,159 64x34
+        button "Outlier filter" 1166,159 158x34
+          label "Outlier filter" 1172,160 146x32
+        button "Kind of link to Outlier filter: SS + 3d" 1328,159 66x34
+          label "SS + 3d" 1338,164 46x24
+        button "Remove the link to Outlier filter" 1398,165 22x22
+          presentation "window-close-symbolic" 1398,168 22x16
+      generic #detail-attachments 1085,207 335x470
+        heading "Attachments" 1085,218 83x26
+        label "9" 1174,218 214x26
+        button "Attach files" #detail-attach 1394,218 26x26
+          presentation "list-add-symbolic" 1394,224 26x14
+        img "x-office-spreadsheet-symbolic" 1085,260 16x16
+        button "cast-01.csv" 1107,248 271x24
+          label "cast-01.csv" 1113,249 259x22
+        label "18 kB · Odalys Fenn · 8 days ago" 1107,272 271x16
+        button "Save cast-01.csv as…" 1384,251 36x34
+          presentation "document-save-symbolic" 1394,260 16x16
+        img "x-office-spreadsheet-symbolic" 1085,306 16x16
+        button "cast-02.csv" 1107,294 271x24
+          label "cast-02.csv" 1113,295 259x22
+        label "18 kB · Odalys Fenn · 7 days ago" 1107,318 271x16
+        button "Save cast-02.csv as…" 1384,297 36x34
+          presentation "document-save-symbolic" 1394,306 16x16
+        img 1085,343 52x42
+        button "profile-plot.png" 1143,340 235x24
+          label "profile-plot.png" 1149,341 223x22
+        label "240 kB · version 4 · Odalys Fenn · 6 days ago" 1143,364 235x16
+        button "Save profile-plot.png as…" 1384,347 36x34
+          presentation "document-save-symbolic" 1394,356 16x16
+        img 1085,397 52x42
+        button "winch.jpg" 1143,394 235x24
+          label "winch.jpg" 1149,395 223x22
+        label "3.5 MB · Odalys Fenn · 6 days ago" 1143,418 235x16
+        button "Save winch.jpg as…" 1384,401 36x34
+          presentation "document-save-symbolic" 1394,410 16x16
         img "x-office-document-symbolic" 1085,460 16x16
         button "notes.txt" 1107,448 271x24
           label "notes.txt" 1113,449 259x22

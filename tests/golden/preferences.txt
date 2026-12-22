@@ -320,31 +320,31 @@ window 0,0 1280x900
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
   dialog #preferences 0,0 1280x900
-    list 374,337 532x109
-      listitem 374,337 532x55
-        label "Style" 388,356 441x16
-        list 835,354 35x20
-          listitem 835,354 35x20
-            label "Light" 837,356 31x16
-        presentation "pan-down-symbolic" 876,356 16x16
-      listitem 374,392 532x54
-        label "Row height" 388,411 416x16
-        list 810,409 60x20
-          listitem 810,409 60x20
-            label "Compact" 812,411 56x16
-        presentation "pan-down-symbolic" 876,411 16x16
-    label "Theme file" 374,470 532x16
-    label "No theme file. The system's colors are used." 374,492 532x19
-    list 374,523 532x54
-      listitem 374,523 532x54
-        label "~/config/wrike-client/theme.css" 388,533 504x16
-        label "CSS with libadwaita's color variables, for example made by matugen" 388,552 504x14
-    tablist 514,273 251x34
-      tab [focused checked] 514,273 124x34
-        presentation "applications-graphics-symbolic" 526,282 16x16
-        label "Appearance" 548,282 78x16
-      tab 641,273 124x34
-        presentation "emblem-synchronizing-symbolic" 675,282 16x16
-        label "Sync" 697,282 33x16
-    button 920,273 34x34
-      presentation "window-close-symbolic" 925,278 24x24
+    list 374,240 532x109
+      listitem 374,240 532x55
+        label "Style" 388,259 441x16
+        list 835,257 35x20
+          listitem 835,257 35x20
+            label "Light" 837,259 31x16
+        presentation "pan-down-symbolic" 876,259 16x16
+      listitem 374,295 532x54
+        label "Row height" 388,314 416x16
+        list 810,312 60x20
+          listitem 810,312 60x20
+            label "Compact" 812,314 56x16
+        presentation "pan-down-symbolic" 876,314 16x16
+    label "Theme file" 374,373 532x16
+    label "No theme file. The system's colors are used." 374,395 532x19
+    list 374,426 532x54
+      listitem 374,426 532x54
+        label "~/config/wrike-client/theme.css" 388,436 504x16
+        label "CSS with libadwaita's color variables, for example made by matugen" 388,455 504x14
+    tablist 514,176 251x34
+      tab [focused checked] 514,176 124x34
+        presentation "applications-graphics-symbolic" 526,185 16x16
+        label "Appearance" 548,185 78x16
+      tab 641,176 124x34
+        presentation "space-symbolic" 668,185 16x16
+        label "Spaces" 690,185 48x16
+    button 920,176 34x34
+      presentation "window-close-symbolic" 925,181 24x24

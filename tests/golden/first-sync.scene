@@ -1,0 +1,5 @@
+style dark
+account 0
+first-sync my-work
+open my-work
+expect "Getting tasks: 1,240"

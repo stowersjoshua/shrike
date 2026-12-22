@@ -1,0 +1,4 @@
+size 560x760
+window damaged
+expect "Your data is damaged"
+expect "Keep a copy and start again…"

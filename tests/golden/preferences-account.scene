@@ -1,0 +1,6 @@
+size 1280x900
+account 1
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+expect "Enter a new access token"

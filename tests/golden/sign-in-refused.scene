@@ -1,0 +1,7 @@
+# Wrike answers the same to a wrong token and to the wrong server, so both fields are marked.
+size 560x860
+window sign-in
+answer refused
+click token
+type "invented-token"
+key Return

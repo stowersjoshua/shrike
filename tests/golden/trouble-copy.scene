@@ -1,0 +1,5 @@
+size 560x760
+style dark
+window damaged
+click "Keep a copy and start again…"
+expect "Keep a copy and start again?"

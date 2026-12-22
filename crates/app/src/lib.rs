@@ -1,18 +1,25 @@
 //! The application: window, navigation, actions and preferences.
 //!
-//! `main.rs` starts it for people; `examples/shot` drives the same code for screenshots.
+//! `main.rs` starts it for people with [`run`]; `examples/shot` drives the same code for
+//! screenshots.
 
+mod account;
 mod commands;
 mod header;
 mod history;
 mod local;
 mod pages;
 mod palette;
+mod pending;
 mod preferences;
+mod program;
 mod saved_views;
 mod sidebar;
+mod sign_in;
+mod sign_out;
 mod sync_button;
 mod task_edits;
+mod trouble;
 mod views;
 mod window;
 
@@ -23,11 +30,16 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gtk::glib;
+use gtk::prelude::*;
 use model::Backend;
 use ui_kit::{Clock, LiveData, Load, Preferences, Prefs, Style, ThemeFile};
 
+pub use account::{Account, Person};
 pub use history::Page;
 pub use palette::Mode;
+pub use program::run;
+pub use sign_in::window as sign_in_window;
+pub use trouble::{Trouble, already_running, patience, window as trouble_window};
 pub use window::Window;
 
 /// Application id, also the name of the icon and the desktop file.
@@ -45,6 +57,8 @@ pub struct Options {
     pub theme: Option<PathBuf>,
     /// Used instead of the saved ones.
     pub preferences: Option<Preferences>,
+    /// Whose data it is. Without it, as in the demo, nobody can sign in or out.
+    pub account: Option<Rc<dyn Account>>,
 }
 
 impl std::fmt::Debug for Options {
@@ -68,7 +82,7 @@ pub async fn open(app: &adw::Application, options: Options) -> Window {
     // Before any widget exists, or all of them are styled twice.
     apply_style(prefs.get().style);
     tracing::debug!(ms = ms(started), "startup: local state read");
-    let window = Window::new(app, data.clone(), local, prefs, theme);
+    let window = Window::new(app, data.clone(), local, prefs, theme, options.account);
     window.restore();
     tracing::debug!(ms = ms(started), "startup: window built");
     if data.load() == Load::Loading {
@@ -76,6 +90,25 @@ pub async fn open(app: &adw::Application, options: Options) -> Window {
     }
     window.focus_view();
     tracing::debug!(ms = ms(started), load = ?data.load(), "startup: first data");
+    window
+}
+
+/// A window for a single page, such as the one that asks for a token.
+pub(crate) fn small_window(
+    app: &adw::Application,
+    content: &impl IsA<gtk::Widget>,
+) -> adw::ApplicationWindow {
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Wrike Client")
+        .default_width(560)
+        .default_height(760)
+        .width_request(360)
+        .height_request(294)
+        .content(content)
+        .build();
+    // Not through the builder, which would drop the class that sets the text color.
+    window.add_css_class("small");
     window
 }
 

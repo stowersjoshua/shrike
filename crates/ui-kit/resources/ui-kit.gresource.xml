@@ -11,6 +11,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/star-outline-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/star-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/sync-ok-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/syncing-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/view-board-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/view-calendar-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/view-gantt-symbolic.svg</file>

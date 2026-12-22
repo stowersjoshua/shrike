@@ -11,7 +11,7 @@ use model::query::Context;
 use model::{Edit, Filter, Problem, Property, Scope, TaskId};
 use ui_kit::{
     Command, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
-    nothing_to_show,
+    nothing_to_show, why_missing,
 };
 
 use crate::cell::Shared;
@@ -261,7 +261,10 @@ impl Board {
         let plan = Rc::new(plan::plan(&tasks.tasks, &settings, memory.lanes, folder, &cx));
         self.chips.update(&plan, &settings, &catalog);
         self.plan.replace(Some(plan.clone()));
-        if plan.matches == 0 && !tasks.tasks.is_empty() && settings.filter != Filter::default() {
+        let is_filtered = !tasks.tasks.is_empty() && settings.filter != Filter::default();
+        // Columns without cards would say that there are no tasks.
+        let is_missing = tasks.tasks.is_empty() && why_missing(data).is_some();
+        if plan.matches == 0 && (is_filtered || is_missing) {
             self.show_instead(&nothing_to_show(&shared.context, ViewKind::Board));
             return;
         }

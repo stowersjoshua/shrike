@@ -1,0 +1,68 @@
+window 0,0 360x800
+  generic #pending 0,46 360x754
+    label "2 edits waiting to be sent" 16,64 328x16
+    label "They are on their way." 16,82 328x16
+    label "These need a decision" 16,108 328x16
+    generic #detail-problem 16,139 328x126
+      img "dialog-warning-symbolic" 28,149 16x16
+      label "This task may have been created already" 51,149 281x16
+      label "“Order spare rotor blades”" 28,169 304x16
+      label "Look for it in Wrike first. Creating it again could make a second one." 28,189 304x32
+      button [focused] 28,229 102x26
+        label "Create again" 38,229 82x26
+      button 136,229 106x26
+        label "Do not create" 146,229 86x26
+    button 16,280 216x24
+      label "Alert when a boat stops reporting" 16,280 216x24
+    generic #detail-problem 16,311 328x126
+      img "dialog-warning-symbolic" 28,321 16x16
+      label "Also changed in Wrike" 51,321 281x16
+      label "Yours: Alert when a boat stops reporting for 5 min" 28,341 304x32
+      label "In Wrike: Alert when a boat stops reporting" 28,377 304x16
+      button 28,401 88x26
+        label "Keep mine" 38,401 68x26
+      button 122,401 86x26
+        label "Use theirs" 132,401 66x26
+    button 16,452 215x24
+      label "Keep raw packets for ninety days" 16,452 215x24
+    generic #detail-problem 16,483 328x122
+      img "dialog-warning-symbolic" 28,493 16x16
+      label "Wrike refused this edit" 51,493 281x16
+      label "Wrike did not accept the status “Done” because the field “Reviewers” is empty. Fill it in, then try again." 28,513 304x48
+      button 28,569 80x26
+        label "Try again" 38,569 60x26
+      button 114,569 69x26
+        label "Discard" 124,569 49x26
+    button 16,620 281x24
+      label "Answer the harbor office about data access" 16,620 281x24
+    generic #detail-problem 16,651 328x126
+      img "dialog-warning-symbolic" 28,661 16x16
+      label "This comment may have been sent already" 51,661 281x16
+      label "“Read-only access is fine. @Mara Okafor can you set it up?”" 28,681 304x32
+      label "Sending it again could notify people twice." 28,717 304x16
+      button 28,741 92x26
+        label "Send again" 38,741 72x26
+      button 126,741 97x26
+        label "Do not send" 136,741 77x26
+    button 16,792 271x24
+      label "Move the old dashboard to the new server" 16,792 271x24
+    generic #detail-problem 16,823 328x90
+      img "dialog-warning-symbolic" 28,833 16x16
+      label "Not saved in Wrike" 51,833 281x16
+      label "The task was deleted in Wrike." 28,853 304x16
+      button 28,877 120x26
+        label "Discard my edit" 38,877 100x26
+    scrollbar 336,46 24x754
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Pending edits" #page-title 123,0 88x46
+  button "5 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24

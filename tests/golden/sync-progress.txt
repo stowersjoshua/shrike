@@ -150,7 +150,7 @@ window 0,0 1440x900
     label "4 edits need you" 1063,10 95x26
   button "Syncing 40%" #sync 1166,10 110x26
     togglebutton 1166,10 110x26
-      img "emblem-synchronizing-symbolic" 1172,10 16x26
+      img "syncing-symbolic" 1172,10 16x26
       label "Syncing 40%" 1193,10 77x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26

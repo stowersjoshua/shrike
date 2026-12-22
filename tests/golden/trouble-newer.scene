@@ -1,0 +1,5 @@
+size 560x760
+style dark
+window newer
+click "Details"
+expect "Your data is from a newer version"

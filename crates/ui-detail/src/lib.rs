@@ -1,6 +1,7 @@
 //! The task pane and the dialog for new tasks.
 //!
-//! [`new`] makes the pane, [`new_task`] opens the dialog. Each section of the pane is a module
+//! [`new`] makes the pane, [`new_task`] opens the dialog, and [`problem_card`] asks what to do about
+//! an edit that Wrike did not take. Each section of the pane is a module
 //! with an `update` that takes the whole [`model::TaskDetail`] and touches only what differs, so
 //! that a refresh never disturbs what the user is doing. Everything half-written goes through
 //! `drafts`, and every edit through [`ui_kit::Edits`].
@@ -33,6 +34,7 @@ mod title;
 mod value;
 
 pub use new_task::new_task;
+pub use problems::problem_card;
 
 /// Builds the pane that shows one task.
 pub fn new(context: ViewContext) -> Rc<dyn DetailView> {

@@ -1,0 +1,4 @@
+size 560x760
+window sign-in
+click connect
+expect "Paste the token here first."

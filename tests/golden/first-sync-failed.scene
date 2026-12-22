@@ -1,0 +1,6 @@
+style dark
+account 0
+first-sync my-work
+open "Harbor Drone" table
+sync failed "This version cannot sync yet. Your edits are kept on this computer."
+expect "Not loaded yet"

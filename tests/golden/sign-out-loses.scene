@@ -1,0 +1,9 @@
+# The safe way is the one that Enter takes.
+style dark
+account 3
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+click "Sign out…"
+expect "Sign out and lose 3 edits?"
+expect "Review them"

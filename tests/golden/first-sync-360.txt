@@ -1,0 +1,55 @@
+window 0,0 360x640
+  label "Loading your tasks for the first time. You can already work with what is here." 12,58 336x32
+  button 100,99 160x34
+    label "Choose spaces" 117,104 126x24
+  generic #filter-bar 0,145 360x39
+    button "Filter by title" 12,147 36x34
+      presentation "system-search-symbolic" 22,157 16x14
+    generic #add-filter 54,152 65x24
+      button "Filter" 55,153 63x22
+        img "list-add-symbolic" 64,153 11x22
+        label "Filter" 80,153 29x22
+    button "Status is not completed" 126,153 65x22
+      label "Status" 135,153 36x22
+      label "is not completed" 176,153 12x22
+    button "Remove Status is not completed" 191,153 22x22
+      presentation "window-close-symbolic" 193,158 14x12
+    generic #group-by 163,152 108x24
+      button "Group by none" 164,153 106x22
+        label "Group by" 173,153 53x22
+        label "none" 231,153 30x22
+    button #columns 277,152 71x24
+      label "Columns" 287,153 51x22
+  generic #table 0,184 360x410
+    presentation "syncing-symbolic" 132,293 96x96
+    label "Tasks are still on their way" 12,413 336x22
+    label "This is the first sync. What belongs here appears by itself." 12,447 336x37
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Harbor Drone" #page-title 123,0 72x46
+  button "4 edits need you" #problems 203,10 28x26
+    img "dialog-warning-symbolic" 209,10 16x26
+  button "Getting tasks: 1,240" #sync 233,10 28x26
+    togglebutton 233,10 28x26
+      img "syncing-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,597 328x40
+    tab [checked] 16,597 80x40
+      presentation "view-table-symbolic" 48,601 16x16
+      label "Table" 38,617 36x20
+    tab 99,597 80x40
+      presentation "view-board-symbolic" 131,601 16x16
+      label "Board" 120,617 38x20
+    tab 182,597 80x40
+      presentation "view-gantt-symbolic" 214,601 16x16
+      label "Gantt" 204,617 36x20
+    tab 265,597 79x40
+      presentation "view-calendar-symbolic" 296,601 16x16
+      label "Calendar" 277,617 55x20

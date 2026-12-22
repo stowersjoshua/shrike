@@ -1,0 +1,10 @@
+window #trouble 0,0 560x760
+  presentation "dialog-error-symbolic" 231,254 96x96
+  label "The disk is full" 26,374 507x25
+  label "Wrike Client needs a little space to save your edits. Delete something you do not need, and try again. Nothing was lost." 26,411 507x42
+  button [focused] 214,477 131x44
+    label "Try again" 246,487 67x24
+  button 214,533 131x18
+    label "Details" 230,533 48x18
+  button 520,6 34x34
+    presentation "window-close-symbolic" 525,11 24x24
