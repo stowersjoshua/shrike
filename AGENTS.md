@@ -44,7 +44,8 @@ weakening a test is not.
 | `ui-*` | One crate per view, plus `ui-kit` for shared widgets and styles | yes |
 | `app` | The binary: window, navigation, actions, preferences | yes |
 
-Decisions are in `docs/adr/`, background in `docs/research/`. Changing `model` affects everyone:
+Decisions are in `docs/adr/`, background in `docs/research/`.
+Building a view? Read `docs/guides/ui-views.md` first. Changing `model` affects everyone:
 only a task that owns it may do so.
 
 ## Style

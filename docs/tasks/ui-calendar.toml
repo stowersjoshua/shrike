@@ -1,8 +1,8 @@
 goal = "Month and week calendar"
 capabilities = ["calendar"]
-owns = ["crates/ui-calendar/**"]
+owns = ["crates/ui-calendar/**", "tests/golden/calendar-*", "docs/screenshots/calendar-*", "crates/app/src/views.rs"]
 needs = ["ui-foundation", "model-logic", "demo-backend"]
 out_of_scope = []
-context = ["docs/research/product-ux.md"]
+context = ["docs/guides/ui-views.md", "docs/research/product-ux.md"]
 review = false
 notes = "Custom canvas like the Gantt. Priority P1."
