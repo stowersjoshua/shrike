@@ -22,12 +22,12 @@ against the real one.
 Shrike needs a current Fedora, 44 or 45, on a PC (x86_64) with Wayland:
 
 ```sh
-v=0.1.0; f=$(rpm -E %fedora)
-sudo dnf install "https://github.com/stowersjoshua/shrike/releases/download/v$v/shrike-$v-1.fc$f.x86_64.rpm"
+sudo dnf copr enable elevate-systems/shrike
+sudo dnf install shrike
 ```
 
-All versions are on the [releases page](https://github.com/stowersjoshua/shrike/releases). They do not
-update by themselves, and they are not signed.
+New versions then come with `dnf upgrade`. The packages are also on the
+[releases page](https://github.com/stowersjoshua/shrike/releases), for installing one by hand.
 
 To build the last commit instead, the computer needs only git, and podman or docker:
 
@@ -37,8 +37,8 @@ sudo dnf install ./target/packaging/45/shrike-0*.x86_64.rpm
 ```
 
 This builds in a clean container without a network, then installs and starts the package in a fresh
-one. The `.src.rpm` beside it builds in COPR as it is. For a version tag, the workflow `release` does the
-same on GitHub and attaches the packages to a draft release, which the owner then publishes.
+one. For a version tag, the workflow `release` does the same on GitHub and attaches the packages to a
+draft release. The owner publishes it, and `dev/copr v0.1.0` then hands that version to COPR.
 
 ## First start
 

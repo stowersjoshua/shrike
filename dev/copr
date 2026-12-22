@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Builds a published release in COPR, so that `dnf upgrade` brings it to everybody who enabled the
+# repository there.
+#   dev/copr v0.1.0    the release on GitHub with this tag
+# COPR gets the same .src.rpm that is attached to the release. The host needs gh, podman or docker,
+# and ~/.config/copr with a token from https://copr.fedorainfracloud.org/api/, valid for 180 days.
+set -euo pipefail
+project="${COPR_PROJECT:-elevate-systems/shrike}"
+engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
+[[ "${1:-}" =~ ^v[0-9] ]] || { sed -n '2,6s/^# //p' "$0" >&2; exit 2; }
+tag="$1"
+if [[ ! -r ~/.config/copr ]]; then
+  echo "what: there is no token for COPR in ~/.config/copr" >&2
+  echo "why:  only the owner of $project may start a build" >&2
+  echo "fix:  sign in at https://copr.fedorainfracloud.org/api/ and store the block it shows there" >&2
+  exit 1
+fi
+if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" != false ]]; then
+  echo "what: $tag is not published on GitHub" >&2
+  echo "why:  COPR gives a build to everybody at once" >&2
+  echo "fix:  check the draft, publish it, and run this again" >&2
+  exit 1
+fi
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+gh release download "$tag" --pattern "shrike-${tag#v}-*.fc45.src.rpm" --dir "$work"
+printf 'FROM registry.fedoraproject.org/fedora:45\nRUN dnf -qy install copr-cli\n' |
+  "$engine" build -q -t shrike-copr - >/dev/null
+"$engine" run --rm --security-opt label=disable -v "$work:/work:ro" \
+  -v ~/.config/copr:/root/.config/copr:ro shrike-copr \
+  bash -c 'copr-cli build --nowait "$1" /work/*.src.rpm' - "$project"
+echo "see https://copr.fedorainfracloud.org/coprs/$project/builds/"
