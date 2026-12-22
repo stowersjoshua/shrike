@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::fmt;
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -56,14 +57,10 @@ impl Edits {
     /// Submits edits and shows `done` with an Undo button, for example "Moved to In Review".
     /// The tasks on screen change through [`crate::LiveData`]; do not change them yourself.
     pub fn submit(&self, done: impl Into<String>, batch: EditBatch) {
-        let this = self.clone();
-        let done = done.into();
-        // Before the future runs for the first time, so that quitting right now waits for it.
-        let saving = Saving::begin();
+        let stored = self.submit_and_wait(done.into(), batch);
         glib::spawn_future_local(async move {
             // The error is already on screen.
-            let _shown = this.submit_and_wait(done, batch).await;
-            saving.done();
+            let _shown = stored.await;
         });
     }
 
@@ -75,54 +72,65 @@ impl Edits {
 
     /// Like [`submit`](Self::submit), and returns the created tasks, or `None` if it failed.
     /// Keep what the user typed until this returns `Some`.
-    pub async fn submit_and_wait(&self, done: String, batch: EditBatch) -> Option<Vec<TaskId>> {
-        self.submit_and_then(done, batch, |_| None).await
+    ///
+    /// The backend has the edits when this returns, not only when the answer is awaited: the
+    /// window may be closing, and then nothing is awaited anymore.
+    pub fn submit_and_wait(
+        &self,
+        done: String,
+        batch: EditBatch,
+    ) -> impl Future<Output = Option<Vec<TaskId>>> + use<> {
+        let nothing: fn(&[TaskId]) -> Option<EditBatch> = |_| None;
+        self.submit_and_then(done, batch, nothing)
     }
 
     /// Like [`submit_and_wait`](Self::submit_and_wait), with a second part that needs the ids of
     /// the created tasks. Both are one step to undo.
-    pub async fn submit_and_then(
+    pub fn submit_and_then<F: FnOnce(&[TaskId]) -> Option<EditBatch>>(
         &self,
         done: String,
         batch: EditBatch,
-        then: impl FnOnce(&[TaskId]) -> Option<EditBatch>,
-    ) -> Option<Vec<TaskId>> {
-        if batch.edits.is_empty() {
-            return Some(Vec::new());
-        }
-        let inner = &self.inner;
-        let saving = Saving::begin();
-        let first = match inner.backend.submit(batch).await {
-            Ok(receipt) => receipt,
-            Err(error) => {
-                inner.toasts.error(&format!("Not saved: {error}"));
-                saving.failed(&error.to_string());
-                return None;
+        then: F,
+    ) -> impl Future<Output = Option<Vec<TaskId>>> + use<F> {
+        // From here on, so that quitting right now waits for it.
+        let saving = (!batch.edits.is_empty()).then(Saving::begin);
+        let reply = (!batch.edits.is_empty()).then(|| self.inner.backend.submit(batch));
+        let this = self.clone();
+        async move {
+            let (Some(reply), Some(saving)) = (reply, saving) else { return Some(Vec::new()) };
+            let inner = &this.inner;
+            let first = match reply.await {
+                Ok(receipt) => receipt,
+                Err(error) => {
+                    inner.toasts.error(&format!("Not saved: {error}"));
+                    saving.failed(&error.to_string());
+                    return None;
+                }
+            };
+            let mut tokens = vec![first.undo];
+            let mut problem = None;
+            if let Some(batch) = then(&first.created) {
+                match inner.backend.submit(batch).await {
+                    Ok(second) => tokens.push(second.undo),
+                    Err(error) => problem = Some(error),
+                }
             }
-        };
-        let mut tokens = vec![first.undo];
-        let mut problem = None;
-        if let Some(batch) = then(&first.created) {
-            match inner.backend.submit(batch).await {
-                Ok(second) => tokens.push(second.undo),
-                Err(error) => problem = Some(error),
+            match &problem {
+                None => saving.done(),
+                Some(error) => saving.failed(&error.to_string()),
             }
-        }
-        match &problem {
-            None => saving.done(),
-            Some(error) => saving.failed(&error.to_string()),
-        }
-        push(&inner.undo, Step { done: done.clone(), tokens });
-        inner.redo.borrow_mut().clear();
-        inner.changed.emit(&());
-        match problem {
-            None => {
-                let this = self.clone();
-                inner.toasts.undo(&done, move || this.undo());
+            push(&inner.undo, Step { done: done.clone(), tokens });
+            inner.redo.borrow_mut().clear();
+            inner.changed.emit(&());
+            match problem {
+                None => {
+                    let again = this.clone();
+                    inner.toasts.undo(&done, move || again.undo());
+                }
+                Some(error) => inner.toasts.error(&format!("{done}, but not all of it: {error}")),
             }
-            Some(error) => inner.toasts.error(&format!("{done}, but not all of it: {error}")),
+            Some(first.created)
         }
-        Some(first.created)
     }
 
     /// What Ctrl+Z would revert.
