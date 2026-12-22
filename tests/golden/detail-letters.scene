@@ -1,0 +1,19 @@
+# Every letter goes into the entry, also those that are keys of the window.
+open "Harbor Drone" table
+click title:"Shoreline drift model"
+key F2
+key ctrl+a
+type "abcdefghijklmnopqrstuvwxyz"
+key Return
+wait 100
+expect title:"abcdefghijklmnopqrstuvwxyz"
+double-click title:"Water-ingress test"
+click detail-title
+key ctrl+a
+type "zyxwvutsrqponmlkjihgfedcba"
+key Return
+wait 100
+expect title:"zyxwvutsrqponmlkjihgfedcba"
+click "Write a comment…"
+type "vote for v"
+expect-not "Keep this filter, sorting, grouping and these columns under a name."

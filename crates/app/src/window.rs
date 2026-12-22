@@ -17,7 +17,7 @@ use ui_kit::{
 };
 
 use crate::account::Account;
-use crate::commands::{DETAIL, Registry, TASK, VIEW};
+use crate::commands::{DETAIL, Registry, TASK, VIEW, WINDOW};
 use crate::header::Header;
 use crate::history::{History, Page, Place};
 use crate::local::{Item, Local, Visit};
@@ -216,6 +216,7 @@ impl Window {
         navigator.0.replace(Rc::downgrade(&shell));
         shell.build(&overlay);
         shell.registry.install(shell.commands());
+        shell.leave_letters_to_entries(app);
         let pages = shell.pages.clone();
         shell.registry.install_for(TASK, shell.task_commands(), pages.upcast_ref());
         shell.menu.set_menu_model(Some(&shell.registry.menu(&[
@@ -1145,6 +1146,28 @@ impl Shell {
             Some(text) => text.activate_action(text_action, None).unwrap_or_default(),
             None => otherwise(&self.context.edits),
         }
+    }
+
+    /// The keys of the window's commands come before the widget with the focus. A letter would be
+    /// taken out of what the user types, and do something in the middle of a word. So a letter
+    /// waits until nothing with the focus has used it, like the keys of the views.
+    fn leave_letters_to_entries(&self, app: &adw::Application) {
+        let controller = gtk::ShortcutController::new();
+        for command in self.commands() {
+            let (letters, others): (Vec<_>, Vec<_>) =
+                command.keys.iter().copied().partition(|keys| keys.chars().count() == 1);
+            if letters.is_empty() {
+                continue;
+            }
+            let name = format!("{WINDOW}.{}", command.id);
+            app.set_accels_for_action(&name, &others);
+            for letter in letters {
+                let trigger = gtk::ShortcutTrigger::parse_string(letter);
+                controller
+                    .add_shortcut(gtk::Shortcut::new(trigger, Some(gtk::NamedAction::new(&name))));
+            }
+        }
+        self.outer.add_controller(controller);
     }
 
     fn detail_commands(&self) {
