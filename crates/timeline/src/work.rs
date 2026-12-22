@@ -9,6 +9,8 @@ use crate::{Plan, date_of};
 /// Measures working minutes from some day of the plan, days off left out.
 pub(crate) struct WorkLine<'a> {
     days: WorkDays<'a>,
+    /// For tasks that are also worked on at weekends.
+    all_days: WorkDays<'a>,
     /// Near the dates in use, because the distance to it decides how many holidays are counted.
     origin: DateTime,
 }
@@ -16,11 +18,20 @@ pub(crate) struct WorkLine<'a> {
 impl<'a> WorkLine<'a> {
     pub fn new(plan: &'a Plan) -> Self {
         let first = plan.tasks().iter().find_map(|t| t.schedule.due()).unwrap_or(date_of(0));
-        Self { days: plan.calendar().days(false), origin: first.to_datetime(DAY_START) }
+        let calendar = plan.calendar();
+        let (days, all_days) = (calendar.days(false), calendar.days(true));
+        Self { days, all_days, origin: first.to_datetime(DAY_START) }
     }
 
-    fn at(&self, moment: DateTime) -> i64 {
-        self.days.minutes_between(self.origin, moment)
+    /// How much later the predecessor could be before the successor has to move. Negative if the
+    /// dates already contradict the link. Counts the days on which the successor can be worked
+    /// on, because it is the one that would move: a Saturday is no time for most tasks, but two
+    /// tasks that both use it can be in each other's way.
+    pub fn slack(&self, predecessor: &Schedule, successor: &Schedule, link: &Link) -> Option<i64> {
+        let weekends = matches!(successor, Schedule::Planned { work_on_weekends: true, .. });
+        let days = if weekends { &self.all_days } else { &self.days };
+        let (before, after) = (self.on(days, predecessor)?, self.on(days, successor)?);
+        Some(before.slack(after, link))
     }
 
     /// The working days from one day to another. Negative if it is earlier.
@@ -31,19 +42,24 @@ impl<'a> WorkLine<'a> {
 
     /// Where a task starts and finishes. `None` if it has no dates.
     pub fn interval(&self, schedule: &Schedule) -> Option<Interval> {
+        self.on(&self.days, schedule)
+    }
+
+    fn on(&self, days: &WorkDays<'_>, schedule: &Schedule) -> Option<Interval> {
+        let at = |moment: DateTime| days.minutes_between(self.origin, moment);
         match *schedule {
             Schedule::Backlog { .. } => None,
             // A milestone is reached at the end of its day, whatever time it carries.
             Schedule::Milestone { due } => {
-                let at = self.at(due.date().to_datetime(DAY_END));
+                let at = at(due.date().to_datetime(DAY_END));
                 Some(Interval { start: at, finish: at })
             }
             Schedule::Planned { start, due, .. } => {
                 // Midnight means that only a date was given.
                 let whole = due.time() == Time::midnight();
                 let due = if whole { due.date().to_datetime(DAY_END) } else { due };
-                let start = self.at(start);
-                Some(Interval { start, finish: self.at(due).max(start) })
+                let start = at(start);
+                Some(Interval { start, finish: at(due).max(start) })
             }
         }
     }

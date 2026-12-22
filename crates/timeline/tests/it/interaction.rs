@@ -557,3 +557,63 @@ fn a_circle_of_links_does_not_hang_the_preview() {
     assert_eq!(preview.may_move(), [TaskId(2), TaskId(3)]);
     assert_eq!(nudge(&plan, TaskId(1), Command::Chain(1)).unwrap().changes().len(), 3);
 }
+
+/// Days that all count as working days, given as month and day, both included.
+fn with_weekends(start: (i8, i8), due: (i8, i8)) -> Schedule {
+    let (start, due) = (day(start.0, start.1), day(due.0, due.1));
+    let days = timeline::day_number(due) - timeline::day_number(start) + 1;
+    Schedule::Planned {
+        start: start.at(9, 0, 0, 0),
+        due: due.at(17, 0, 0, 0),
+        duration: i64::from(days) * 480,
+        work_on_weekends: true,
+    }
+}
+
+/// Monday to Friday, then a weekend of work, then a Monday.
+fn over_a_weekend() -> Screen {
+    let tasks = vec![
+        task(1, "Prepare", planned((1, 11), (1, 15))),
+        task(2, "Dive", with_weekends((1, 16), (1, 17))),
+        task(3, "Report", planned((1, 18), (1, 18))),
+    ];
+    Screen::new(plan(tasks, vec![link(1, 1, 2, FS, 0), link(2, 2, 3, FS, 0)]))
+}
+
+#[test]
+fn weekend_work_waits_for_a_task_that_reaches_into_the_weekend() {
+    let screen = over_a_weekend();
+    assert!(screen.rows.lines().iter().all(|line| !line.conflict));
+
+    // Prepare now ends on Monday. Dive may work on Tuesday and Wednesday, Report on Thursday.
+    let preview = nudge(&screen.plan, TaskId(1), Command::Move(1)).unwrap();
+    let days = |id| preview.schedule(TaskId(id)).and_then(Schedule::span).unwrap();
+    assert_eq!(days(2), (day(1, 19), day(1, 20)));
+    assert_eq!(days(3), (day(1, 21), day(1, 21)));
+
+    // Both work on Saturday, so one cannot start then and wait for the other.
+    let tasks = vec![
+        task(1, "Dive", with_weekends((1, 16), (1, 17))),
+        task(2, "Sort samples", with_weekends((1, 16), (1, 18))),
+    ];
+    let screen = Screen::new(plan(tasks, vec![link(1, 1, 2, FS, 0)]));
+    assert!(screen.rows.lines()[0].conflict);
+}
+
+#[test]
+fn a_chain_with_weekend_work_keeps_its_order() {
+    let screen = over_a_weekend();
+    let moved = |days| {
+        let preview = nudge(&screen.plan, TaskId(1), Command::Chain(days)).unwrap();
+        assert!(!preview.conflict(model::LinkId(1)).unwrap(), "{days} days");
+        (preview.schedule(TaskId(2)).and_then(Schedule::span).unwrap(), preview)
+    };
+    for (days, weekend) in [(5, (day(1, 23), day(1, 24))), (-5, (day(1, 9), day(1, 10)))] {
+        let (span, preview) = moved(days);
+        assert_eq!(span, weekend, "a week away is a weekend again");
+        assert!(!preview.conflict(model::LinkId(2)).unwrap());
+    }
+    for days in [1, 2, 3, 4, 6, -1, -2, -3, -4] {
+        moved(days);
+    }
+}
