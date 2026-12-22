@@ -2,18 +2,25 @@
    accent color and the user's theme file all work without further rules.
 
    Set by libadwaita: --window-bg-color, --view-bg-color, --accent-bg-color and so on.
-   Added here, and also open to theme files: */
+   Added here, and also open to theme files.
+
+   Text has a contrast of 4.5 or more on everything that it can be on, also on a selected row in the
+   sidebar's gray or in a menu. ui-kit/tests/contrast.rs and the window tests of the app compute it.
+   So no text is fainter than --dim-color, or than --dim-opacity, which is libadwaita's name for
+   the same in .dimmed, menus and placeholders. --faint-color is for shapes only. */
 
 :root {
   --row-height: 28px;
   --line-color: color-mix(in srgb, currentColor 10%, transparent);
-  --dim-color: color-mix(in srgb, currentColor 58%, transparent);
+  --dim-color: color-mix(in srgb, currentColor var(--dim-opacity), transparent);
+  --dim-opacity: 73%;
   --faint-color: color-mix(in srgb, currentColor 40%, transparent);
   --hover-color: color-mix(in srgb, currentColor 6%, transparent);
   --selected-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
   --offtime-color: color-mix(in srgb, currentColor 3.5%, transparent);
-  --today-color: #d95a00;
+  --today-color: #a04000;
   --critical-color: #e0442e;
+  --success-color: #006e36;
 
   --window-bg-color: #fafafb;
   --view-bg-color: #ffffff;
@@ -24,8 +31,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --today-color: #e66100;
+    --today-color: #ffa04d;
     --critical-color: #ff7b63;
+    --success-color: #78e9ab;
     --offtime-color: color-mix(in srgb, currentColor 4%, transparent);
 
     --window-bg-color: #1d1d20;
@@ -42,12 +50,16 @@
 @media (prefers-contrast: more) {
   :root {
     --line-color: color-mix(in srgb, currentColor 50%, transparent);
-    --dim-color: color-mix(in srgb, currentColor 90%, transparent);
+    --dim-opacity: 90%;
     --faint-color: color-mix(in srgb, currentColor 75%, transparent);
-    --hover-color: color-mix(in srgb, currentColor 12%, transparent);
-    --selected-color: color-mix(in srgb, var(--accent-bg-color) 35%, transparent);
+    --hover-color: color-mix(in srgb, currentColor 10%, transparent);
+    --selected-color: color-mix(in srgb, var(--accent-bg-color) 24%, transparent);
     --offtime-color: color-mix(in srgb, currentColor 9%, transparent);
   }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --today-color: #ffb87a; }
 }
 
 window.comfortable { --row-height: 36px; }
@@ -113,12 +125,16 @@ box.chip.add { border-style: dashed; }
 .search-field { padding: 10px 14px; border-bottom: 1px solid var(--line-color); }
 .search-results { background: none; padding: 4px; }
 .search-results > row { border-radius: 7px; padding: 0 8px; min-height: 30px; }
+/* libadwaita's is stronger, and with a light accent color dim text would be hard to read on it. */
+.search-results > row:selected { background: var(--selected-color); }
 .search-row label { min-height: 20px; }
 .nothing-found { padding: 18px; }
 .mark { min-width: 20px; }
 popover.picker > contents { padding: 0; }
 .date-picker, .field-form { padding: 10px; }
 .date-picker calendar { border: none; background: none; }
+/* They can be chosen too. */
+.date-picker calendar > grid > label.other-month { color: var(--dim-color); }
 
 .key-hint {
   font-family: var(--monospace-font-family);
