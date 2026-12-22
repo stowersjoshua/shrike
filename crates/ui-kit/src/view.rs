@@ -191,6 +191,9 @@ pub trait DetailView {
     fn commands(&self) -> Vec<Command> {
         Vec::new()
     }
+
+    /// Calls `f` when the content of a task has arrived, and with it other commands are possible.
+    fn on_ready(&self, _f: Box<dyn Fn()>) {}
 }
 
 /// How the current scope is filtered, sorted and grouped. Saved per scope by the application.
