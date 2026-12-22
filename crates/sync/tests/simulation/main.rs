@@ -6,7 +6,8 @@
 //! A run follows from its seed. The normal test run tries a few seeds; for a long simulation set
 //! how many: `PROPTEST_CASES=5000 ./dev/run cargo test --release -p sync --test simulation`. To
 //! share the work between processes, give each of them a range: `PROPTEST_CASES=1000..2000`.
-//! A failure names its seeds. To look at one, add it to a regression test below.
+//! A failure names its seeds. To run only some of them, list them: `PROPTEST_CASES=7,42`. To keep
+//! one, add it to a regression test below.
 
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
 #![allow(non_snake_case, clippy::allow_attributes, reason = "the names of capability tests")]
@@ -14,6 +15,8 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod judge;
+mod linked;
+mod record;
 mod scenario;
 mod trouble;
 
@@ -26,11 +29,13 @@ use scenario::Scenario;
 const CASES: u64 = 24;
 
 /// The seeds to try, by default this many.
-fn wanted(count: u64) -> std::ops::Range<u64> {
-    let Ok(text) = std::env::var("PROPTEST_CASES") else { return 0..count };
+fn wanted(count: u64) -> Vec<u64> {
+    let Ok(text) = std::env::var("PROPTEST_CASES") else { return (0..count).collect() };
+    let number = |text: &str| text.trim().parse::<u64>().unwrap();
     match text.split_once("..") {
-        Some((from, to)) => from.parse().unwrap()..to.parse().unwrap(),
-        None => 0..text.parse().unwrap(),
+        Some((from, to)) => (number(from)..number(to)).collect(),
+        None if text.contains(',') => text.split(',').map(number).collect(),
+        None => (0..number(&text)).collect(),
     }
 }
 
@@ -48,6 +53,16 @@ fn gentle(seed: u64) {
     scenario.play();
     scenario.settle();
     scenario.check();
+}
+
+/// Like `harsh`, with linked tasks that move together, tasks in no space, and a record of what
+/// everybody did.
+fn linked(seed: u64) {
+    let mut scenario = Scenario::linked(seed);
+    scenario.play_linked(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.check_record();
 }
 
 /// Runs seeds on several threads and names all that failed.
@@ -76,7 +91,12 @@ fn simulate_all(simulate: fn(u64), seeds: &[u64]) {
 
 #[test]
 fn cap_offline_edits__converges_under_random_faults() {
-    simulate_all(harsh, &wanted(CASES).collect::<Vec<_>>());
+    simulate_all(harsh, &wanted(CASES));
+}
+
+#[test]
+fn cap_offline_edits__converges_under_random_faults_with_linked_tasks() {
+    simulate_all(linked, &wanted(CASES));
 }
 
 // Seeds that failed once. What they found also has a test of its own in another file,
@@ -117,9 +137,13 @@ fn regression_no_description_is_skipped() {
 
 #[test]
 fn the_same_seed_gives_the_same_run() {
-    let record = |seed| {
-        let mut scenario = Scenario::harsh(seed);
-        scenario.play_harshly(seed);
+    let record = |seed, is_linked: bool| {
+        let mut scenario = if is_linked { Scenario::linked(seed) } else { Scenario::harsh(seed) };
+        if is_linked {
+            scenario.play_linked(seed)
+        } else {
+            scenario.play_harshly(seed)
+        }
         scenario.settle_quietly();
         // Every store makes up a name for its marks.
         let mark = scenario.run.edits().first().map(|intent| intent.mark.clone()).unwrap();
@@ -127,8 +151,8 @@ fn the_same_seed_gives_the_same_run() {
         let sent = scenario.run.sent.iter();
         sent.map(|sent| format!("{sent:?}").replace(&device, "device")).collect::<Vec<_>>()
     };
-    for seed in [7, 8] {
-        let (first, second) = (record(seed), record(seed));
+    for (seed, is_linked) in [(7, false), (8, false), (95, true), (96, true)] {
+        let (first, second) = (record(seed, is_linked), record(seed, is_linked));
         let difference = first.iter().zip(&second).find(|(a, b)| a != b);
         assert!(difference.is_none(), "{difference:#?}");
         assert_eq!(first.len(), second.len());
