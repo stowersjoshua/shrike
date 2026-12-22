@@ -11,5 +11,8 @@ async-channel.workspace = true
 jiff.workspace = true
 model.workspace = true
 
+[dev-dependencies]
+model = { workspace = true, features = ["conformance"] }
+
 [lints]
 workspace = true

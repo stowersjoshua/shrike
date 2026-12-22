@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use model::search::{Match, Pattern};
 use model::{Catalog, FolderId, SearchHit, SearchQuery, SearchTarget, Task, TaskId};
 
 use crate::plan::Plan;
@@ -17,9 +18,10 @@ pub(crate) fn run(world: &World, query: &SearchQuery) -> Vec<SearchHit> {
     let tasks = plan.reachable();
     let records = || tasks.iter().filter_map(|id| plan.records.get(id));
 
-    let mut ranked: Vec<(u8, bool, SearchHit)> = Vec::new();
+    let mut pattern = Pattern::new(&query.text);
+    let mut ranked: Vec<(Match, bool, SearchHit)> = Vec::new();
     for folder in catalog.folders.values() {
-        if let Some(rank) = title_rank(&folder.title, &words) {
+        if let Some(rank) = pattern.find(&folder.title) {
             let above = folder.parents.first().map(|parent| catalog.location(*parent));
             let hit = SearchHit {
                 target: SearchTarget::Folder(folder.id),
@@ -31,7 +33,7 @@ pub(crate) fn run(world: &World, query: &SearchQuery) -> Vec<SearchHit> {
         }
     }
     for record in records() {
-        if let Some(rank) = title_rank(&record.task.title, &words) {
+        if let Some(rank) = pattern.find(&record.task.title) {
             let done = record.task.completed.is_some();
             let target = SearchTarget::Task(record.task.id);
             ranked.push((rank, done, hit(catalog, plan, &record.task, target, None)));
@@ -62,25 +64,6 @@ pub(crate) fn run(world: &World, query: &SearchQuery) -> Vec<SearchHit> {
     }
     hits.truncate(query.limit);
     hits
-}
-
-/// Smaller is better: the start of the title, the start of a word, anywhere.
-fn title_rank(title: &str, words: &[String]) -> Option<u8> {
-    let title = title.to_lowercase();
-    if !words.iter().all(|word| title.contains(word.as_str())) {
-        return None;
-    }
-    let starts = |word: &String| {
-        title.split(|c: char| !c.is_alphanumeric()).any(|part| part.starts_with(word.as_str()))
-    };
-    let first = words.first().is_some_and(|word| title.starts_with(word.as_str()));
-    Some(if first {
-        0
-    } else if words.iter().all(starts) {
-        1
-    } else {
-        2
-    })
 }
 
 fn hit(
