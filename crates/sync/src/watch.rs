@@ -190,6 +190,8 @@ impl Engine {
             watched.is_doubtful = false;
             watched.updated = view.changed_at(task)?;
             watched.last = view.last_dates(task)?;
+            // Another move can have left just before, and Wrike may still be about to follow it.
+            self.push.watch_until.insert(task, self.now + LATE);
         }
         Ok(())
     }
