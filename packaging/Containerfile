@@ -1,0 +1,6 @@
+# What a package build starts from: Fedora and the BuildRequires of the spec, nothing else.
+ARG FEDORA=45
+FROM registry.fedoraproject.org/fedora:${FEDORA}
+RUN dnf -y --setopt=install_weak_deps=False install rpm-build && dnf clean all
+COPY requires /tmp/
+RUN xargs -d '\n' dnf -y --setopt=install_weak_deps=False install </tmp/requires && dnf clean all

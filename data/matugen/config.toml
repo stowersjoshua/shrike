@@ -1,6 +1,6 @@
-# Add this to ~/.config/matugen/config.toml, after copying wrike-client.css to
-# ~/.config/matugen/templates/. An open window changes its colors by itself; no hook is needed.
+# Add this to ~/.config/matugen/config.toml. An open window changes its colors by itself; no hook
+# is needed. To change the template, copy it and use the path of the copy.
 
 [templates.wrike-client]
-input_path = "~/.config/matugen/templates/wrike-client.css"
+input_path = "/usr/share/wrike-client/matugen/wrike-client.css"
 output_path = "~/.config/wrike-client/theme.css"
