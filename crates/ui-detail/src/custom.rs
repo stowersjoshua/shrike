@@ -17,6 +17,8 @@ use crate::parts::{Prop, Shown, arrange, ask_text, note, value_label};
 use crate::properties::{contact, show_people, status_value};
 use crate::value;
 
+mod list;
+
 /// This many fields without a value are shown among the others.
 const FEW: usize = 3;
 
@@ -326,20 +328,22 @@ impl Inner {
                     });
                 }
                 let find = format!("Choose for {title}");
-                picker(&find, choices, chosen, Pick::Many, move |chosen| {
-                    let value = (!chosen.is_empty()).then(|| FieldValue::Choices(chosen.to_vec()));
-                    this.set(id, task, value);
-                })
+                let store =
+                    self.store_list(id, detail.task.id, &chosen, FieldValue::Choices, |value| {
+                        if let FieldValue::Choices(list) = value { Some(list) } else { None }
+                    });
+                picker(&find, choices, chosen, Pick::Many, store)
             }
             FieldKind::Contacts => {
                 let chosen = match old {
                     Some(FieldValue::Contacts(chosen)) => chosen,
                     _ => Vec::new(),
                 };
-                ui_kit::person_picker(&catalog, chosen, Pick::Many, move |chosen| {
-                    let value = (!chosen.is_empty()).then(|| FieldValue::Contacts(chosen.to_vec()));
-                    this.set(id, task, value);
-                })
+                let store =
+                    self.store_list(id, detail.task.id, &chosen, FieldValue::Contacts, |value| {
+                        if let FieldValue::Contacts(list) = value { Some(list) } else { None }
+                    });
+                ui_kit::person_picker(&catalog, chosen, Pick::Many, store)
             }
             FieldKind::Checkbox | FieldKind::Other => return,
         };
