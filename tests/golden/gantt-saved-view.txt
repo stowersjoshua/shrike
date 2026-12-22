@@ -1,26 +1,26 @@
 window 0,0 1200x700
   generic #filter-bar 236,46 964x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    togglebutton "Critical path" #gantt-critical [checked] 842,53 109x24
-      label "Critical path" 852,54 69x22
-      label "on" 926,54 15x22
-    button #gantt-zoom 957,53 79x24
-      togglebutton 957,53 79x24
-        label "Weeks" 967,54 39x22
-    button #gantt-today 1042,53 55x24
-      label "Today" 1052,54 35x22
-    button #saved-views 1103,53 55x24
-      label "Views" 1113,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    togglebutton "Critical path" #gantt-critical [checked] 844,53 109x24
+      label "Critical path" 854,54 69x22
+      label "on" 928,54 15x22
+    button #gantt-zoom 959,53 79x24
+      togglebutton 959,53 79x24
+        label "Weeks" 969,54 39x22
+    button #gantt-today 1044,53 55x24
+      label "Today" 1054,54 35x22
+    button #saved-views 1105,53 55x24
+      label "Views" 1115,54 35x22
       button "Outline" [focused] 952,85 206x26
         label "Outline" 960,85 190x26
       button "Remove “Outline”" 1160,85 32x26
@@ -29,9 +29,9 @@ window 0,0 1200x700
         none "Save as…" 961,117 205x34
           label "Save as…" 961,117 205x34
         img "document-save-symbolic" 1172,117 11x34
-    button "View options" 1164,53 24x24
-      togglebutton 1164,53 24x24
-        presentation "view-options-symbolic" 1169,53 14x24
+    button "View options" 1166,53 24x24
+      togglebutton 1166,53 24x24
+        presentation "view-options-symbolic" 1171,53 14x24
   application "Gantt chart" #gantt 236,85 964x615
     row "Airframe" [cursor, collapsed] 236,129 452x28
     row "Navigation" [collapsed] 236,157 452x28

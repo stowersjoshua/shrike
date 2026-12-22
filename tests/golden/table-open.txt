@@ -1,24 +1,24 @@
 window 0,0 1440x900
   generic #filter-bar 236,46 832x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    generic #group-by 810,53 108x24
-      button "Group by none" 811,54 106x22
-        label "Group by" 820,54 53x22
-        label "none" 878,54 30x22
-    button #columns 924,53 71x24
-      label "Columns" 934,54 51x22
-    button #saved-views 1001,53 55x24
-      label "Views" 1011,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    generic #group-by 812,53 108x24
+      button "Group by none" 813,54 106x22
+        label "Group by" 822,54 53x22
+        label "none" 880,54 30x22
+    button #columns 926,53 71x24
+      label "Columns" 936,54 51x22
+    button #saved-views 1003,53 55x24
+      label "Views" 1013,54 35x22
   generic #table 236,85 832x815
     treegrid "Table" #table [focused] 236,85 832x815
       row "Airframe" 236,115 832x28

@@ -1,39 +1,39 @@
 window 0,0 1440x900
   generic #filter-bar 236,46 1204x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    button "Assignee Bram Quist" 542,54 135x22
-      label "Assignee" 551,54 53x22
-      label "Bram Quist" 609,54 65x22
-    button "Remove Assignee Bram Quist" 677,54 22x22
-      presentation "window-close-symbolic" 679,59 14x12
-    button "Reviewers Mara Okafor" 707,54 149x22
-      label "Reviewers" 716,54 59x22
-      label "Mara Okafor" 780,54 73x22
-    button "Remove Reviewers Mara Okafor" 856,54 22x22
-      presentation "window-close-symbolic" 858,59 14x12
-    button "Safety critical yes" 886,54 116x22
-      label "Safety critical" 895,54 78x22
-      label "yes" 978,54 21x22
-    button "Remove Safety critical yes" 1002,54 22x22
-      presentation "window-close-symbolic" 1004,59 14x12
-    generic #group-by 1182,53 108x24
-      button "Group by none" 1183,54 106x22
-        label "Group by" 1192,54 53x22
-        label "none" 1250,54 30x22
-    button #columns 1296,53 71x24
-      label "Columns" 1306,54 51x22
-    button #saved-views 1373,53 55x24
-      label "Views" 1383,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    button "Assignee Bram Quist" 528,54 135x22
+      label "Assignee" 537,54 53x22
+      label "Bram Quist" 595,54 65x22
+    button "Remove Assignee Bram Quist" 663,54 22x22
+      presentation "window-close-symbolic" 665,59 14x12
+    button "Reviewers Mara Okafor" 693,54 149x22
+      label "Reviewers" 702,54 59x22
+      label "Mara Okafor" 766,54 73x22
+    button "Remove Reviewers Mara Okafor" 842,54 22x22
+      presentation "window-close-symbolic" 844,59 14x12
+    button "Safety critical yes" 872,54 116x22
+      label "Safety critical" 881,54 78x22
+      label "yes" 964,54 21x22
+    button "Remove Safety critical yes" 988,54 22x22
+      presentation "window-close-symbolic" 990,59 14x12
+    generic #group-by 1184,53 108x24
+      button "Group by none" 1185,54 106x22
+        label "Group by" 1194,54 53x22
+        label "none" 1252,54 30x22
+    button #columns 1298,53 71x24
+      label "Columns" 1308,54 51x22
+    button #saved-views 1375,53 55x24
+      label "Views" 1385,54 35x22
   generic #table 236,85 1204x815
     treegrid "Table" #table 236,85 1204x815
       row "Hull refit" 236,115 1204x28

@@ -1,24 +1,24 @@
 window 0,0 1440x900
   generic #filter-bar 236,46 1204x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    generic #group-by 1182,53 108x24
-      button "Group by none" 1183,54 106x22
-        label "Group by" 1192,54 53x22
-        label "none" 1250,54 30x22
-    button #columns 1296,53 71x24
-      label "Columns" 1306,54 51x22
-    button #saved-views 1373,53 55x24
-      label "Views" 1383,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    generic #group-by 1184,53 108x24
+      button "Group by none" 1185,54 106x22
+        label "Group by" 1194,54 53x22
+        label "none" 1252,54 30x22
+    button #columns 1298,53 71x24
+      label "Columns" 1308,54 51x22
+    button #saved-views 1375,53 55x24
+      label "Views" 1385,54 35x22
   generic #table 236,85 1204x815
     treegrid "Table" #table 236,85 1204x815
       row "Airframe" 236,115 1204x28
@@ -226,53 +226,52 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-    menu 433,373 301x552
-      menuitem [focused selected] 462,400 243x32
-        label "Open" 474,400 38x32
-        presentation "Return" 647,400 46x32
-      menuitem 462,432 243x32
-        label "Complete" 474,432 67x32
-        presentation "Ctrl+Return" 612,432 81x32
-      separator 462,470 243x1
-      menuitem 462,477 243x32
-        label "Status…" 474,477 57x32
-        presentation "S" 683,477 10x32
-      menuitem 462,509 243x32
-        label "Assignees…" 474,509 85x32
-        presentation "A" 682,509 11x32
-      menuitem 462,541 243x32
-        label "Start date…" 474,541 81x32
-      menuitem 462,573 243x32
-        label "Due date…" 474,573 75x32
-        presentation "D" 682,573 11x32
-      menuitem 462,605 243x32
-        label "Move the dates…" 474,605 120x32
-        presentation "Shift+D" 641,605 52x32
-      menuitem 462,637 243x32
-        label "Importance…" 474,637 92x32
-        presentation "P" 683,637 10x32
-      menuitem 462,669 243x32
-        label "Location…" 474,669 73x32
-        presentation "L" 684,669 9x32
-      separator 462,707 243x1
-      menuitem 462,714 243x32
-        label "New subtask" 474,714 90x32
-        presentation "Shift+Ctrl+N" 606,714 87x32
-      menuitem 462,746 243x32
-        label "Open in Wrike" 474,746 97x32
-        presentation "Shift+Ctrl+O" 606,746 87x32
-      separator 462,784 243x1
-      menuitem 462,791 243x32
-        label "Copy" 474,791 37x32
-        presentation "Ctrl+C" 647,791 46x32
-      menuitem 462,823 243x32
-        label "Copy as links" 474,823 93x32
-        presentation "Shift+Ctrl+L" 609,823 84x32
-      separator 462,861 243x1
-      menuitem 462,868 243x32
-        label "Move to the recycle bin" 474,868 162x32
-        presentation "Delete" 648,868 45x32
-      scrollbar 700,394 11x506
+    menu 433,367 301x558
+      menuitem [focused selected] 462,394 243x32
+        label "Open" 474,394 38x32
+        presentation "Return" 647,394 46x32
+      menuitem 462,426 243x32
+        label "Complete" 474,426 67x32
+        presentation "Ctrl+Return" 612,426 81x32
+      separator 462,464 243x1
+      menuitem 462,471 243x32
+        label "Status…" 474,471 57x32
+        presentation "S" 683,471 10x32
+      menuitem 462,503 243x32
+        label "Assignees…" 474,503 85x32
+        presentation "A" 682,503 11x32
+      menuitem 462,535 243x32
+        label "Start date…" 474,535 81x32
+      menuitem 462,567 243x32
+        label "Due date…" 474,567 75x32
+        presentation "D" 682,567 11x32
+      menuitem 462,599 243x32
+        label "Move the dates…" 474,599 120x32
+        presentation "Shift+D" 641,599 52x32
+      menuitem 462,631 243x32
+        label "Importance…" 474,631 92x32
+        presentation "P" 683,631 10x32
+      menuitem 462,663 243x32
+        label "Location…" 474,663 73x32
+        presentation "L" 684,663 9x32
+      separator 462,701 243x1
+      menuitem 462,708 243x32
+        label "New subtask" 474,708 90x32
+        presentation "Shift+Ctrl+N" 606,708 87x32
+      menuitem 462,740 243x32
+        label "Open in Wrike" 474,740 97x32
+        presentation "Shift+Ctrl+O" 606,740 87x32
+      separator 462,778 243x1
+      menuitem 462,785 243x32
+        label "Copy" 474,785 37x32
+        presentation "Ctrl+C" 647,785 46x32
+      menuitem 462,817 243x32
+        label "Copy as links" 474,817 93x32
+        presentation "Shift+Ctrl+L" 609,817 84x32
+      separator 462,855 243x1
+      menuitem 462,862 243x32
+        label "Move to the recycle bin" 474,862 162x32
+        presentation "Delete" 648,862 45x32
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

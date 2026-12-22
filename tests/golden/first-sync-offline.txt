@@ -1,25 +1,25 @@
 window 0,0 1440x900
   label "You are offline. Everything you change is kept and sent later." 643,58 390x16
   generic #filter-bar 236,86 1204x39
-    button "Filter by title" 248,88 36x34
-      presentation "system-search-symbolic" 258,98 16x14
-    generic #add-filter 290,93 65x24
-      button "Filter" 291,94 63x22
-        img "list-add-symbolic" 300,94 11x22
-        label "Filter" 316,94 29x22
-    button "Status is not completed" 362,94 150x22
-      label "Status" 371,94 36x22
-      label "is not completed" 412,94 97x22
-    button "Remove Status is not completed" 512,94 22x22
-      presentation "window-close-symbolic" 514,99 14x12
-    generic #group-by 1182,93 108x24
-      button "Group by none" 1183,94 106x22
-        label "Group by" 1192,94 53x22
-        label "none" 1250,94 30x22
-    button #columns 1296,93 71x24
-      label "Columns" 1306,94 51x22
-    button #saved-views 1373,93 55x24
-      label "Views" 1383,94 35x22
+    button "Filter by title" 246,93 24x24
+      presentation "system-search-symbolic" 246,98 24x14
+    generic #add-filter 276,93 65x24
+      button "Filter" 277,94 63x22
+        img "list-add-symbolic" 286,94 11x22
+        label "Filter" 302,94 29x22
+    button "Status is not completed" 348,94 150x22
+      label "Status" 357,94 36x22
+      label "is not completed" 398,94 97x22
+    button "Remove Status is not completed" 498,94 22x22
+      presentation "window-close-symbolic" 500,99 14x12
+    generic #group-by 1184,93 108x24
+      button "Group by none" 1185,94 106x22
+        label "Group by" 1194,94 53x22
+        label "none" 1252,94 30x22
+    button #columns 1298,93 71x24
+      label "Columns" 1308,94 51x22
+    button #saved-views 1375,93 55x24
+      label "Views" 1385,94 35x22
   generic #table 236,125 1204x775
     presentation "network-offline-symbolic" 790,426 96x96
     label "Not loaded yet" 538,546 600x22
