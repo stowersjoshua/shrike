@@ -1,0 +1,5 @@
+# The button below the tree makes a folder in the open one, and the dialog says so.
+open "Harbor Drone" table
+click new-folder
+type "Sea trials"
+expect "New folder"

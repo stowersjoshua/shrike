@@ -258,7 +258,7 @@ window 0,0 1440x900
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -323,32 +323,38 @@ window 0,0 1440x900
     button "Menu" #menu 11,0 34x46
       togglebutton [checked] 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42
-      menu -23,25 301x352
+      menu -23,25 301x384
         menuitem [focused selected] 6,64 243x32
           label "New task" 18,64 65x32
           presentation "Ctrl+N" 191,64 46x32
         menuitem 6,96 243x32
-          label "Sync now" 18,96 68x32
-          presentation "Ctrl+R" 193,96 44x32
-        separator 6,134 243x1
-        menuitem 6,141 243x32
-          label "Undo" 18,141 38x32
-          presentation "Ctrl+Z" 193,141 44x32
+          label "New folder" 18,96 76x32
+          presentation "Ctrl+Alt+N" 163,96 74x32
+        menuitem 6,128 243x32
+          label "Sync now" 18,128 68x32
+          presentation "Ctrl+R" 193,128 44x32
+        separator 6,166 243x1
         menuitem 6,173 243x32
-          label "Redo" 18,173 36x32
-          presentation "Shift+Ctrl+Z" 152,173 85x32
-        separator 6,211 243x1
-        menuitem 6,218 243x32
-          label "Show or hide sidebar" 18,218 147x32
-          presentation "Shift+F9" 177,218 60x32
+          label "Undo" 18,173 38x32
+          presentation "Ctrl+Z" 193,173 44x32
+        menuitem 6,205 243x32
+          label "Redo" 18,205 36x32
+          presentation "Shift+Ctrl+Z" 152,205 85x32
+        separator 6,243 243x1
         menuitem 6,250 243x32
-          label "Preferences" 18,250 84x32
-          presentation "Ctrl+," 198,250 39x32
+          label "Show or hide sidebar" 18,250 147x32
+          presentation "Shift+F9" 177,250 60x32
         menuitem 6,282 243x32
-          label "Keyboard shortcuts" 18,282 136x32
-          presentation "Ctrl+?" 195,282 42x32
+          label "Preferences" 18,282 84x32
+          presentation "Ctrl+," 198,282 39x32
         menuitem 6,314 243x32
-          label "About Shrike" 18,314 89x32
+          label "Keyboard shortcuts" 18,314 136x32
+          presentation "Ctrl+?" 195,314 42x32
+        menuitem 6,346 243x32
+          label "About Shrike" 18,346 89x32
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28

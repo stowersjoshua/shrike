@@ -1,0 +1,82 @@
+window 0,0 360x640
+  generic #filter-bar 0,46 486x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    generic #group-by 291,53 108x24
+      button "Group by none" 292,54 106x22
+        label "Group by" 301,54 53x22
+        label "none" 359,54 30x22
+    button #columns 405,53 71x24
+      label "Columns" 415,54 51x22
+  generic #table 0,85 360x509
+    treegrid "Table" #table [focused] 0,85 360x509
+      row "Renew the harbor launch permit" 0,115 360x28
+        box "Renew the harbor launch permit" 0,115 30x28
+        title "Renew the harbor launch permit" 30,115 260x28
+        status "Renew the harbor launch permit" [Waiting on Somebody Outside the Company] 290,115 130x28
+        assignee "Renew the harbor launch permit" [Noor Castellane] 420,115 150x28
+        start "Renew the harbor launch permit" [Dec 29, 2026] 570,115 104x28
+        due "Renew the harbor launch permit" [Jan 21] 674,115 104x28
+        days "Renew the harbor launch permit" [17] 778,115 70x28
+        importance "Renew the harbor launch permit" [Normal] 848,115 100x28
+        field "Renew the harbor launch permit / Permit expires" [Jan 30] 948,115 110x28
+      row "Boat insurance for the season" 0,143 360x28
+        box "Boat insurance for the season" 0,143 30x28
+        title "Boat insurance for the season" 30,143 260x28
+        status "Boat insurance for the season" [Requested] 290,143 130x28
+        assignee "Boat insurance for the season" [Noor Castellane] 420,143 150x28
+        start "Boat insurance for the season" [Jan 25] 570,143 104x28
+        due "Boat insurance for the season" [Feb 4] 674,143 104x28
+        days "Boat insurance for the season" [9] 778,143 70x28
+        importance "Boat insurance for the season" [Normal] 848,143 100x28
+        field "Boat insurance for the season / Permit expires" [Mar 2] 948,143 110x28
+      row "Add a task" 0,171 360x28
+      row "Columns" #table-header 0,85 360x30
+        column "Title" 30,85 260x30
+        column "Status" 290,85 130x30
+        column "Assignee" 420,85 150x30
+        column "Start" 570,85 104x30
+        column "Due" 674,85 104x30
+        column "Days" 778,85 70x30
+        column "Importance" 848,85 100x30
+        column "Permit expires" 948,85 110x30
+    scrollbar 0,583 360x11
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" #page-title 123,0 102x46
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,597 328x40
+    tab [checked] 16,597 80x40
+      presentation "view-table-symbolic" 48,601 16x16
+      label "Table" 38,617 36x20
+    tab 99,597 80x40
+      presentation "view-board-symbolic" 131,601 16x16
+      label "Board" 120,617 38x20
+    tab 182,597 80x40
+      presentation "view-gantt-symbolic" 214,601 16x16
+      label "Gantt" 204,617 36x20
+    tab 265,597 79x40
+      presentation "view-calendar-symbolic" 296,601 16x16
+      label "Calendar" 277,617 55x20
+  alert 12,515 336x101
+    label "“Insurance, permits, harbor authority correspondence and everything else that needs a signature” still has 2 tasks in it. Move or delete them first." 30,521 266x89
+    button 308,548 34x34
+      presentation "window-close-symbolic" 308,557 34x16

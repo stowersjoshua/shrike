@@ -160,25 +160,30 @@ impl Inner {
         self.cards.replace(cards);
     }
 
-    /// The task, which opens on a click if it is still there.
+    /// The task or folder, which opens on a click if it is still there.
     fn title(&self, item: &AttentionItem) -> gtk::Widget {
         let title = gtk::Label::builder()
             .label(&item.task_title)
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .xalign(0.0)
             .build();
-        let Some(task) = item.task else {
+        let folders = &self.data.catalog().folders;
+        let folder = item.edit.folder().filter(|id| folders.contains_key(id)).map(Item::Folder);
+        let Some(target) = item.task.map(Item::Task).or(folder) else {
             title.add_css_class("heading");
             return title.upcast();
         };
         let button = gtk::Button::builder()
             .child(&title)
             .halign(gtk::Align::Start)
-            .tooltip_text("Open the task")
+            .tooltip_text(match target {
+                Item::Task(_) => "Open the task",
+                Item::Folder(_) => "Open the folder",
+            })
             .css_classes(["flat", "heading"])
             .build();
         let open = self.open.clone();
-        button.connect_clicked(move |_| open.emit(&Item::Task(task)));
+        button.connect_clicked(move |_| open.emit(&target));
         button.upcast()
     }
 
@@ -187,8 +192,9 @@ impl Inner {
             .orientation(gtk::Orientation::Vertical)
             .css_classes(["attention"])
             .build();
-        // A task that Wrike may not even have is named in the card itself.
-        if !item.task_title.is_empty() && !matches!(item.edit, Edit::CreateTask(_)) {
+        // What Wrike may not even have is named in the card itself.
+        let is_new = matches!(item.edit, Edit::CreateTask(_) | Edit::CreateFolder(_));
+        if !item.task_title.is_empty() && !is_new {
             card.append(&self.title(item));
         }
         card.append(&ui_detail::problem_card(&self.data, item));

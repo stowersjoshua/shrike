@@ -2,7 +2,7 @@
 
 use gtk::glib;
 use gtk::prelude::*;
-use ui_kit::{Signal, Subscription, empty_state};
+use ui_kit::{LiveData, Signal, Subscription, empty_state};
 
 use crate::local::{Item, Local};
 
@@ -32,13 +32,14 @@ pub struct RecentPage {
     root: gtk::ScrolledWindow,
     content: gtk::Box,
     local: Local,
+    data: LiveData,
     open: Signal<Item>,
 }
 
 impl RecentPage {
-    pub fn new(local: &Local) -> Self {
+    pub fn new(local: &Local, data: &LiveData) -> Self {
         let (root, content) = page("recent");
-        Self { root, content, local: local.clone(), open: Signal::new() }
+        Self { root, content, local: local.clone(), data: data.clone(), open: Signal::new() }
     }
 
     pub fn widget(&self) -> &gtk::Widget {
@@ -51,7 +52,7 @@ impl RecentPage {
 
     pub fn update(&self) {
         clear(&self.content);
-        let recent = self.local.recent();
+        let recent = self.local.recent(&self.data.catalog());
         if recent.is_empty() {
             self.content.append(&empty_state(
                 "recent-symbolic",

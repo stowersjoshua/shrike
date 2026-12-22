@@ -74,34 +74,36 @@ window 0,0 1440x900
     link "Harbor trial dry run → Pilot readiness review" [FinishToStart] 1436,548 2x16
     link "Draft hazard log → Insurance certificate" [FinishToStart] 1324,618 2x30
     split "list" 686,129 4x757
-    menu 895,226 319x699
-      menuitem [focused selected] 924,253 261x32
-        label "Open" 936,253 38x32
-        presentation "Return" 1127,253 46x32
-      menuitem 924,285 261x32
-        label "Complete" 936,285 67x32
-        presentation "Ctrl+Return" 1092,285 81x32
-      separator 924,323 261x1
+    menu 895,194 319x731
+      menuitem [focused selected] 924,221 261x32
+        label "Open" 936,221 38x32
+        presentation "Return" 1127,221 46x32
+      menuitem 924,253 261x32
+        label "Complete" 936,253 67x32
+        presentation "Ctrl+Return" 1092,253 81x32
+      separator 924,291 261x1
+      menuitem 924,298 261x32
+        label "Status…" 936,298 57x32
+        presentation "S" 1163,298 10x32
       menuitem 924,330 261x32
-        label "Status…" 936,330 57x32
-        presentation "S" 1163,330 10x32
+        label "Assignees…" 936,330 85x32
+        presentation "A" 1162,330 11x32
       menuitem 924,362 261x32
-        label "Assignees…" 936,362 85x32
-        presentation "A" 1162,362 11x32
+        label "Start date…" 936,362 81x32
       menuitem 924,394 261x32
-        label "Start date…" 936,394 81x32
+        label "Due date…" 936,394 75x32
+        presentation "D" 1162,394 11x32
       menuitem 924,426 261x32
-        label "Due date…" 936,426 75x32
-        presentation "D" 1162,426 11x32
+        label "Move the dates…" 936,426 120x32
+        presentation "Shift+D" 1121,426 52x32
       menuitem 924,458 261x32
-        label "Move the dates…" 936,458 120x32
-        presentation "Shift+D" 1121,458 52x32
+        label "Importance…" 936,458 92x32
+        presentation "P" 1163,458 10x32
       menuitem 924,490 261x32
-        label "Importance…" 936,490 92x32
-        presentation "P" 1163,490 10x32
+        label "Location…" 936,490 73x32
+        presentation "L" 1164,490 9x32
       menuitem 924,522 261x32
-        label "Location…" 936,522 73x32
-        presentation "L" 1164,522 9x32
+        label "Move to new folder…" 936,522 145x32
       separator 924,560 261x1
       menuitem 924,567 261x32
         label "New subtask" 936,567 90x32
@@ -166,7 +168,7 @@ window 0,0 1440x900
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -234,3 +236,6 @@ window 0,0 1440x900
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28

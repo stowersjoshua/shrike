@@ -1,0 +1,10 @@
+# The folder is in the sidebar, and one step takes all of it back.
+open "Harbor Drone" table
+ctrl-click title:"Pilot readiness review"
+ctrl-click title:"Certification paperwork"
+right-click title:"Pilot readiness review"
+click "Move to new folder…"
+type "Sea trials"
+key Return
+expect "Moved 2 tasks to “Sea trials”"
+expect "Sea trials"

@@ -16,6 +16,14 @@ pub const VIEW: &str = "view";
 /// Action group of the detail pane's commands.
 pub const DETAIL: &str = "detail";
 
+/// Action group of the commands that change the folder with the focus in the sidebar.
+pub const SIDEBAR: &str = "sidebar";
+
+/// Keys that menus show as well.
+pub const NEW_FOLDER: &str = "<Control><Alt>n";
+pub const RENAME: &str = "F2";
+pub const DELETE: &str = "Delete";
+
 /// The commands that can be used now, each also a `GAction` on the window.
 #[derive(Clone, Debug)]
 pub struct Registry {

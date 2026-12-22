@@ -226,34 +226,36 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-    menu 433,367 301x558
-      menuitem [focused selected] 462,394 243x32
-        label "Open" 474,394 38x32
-        presentation "Return" 647,394 46x32
-      menuitem 462,426 243x32
-        label "Complete" 474,426 67x32
-        presentation "Ctrl+Return" 612,426 81x32
-      separator 462,464 243x1
+    menu 433,335 301x590
+      menuitem [focused selected] 462,362 243x32
+        label "Open" 474,362 38x32
+        presentation "Return" 647,362 46x32
+      menuitem 462,394 243x32
+        label "Complete" 474,394 67x32
+        presentation "Ctrl+Return" 612,394 81x32
+      separator 462,432 243x1
+      menuitem 462,439 243x32
+        label "Status…" 474,439 57x32
+        presentation "S" 683,439 10x32
       menuitem 462,471 243x32
-        label "Status…" 474,471 57x32
-        presentation "S" 683,471 10x32
+        label "Assignees…" 474,471 85x32
+        presentation "A" 682,471 11x32
       menuitem 462,503 243x32
-        label "Assignees…" 474,503 85x32
-        presentation "A" 682,503 11x32
+        label "Start date…" 474,503 81x32
       menuitem 462,535 243x32
-        label "Start date…" 474,535 81x32
+        label "Due date…" 474,535 75x32
+        presentation "D" 682,535 11x32
       menuitem 462,567 243x32
-        label "Due date…" 474,567 75x32
-        presentation "D" 682,567 11x32
+        label "Move the dates…" 474,567 120x32
+        presentation "Shift+D" 641,567 52x32
       menuitem 462,599 243x32
-        label "Move the dates…" 474,599 120x32
-        presentation "Shift+D" 641,599 52x32
+        label "Importance…" 474,599 92x32
+        presentation "P" 683,599 10x32
       menuitem 462,631 243x32
-        label "Importance…" 474,631 92x32
-        presentation "P" 683,631 10x32
+        label "Location…" 474,631 73x32
+        presentation "L" 684,631 9x32
       menuitem 462,663 243x32
-        label "Location…" 474,663 73x32
-        presentation "L" 684,663 9x32
+        label "Move to new folder…" 474,663 145x32
       separator 462,701 243x1
       menuitem 462,708 243x32
         label "New subtask" 474,708 90x32
@@ -304,7 +306,7 @@ window 0,0 1440x900
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -372,3 +374,6 @@ window 0,0 1440x900
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28

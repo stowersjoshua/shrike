@@ -5,6 +5,8 @@
 
 mod account;
 mod commands;
+mod folder_dialog;
+mod folder_edits;
 mod header;
 mod history;
 mod local;

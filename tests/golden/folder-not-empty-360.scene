@@ -1,0 +1,6 @@
+size 360x640
+style dark
+open "Insurance, permits, harbor authority correspondence and everything else that needs a signature" table
+key ctrl+k
+type "delete this folder"
+key Return

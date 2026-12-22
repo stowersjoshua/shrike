@@ -263,6 +263,7 @@ impl Shell {
             (ViewKind::Gantt, "view-gantt", "<Control>4"),
             (ViewKind::Calendar, "view-calendar", "<Control>5"),
         ];
+        all.extend(self.folder_commands());
         all.extend(self.account_commands());
         for (kind, id, key) in views {
             let title = format!("Go to {}", kind.title());

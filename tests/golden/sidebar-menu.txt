@@ -258,7 +258,7 @@ window 0,0 1440x900
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -320,16 +320,30 @@ window 0,0 1440x900
         button 6,454 224x28
           label "Personal" 36,454 170x28
           label "3" 214,454 8x28
-      menu 115,308 179x154
-        menuitem [focused selected] 144,335 121x32
-          label "Star" 156,335 29x32
-        menuitem 144,367 121x32
-          label "Open in Wrike" 156,367 97x32
-        menuitem 144,399 121x32
-          label "Copy link" 156,399 65x32
+      menu 115,308 244x276
+        menuitem [focused selected] 144,335 186x32
+          label "New folder" 156,335 76x32
+          presentation "Ctrl+Alt+N" 244,335 74x32
+        separator 144,373 186x1
+        menuitem 144,380 186x32
+          label "Rename…" 156,380 69x32
+          presentation "F2" 299,380 19x32
+        menuitem 144,412 186x32
+          label "Delete" 156,412 45x32
+          presentation "Delete" 273,412 45x32
+        separator 144,450 186x1
+        menuitem 144,457 186x32
+          label "Star" 156,457 29x32
+        menuitem 144,489 186x32
+          label "Open in Wrike" 156,489 97x32
+        menuitem 144,521 186x32
+          label "Copy link" 156,521 65x32
     button "Menu" #menu 11,0 34x46
       togglebutton 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28

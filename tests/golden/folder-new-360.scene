@@ -1,0 +1,5 @@
+# The name of the place is as long as it gets, and all of it can be read.
+size 360x640
+open "Insurance, permits, harbor authority correspondence and everything else that needs a signature" board
+key ctrl+alt+n
+type "Letters that were answered and need nothing more than a place to rest"

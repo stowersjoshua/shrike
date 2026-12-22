@@ -1,0 +1,7 @@
+# The row in the sidebar has the focus again, and the page has the new name.
+open "Harbor Drone" table
+key F6
+key F2
+type "Harbor Drone 2"
+key Return
+expect "Renamed to “Harbor Drone 2”"

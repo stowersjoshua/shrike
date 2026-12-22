@@ -27,19 +27,21 @@ pub enum CommandGroup {
     General,
     Navigation,
     Tasks,
+    Folders,
     View,
     Timeline,
 }
 
 impl CommandGroup {
-    pub const ALL: [Self; 5] =
-        [Self::General, Self::Navigation, Self::Tasks, Self::View, Self::Timeline];
+    pub const ALL: [Self; 6] =
+        [Self::General, Self::Navigation, Self::Tasks, Self::Folders, Self::View, Self::Timeline];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::General => "General",
             Self::Navigation => "Navigation",
             Self::Tasks => "Tasks",
+            Self::Folders => "Folders",
             Self::View => "View",
             Self::Timeline => "Timeline",
         }
