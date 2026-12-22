@@ -15,11 +15,13 @@ use crate::{MINUTE, Ms, Result, SECOND, Setback};
 
 /// What was read longer ago is read again before something is written over it.
 pub(crate) const FRESH: Ms = MINUTE;
-/// Tasks belong to everybody. So they are read right before a write that changes or moves them:
-/// this long after the answer, they are read again. The same if the answer itself took longer.
-pub(crate) const FRESH_TASK: Ms = 5 * SECOND;
+/// Tasks and their links belong to everybody. So they are read right before a write that changes
+/// or moves them: this long after the answer, they are read again. The same if the answer itself
+/// took longer.
+pub(crate) const JUST_READ: Ms = 5 * SECOND;
 /// If this many answers in a row are slow, the next one will be as well. Then the last one has to
-/// do, or else nothing would ever leave.
+/// do, or else nothing would ever leave. It also counts for longer, because an edit can need
+/// several answers, one after the other.
 const MOST_SLOW: u32 = 3;
 /// How long a comment can still be taken back. Wrike notifies people at once.
 pub(crate) const COMMENT_HOLD: Ms = 5 * SECOND;
@@ -159,7 +161,7 @@ impl Judge<'_> {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
-        let Some(found) = self.fresh_task(task, since) else {
+        let Some(found) = self.just_read(subject, since) else {
             return Ok(Verdict::Look(subject, since));
         };
         if is_quick {
@@ -200,14 +202,16 @@ impl Judge<'_> {
         Ok(Some(if is_hopeless { aside(hopeless) } else { Verdict::Wait }))
     }
 
-    /// What Wrike has just told about a task.
-    pub fn fresh_task(&self, task: TaskId, since: Ms) -> Option<&Found> {
-        let found = self.look(Subject::Task(task), since)?;
-        let look = self.push.looks.get(&Subject::Task(task))?;
-        if (1..MOST_SLOW).contains(&look.slow) {
-            return None;
-        }
-        let old = look.came + FRESH_TASK + 1;
+    /// What Wrike has told just now.
+    pub fn just_read(&self, subject: Subject, since: Ms) -> Option<&Found> {
+        let found = self.look(subject, since)?;
+        let look = self.push.looks.get(&subject)?;
+        let longer = match look.slow {
+            0 => 0,
+            slow if slow < MOST_SLOW => return None,
+            _ => 2 * (look.came - look.at),
+        };
+        let old = look.came + JUST_READ + longer + 1;
         if old > self.now {
             self.until.set(self.until.get().min(old));
         }
@@ -267,7 +271,7 @@ impl Judge<'_> {
 
     fn link(&self, intent: &Intent, link: LinkId, since: Ms, is_quick: bool) -> Result<Verdict> {
         let subject = Subject::Link(link);
-        Ok(match self.look(subject, since) {
+        Ok(match self.just_read(subject, since) {
             None => Verdict::Look(subject, since),
             Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::RemoveLink(_)) => {
@@ -312,7 +316,7 @@ impl Judge<'_> {
         is_quick: bool,
     ) -> Result<Verdict> {
         let subject = Subject::Comment(comment);
-        Ok(match self.look(subject, since) {
+        Ok(match self.just_read(subject, since) {
             None => Verdict::Look(subject, since),
             Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::DeleteComment(_)) => {

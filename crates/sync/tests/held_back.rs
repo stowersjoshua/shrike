@@ -384,3 +384,23 @@ fn a_status_importance_or_field_that_got_lost_is_sent_again() {
     let expected = (ids.doing.clone(), Importance::High, "Mine".into());
     assert_eq!(small_values(&run, &ids), expected);
 }
+
+/// The user moves two linked tasks, then the first one once more, so that the second one follows.
+/// Meanwhile they drag the second one and take that back before it is sent. Then it still follows,
+/// and does not go back to where it was put first.
+#[test]
+fn a_drag_that_was_taken_back_does_not_bring_older_dates_back() {
+    let (mut run, ids) = at_rest();
+    move_both(&mut run, &ids);
+    run.pass(10);
+    let paint = ids.paint.clone();
+    hold_back(&mut run, move |request| changes(request, &paint));
+    run.submit(Edit::SetSchedule(run.id(&ids.sand), planned(16)));
+    let drag = run.submit(Edit::SetSchedule(run.id(&ids.paint), planned(24)));
+    run.pass(20);
+    run.undo(drag.undo);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 16));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 19), "it follows by five days");
+    assert_eq!(run.attention(), []);
+}

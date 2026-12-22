@@ -39,6 +39,10 @@ pub(crate) struct Watched {
     /// The same for edits that the user made after giving the task its dates. If one of them moves
     /// it, that is what the user wants.
     later_movers: Vec<Timestamp>,
+    /// One of the edits that can have moved it came without a time. Wrike does not say when it
+    /// takes in a link.
+    #[serde(default)]
+    has_timeless: bool,
     /// Somebody else may have changed it between two looks.
     pub is_doubtful: bool,
     /// When the task was last changed, as far as we knew then.
@@ -89,6 +93,9 @@ impl Watched {
 
     /// Whether a change came so late that it has nothing to do with the user's moves.
     fn is_long_after(&self, changed: Timestamp) -> bool {
+        if self.has_timeless {
+            return false;
+        }
         let known = self.movers.iter().chain(&self.later_movers).chain(&self.updated).max();
         known.is_some_and(|last| changed.as_second() - last.as_second() > LATE / SECOND)
     }
@@ -139,17 +146,21 @@ impl Engine {
         let mut is_later = false;
         let mut watched = match known {
             Some(mut known) => {
-                is_later = known.waiting.is_none()
-                    && known.edit.is_some_and(|edit| own.iter().all(|(own, _)| *own != edit));
+                let is_newer =
+                    known.edit.is_some_and(|edit| own.iter().all(|(own, _)| *own != edit));
+                is_later = is_newer && known.waiting.is_none();
                 let updated = note.updated.get(&task).copied();
-                if is_later
+                if is_newer
                     && is_ours
                     && !same_schedule(&before, &after)
                     && self.is_in_place(view, known.edit, &before)?
                 {
                     match known.cause_after(&before, arrived, view.changed_at(task)?, updated) {
-                        Cause::Follows => return Ok(()),
-                        Cause::Unknown | Cause::Later => known.is_doubtful = true,
+                        Cause::Follows if known.waiting.is_none() => return Ok(()),
+                        // Only the edit that waits can still count. If the user takes it back, the
+                        // task stays where it went with the other one.
+                        Cause::Follows => known.edit = None,
+                        Cause::Unknown | Cause::Later => known.is_doubtful |= is_later,
                         Cause::Wrike => {}
                     }
                 }
@@ -176,6 +187,7 @@ impl Engine {
                     after,
                     movers: Vec::new(),
                     later_movers: Vec::new(),
+                    has_timeless: false,
                     is_doubtful: false,
                     updated: None,
                     waiting,
@@ -185,6 +197,7 @@ impl Engine {
         };
         watched.after = after;
         watched.is_doubtful |= !is_ours;
+        watched.has_timeless |= arrived.is_none();
         if is_later { &mut watched.later_movers } else { &mut watched.movers }.extend(arrived);
         watched.updated = view.changed_at(task)?;
         self.push.notes.watched.insert(task, watched);
@@ -209,14 +222,27 @@ impl Engine {
 
     /// Wrike has an edit. If it gave a watched task new dates, those count now. This has to be
     /// stored together with the edit, or else the old dates would be sent again after a crash.
-    pub(crate) fn has_dates(&mut self, view: &View<'_>, intent: &Intent) -> Result<()> {
-        let Edit::SetSchedule(task, _) = intent.edit else { return Ok(()) };
-        let Some(watched) = self.push.notes.watched.get_mut(&task) else { return Ok(()) };
-        if let Some(now) = view.server_task(task)?.map(|task| task.schedule) {
+    /// `arrived` is when Wrike got them, if it told.
+    pub(crate) fn has_dates(
+        &mut self,
+        view: &View<'_>,
+        intent: &Intent,
+        arrived: Option<Timestamp>,
+    ) -> Result<()> {
+        let Edit::SetSchedule(task, wanted) = intent.edit else { return Ok(()) };
+        if !self.push.notes.watched.contains_key(&task) {
+            return Ok(());
+        }
+        let Some(now) = view.server_task(task)?.map(|task| task.schedule) else { return Ok(()) };
+        // If the answer was slow, a list can already have shown what happened to the task since.
+        let is_there = self.is_in_place(view, Some(intent.id), &now)?;
+        let given = self.push.notes.given.get(&intent.id).copied().unwrap_or(wanted);
+        let there = if is_there { now } else { given };
+        if let Some(watched) = self.push.notes.watched.get_mut(&task) {
             watched.edit = Some(intent.id);
-            (watched.before, watched.after) = (now, now);
+            (watched.before, watched.after) = (there, there);
             watched.is_doubtful = false;
-            watched.updated = view.changed_at(task)?;
+            watched.updated = if is_there { view.changed_at(task)? } else { arrived };
             watched.last = view.last_dates(task)?;
             // Another move can have left just before, and Wrike may still be about to follow it.
             self.push.watch_until.insert(task, self.now + LATE);
@@ -341,6 +367,7 @@ mod tests {
             after: Schedule::UNSCHEDULED,
             movers,
             later_movers: Vec::new(),
+            has_timeless: false,
             is_doubtful: false,
             updated: None,
             waiting: None,

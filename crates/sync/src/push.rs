@@ -14,7 +14,7 @@ use store::{
 };
 
 use crate::answers::Failure;
-use crate::decide::{FRESH_TASK, Outcome, creates, subject};
+use crate::decide::{JUST_READ, Outcome, creates, subject};
 use crate::job::{Flight, Found, Job, Look, Subject, Want, What};
 use crate::line::Line;
 use crate::marks::Notes;
@@ -121,7 +121,7 @@ impl Engine {
         let is_too_old = self.push.made.get(&subject).is_some_and(|made| at < *made);
         if !is_too_old && self.push.looks.get(&subject).is_none_or(|look| look.at <= at) {
             let before = self.push.looks.get(&subject).map_or(0, |look| look.slow);
-            let slow = if self.now - at > FRESH_TASK { before + 1 } else { 0 };
+            let slow = if self.now - at > JUST_READ { before + 1 } else { 0 };
             self.push.looks.insert(subject, Look { at, came: self.now, found, slow });
         }
     }
@@ -168,7 +168,7 @@ impl Engine {
                     }
                     Outcome::Aside(trouble) => tx.set_aside(&edit, trouble)?,
                 }
-                if is_settled { engine.has_dates(&tx.view()?, &intent) } else { Ok(()) }
+                if is_settled { engine.has_dates(&tx.view()?, &intent, None) } else { Ok(()) }
             })?;
             self.push.lost.remove(&intent.id);
             self.push.refused.remove(&intent.id);
@@ -515,7 +515,7 @@ impl Engine {
                 _ => tx.acknowledge(&ids, &confirmed, Some(asked))?,
             }
             for intent in &taken {
-                engine.has_dates(&tx.view()?, intent)?;
+                engine.has_dates(&tx.view()?, intent, changed)?;
                 let mut notes = engine.push.notes.moves.iter_mut();
                 if let Some(note) = notes.find(|note| note.by == intent.id) {
                     note.arrived = changed;

@@ -110,7 +110,8 @@ impl Tx<'_> {
 
     /// The user has given a value once more while there was a question about the last time, and it
     /// has arrived. That is the answer. Long texts are kept, because the user can have written the
-    /// new one without a thought of what is still in the question.
+    /// new one without a thought of what is still in the question. The same goes for dates of
+    /// several tasks at once: whoever moves a chain has not thought about each task in it.
     fn answered_by(&mut self, later: &Entry) -> Result<()> {
         let is_short = match later.slot {
             Slot::Title
@@ -126,7 +127,7 @@ impl Tx<'_> {
             | Slot::Place
             | Slot::Whole => false,
         };
-        if !is_short {
+        if !is_short || later.slot == Slot::Schedule && self.has_other_dates(later)? {
             return Ok(());
         }
         let (kind, lid) = later.entity.code();
@@ -142,6 +143,13 @@ impl Tx<'_> {
             self.discard(old)?;
         }
         Ok(())
+    }
+
+    /// Whether the user gave other tasks new dates in the same action.
+    fn has_other_dates(&self, entry: &Entry) -> Result<bool> {
+        let (_, lid) = entry.entity.code();
+        let same = entries(self.conn, "WHERE o.batch = ?1 AND o.entity <> ?2", [entry.batch, lid])?;
+        Ok(same.iter().any(|other| other.slot == Slot::Schedule))
     }
 
     pub(crate) fn settle_acknowledged(&mut self, entry: &Entry) -> Result<()> {

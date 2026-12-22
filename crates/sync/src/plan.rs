@@ -252,7 +252,9 @@ impl Engine {
         let since = self.push.line.since(intent.id).max(self.now - FRESH);
         let mut missing = Vec::new();
         for task in chains.followers(view, &self.push.line, &self.family, intent)? {
-            if judge.fresh_task(task, since).is_none() && self.is_readable(view, task)? {
+            if judge.just_read(Subject::Task(task), since).is_none()
+                && self.is_readable(view, task)?
+            {
                 missing.push((Subject::Task(task), since));
             }
         }

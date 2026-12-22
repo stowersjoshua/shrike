@@ -401,17 +401,16 @@ impl Engine {
     fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
         self.push.moved_at = self.now;
         let mover = view.intent(note.by)?.edit.task();
-        // If the moved task is somewhere else by now, its time is that of a later move, and that
-        // one took the others along as well.
+        // If the moved task is somewhere else by now, its time is that of a later change.
         let mover = mover.map(|task| view.server_task(task)).transpose()?.flatten();
         let mover = match mover {
             Some(task) if self.is_in_place(view, Some(note.by), &task.schedule)? => Some(task.id),
             _ => None,
         };
-        let by = match (mover, note.arrived) {
-            (Some(_), Some(arrived)) => Some(arrived),
-            (Some(task), None) => view.changed_at(task)?,
-            (None, _) => None,
+        let by = match (note.arrived, mover) {
+            (Some(arrived), _) => Some(arrived),
+            (None, Some(task)) => view.changed_at(task)?,
+            (None, None) => None,
         };
         for (task, before) in &note.before {
             if matches!(self.push.look(Subject::Task(*task), 0), Some(Found::Gone)) {
