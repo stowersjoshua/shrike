@@ -8,6 +8,7 @@
 //! |---|---|
 //! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | Change several people, folders or choices at once | [`Members`], [`Chosen`], [`common`], [`place_picker`] |
 //! | The menu on a task, and giving the focus back after it | [`task_menu`], [`focus_after`] |
 //! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
 //! | A layout for small windows | [`max_width`] and [`max_height`], which keep the focus |
@@ -39,6 +40,7 @@ mod filter_text;
 pub mod format;
 mod live;
 mod marks;
+mod members;
 mod open_counts;
 pub mod paint;
 mod palette;
@@ -66,6 +68,7 @@ pub use filter_bar::*;
 pub use filter_text::{describe_condition, property_text};
 pub use live::*;
 pub use marks::*;
+pub use members::*;
 pub use open_counts::*;
 pub use palette::*;
 pub use picker::*;

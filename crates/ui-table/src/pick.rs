@@ -7,15 +7,14 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use model::{Catalog, Color, Field, FieldKind, FieldValue, FolderId, Property, Task};
+use model::{Color, Field, FieldKind, FieldValue, Property, Task};
 use ui_kit::change::{current, submit};
 use ui_kit::{
-    Choice, Mark, Pick, ViewContext, date_picker, folder_picker, importance_picker, person_picker,
-    picker, status_picker,
+    Choice, Mark, Members, Pick, ViewContext, common, date_picker, importance_picker,
+    person_picker, picker, place_picker, status_picker,
 };
 
-use crate::change::{self, Values, common};
-use crate::members::{Members, NEEDS_FOLDER};
+use crate::change::{self, Values};
 
 /// `None` if the property is typed instead, or cannot be changed.
 pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popover> {
@@ -60,7 +59,7 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
             many(
                 now.clone(),
                 |on_pick| {
-                    folders(&catalog, now.clone(), move |picked| {
+                    place_picker(&catalog, now.clone(), move |picked| {
                         on_pick(picked);
                         let mut members = Members::folders(&before, &now);
                         members.pick(picked);
@@ -167,39 +166,6 @@ fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popov
         }
         _ => return None,
     })
-}
-
-/// Folders for tasks that are in some already. `on_pick` tells whether a task has to stay where it
-/// is until another folder is chosen, and then the picker says so.
-pub fn folders(
-    catalog: &Catalog,
-    selected: Vec<FolderId>,
-    on_pick: impl Fn(&[FolderId]) -> bool + 'static,
-) -> gtk::Popover {
-    let note = gtk::Label::builder()
-        .label(NEEDS_FOLDER)
-        .xalign(0.0)
-        .wrap(true)
-        .css_classes(["dimmed", "caption"])
-        .margin_start(12)
-        .margin_end(12)
-        .margin_top(8)
-        .margin_bottom(10)
-        .accessible_role(gtk::AccessibleRole::Alert)
-        .visible(false)
-        .build();
-    let popover = folder_picker(catalog, selected, Pick::Many, {
-        let note = note.clone();
-        move |picked| note.set_visible(on_pick(picked))
-    });
-    if let Some(list) = popover.child() {
-        popover.set_child(gtk::Widget::NONE);
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(&list);
-        content.append(&note);
-        popover.set_child(Some(&content));
-    }
-    popover
 }
 
 fn mark(color: Option<Color>) -> Mark {
