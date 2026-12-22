@@ -33,7 +33,7 @@ pub(crate) struct Marks {
     /// What has to be done again earlier than usual: this long after it was last done, in
     /// milliseconds.
     pub wishes: Vec<(What, i64)>,
-    /// When the ids of a space were last compared.
+    /// When the ids of a folder were last compared.
     pub scans: BTreeMap<Id, Timestamp>,
     /// Folders that appeared and whose tasks may have come along unnoticed.
     pub new_folders: BTreeSet<Id>,
@@ -47,7 +47,7 @@ pub(crate) struct Marks {
     pub left_out: BTreeSet<Id>,
     /// Tasks to read by id, because something about them is doubtful.
     pub probe: BTreeSet<Id>,
-    /// Tasks outside of all spaces, which no scan reaches.
+    /// Tasks in no folder that we know, which only a scan of the root folder reaches.
     pub loose: BTreeSet<Id>,
     /// The comments of a task came with replies among them. Until that was seen, replies are
     /// asked for.

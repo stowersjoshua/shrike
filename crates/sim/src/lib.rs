@@ -45,6 +45,7 @@ mod server;
 mod small;
 mod table;
 mod text;
+mod words;
 mod world;
 mod write;
 

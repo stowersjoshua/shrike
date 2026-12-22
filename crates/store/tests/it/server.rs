@@ -123,15 +123,35 @@ fn a_scan_finds_what_is_new_changed_or_missing() {
         ..Default::default()
     };
     let listed = [brief("T1", 10), brief("T2", 11), brief("T9", 5)];
-    let (diff, changes) = w.store.write(|tx| tx.compare_scan(yard, &listed)).unwrap();
-    assert_eq!(diff.fetch, [Id::from("T2"), Id::from("T9")]);
-    assert_eq!(diff.missing, [(created, Id::from("T3"))]);
+    assert_eq!(w.store.view().outdated(&listed).unwrap(), [Id::from("T2"), Id::from("T9")]);
+    let listed = listed.into_iter().map(|task| task.id).collect();
+    let (missing, changes) = w.store.write(|tx| tx.not_listed(Some(yard), &listed)).unwrap();
+    assert_eq!(missing, [Id::from("T3")]);
     assert!(changes.is_empty(), "a scan proves nothing by itself");
 
     // The user moved it away, and Wrike does not know yet.
     w.edit(Edit::RemoveFolder(created, yard));
-    let (diff, _) = w.store.write(|tx| tx.compare_scan(yard, &listed)).unwrap();
-    assert!(diff.missing.is_empty());
+    for folder in [Some(yard), None] {
+        let (missing, _) = w.store.write(|tx| tx.not_listed(folder, &listed)).unwrap();
+        assert_eq!(missing, []);
+    }
+}
+
+/// The account's root folder is no folder of ours. A list of it is compared with everything.
+#[test]
+fn a_scan_of_everything_covers_tasks_without_a_folder() {
+    let mut w = World::with_tasks(1);
+    let outside = |id: &str| wire::Task { parent_ids: Some(vec!["ROOT".into()]), ..task(id, 10) };
+    w.fetch(&outside("T2"));
+    w.fetch(&outside("T3"));
+    let asked = w.store.next_request();
+    w.store.write(|tx| tx.apply_links(&[link("L1", "T2", "T3")], asked)).unwrap();
+    let listed = [Id::from("T1"), Id::from("T3")].into();
+    let (missing, _) = w.store.write(|tx| tx.not_listed(None, &listed)).unwrap();
+    assert_eq!(missing, [Id::from("T2")]);
+    assert_eq!(w.store.view().known_links(None).unwrap(), [Id::from("L1")]);
+    let yard = w.folder("YARD");
+    assert_eq!(w.store.view().known_links(Some(yard)).unwrap(), []);
 }
 
 #[test]
