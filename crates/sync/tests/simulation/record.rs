@@ -303,6 +303,11 @@ impl Scenario {
             }
             let asked = self.request(turn.effect.no).and_then(|request| field.asked(request));
             let seen = self.known().seen.get(&(task, field, turn.from.clone())).copied();
+            // The user also knows what they have entered themselves and then replaced.
+            let own = edits
+                .iter()
+                .filter(|edit| field.wanted(&edit.edit) == Some((task, turn.from.clone())));
+            let seen = own.map(|edit| self.known().action_of(edit, edits)).chain(seen).min();
             let is_known = edits.iter().any(|edit| {
                 let wanted = field.wanted(&edit.edit);
                 wanted.is_some_and(|(on, wanted)| on == task && Some(wanted) == asked)
