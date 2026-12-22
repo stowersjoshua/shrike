@@ -136,7 +136,7 @@ mod imp {
             paint::outline(snapshot, rect, 4.0, 1.5, colors.dim);
             return;
         }
-        paint::fill(snapshot, rect, 4.0, colors.accent);
+        paint::fill(snapshot, rect, 4.0, colors.accent_mark_bg);
         let path = gsk::PathBuilder::new();
         path.move_to(rect.x() + 3.4, rect.y() + 7.4);
         path.line_to(rect.x() + 6.0, rect.y() + 10.0);

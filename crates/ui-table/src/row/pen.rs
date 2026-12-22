@@ -208,7 +208,7 @@ impl Pen<'_> {
         let x = (layout.left + BOX_X) as f32;
         let rect = Rect::new(x, self.middle() - 6.0, BOX, BOX);
         if selected {
-            paint::fill(self.snapshot, rect, 3.5, self.palette.accent);
+            paint::fill(self.snapshot, rect, 3.5, self.palette.accent_mark_bg);
             self.check(x + 2.0, self.middle() - 5.0, self.palette.accent_fg);
         } else {
             let near = matches!(self.hover, Some(Zone::Box));
