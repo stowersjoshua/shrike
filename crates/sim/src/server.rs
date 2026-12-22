@@ -6,8 +6,9 @@ use std::time::Duration;
 use api::{ErrorCode, Id, NetError, Reply, Request};
 use jiff::Timestamp;
 
+use crate::lag::{Hidden, Version};
 use crate::log::{Call, Entry};
-use crate::read::{Hidden, Reader};
+use crate::read::Reader;
 use crate::write::Writer;
 use crate::{Fault, Faults, Log, Outside, Quirks, Rng, SmallWorld, World, WorldSpec};
 
@@ -270,10 +271,12 @@ impl Sim {
         let result = change(&mut writer);
         let done = writer.finish(no, is_client);
         self.log.push_effects(done.effects);
-        let until = self.now.checked_add(hide.max(self.quirks.list_delay)).unwrap_or(self.now);
-        if until > self.now {
-            for (id, old) in done.old_tasks {
-                self.hidden.entry(id).or_default().push((until, old));
+        let later = |delay| self.now.checked_add(delay).unwrap_or(self.now);
+        let in_lists = later(hide.max(self.quirks.list_delay));
+        let by_id = later(self.quirks.read_delay);
+        if in_lists.max(by_id) > self.now {
+            for (id, row) in done.old_tasks {
+                self.hidden.entry(id).or_default().push(Version { in_lists, by_id, row });
             }
         }
         result
@@ -342,12 +345,12 @@ impl Sim {
         self.now = self.now.max(then);
         let now = self.now;
         self.hidden.retain(|_, versions| {
-            versions.retain(|(until, _)| *until > now);
+            versions.retain(|version| version.in_lists.max(version.by_id) > now);
             !versions.is_empty()
         });
     }
 
-    /// Whether everything that was asked for has happened and lists show it.
+    /// Whether everything that was asked for has happened and all answers show it.
     pub fn is_settled(&self) -> bool {
         self.late.is_empty() && self.hidden.is_empty()
     }

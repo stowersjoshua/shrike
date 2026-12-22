@@ -4,6 +4,7 @@
 #![expect(clippy::unwrap_used, reason = "helpers of tests may fail the test")]
 #![expect(clippy::print_stdout, reason = "the speed test reports what it measured")]
 
+mod changes;
 mod conformance;
 mod files;
 mod news;

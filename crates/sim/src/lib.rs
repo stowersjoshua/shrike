@@ -35,6 +35,7 @@ mod fault;
 mod generate;
 #[cfg(feature = "http")]
 pub mod http;
+mod lag;
 mod log;
 mod outside;
 mod quirks;

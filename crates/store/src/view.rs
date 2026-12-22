@@ -18,8 +18,8 @@ use crate::error::{Result, StoreError};
 use crate::intent::{Entity, Entry, Intent, IntentState, Value, entries, entry, folded, target};
 use crate::outbox::place::drop_unknown_place;
 use crate::record::{
-    self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, column, exists, group_code, read_link,
-    read_task, run, value,
+    self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, exists, group_code, read_link, read_task,
+    run, value,
 };
 use crate::tx::{Cache, Counts, Tx};
 use crate::wire as convert;
@@ -420,15 +420,9 @@ impl View<'_> {
     /// A new task also waits for an earlier one that it was put next to, but only while that one
     /// is on its way: a place is not worth holding back what was typed.
     pub fn sendable(&self, now: Timestamp) -> Result<Vec<Intent>> {
-        let mut waiting = Vec::new();
+        let mut waiting: Vec<(Entry, Vec<(i64, i64)>)> = Vec::new();
         for entry in entries(self.conn, "WHERE o.state <= 4", [])? {
-            let mut named = collect(
-                self.conn,
-                "SELECT kind, lid FROM outbox_target WHERE seq = ?1",
-                [entry.id.0],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
-            )?;
-            named.push(entry.entity.code());
+            let named = self.names(&entry)?.into_iter().map(Entity::code).collect();
             waiting.push((entry, named));
         }
         // An older edit can wait behind a newer one that is on its way, if the user decided to
@@ -495,6 +489,17 @@ impl View<'_> {
         self.intents(ready)
     }
 
+    fn names(&self, entry: &Entry) -> Result<Vec<Entity>> {
+        let sql = "SELECT kind, lid FROM outbox_target WHERE seq = ?1";
+        let mut names = collect(self.conn, sql, [entry.id.0], |row| {
+            Entity::from_code(row.get(0)?, row.get(1)?)
+        })?;
+        if !names.contains(&entry.entity) {
+            names.push(entry.entity);
+        }
+        Ok(names)
+    }
+
     fn intents(&self, entries: Vec<Entry>) -> Result<Vec<Intent>> {
         entries.into_iter().map(|entry| self.show_intent(entry)).collect()
     }
@@ -506,6 +511,11 @@ impl View<'_> {
         Ok(Intent {
             wanted: target(&edit, entry.rank.as_deref()).1,
             mark: mark(&device, entry.id.0, entry.created),
+            names: self.names(&entry)?,
+            beside: match &entry.edit {
+                Edit::CreateTask(new) => new.place.map(|(anchor, _)| anchor),
+                _ => None,
+            },
             id: entry.id,
             entity: entry.entity,
             slot: entry.slot,
@@ -546,49 +556,5 @@ impl View<'_> {
         let sql = "SELECT count(*) FROM comment_base WHERE task = ?1 AND state = 1";
         task.comment_count = value(self.conn, sql, [id.0])?.unwrap_or(0);
         Ok(Some(task))
-    }
-
-    /// Tasks whose last answer could not be used.
-    pub fn to_refetch(&self) -> Result<Vec<(TaskId, Id)>> {
-        collect(
-            self.conn,
-            "SELECT lid, remote_id FROM task_base WHERE refetch = 1 AND remote_id IS NOT NULL",
-            [],
-            |row| Ok((TaskId(row.get(0)?), Id::from(row.get::<_, String>(1)?))),
-        )
-    }
-
-    /// Links that some task names but whose ends we do not know.
-    pub fn links_to_fetch(&self) -> Result<Vec<Id>> {
-        let sql = "SELECT remote_id FROM link_base WHERE refetch = 1 AND remote_id IS NOT NULL";
-        Ok(column::<String>(self.conn, sql, [])?.into_iter().map(Id::from).collect())
-    }
-
-    /// All links we have, for reading their type and lag again.
-    pub fn known_links(&self, scope: Scope) -> Result<Vec<Id>> {
-        let mut out = Vec::new();
-        for link in self.tasks(scope)?.links {
-            out.extend(self.remote_id(Entity::Link(link.id))?);
-        }
-        Ok(out)
-    }
-
-    /// Tasks whose first missing answer waits for a second look.
-    pub fn suspects(&self) -> Result<Vec<(TaskId, Id, Timestamp)>> {
-        collect(
-            self.conn,
-            "SELECT lid, remote_id, missing_since FROM task_base
-             WHERE missing_since IS NOT NULL AND state IN (1, 2) AND remote_id IS NOT NULL",
-            [],
-            |row| {
-                let since = record::time(row.get(2)?)?;
-                Ok((TaskId(row.get(0)?), Id::from(row.get::<_, String>(1)?), since))
-            },
-        )
-    }
-
-    /// See [`crate::Tx::set_feed`].
-    pub fn feed(&self, name: &str) -> Result<Option<String>> {
-        value(self.conn, "SELECT state FROM feed WHERE name = ?1", [name])
     }
 }
