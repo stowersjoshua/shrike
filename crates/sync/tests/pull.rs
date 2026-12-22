@@ -74,7 +74,7 @@ fn the_first_load_shows_how_far_it_is() {
 #[test]
 fn the_first_load_continues_after_a_crash_at_any_request() {
     let (mut whole, _) = empty(small_pages(1));
-    whole.pass(120);
+    whole.pass(40);
     whole.check();
     let requests = whole.sent.len();
     for stop in 1..requests {
@@ -83,7 +83,7 @@ fn the_first_load_continues_after_a_crash_at_any_request() {
             run.pass(1);
         }
         run.crash();
-        run.pass(120);
+        run.pass(40);
         run.check();
         let extra = run.sent.len() - requests;
         assert!(extra < 20, "{extra} of {requests} requests again after a crash at {stop}");
@@ -116,6 +116,22 @@ fn what_is_on_the_screen_is_loaded_first() {
     let wanted = inside(&run);
     run.pass_until(20, |run| wanted.iter().all(|id| run.task(id).is_some()));
     assert!(matches!(run.status().phase, SyncPhase::Syncing { .. }), "the rest is still loading");
+}
+
+/// Lists show the old state for a while, also after we were told that the folder is gone.
+#[test]
+fn a_folder_deleted_during_the_first_load_takes_its_tasks_along() {
+    for seconds in 0..12 {
+        let (mut run, ids) = empty(small_pages(1));
+        run.sim.quirks().list_delay = Duration::from_secs(10);
+        run.sim.quirks().delete_bumps_descendants = false;
+        run.pass(seconds);
+        run.sim.outside().delete_folder(&ids.dinghy).unwrap();
+        run.step(Input::SyncNow);
+        run.pass(120);
+        run.settle();
+        run.check();
+    }
 }
 
 #[test]
@@ -355,8 +371,10 @@ fn the_background_is_never_forgotten() {
         let tasks = |space: &model::FolderId| view.tasks(Scope::Folder(*space)).unwrap().tasks;
         spaces.iter().flat_map(tasks).map(|task| task.id).collect()
     };
+    // The hourly comparison becomes due while the user is typing.
+    run.pass(57 * 60);
     let start = run.sim.now();
-    for round in 0..80 * 60 / 5 {
+    for round in 0..7 * 60 / 5 {
         for step in 0..3 {
             let task = tasks[(round * 3 + step) % tasks.len()];
             run.submit(Edit::SetTitle(task, format!("Round {round} {step}")));

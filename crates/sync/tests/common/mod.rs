@@ -17,7 +17,7 @@ use model::{
     AttentionItem, Edit, EditBatch, EditId, FieldValue, Importance, Receipt, Resolution, Schedule,
     Scope, SyncStatus, Task, TaskId, UndoToken,
 };
-use sim::{Sim, What};
+use sim::Sim;
 use store::{Entity, RequestNo, Store, View};
 use sync::{Activity, Engine, Input, Options, Priority, Start};
 use tempfile::TempDir;
@@ -291,16 +291,14 @@ impl Run {
         let ids: BTreeSet<&Id> = ours.tasks.keys().chain(theirs.tasks.keys()).collect();
         for id in ids {
             match (ours.tasks.get(id), theirs.tasks.get(id)) {
-                (Some(here), Some(there))
-                    if here != there && !self.has_old_parent(&ours, here, there) =>
-                {
+                (Some(here), Some(there)) if here != there => {
                     let lines = |row: &Row| format!("{row:#?}");
                     let (here, there) = (lines(here), lines(there));
                     let pairs = here.lines().zip(there.lines()).filter(|(a, b)| a != b);
                     let pairs: Vec<_> = pairs.take(6).collect();
                     differences.push(format!("{id:?} here and there: {pairs:#?}"));
                 }
-                (Some(row), None) if !self.is_leftover(&ours, id, row) => {
+                (Some(row), None) => {
                     differences.push(format!("{id:?} is only here: {row:?}"));
                 }
                 (None, Some(_)) => differences.push(format!("{id:?} is only there")),
@@ -315,37 +313,6 @@ impl Run {
         }
         differences.extend(self.missing_comments());
         differences
-    }
-
-    /// Whether a task was erased and then the user deleted what it was in. No view shows it, Wrike
-    /// never names it again, and the store cannot list such tasks yet.
-    fn is_leftover(&self, ours: &Content, id: &Id, row: &Row) -> bool {
-        self.sim.world().task(id).is_none()
-            && row.folders.is_empty()
-            && row.parents.iter().all(|parent| {
-                let above = ours.tasks.get(parent);
-                above.is_none_or(|above| self.is_leftover(ours, parent, above))
-            })
-    }
-
-    /// Whether the only difference is a parent that the user and somebody else deleted at the same
-    /// time. Wrike no longer names its subtasks, and the store cannot list them yet.
-    fn has_old_parent(&self, ours: &Content, here: &Row, there: &Row) -> bool {
-        let effects = self.sim.log().effects();
-        let by_both = |id: &&Id| {
-            let is_gone = |effect: &&sim::Effect| effect.id == **id && !effect.by_client;
-            let mut others = effects.iter().filter(is_gone);
-            !ours.tasks.contains_key(*id)
-                && others.any(|effect| matches!(effect.what, What::Deleted | What::Erased))
-                && self.edits().iter().any(|intent| match intent.edit {
-                    Edit::DeleteTask(task) => {
-                        self.view().remote_id(Entity::Task(task)).unwrap().as_ref() == Some(*id)
-                    }
-                    _ => false,
-                })
-        };
-        let parents = here.parents.iter().filter(|id| !by_both(id)).cloned().collect();
-        Row { parents, ..here.clone() } == *there
     }
 
     /// Comments from before are only loaded for tasks that were opened.
@@ -375,8 +342,18 @@ impl Run {
         missing
     }
 
-    /// Never more than 320 requests in 60 seconds.
+    /// Never more than 320 requests in 60 seconds, and never the same one again and again.
     pub fn check_budget(&self) {
+        let mut times: BTreeMap<String, Vec<Timestamp>> = BTreeMap::new();
+        for sent in &self.sent {
+            times.entry(format!("{:?}", sent.request)).or_default().push(sent.at);
+        }
+        for (request, times) in &times {
+            for few in times.windows(60) {
+                let passed = few[59].as_second() - few[0].as_second();
+                assert!(passed > 5 * 60, "60 times in {passed} seconds: {request}");
+            }
+        }
         for (first, sent) in self.sent.iter().enumerate() {
             let end = sent.at.checked_add(SignedDuration::from_mins(1)).unwrap();
             let count = self.sent[first..]

@@ -7,7 +7,7 @@ use api::Id;
 use jiff::Timestamp;
 use model::{EditId, Schedule, TaskId};
 use serde::{Deserialize, Serialize};
-use store::{StoreError, Tx, Value, View};
+use store::{StoreError, Tx, View};
 
 use crate::Engine;
 use crate::job::What;
@@ -61,16 +61,10 @@ pub(crate) struct Notes {
     pub before: BTreeMap<EditId, Vec<Id>>,
     /// Comments and files that certainly belong to an edit which is settled.
     pub ours: BTreeSet<Id>,
-    /// The subtasks of tasks that the user is deleting. Afterward Wrike no longer names them, and
-    /// does not always say what became of them.
-    pub subtasks: BTreeMap<EditId, Vec<Id>>,
     pub moves: Vec<Move>,
     /// Dates that Wrike gave to a task because the user moved an earlier one. An edit that was
     /// made on top of the old dates does not conflict with them.
     pub moved: BTreeMap<EditId, Schedule>,
-    /// What the user saw before the task was found deleted. If the user brings it back, that is
-    /// what an edit is compared with, because the store then only knows an empty value.
-    pub seen: BTreeMap<EditId, Value>,
 }
 
 /// An edit that can make Wrike move other tasks.
@@ -98,7 +92,7 @@ pub(crate) fn load(view: &View<'_>) -> Result<(Marks, Notes), StoreError> {
 
 impl Engine {
     pub(crate) fn has_unsaved_marks(&self) -> bool {
-        self.marks != self.saved || self.push.notes != self.push.saved
+        self.marks != self.saved || self.push.notes != self.push.saved || self.family.is_unsaved()
     }
 
     pub(crate) fn save_marks(&mut self, tx: &mut Tx<'_>) -> Result<(), StoreError> {
@@ -111,6 +105,9 @@ impl Engine {
         if self.push.notes != self.push.saved {
             tx.set_feed(NOTES, &serde_json::to_string(&self.push.notes)?)?;
             self.push.saved = self.push.notes.clone();
+        }
+        if let Some((name, state)) = self.family.unsaved()? {
+            tx.set_feed(name, &state)?;
         }
         Ok(())
     }

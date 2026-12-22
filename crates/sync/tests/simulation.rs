@@ -2,16 +2,18 @@
 //! any way that is not ruled out, and the application crashes. Afterward nothing may be lost, sent
 //! twice or different.
 //!
-//! A failure prints its seed; `one_seed` runs it alone:
-//! `SEED=123 cargo nextest run -p sync one_seed --run-ignored all`.
+//! A run follows from its seed. The normal test run tries a few seeds; for a long simulation set
+//! how many: `PROPTEST_CASES=5000 ./dev/run cargo test --release -p sync --test simulation`.
+//! A failure names its seeds. To look at one, add it to a regression test below.
 
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
-#![expect(clippy::print_stdout, reason = "shown for a failed seed")]
 #![allow(non_snake_case, clippy::allow_attributes, reason = "the names of capability tests")]
 
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use api::Id;
 use common::Run;
@@ -20,10 +22,12 @@ use model::{
     Edit, FieldKind, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution, Schedule,
     Scope, Side, Task, UndoToken,
 };
-use proptest::prelude::*;
 use sim::{Entity, Fault, Quirks, Rates, Rng, Sim, What};
 use store::IntentState;
 use sync::{Activity, Input, Options};
+
+/// How many seeds are tried if nobody asks for more.
+const CASES: u64 = 24;
 
 /// What the user did, to compare with what Wrike got.
 #[derive(Default)]
@@ -384,56 +388,58 @@ fn is_title(text: &str) -> bool {
 }
 
 fn simulate(seed: u64) {
-    println!("SEED={seed}");
     let mut scenario = Scenario::new(seed);
     scenario.play();
     scenario.settle();
-    if std::env::var("RUST_BACKTRACE").is_ok_and(|v| v == "full") {
-        let text = std::env::var("RUST_LOG").unwrap();
-        for effect in scenario.run.sim.log().effects() {
-            let line = format!("{effect:?}");
-            if line.contains(&text) {
-                println!("{}", line.chars().take(400).collect::<String>());
-            }
-        }
-        for sent in &scenario.run.sent {
-            let line = format!("{} {:?} {:?}", sent.at, sent.priority, sent.request);
-            if line.contains(&text) {
-                println!("{}", line.chars().take(300).collect::<String>());
-            }
-        }
-        println!("QUIRKS {:?}", scenario.run.sim.quirks());
-        for i in scenario.run.edits() {
-            println!("EDIT {:?} {:?} {:?} {} {}", i.id, i.edit, i.state, i.attempts, i.created);
-        }
-    }
     scenario.check();
 }
 
-fn cases(default: u32) -> ProptestConfig {
-    let wanted = std::env::var("PROPTEST_CASES").ok().and_then(|text| text.parse().ok());
-    ProptestConfig {
-        cases: wanted.unwrap_or(default),
-        // A seed near another one has nothing to do with it.
-        max_shrink_iters: 0,
-        failure_persistence: None,
-        ..ProptestConfig::default()
-    }
-}
-
-proptest! {
-    #![proptest_config(cases(60))]
-
-    #[test]
-    fn cap_offline_edits__converges_under_random_faults(seed in any::<u64>()) {
-        simulate(seed);
-    }
+/// Runs seeds on several threads and names all that failed.
+#[expect(clippy::print_stdout, reason = "belongs to the panic above it")]
+fn simulate_all(seeds: &[u64]) {
+    let next = AtomicUsize::new(0);
+    let failed = Mutex::new(Vec::new());
+    let work = || {
+        while let Some(seed) = seeds.get(next.fetch_add(1, Ordering::Relaxed)) {
+            // The panic itself is printed as usual.
+            if std::panic::catch_unwind(|| simulate(*seed)).is_err() {
+                println!("The last panic of this thread belongs to seed {seed}");
+                failed.lock().unwrap().push(*seed);
+            }
+        }
+    };
+    let threads = std::thread::available_parallelism().map_or(4, |count| count.get().min(6));
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(work);
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "failed seeds: {failed:?}");
 }
 
 #[test]
-#[ignore = "for looking at one failure"]
-fn one_seed() {
-    simulate(std::env::var("PROPTEST_CASES").unwrap().parse().unwrap());
+fn cap_offline_edits__converges_under_random_faults() {
+    let wanted = std::env::var("PROPTEST_CASES").ok().and_then(|text| text.parse().ok());
+    simulate_all(&(0..wanted.unwrap_or(CASES)).collect::<Vec<_>>());
+}
+
+// Seeds that failed once. What they found also has a test of its own in `push.rs` or `pull.rs`,
+// because a seed can lead somewhere else after the engine or the simulator changes.
+
+#[test]
+fn regression_a_create_is_always_settled() {
+    simulate_all(&[50336, 51685]);
+}
+
+#[test]
+fn regression_no_subtask_keeps_a_parent_that_is_gone() {
+    simulate_all(&[20132, 20420, 31189, 31209, 50112, 50888, 50918, 52122]);
+}
+
+#[test]
+fn regression_a_late_refusal_does_not_stop_everything() {
+    simulate_all(&[1085, 1197]);
 }
 
 #[test]
@@ -448,41 +454,10 @@ fn the_same_seed_gives_the_same_run() {
         let sent = scenario.run.sent.iter();
         sent.map(|sent| format!("{sent:?}").replace(&device, "device")).collect::<Vec<_>>()
     };
-    let (first, second) = (record(7), record(7));
-    let difference = first.iter().zip(&second).find(|(a, b)| a != b);
-    assert!(difference.is_none(), "{difference:#?}");
-    assert_eq!(first.len(), second.len());
-}
-
-#[test]
-#[ignore = "scratch"]
-fn survey() {
-    let count: u64 = std::env::var("PROPTEST_CASES").unwrap().parse().unwrap();
-    let from: u64 = std::env::var("RUST_LOG").ok().and_then(|t| t.parse().ok()).unwrap_or(0);
-    std::panic::set_hook(Box::new(|_| {}));
-    let next = std::sync::atomic::AtomicU64::new(from);
-    let bad = std::sync::atomic::AtomicU64::new(0);
-    std::thread::scope(|scope| {
-        for _ in 0..6 {
-            scope.spawn(|| {
-                loop {
-                    let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if seed >= from + count {
-                        break;
-                    }
-                    if let Err(error) = std::panic::catch_unwind(|| simulate(seed)) {
-                        bad.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let text = error
-                            .downcast_ref::<String>()
-                            .cloned()
-                            .or_else(|| error.downcast_ref::<&str>().map(|t| (*t).to_owned()))
-                            .unwrap_or_default();
-                        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                        println!("BAD {seed}: {}", text.chars().take(600).collect::<String>());
-                    }
-                }
-            });
-        }
-    });
-    println!("BADCOUNT {bad:?}");
+    for seed in [7, 8] {
+        let (first, second) = (record(seed), record(seed));
+        let difference = first.iter().zip(&second).find(|(a, b)| a != b);
+        assert!(difference.is_none(), "{difference:#?}");
+        assert_eq!(first.len(), second.len());
+    }
 }

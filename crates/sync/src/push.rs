@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::{Id, Reply, Request};
 use model::{Edit, EditId, LinkId, TaskId};
-use store::{Confirmed, Entity, Intent, IntentState, Slot, Store, StoreError, Trouble, View};
+use store::{Confirmed, Entity, Intent, IntentState, Slot, Store, StoreError, View};
 
 use crate::answers::Failure;
 use crate::decide::{Judge, Outcome, Verdict, creates, named, subject};
@@ -42,8 +42,6 @@ pub(crate) struct Push {
     pub restored_at: Option<Ms>,
     /// The later task of links that the user changed.
     pub successors: BTreeMap<LinkId, TaskId>,
-    /// The subtasks that tasks had when they were last read for an edit.
-    pub subtasks: BTreeMap<TaskId, Vec<Id>>,
     /// Creates that were not found among the living tasks, and when that was asked.
     not_alive: BTreeMap<EditId, Ms>,
 }
@@ -249,13 +247,7 @@ impl Engine {
                         tx.acknowledge(&edit, &Confirmed::Attachment(file))?;
                     }
                     Outcome::Again => tx.requeue(&edit, next, true)?,
-                    Outcome::Aside(trouble) => {
-                        if *trouble == Trouble::TaskGone {
-                            let seen = &mut engine.push.notes.seen;
-                            seen.entry(intent.id).or_insert_with(|| intent.expected.clone());
-                        }
-                        tx.set_aside(&edit, trouble)?;
-                    }
+                    Outcome::Aside(trouble) => tx.set_aside(&edit, trouble)?,
                 }
                 Ok(())
             })?;
@@ -281,7 +273,10 @@ impl Engine {
             && !creates(&intent.edit)
         {
             // Its subtasks may have gone or come back with it.
-            self.marks.probe.extend(store.view().remote_id(Entity::Task(task))?);
+            if let Some(remote) = store.view().remote_id(Entity::Task(task))? {
+                self.probe_subtasks(&remote);
+                self.marks.probe.insert(remote);
+            }
             if matches!(intent.edit, Edit::RestoreTask(_)) {
                 self.push.restored_at = Some(self.now);
             }
@@ -298,24 +293,8 @@ impl Engine {
     fn forget_settled(&mut self, all: &[Intent]) {
         let open: BTreeSet<EditId> = all.iter().map(|intent| intent.id).collect();
         let push = &mut self.push;
-        for intent in all {
-            if let Edit::DeleteTask(task) = &intent.edit
-                && let Some(subtasks) = push.subtasks.get(task)
-            {
-                push.notes.subtasks.insert(intent.id, subtasks.clone());
-            }
-        }
-        push.notes.subtasks.retain(|id, subtasks| {
-            let is_open = open.contains(id);
-            if !is_open {
-                self.marks.probe.extend(subtasks.iter().cloned());
-            }
-            is_open
-        });
-        push.subtasks.retain(|task, _| all.iter().any(|i| i.entity == Entity::Task(*task)));
         push.notes.before.retain(|id, _| open.contains(id));
         push.notes.moved.retain(|id, _| open.contains(id));
-        push.notes.seen.retain(|id, _| open.contains(id));
         push.lost.retain(|id, _| open.contains(id));
         push.refused.retain(|id, _| open.contains(id));
         push.alone.retain(|id| open.contains(id));
@@ -329,7 +308,12 @@ impl Engine {
             push.successors.clear();
         }
         let old = self.now - 10 * MINUTE;
-        push.looks.retain(|_, look| look.at >= old);
+        push.looks.retain(|subject, look| {
+            // The search for a new task has two steps, and there can be a long time in between.
+            // It counts from the first one.
+            let is_search = matches!(subject, Subject::Created(edit) if open.contains(edit));
+            is_search || look.at >= old
+        });
     }
 
     /// Reads that edits wait for, other than tasks and links by id.
@@ -518,9 +502,7 @@ impl Engine {
                 Confirmed::Task(task) if task.scope.as_ref().is_some_and(|s| s.is_deleted()) => {
                     // A task that leaves its last place can end up in the recycle bin, and Wrike
                     // no longer names its subtasks.
-                    let view = tx.view()?;
-                    let id = view.task_by_remote(&task.id)?;
-                    engine.probe_subtasks(&view, id)?;
+                    engine.probe_subtasks(&task.id);
                 }
                 _ => {}
             }
@@ -529,7 +511,8 @@ impl Engine {
         for intent in intents {
             self.edit_settled(store, intent)?;
         }
-        if let (Confirmed::Task(_), Some(Entity::Task(task))) = (confirmed, entity) {
+        if let (Confirmed::Task(told), Some(Entity::Task(task))) = (confirmed, entity) {
+            self.family.note(told);
             self.saw(Subject::Task(task), flight.at, Found::Stored);
         }
         Ok(true)

@@ -28,6 +28,7 @@
 mod answers;
 mod budget;
 mod decide;
+mod family;
 mod folders;
 mod job;
 mod marks;
@@ -39,7 +40,9 @@ mod reference;
 mod rng;
 mod same;
 mod scan;
+mod status;
 mod take;
+mod timing;
 mod translate;
 mod walk;
 
@@ -47,13 +50,14 @@ use std::collections::BTreeMap;
 
 use api::{NetError, Reply, Request};
 use jiff::Timestamp;
-use model::{FolderId, Scope, SyncPhase, SyncStatus, TaskId};
+use model::{FolderId, Scope, SyncStatus, TaskId};
 use store::{ChangeSet, RequestNo, Store, StoreError};
 
 use budget::{Budget, Turn};
 use job::{Flight, Flights, Job, Want, What};
 use marks::Marks;
 use rng::{Rng, backoff};
+use status::merge;
 
 /// Milliseconds since the engine started. Never goes back, whatever the clock on the wall does.
 type Ms = i64;
@@ -173,6 +177,7 @@ pub struct Engine {
     waiting: BTreeMap<(Priority, Job), Ms>,
 
     marks: Marks,
+    family: family::Family,
     saved: Marks,
     /// When something was last done.
     done: BTreeMap<What, Ms>,
@@ -244,6 +249,7 @@ impl Engine {
             status: None,
             saved: marks.clone(),
             marks,
+            family: family::Family::load(&store.view())?,
         };
         for (what, at) in engine.marks.times.clone() {
             engine.done.insert(what, engine.ms_of(at));
@@ -474,134 +480,4 @@ impl Engine {
         let not_before = self.now + backoff(&mut self.rng, count, 2 * SECOND, 5 * MINUTE);
         self.troubles.insert(job.key(), Setback { count, not_before, message });
     }
-
-    /// The time between two checks.
-    fn interval(&self, what: What) -> Ms {
-        let is_active = self.activity == Activity::Active;
-        let base = match (is_active, self.scope.is_some() || self.task.is_some()) {
-            (true, true) => 15 * SECOND,
-            (true, false) => MINUTE,
-            (false, _) => 5 * MINUTE,
-        };
-        let open = if is_active { 1 } else { 10 };
-        match what {
-            What::Changes => base,
-            What::Bin | What::RecentComments => 2 * base,
-            What::Folders => 4 * base,
-            What::AllFolders => 30 * MINUTE,
-            What::LastWeek => HOUR,
-            What::Reference => 6 * HOUR,
-            What::Tidy => 24 * HOUR,
-            What::OpenComments => 20 * SECOND * open,
-            What::OpenTask | What::OpenLinks | What::OpenFiles | What::OpenApprovals => {
-                2 * MINUTE * open
-            }
-        }
-    }
-
-    /// Whether it is time for something. If not, asks to be called when it is.
-    fn is_due(&mut self, what: What) -> bool {
-        let Some(done) = self.done.get(&what).copied() else { return true };
-        let at = done + self.interval(what);
-        self.wake_at(at);
-        at <= self.now
-    }
-
-    fn finish(&mut self, what: What) {
-        self.done.insert(what, self.now);
-        if matches!(what, What::AllFolders | What::LastWeek | What::Reference | What::Tidy) {
-            let wall = self.wall;
-            self.marks.set_time(what, wall);
-        }
-    }
-
-    /// Makes things due now.
-    fn forget_done(&mut self, what: &[What]) {
-        self.done.retain(|known, _| !what.contains(known));
-    }
-
-    /// Makes something due, unless it was done very recently.
-    fn hurry(&mut self, what: What, not_within: Ms) {
-        if self.done.get(&what).is_some_and(|done| self.now - done >= not_within) {
-            self.done.remove(&what);
-        }
-    }
-
-    fn check_everything(&mut self) {
-        self.network.retry_at = self.now;
-        self.troubles.clear();
-        self.forget_done(&[
-            What::Changes,
-            What::Bin,
-            What::Folders,
-            What::RecentComments,
-            What::OpenTask,
-            What::OpenLinks,
-            What::OpenComments,
-            What::OpenFiles,
-            What::OpenApprovals,
-        ]);
-        // These take many requests, and the user may press the key several times.
-        for what in [What::AllFolders, What::LastWeek] {
-            self.hurry(what, 30 * SECOND);
-        }
-        self.hurry(What::Reference, 10 * MINUTE);
-        self.hurry_scans(30 * SECOND);
-    }
-
-    /// Forgets old history once a day.
-    fn tidy(&mut self, store: &mut Store) -> Result<()> {
-        if !self.marks.first.done || !self.is_due(What::Tidy) {
-            return Ok(());
-        }
-        let month = jiff::SignedDuration::from_hours(30 * 24);
-        self.finish(What::Tidy);
-        if let Ok(before) = self.wall.checked_sub(month) {
-            self.write(store, |_, tx| tx.prune_history(before))?;
-        }
-        store.maintain()
-    }
-
-    fn current_status(&self, store: &Store) -> Result<SyncStatus> {
-        let failing = [Job::Changes, Job::First, Job::Reference(job::Item::Account)]
-            .into_iter()
-            .filter_map(|job| self.troubles.get(&job))
-            .find(|trouble| trouble.count >= 3);
-        let phase = if self.signed_out {
-            SyncPhase::NeedsSignIn
-        } else if self.network.offline {
-            SyncPhase::Offline
-        } else if self.budget.is_paused() {
-            SyncPhase::Throttled
-        } else if let Some(trouble) = failing {
-            let reason = trouble.message.as_deref().unwrap_or("the connection was lost");
-            SyncPhase::Failed {
-                message: format!(
-                    "Wrike does not answer as expected ({reason}). Trying again by itself."
-                ),
-            }
-        } else if !self.marks.first.done {
-            SyncPhase::Syncing { done: self.marks.first.count, total: None }
-        } else {
-            SyncPhase::Idle
-        };
-        let pending = store.view().pending_count()?;
-        Ok(SyncStatus { phase, last_success: self.last_success, pending })
-    }
-}
-
-/// Adds the changes of a later write.
-fn merge(all: &mut ChangeSet, new: ChangeSet) {
-    all.tasks.generation = all.tasks.generation.max(new.tasks.generation);
-    all.tasks.reset |= new.tasks.reset;
-    if all.tasks.reset {
-        all.tasks.tasks.clear();
-    } else {
-        all.tasks.tasks.extend(new.tasks.tasks);
-        all.tasks.tasks.sort_unstable();
-        all.tasks.tasks.dedup();
-    }
-    all.catalog |= new.catalog;
-    all.attention = new.attention.or(all.attention);
-    all.pending = new.pending.or(all.pending);
 }

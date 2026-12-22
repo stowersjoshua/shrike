@@ -2593,7 +2593,6 @@ dependencies = [
  "jiff",
  "markup",
  "model",
- "proptest",
  "serde",
  "serde_json",
  "sim",

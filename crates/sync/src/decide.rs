@@ -173,9 +173,7 @@ impl Judge<'_> {
             return Ok(Verdict::Do(Outcome::Seen));
         }
         let moved = self.push.notes.moved.get(&intent.id).map(|to| Value::Schedule(*to));
-        let seen = self.push.notes.seen.get(&intent.id);
         let is_expected = intent.slot == Slot::Place
-            || seen.is_some_and(|seen| same_value(intent.slot, &current, seen))
             || same_value(intent.slot, &current, &intent.expected)
             || moved.is_some_and(|moved| same_value(intent.slot, &current, &moved));
         Ok(if is_expected { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })

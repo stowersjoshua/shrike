@@ -14,8 +14,8 @@ use jiff::civil::date;
 use model::{
     Edit, Importance, LinkKind, NewTask, Problem, Resolution, Schedule, SyncPhase, SyncState,
 };
-use sim::{Entity, Fault};
-use sync::Input;
+use sim::{Entity, Fault, LastParent};
+use sync::{Activity, Input};
 
 fn new_task(run: &Run, title: &str, folder: &Id) -> Edit {
     Edit::CreateTask(NewTask {
@@ -456,4 +456,93 @@ fn many_offline_edits_arrive_in_order() {
     assert_eq!(run.sim.log().created(Entity::Task).len(), 40);
     run.settle();
     run.check();
+}
+
+/// Whether something was created takes two questions, and the computer can sleep in between.
+#[test]
+fn the_search_for_a_new_task_ends_after_a_long_break() {
+    for awake in 58..64 {
+        let (mut run, ids) = Run::small();
+        run.sim.faults().next_write(Fault::RequestLost);
+        let edit = new_task(&run, "Sew a sail", &ids.dinghy);
+        run.submit(edit);
+        run.pass(awake);
+        run.step(Input::Activity(Activity::Suspended));
+        run.pass(15 * 60);
+        run.step(Input::Activity(Activity::Active));
+        run.pass(90);
+        run.check();
+        run.check_budget();
+        let tasks = run.sim.world().tasks();
+        let made = tasks.iter().filter(|task| task.title.as_deref() == Some("Sew a sail"));
+        assert_eq!(made.count(), 1, "{awake}");
+    }
+}
+
+/// Wrike does not say what became of the subtasks of a deleted task.
+#[test]
+fn subtasks_are_right_after_other_edits_and_a_deletion() {
+    let (mut run, ids) = Run::small();
+    run.sim.quirks().delete_takes_subtasks = false;
+    run.offline = true;
+    let paint = run.id(&ids.paint);
+    let comment = "Wait for dry weather".to_owned();
+    run.submit(Edit::AddComment { task: paint, markup: comment, reply_to: None });
+    run.submit(Edit::SetTitle(paint, "Paint it blue".into()));
+    run.submit(Edit::DeleteTask(paint));
+    run.pass(60);
+    run.offline = false;
+    run.step(Input::Network(true));
+    run.pass(60);
+    assert!(run.task(&ids.paint).is_none());
+    run.check();
+}
+
+/// The user cannot know that a subtask was erased, and deleting its parent hides it from us.
+#[test]
+fn an_erased_subtask_of_a_deleted_task_is_removed_too() {
+    let (mut run, ids) = Run::small();
+    run.offline = true;
+    run.sim.outside().erase_task(&ids.buy_paint).unwrap();
+    let paint = run.id(&ids.paint);
+    run.submit(Edit::DeleteTask(paint));
+    run.pass(60);
+    run.settle();
+    assert!(run.task(&ids.buy_paint).is_none());
+    run.check();
+}
+
+#[test]
+fn subtasks_are_right_when_two_people_delete_their_parent() {
+    for takes_subtasks in [false, true] {
+        let (mut run, ids) = Run::small();
+        run.sim.quirks().delete_takes_subtasks = takes_subtasks;
+        run.offline = true;
+        run.sim.outside().delete_task(&ids.paint).unwrap();
+        let paint = run.id(&ids.paint);
+        run.submit(Edit::DeleteTask(paint));
+        run.crash();
+        run.settle();
+        assert_eq!(run.task(&ids.buy_paint).is_none(), takes_subtasks);
+        run.check();
+    }
+}
+
+/// Wrike may delete a task that leaves its last folder.
+#[test]
+fn subtasks_are_right_when_their_parent_loses_its_last_place() {
+    for last_parent in [LastParent::ToBin, LastParent::ToRoot, LastParent::Refused] {
+        let (mut run, ids) = Run::small();
+        run.sim.quirks().delete_takes_subtasks = false;
+        run.sim.quirks().last_parent = last_parent;
+        let paint = run.id(&ids.paint);
+        let dinghy = run.view().folder_by_remote(&ids.dinghy).unwrap().unwrap();
+        run.submit(Edit::RemoveFolder(paint, dinghy));
+        run.pass(60);
+        while let Some(item) = run.attention().first() {
+            run.resolve(item.id, Resolution::Discard);
+        }
+        run.settle();
+        run.check();
+    }
 }

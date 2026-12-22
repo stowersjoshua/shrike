@@ -289,10 +289,11 @@ impl Engine {
         let wall = self.wall;
         let is_gone = self.write(store, |engine, tx| {
             engine.marks.probe.remove(remote);
-            engine.probe_subtasks(&tx.view()?, Some(id))?;
+            engine.probe_subtasks(remote);
             let is_gone = tx.report_missing(id, wall)?;
             if is_gone {
                 engine.marks.loose.remove(remote);
+                engine.family.forget(remote);
             }
             Ok(is_gone)
         })?;

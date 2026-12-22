@@ -54,19 +54,22 @@ impl Engine {
             let was_here = is_here(&view, known)?;
             if from == From::ById && was_here && is_deleted {
                 // Wrike no longer names its subtasks.
-                self.probe_subtasks(&view, known)?;
+                self.probe_subtasks(&task.id);
             }
             if from != From::ById && known.is_some() && was_here == is_deleted {
                 // It was deleted or came back, perhaps with subtasks, and Wrike does not always
                 // report those. Reading it by id names them.
                 self.marks.probe.insert(task.id.clone());
                 if is_deleted {
-                    self.probe_subtasks(&view, known)?;
+                    self.probe_subtasks(&task.id);
                 }
             }
         }
 
         let applied = tx.apply_task(task, asked)?;
+        if applied == Applied::Stored {
+            self.family.note(task);
+        }
         self.note_place(tx, task, is_deleted, root)?;
         if from == From::Load && self.marks.left_out.is_empty() && self.push.looks.is_empty() {
             // Nothing to check, and thousands of these.
@@ -76,10 +79,6 @@ impl Engine {
         let Some(id) = view.task_by_remote(&task.id)? else { return Ok(()) };
         if from == From::ById {
             self.reads.was_read(&task.id, id, applied, self.now);
-            if !is_deleted && self.push.needs.contains_key(&Subject::Task(id)) {
-                let subtasks = task.sub_task_ids.clone().unwrap_or_default();
-                self.push.subtasks.insert(id, subtasks);
-            }
             for sub in task.sub_task_ids.iter().flatten() {
                 let is_known_here = is_here(&view, view.task_by_remote(sub)?)?;
                 if is_known_here == is_deleted && !self.reads.gave_up(sub, self.now) {
@@ -106,16 +105,6 @@ impl Engine {
         };
         if is_shown && !self.marks.left_out.is_empty() && self.is_left_out(&view, id)? {
             tx.remove_outside(id)?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn probe_subtasks(&mut self, view: &View<'_>, task: Option<TaskId>) -> Result<()> {
-        let Some(detail) = task.map(|id| view.detail(id)).transpose()?.flatten() else {
-            return Ok(());
-        };
-        for sub in detail.subtasks {
-            self.marks.probe.extend(view.remote_id(Entity::Task(sub.id))?);
         }
         Ok(())
     }
@@ -152,9 +141,7 @@ impl Engine {
             self.marks.loose.remove(&task.id);
         } else if self.marks.loose.insert(task.id.clone()) {
             // What is below it is loose as well.
-            let view = tx.view()?;
-            let id = view.task_by_remote(&task.id)?;
-            self.probe_subtasks(&view, id)?;
+            self.probe_subtasks(&task.id);
         }
         Ok(())
     }
