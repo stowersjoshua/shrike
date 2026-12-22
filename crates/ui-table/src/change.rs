@@ -1,17 +1,15 @@
 //! Turns what the user chose into edits. One choice for many tasks is one batch, so one undo.
 
 use jiff::civil::Date;
-use model::dates_input::{format_duration, parse_duration};
+use model::dates_input::{format_duration, read_duration};
 use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::query::{Key, When};
 use model::{
     Catalog, ContactId, Edit, Field, FieldId, FieldKind, FieldValue, FolderId, Importance,
-    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task,
+    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task, limits,
 };
 use ui_kit::change::{Change, schedules};
-use ui_kit::{format, importance_text};
-
-use crate::members::Members;
+use ui_kit::{Chosen, Members, format, importance_text};
 
 /// Tasks of another workflow do not have the status and stay as they are.
 pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change> {
@@ -27,14 +25,6 @@ pub fn importance(tasks: &[Task], to: Importance) -> Option<Change> {
     Change::each(&format!("Importance set to {}", importance_text(to)), tasks, |task| {
         (task.importance != to).then_some(Edit::SetImportance(task.id, to))
     })
-}
-
-/// What all of these tasks have in common, in the order of the first.
-pub fn common<T: Clone + PartialEq>(tasks: &[Task], of: impl Fn(&Task) -> &[T]) -> Vec<T> {
-    let Some((first, rest)) = tasks.split_first() else { return Vec::new() };
-    let mut shared = of(first).to_vec();
-    shared.retain(|value| rest.iter().all(|task| of(task).contains(value)));
-    shared
 }
 
 /// One change of several edits, counted by task.
@@ -88,14 +78,6 @@ pub fn field(tasks: &[Task], field: &Field, to: &Option<FieldValue>) -> Option<C
     })
 }
 
-/// Like [`people`], for a field that holds several values.
-fn merged<T: Clone + PartialEq>(now: &[T], before: &[T], after: &[T]) -> Vec<T> {
-    let kept = now.iter().filter(|value| after.contains(value) || !before.contains(value));
-    let mut merged: Vec<T> = kept.cloned().collect();
-    merged.extend(after.iter().filter(|v| !before.contains(v) && !now.contains(v)).cloned());
-    merged
-}
-
 /// Sets a field with several options, or several people. `before` is what the tasks had in
 /// common; what only some of them have stays.
 pub fn field_values(
@@ -108,10 +90,10 @@ pub fn field_values(
         let now = Values::of(task, field.id, after);
         let new = match (&now, before, after) {
             (Values::Choices(now), Values::Choices(before), Values::Choices(after)) => {
-                Values::Choices(merged(now, before, after))
+                Values::Choices(Chosen::new(before).pick(after, now))
             }
             (Values::People(now), Values::People(before), Values::People(after)) => {
-                Values::People(merged(now, before, after))
+                Values::People(Chosen::new(before).pick(after, now))
             }
             _ => return None,
         };
@@ -195,13 +177,15 @@ impl Typed {
                         _ => return Err("A task with dates needs a duration.".to_owned()),
                     }
                 } else {
-                    let minutes =
-                        parse_duration(text).ok_or("Not a duration. Try 3, 0.5d, 4h or 2w.")?;
+                    let minutes = read_duration(text).map_err(|error| error.to_string())?;
                     if task.schedule.is_milestone() {
                         return Err("A milestone has no duration. Set a start date first.".into());
                     }
                     catalog.calendar.set_duration(task.schedule, minutes)
                 };
+                if let Some(limit) = limits::passed(&to) {
+                    return Err(format!("{limit}."));
+                }
                 Ok(schedules("Duration changed", one, |_| to))
             }
             Self::Field(id) => {

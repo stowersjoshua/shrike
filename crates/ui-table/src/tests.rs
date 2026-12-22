@@ -267,6 +267,15 @@ fn cap_table__inline_edit_reads_what_is_typed() {
     assert_eq!(schedule.duration(), Some(10 * model::MINUTES_PER_DAY));
     assert_eq!(schedule.start(), task.schedule.start());
     assert!(typed(Typed::Duration, "soon").is_err());
+    let refused = |text: &str| typed(Typed::Duration, text).expect_err(text);
+    let longest = "3,749 working days are the longest duration that Wrike accepts.";
+    assert_eq!(refused("3750"), longest);
+    // Not too long, but over too late.
+    let mut late = task.clone();
+    let last = jiff::civil::date(2099, 12, 30);
+    late.schedule = catalog.calendar.plan(last, last, false);
+    let last = "December 31, 2099 is the last date that Wrike accepts.";
+    assert_eq!(Typed::Duration.change("1w", &late, &catalog), Err(last.to_owned()));
     let same = Typed::Duration.text(task);
     assert_eq!(typed(Typed::Duration, &same), Ok(None));
 
@@ -299,6 +308,7 @@ fn numbers_and_times_are_read_as_people_write_them() {
     assert_eq!(time("2h"), Some(120));
     assert_eq!(time("45m"), Some(45));
     assert_eq!(time("1.5"), Some(90));
+    assert_eq!(time("-1:30"), Some(-90));
     for bad in ["1:75", "1:3", "2d", "abc", "inf", "NaN"] {
         assert_eq!(time(bad), None, "{bad}");
     }

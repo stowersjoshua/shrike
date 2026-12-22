@@ -1,5 +1,6 @@
 //! Values as short text, for showing both sides of a conflict.
 
+use model::fields_input::format_clock_time;
 use model::{
     Catalog, ContactId, Edit, FieldValue, Importance, LinkKind, MINUTES_PER_DAY, Schedule,
 };
@@ -62,7 +63,7 @@ fn field(catalog: &Catalog, value: &FieldValue) -> String {
         | FieldValue::Choice(text)
         | FieldValue::Raw(text) => text.clone(),
         FieldValue::Date(date) => date.strftime("%b %-d, %Y").to_string(),
-        FieldValue::Duration(minutes) => format!("{}:{:02}", minutes / 60, minutes % 60),
+        FieldValue::Duration(minutes) => format_clock_time(*minutes),
         FieldValue::Checkbox(on) => if *on { "Yes" } else { "No" }.to_owned(),
         FieldValue::Choices(all) => all.join(", "),
         FieldValue::Contacts(all) => all.iter().map(name).collect::<Vec<_>>().join(", "),

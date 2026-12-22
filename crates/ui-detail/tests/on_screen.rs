@@ -13,7 +13,7 @@
 )]
 #![expect(clippy::print_stdout, reason = "measurements are printed")]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::ops::Range;
 use std::os::unix::fs::PermissionsExt;
@@ -219,6 +219,33 @@ fn find(root: &gtk::Widget, id: &str) -> Option<gtk::Widget> {
     found
 }
 
+/// Where to search and what was found, in the picker that is open on this property.
+fn open_picker(stage: &Stage, id: &str) -> (gtk::Text, gtk::ListView) {
+    let (mut entry, mut list) = (None, None);
+    walk(&stage.get(id), &mut |widget| {
+        entry = widget.downcast_ref::<gtk::Text>().cloned().or(entry.take());
+        list = widget.downcast_ref::<gtk::ListView>().cloned().or(list.take());
+    });
+    (entry.expect("an open picker"), list.expect("a list"))
+}
+
+/// Ticks the only choice that is found by `query` in the open picker of this property.
+fn choose(stage: &Stage, id: &str, query: &str) {
+    let (entry, list) = open_picker(stage, id);
+    entry.set_text(query);
+    assert_eq!(list.model().map(|model| model.n_items()), Some(1), "{query}");
+    list.emit_by_name::<()>("activate", &[&0_u32]);
+}
+
+/// Closes the popover that is open on this property, as a click elsewhere does.
+fn close_popover(stage: &Stage, id: &str) {
+    let mut popover = None;
+    walk(&stage.get(id), &mut |widget| {
+        popover = widget.downcast_ref::<gtk::Popover>().cloned().or(popover.take());
+    });
+    popover.expect("an open popover").popdown();
+}
+
 fn text(view: &gtk::TextView) -> String {
     let buffer = view.buffer();
     buffer.text(&buffer.start_iter(), &buffer.end_iter(), false).to_string()
@@ -297,12 +324,12 @@ fn cap_task_detail__fields_take_times_as_the_table_does() {
         });
         let entry = entry.expect("a field to type in");
         assert_eq!(entry.text(), "-1:30");
-        entry.set_text("45m");
+        entry.set_text("-45m");
         let popover = entry.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>();
         popover.expect("around the field").popdown();
         pause().await;
         let after = stage.detail(task).await.task.fields;
-        assert_eq!(after.get(&field), Some(&FieldValue::Duration(45)));
+        assert_eq!(after.get(&field), Some(&FieldValue::Duration(-45)));
     });
 }
 
@@ -327,6 +354,115 @@ fn cap_task_detail__fields_dates_keep_what_a_colleague_changed() {
         pause().await;
         let now = stage.detail(task).await.task.schedule;
         assert_eq!((now.start(), now.due()), (start, Some("2027-02-12".parse().unwrap())));
+    });
+}
+
+#[test]
+fn cap_task_detail__fields_dates_outside_of_wrikes_limits_say_what_is_allowed() {
+    let name = "cap_task_detail__fields_dates_outside_of_wrikes_limits_say_what_is_allowed";
+    on_screen(name, |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        let old = stage.detail(task).await.task.schedule;
+        assert!(old.duration() > Some(480), "the task has to be longer than a day");
+        stage.click("detail-dates");
+        let last = "December 31, 2099 is the last date that Wrike accepts.";
+        let first = "January 1, 1970 is the first date that Wrike accepts.";
+        let longest = "3,749 working days are the longest duration that Wrike accepts.";
+        for (field, typed, reason) in [
+            ("dates-due", "2100-01-01", last),
+            ("dates-due", "+900000d", last),
+            ("dates-start", "1969-12-31", first),
+            // The date itself is fine, but the task moves and would end too late.
+            ("dates-start", "2099-12-31", last),
+            // Both dates are fine, but not the time between them.
+            ("dates-due", "2099-12-01", longest),
+            ("dates-duration", "3750", longest),
+        ] {
+            let entry = stage.get::<gtk::Entry>(field);
+            let before = entry.text();
+            entry.set_text(typed);
+            let words = stage.words();
+            assert!(words.contains(reason), "{typed} says something else:\n{words}");
+            entry.set_text(&before);
+            assert!(!stage.words().contains("that Wrike accepts"), "{typed}");
+        }
+        // The due date would follow, so the tick does not stay either.
+        stage.get::<gtk::Entry>("dates-start").set_text("2099-12-10");
+        stage.get::<gtk::CheckButton>("dates-weekends").set_active(true);
+        stage.get::<gtk::Entry>("dates-duration").set_text("20");
+        stage.get::<gtk::CheckButton>("dates-weekends").set_active(false);
+        assert!(stage.words().contains(last), "{}", stage.words());
+        assert!(stage.get::<gtk::CheckButton>("dates-weekends").is_active());
+        assert_eq!(stage.get::<gtk::Entry>("dates-due").text(), "Dec 29, 2099");
+        // Closing it does not lose the text, and nothing is stored.
+        stage.get::<gtk::Entry>("dates-due").set_text("2100-01-01");
+        close_popover(&stage, "detail-dates");
+        pause().await;
+        assert_eq!(stage.detail(task).await.task.schedule, old);
+        assert!(stage.has("dates-due", |entry: &gtk::Entry| entry.text() == "2100-01-01"));
+    });
+}
+
+#[test]
+fn cap_task_detail__fields_choices_keep_what_a_colleague_chose() {
+    on_screen("cap_task_detail__fields_choices_keep_what_a_colleague_chose", |stage| async move {
+        let task = tasks::EVERY_FIELD;
+        stage.open(task).await;
+        let options = |all: &[&str]| {
+            Some(FieldValue::Choices(all.iter().map(|text| (*text).to_owned()).collect()))
+        };
+        let value = format!("field-{}", fields::PLATFORMS.0);
+        let set = |to| Edit::SetField(task, fields::PLATFORMS, to);
+        let mine = options(&["Estuary Mapper", "Harbor Drone", "Bench rig"]);
+        assert_eq!(stage.detail(task).await.task.fields.get(&fields::PLATFORMS), mine.as_ref());
+        stage.click(&value);
+        // One is taken away and one is added while the picker is open.
+        let theirs = options(&["Estuary Mapper", "Harbor Drone", "Tidepool Rover"]);
+        stage.backend.colleague(people::THEO, &set(theirs)).unwrap();
+        pause().await;
+        choose(&stage, &value, "Shore");
+        // At once, before the pane knows of the first one.
+        choose(&stage, &value, "Harbor");
+        pause().await;
+        let now = stage.detail(task).await.task.fields;
+        let both = options(&["Estuary Mapper", "Tidepool Rover", "Shore station"]);
+        assert_eq!(now.get(&fields::PLATFORMS), both.as_ref());
+        // A choice that is taken back at once is gone too.
+        choose(&stage, &value, "Bench");
+        choose(&stage, &value, "Shore");
+        choose(&stage, &value, "Shore");
+        choose(&stage, &value, "Shore");
+        pause().await;
+        let now = stage.detail(task).await.task.fields;
+        assert_eq!(
+            now.get(&fields::PLATFORMS),
+            options(&["Estuary Mapper", "Tidepool Rover"]).as_ref()
+        );
+        close_popover(&stage, &value);
+
+        let value = format!("field-{}", fields::REVIEWERS.0);
+        stage.click(&value);
+        let theirs = Some(FieldValue::Contacts(vec![people::MARA, people::INES]));
+        let theirs = Edit::SetField(task, fields::REVIEWERS, theirs);
+        stage.backend.colleague(people::THEO, &theirs).unwrap();
+        pause().await;
+        choose(&stage, &value, "Mara");
+        pause().await;
+        let now = stage.detail(task).await.task.fields;
+        assert_eq!(now.get(&fields::REVIEWERS), Some(&FieldValue::Contacts(vec![people::INES])));
+
+        // Another task comes into the pane, and nobody knows this one there any more.
+        let other = tasks::SHORELINE_DRIFT;
+        let same = Some(FieldValue::Contacts(vec![people::MARA]));
+        let same = Edit::SetField(other, fields::REVIEWERS, same);
+        stage.backend.colleague(people::INES, &same).unwrap();
+        stage.open(other).await;
+        choose(&stage, &value, "Theo");
+        pause().await;
+        let now = stage.detail(task).await.task.fields;
+        let both = FieldValue::Contacts(vec![people::INES, people::THEO]);
+        assert_eq!(now.get(&fields::REVIEWERS), Some(&both));
     });
 }
 
@@ -589,6 +725,133 @@ fn cap_create_task__dialog_keeps_what_was_not_finished() {
         // The next key goes on with it.
         let title = stage.get::<gtk::Entry>("new-task-title");
         assert_eq!((title.selection_bounds(), title.position()), (None, 11));
+    });
+}
+
+#[test]
+fn cap_create_task__dialog_keeps_every_choice_that_was_not_finished() {
+    let name = "cap_create_task__dialog_keeps_every_choice_that_was_not_finished";
+    on_screen(name, |stage| async move {
+        let ask = |stage: &Stage, folder| {
+            let context = &stage.context;
+            let draft = Draft { folder: Some(folder), ..Draft::default() };
+            let created = Rc::new(Cell::new(None));
+            ui_detail::new_task(&stage.window, &context.data, &context.edits, draft, {
+                let created = created.clone();
+                move |id| created.set(Some(id))
+            });
+            created
+        };
+        ask(&stage, folders::HARBOR_DRONE);
+        pause().await;
+        // No title yet: the rest is worth keeping too.
+        stage.get::<gtk::Entry>("dates-due").set_text("2027-02-10");
+        stage.click("new-task-assignees");
+        choose(&stage, "new-task-assignees", "Theo");
+        close_popover(&stage, "new-task-assignees");
+        stage.click("new-task-status");
+        choose(&stage, "new-task-status", "Blocked");
+        stage.click("new-task-parent");
+        let (entry, list) = open_picker(&stage, "new-task-parent");
+        entry.set_text("Shoreline drift model");
+        until("the parent is found", || list.model().is_some_and(|m| m.n_items() > 0)).await;
+        list.emit_by_name::<()>("activate", &[&0_u32]);
+        // Half a date.
+        stage.get::<gtk::Entry>("dates-start").set_text("2027-02-");
+        glib::timeout_future(Duration::from_millis(800)).await;
+
+        // After a crash, and asked for somewhere else.
+        let stage = stage.again();
+        let created = ask(&stage, folders::ERRANDS);
+        until("the dates are back", || {
+            stage.has("dates-start", |entry: &gtk::Entry| entry.text() == "2027-02-")
+        })
+        .await;
+        pause().await;
+        let words = stage.words();
+        for kept in ["Here is what you had not finished.", "Theo", "Blocked", "Harbor Drone"] {
+            assert!(words.contains(kept), "{kept} is missing in:\n{words}");
+        }
+        assert!(words.contains("Shoreline drift model"), "{words}");
+        stage.get::<gtk::Entry>("dates-start").set_text("2027-02-08");
+        stage.get::<gtk::Entry>("new-task-title").set_text("Order spare thrusters");
+        stage.click("new-task-create");
+        until("the task", || created.get().is_some()).await;
+        let task = stage.detail(created.get().unwrap()).await.task;
+        assert_eq!((task.status, task.assignees), (statuses::BLOCKED, vec![people::THEO]));
+        assert_eq!(task.folders, [folders::HARBOR_DRONE]);
+        assert_eq!(task.parents, [tasks::SHORELINE_DRIFT]);
+        let days = [task.schedule.start(), task.schedule.due()].map(|day| day.unwrap().to_string());
+        assert_eq!(days, ["2027-02-08", "2027-02-10"]);
+
+        // Nothing is left of it for the next one.
+        until("it closed", || !stage.has::<gtk::Widget>("new-task-title", |_| true)).await;
+        ask(&stage, folders::ERRANDS);
+        pause().await;
+        let words = stage.words();
+        assert!(words.contains("Errands") && !words.contains("not finished"), "{words}");
+        assert_eq!(stage.get::<gtk::Entry>("dates-due").text(), "");
+    });
+}
+
+#[test]
+fn cap_create_task__dialog_brings_back_the_draft_of_an_earlier_version() {
+    let name = "cap_create_task__dialog_brings_back_the_draft_of_an_earlier_version";
+    on_screen(name, |stage| async move {
+        let old = r#"{"title":"Order spare","description":"Ask three yards"}"#;
+        stage.backend.save_local("draft/new-task".into(), old.into()).await.unwrap();
+        let context = &stage.context;
+        let draft = Draft { folder: Some(folders::HARBOR_DRONE), ..Draft::default() };
+        ui_detail::new_task(&stage.window, &context.data, &context.edits, draft, |_| {});
+        until("the text is back", || {
+            stage.has("new-task-title", |entry: &gtk::Entry| entry.text() == "Order spare")
+                && stage.has("new-task-description", |view| text(view) == "Ask three yards")
+        })
+        .await;
+        pause().await;
+        assert!(stage.words().contains("Harbor Drone"), "{}", stage.words());
+    });
+}
+
+#[test]
+fn cap_create_task__dialog_can_start_empty_instead() {
+    on_screen("cap_create_task__dialog_can_start_empty_instead", |stage| async move {
+        let ask = |schedule| {
+            let context = &stage.context;
+            let folder = Some(folders::HARBOR_DRONE);
+            let draft = Draft { folder, schedule, ..Draft::default() };
+            ui_detail::new_task(&stage.window, &context.data, &context.edits, draft, |_| {});
+        };
+        let close = || {
+            stage.window.visible_dialog().unwrap().close();
+        };
+        let closed = || !stage.has::<gtk::Widget>("new-task-title", |_| true);
+        ask(None);
+        pause().await;
+        stage.get::<gtk::Entry>("dates-due").set_text("2027-02-10");
+        stage.click("new-task-assignees");
+        choose(&stage, "new-task-assignees", "Theo");
+        close_popover(&stage, "new-task-assignees");
+        close();
+        until("it closed", closed).await;
+
+        // This time from a day in the calendar.
+        let day: jiff::civil::Date = "2027-03-01".parse().unwrap();
+        let schedule = stage.backend.catalog().calendar.plan(day, day, false);
+        ask(Some(schedule));
+        let due = || stage.get::<gtk::Entry>("dates-due").text();
+        until("what was typed is back", || due() == "Feb 10, 2027").await;
+        pause().await;
+        stage.click_label("Start Empty");
+        assert_eq!(due(), "Mar 1, 2027");
+        let words = stage.words();
+        assert!(!words.contains("Theo") && words.contains("Nobody"), "{words}");
+        close();
+        until("it closed", closed).await;
+        pause().await;
+        ask(None);
+        pause().await;
+        assert_eq!((due().as_str(), stage.words().contains("not finished")), ("", false));
     });
 }
 

@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use model::TaskId;
-use timeline::{Collapsed, Item, RowId};
+use model::{Filter, TaskId};
+use timeline::{Collapsed, Folds, Item, RowId};
 
 use crate::canvas::Layer;
 use crate::chart::{Column, Layout};
@@ -19,9 +19,40 @@ use crate::view::{Gantt, Stale, column_action};
 pub struct Arrangement {
     #[serde(flatten)]
     layout: Layout,
+    #[serde(flatten)]
+    rows: SavedFolds,
+    /// Rows that were closed while a filter was on, which opens all at first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    filtered: Option<Filtered>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct SavedFolds {
     all_collapsed: bool,
     /// Rows that differ from `all_collapsed`, by their [`RowId`].
     other_rows: BTreeSet<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct Filtered {
+    filter: Filter,
+    #[serde(flatten)]
+    rows: SavedFolds,
+}
+
+impl From<Folds> for SavedFolds {
+    fn from(folds: Folds) -> Self {
+        let other_rows = folds.except.into_iter().map(|row| row.0).collect();
+        Self { all_collapsed: folds.all_collapsed, other_rows }
+    }
+}
+
+impl From<SavedFolds> for Folds {
+    fn from(saved: SavedFolds) -> Self {
+        let except = saved.other_rows.into_iter().map(RowId).collect();
+        Self { all_collapsed: saved.all_collapsed, except }
+    }
 }
 
 /// Where the layout is kept on this computer.
@@ -167,19 +198,20 @@ impl Gantt {
             pixels_per_day: (per_day * 1e4).round() / 1e4,
             ..chart.layout.clone()
         };
-        let Collapsed { all, except } = chart.rows.collapsed();
-        let other_rows = except.into_iter().map(|row| row.0).collect();
-        Arrangement { layout, all_collapsed: all, other_rows }
+        let Collapsed { usual, filtered } = chart.rows.collapsed();
+        let filtered = filtered.map(|(filter, folds)| Filtered { filter, rows: folds.into() });
+        Arrangement { layout, rows: usual.into(), filtered }
     }
 
     pub fn arrange_as(&self, arrangement: Arrangement) {
-        let Arrangement { layout, all_collapsed: all, other_rows } = arrangement;
+        let Arrangement { layout, rows, filtered } = arrangement;
         self.layout_known.set(true);
         self.finish_nudge();
         self.stop_animation();
         self.apply_layout(layout);
-        let except = other_rows.into_iter().map(RowId).collect();
-        self.chart.borrow_mut().rows.restore_collapsed(Collapsed { all, except });
+        let filtered = filtered.map(|filtered| (filtered.filter, filtered.rows.into()));
+        let collapsed = Collapsed { usual: rows.into(), filtered };
+        self.chart.borrow_mut().rows.restore_collapsed(collapsed);
         self.outdated(Stale::Rows);
         self.save_layout();
     }

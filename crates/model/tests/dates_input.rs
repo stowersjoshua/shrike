@@ -2,8 +2,11 @@
 #![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
 
 use jiff::civil::{Date, Weekday, date};
-use model::calendar::{MAX_DURATION, add_days};
-use model::dates_input::{DateInputError, format_duration, parse_date, parse_duration};
+use model::calendar::add_days;
+use model::dates_input::{
+    DateInputError, format_duration, parse_date, parse_duration, read_duration,
+};
+use model::limits::{FIRST_DAY, LAST_DAY, LONGEST, Limit};
 use proptest::prelude::*;
 
 /// A Wednesday.
@@ -82,8 +85,29 @@ fn anything_else_is_refused_instead_of_guessed() {
             "{text}"
         );
     }
-    assert_eq!(parse_date("+90y", TODAY, Weekday::Monday), Err(DateInputError::OutOfRange));
-    assert_eq!(parse_date("1066-10-14", TODAY, Weekday::Monday), Err(DateInputError::OutOfRange));
+}
+
+#[test]
+fn dates_that_wrike_refuses_say_what_is_allowed() {
+    let read = |text| parse_date(text, TODAY, Weekday::Monday);
+    for (text, limit) in [
+        ("+90y", Limit::Last),
+        ("2100-01-01", Limit::Last),
+        ("jan 1 2100", Limit::Last),
+        ("+99999m", Limit::Last),
+        ("+8000y", Limit::Last),
+        ("in 123456789012 days", Limit::Last),
+        ("-1000y", Limit::First),
+        ("-99999w", Limit::First),
+        ("1969-12-31", Limit::First),
+        ("1066-10-14", Limit::First),
+    ] {
+        assert_eq!(read(text), Err(DateInputError::OutOfRange(limit)), "{text}");
+    }
+    assert_eq!(read("1970-01-01"), Ok(FIRST_DAY));
+    assert_eq!(read("2099-12-31"), Ok(LAST_DAY));
+    let text = read("+90y").unwrap_err().to_string();
+    assert_eq!(text, "December 31, 2099 is the last date that Wrike accepts.");
 }
 
 #[test]
@@ -103,9 +127,20 @@ fn durations() {
         ("d", None),
         ("1.2.3", None),
         ("99999d", None),
+        ("3749d 7h 59m", Some(LONGEST)),
+        ("3750", None),
     ];
     for (text, minutes) in expected {
         assert_eq!(parse_duration(text), minutes, "{text}");
+    }
+    let too_long = "3,749 working days are the longest duration that Wrike accepts.";
+    for (text, reason) in [
+        ("3750", too_long),
+        ("9".repeat(400).as_str(), too_long),
+        ("3750 dogs", "Not a duration. Try 3, 0.5d, 4h or 2w."),
+        ("", "Not a duration. Try 3, 0.5d, 4h or 2w."),
+    ] {
+        assert_eq!(read_duration(text).unwrap_err().to_string(), reason, "{text}");
     }
     assert_eq!(format_duration(750), "1d 4h 30m");
     assert_eq!(format_duration(0), "0d");
@@ -113,7 +148,7 @@ fn durations() {
 
 proptest! {
     #[test]
-    fn written_durations_are_read_back(minutes in 0..=MAX_DURATION) {
+    fn written_durations_are_read_back(minutes in 0..=LONGEST) {
         prop_assert_eq!(parse_duration(&format_duration(minutes)), Some(minutes));
     }
 

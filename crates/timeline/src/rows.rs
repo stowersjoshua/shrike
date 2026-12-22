@@ -24,12 +24,35 @@ const MAX_ROWS: usize = 100_000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RowId(pub u64);
 
-/// Which rows are collapsed, for a copy that is kept.
+/// Rows that are open or closed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Collapsed {
-    pub all: bool,
-    /// Rows that differ from `all`, in the list right now or not.
+pub struct Folds {
+    pub all_collapsed: bool,
+    /// Rows that differ from `all_collapsed`, in the list right now or not.
     pub except: BTreeSet<RowId>,
+}
+
+impl Folds {
+    fn is_collapsed(&self, id: RowId) -> bool {
+        self.except.contains(&id) != self.all_collapsed
+    }
+
+    fn set(&mut self, id: RowId, collapsed: bool) {
+        if collapsed == self.all_collapsed {
+            self.except.remove(&id);
+        } else {
+            self.except.insert(id);
+        }
+    }
+}
+
+/// Which rows are collapsed, for a copy that is kept.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Collapsed {
+    /// Without a filter.
+    pub usual: Folds,
+    /// What was closed while this filter was on. `None` if there is none or everything is open.
+    pub filtered: Option<(Filter, Folds)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -137,9 +160,13 @@ pub struct Rows {
     /// Rows by task, sorted.
     places: Vec<(TaskId, u32)>,
     truncated: bool,
-    all_collapsed: bool,
-    /// Rows that differ from `all_collapsed`.
-    exceptions: HashSet<RowId>,
+    /// What the user collapsed without a filter.
+    usual: Folds,
+    /// The filter that is on, and what was collapsed since. A filter opens every row that holds a
+    /// match, or the matches could not be seen. The usual ones are as before once it is off.
+    filtered: Option<(Filter, Folds)>,
+    /// Waits for the list to be filtered like this.
+    restored: Option<(Filter, Folds)>,
 }
 
 impl Rows {
@@ -188,40 +215,57 @@ impl Rows {
     }
 
     pub fn is_collapsed(&self, id: RowId) -> bool {
-        self.exceptions.contains(&id) != self.all_collapsed
+        self.folds().is_collapsed(id)
+    }
+
+    fn folds(&self) -> &Folds {
+        self.filtered.as_ref().map_or(&self.usual, |(_, folds)| folds)
+    }
+
+    fn folds_mut(&mut self) -> &mut Folds {
+        self.filtered.as_mut().map_or(&mut self.usual, |(_, folds)| folds)
     }
 
     /// Takes effect with the next [`Self::refresh`], like collapsing or expanding everything.
     pub fn set_collapsed(&mut self, id: RowId, collapsed: bool) {
-        if collapsed == self.all_collapsed {
-            self.exceptions.remove(&id);
-        } else {
-            self.exceptions.insert(id);
-        }
+        self.folds_mut().set(id, collapsed);
     }
 
     pub fn collapse_all(&mut self) {
-        self.all_collapsed = true;
-        self.exceptions.clear();
+        *self.folds_mut() = Folds { all_collapsed: true, except: BTreeSet::new() };
     }
 
     pub fn expand_all(&mut self) {
-        self.all_collapsed = false;
-        self.exceptions.clear();
+        *self.folds_mut() = Folds::default();
     }
 
     pub fn collapsed(&self) -> Collapsed {
-        Collapsed { all: self.all_collapsed, except: self.exceptions.iter().copied().collect() }
+        let filtered = self.restored.as_ref().or(self.filtered.as_ref());
+        let filtered = filtered.filter(|(_, folds)| *folds != Folds::default()).cloned();
+        Collapsed { usual: self.usual.clone(), filtered }
     }
 
-    /// Takes effect with the next [`Self::refresh`] too.
+    /// Takes effect with the next [`Self::refresh`] too. The filter may follow a little later.
     pub fn restore_collapsed(&mut self, collapsed: Collapsed) {
-        self.all_collapsed = collapsed.all;
-        self.exceptions = collapsed.except.into_iter().collect();
+        self.usual = collapsed.usual;
+        self.restored = collapsed.filtered;
+        // The same filter can stay on, and then it has to begin again.
+        self.filtered = None;
+    }
+
+    fn follow_filter(&mut self, filter: &Filter) {
+        if self.restored.as_ref().is_some_and(|(of, _)| of == filter) {
+            self.filtered = self.restored.take();
+        } else if !filter.is_active() {
+            self.filtered = None;
+        } else if self.filtered.as_ref().is_none_or(|(of, _)| of != filter) {
+            self.filtered = Some((filter.clone(), Folds::default()));
+        }
     }
 
     /// Lists the plan again after it, the query or a collapsed row changed.
     pub fn refresh(&mut self, plan: &Plan, query: &RowQuery<'_>) -> Splice {
+        self.follow_filter(&query.settings.filter);
         let tree = Tree::new(plan, query);
         let old = std::mem::take(&mut self.rows);
         self.rows = self.flatten(plan, &tree);

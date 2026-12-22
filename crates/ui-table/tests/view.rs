@@ -113,6 +113,55 @@ fn cap_table__subtasks_appear_indented_when_expanded() {
 }
 
 #[test]
+fn cap_filter_search__filter_opens_collapsed_rows_that_hold_a_match() {
+    in_compositor("cap_filter_search__filter_opens_collapsed_rows_that_hold_a_match", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let search = |text: &str| {
+            stage.cx.options.update(|settings| settings.filter.text = text.to_owned());
+            settle();
+        };
+        stage.run("collapse-all");
+        let collapsed = stage.rows();
+        assert!(!collapsed.contains(&"Depth filter tuning".to_owned()));
+        search("depth filter");
+        let found = ["Navigation", "Sonar driver port", "Depth filter tuning"];
+        assert!(stage.rows().starts_with(&found.map(str::to_owned)), "{:?}", stage.rows());
+        assert_eq!(stage.state("arrow", "Navigation").as_deref(), Some("open"));
+
+        // Closed by hand it stays closed, until something else is searched.
+        let navigation = stage.task("Navigation");
+        stage.cx.selection.select_only(navigation);
+        settle();
+        stage.run("collapse-all");
+        assert_eq!(stage.state("arrow", "Navigation").as_deref(), Some("closed"));
+        search("depth");
+        assert!(stage.rows().contains(&"Depth filter tuning".to_owned()), "{:?}", stage.rows());
+
+        // Without a filter everything is as the user left it.
+        search("");
+        assert_eq!(stage.rows(), collapsed);
+        stage.run("expand-all");
+        let all = stage.rows();
+        search("depth filter");
+        stage.run("collapse-all");
+        search("");
+        assert_eq!(stage.rows(), all);
+
+        // The same for groups.
+        stage.cx.options.update(|settings| settings.group = Some(Property::Status));
+        settle();
+        stage.run("collapse-all");
+        stage.run("collapse-all");
+        let collapsed = stage.rows();
+        assert!(collapsed.iter().all(|row| counted(row).is_some()), "{collapsed:?}");
+        search("depth filter");
+        assert!(stage.rows().contains(&"Depth filter tuning".to_owned()), "{:?}", stage.rows());
+        search("");
+        assert_eq!(stage.rows(), collapsed);
+    });
+}
+
+#[test]
 fn cap_my_work__groups_everything_of_mine_by_urgency() {
     in_compositor("cap_my_work__groups_everything_of_mine_by_urgency", || {
         let stage = Stage::new(ViewKind::MyWork, 0);

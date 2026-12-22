@@ -5,6 +5,7 @@ use std::time::Duration;
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
+use model::limits::{self, Limit};
 use model::{Edit, EditBatch, Schedule, TaskId};
 use ui_kit::format;
 
@@ -46,7 +47,7 @@ pub struct Drag {
     /// The new dates of every task that moves. Without those that stay where they are.
     pub changes: Vec<Change>,
     /// Why this cannot be dropped here. There are no changes then.
-    refused: Option<&'static str>,
+    refused: Option<Limit>,
     pub pointer: (f64, f64),
     lane: usize,
     /// Over the grid. A task from the list is not, at first.
@@ -94,7 +95,7 @@ impl Drag {
     /// The new dates, to show next to the pointer, or why there are none.
     pub fn note(&self, plan: &Plan) -> Option<String> {
         if let Some(reason) = self.refused {
-            return Some(reason.to_owned());
+            return Some(reason.to_string());
         }
         let result = self.result(plan).filter(|_| !self.is_dropped)?;
         let dates = format::schedule(&result, plan.days.date(plan.today));
@@ -191,7 +192,7 @@ impl Canvas {
                 }
                 drag.changes = changes(drag, &plan, &selected);
                 drag.refused = match drag.kind {
-                    Kind::Range => drag.result(&plan).as_ref().and_then(moves::refusal),
+                    Kind::Range => drag.result(&plan).as_ref().and_then(limits::passed),
                     _ => refused(&drag.changes),
                 };
                 if drag.refused.is_some() {
@@ -234,7 +235,7 @@ impl Canvas {
         let dropped = {
             let drag = imp.drag.borrow();
             let Some(drag) = drag.as_ref().filter(|drag| !drag.is_dropped) else { return };
-            let reason = drag.refused.map(|reason| (reason, drag.pointer));
+            let reason = drag.refused.map(|limit| (limit.text(), drag.pointer));
             drag.is_over.then(|| (drag.kind, drag.from, drag.to, drag.changes.clone(), reason))
         };
         let Some((kind, from, to, changes, reason)) = dropped else {
@@ -379,8 +380,8 @@ impl Canvas {
 }
 
 /// Why Wrike would refuse one of these changes. Tasks that move together do so all or not at all.
-pub fn refused(changes: &[Change]) -> Option<&'static str> {
-    changes.iter().find_map(|change| moves::refusal(&change.to))
+pub fn refused(changes: &[Change]) -> Option<Limit> {
+    changes.iter().find_map(|change| limits::passed(&change.to))
 }
 
 /// The new dates of the task under the pointer, and of the other selected ones.

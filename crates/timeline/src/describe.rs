@@ -4,7 +4,7 @@ use jiff::civil::Date;
 use model::{Link, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
 use crate::lag::spoken_lag;
-use crate::{Change, Limit, Plan, Preview, Role, Rows};
+use crate::{Change, Plan, Preview, Role, Rows};
 
 /// Dates in a short form, such as "Jan 14 → Jan 28". The year is added where it is not this year.
 pub fn dates(schedule: &Schedule, today: Date) -> String {
@@ -242,15 +242,11 @@ fn name(plan: &Plan, task: TaskId) -> String {
 /// Why a change does not go further. `None` if nothing stops it.
 pub fn stop_text(plan: &Plan, preview: &Preview) -> Option<String> {
     let stop = preview.stopped?;
-    let limit = match stop.limit {
-        Limit::First => "January 1, 1970 is the first date",
-        Limit::Last => "December 31, 2099 is the last date",
-        Limit::Longest => "3,749 working days are the longest duration",
-    };
+    let limit = stop.limit;
     Some(if stop.task == preview.task {
-        format!("{limit} that Wrike accepts")
+        limit.to_string()
     } else {
-        format!("{} can go no further: {limit} that Wrike accepts", name(plan, stop.task))
+        format!("{} can go no further: {limit}", name(plan, stop.task))
     })
 }
 

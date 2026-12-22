@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 
 use jiff::civil::Date;
-use model::calendar::MAX_DURATION;
+use model::limits::{LONGEST_DAYS, Limit, passed};
 use model::{Edit, EditBatch, Link, LinkId, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
-use crate::range::{LONGEST_DAYS, Limit, Stop, inside, passed};
+use crate::range::{Stop, inside};
 use crate::together::{Moved, RoomChange, move_all};
 use crate::work::{WorkLine, move_by, step};
 use crate::{Days, End, LinkRefusal, Plan, Point, Rows, date_of};
@@ -497,7 +497,7 @@ fn estimate_dependents(plan: &Plan, changes: &mut Vec<TaskChange>) -> Vec<TaskId
             .unwrap_or(0);
         if missing > 0 {
             let days = missing.saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-            let days = days.min(MAX_DURATION / MINUTES_PER_DAY); // More is broken data.
+            let days = days.min(LONGEST_DAYS); // More is broken data.
             let from = current.schedule;
             let to = move_by(plan.calendar(), from, days);
             moved[at as usize] = Some(to);
