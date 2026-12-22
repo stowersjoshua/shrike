@@ -1,6 +1,6 @@
 goal = "Small inconsistencies between the views are gone, and the shell shows the state of the sync"
 capabilities = ["adaptive", "theming", "navigation"]
-owns = ["crates/ui-*/**", "crates/app/**", "crates/timeline/**", "crates/model/src/query/**", "crates/model/src/dates_input.rs", "crates/model/tests/**", "tests/golden/**", "docs/screenshots/**"]
+owns = ["crates/ui-*/**", "crates/app/**", "crates/timeline/**", "crates/model/src/query/**", "crates/model/src/dates_input.rs", "crates/model/src/view.rs", "crates/model/src/conformance.rs", "docs/guides/ui-views.md", "crates/model/tests/**", "tests/golden/**", "docs/screenshots/**"]
 needs = []
 out_of_scope = ["New views or features", "The sign-in window"]
 context = ["docs/guides/ui-views.md", "docs/research/product-ux.md"]
