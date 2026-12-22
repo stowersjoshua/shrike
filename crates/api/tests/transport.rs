@@ -350,6 +350,8 @@ async fn logs_never_contain_the_token_ids_or_content() {
     let writer = log.clone();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::TRACE)
+        // A time such as T10:05 would look like the id T1.
+        .without_time()
         .with_writer(move || writer.clone())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
