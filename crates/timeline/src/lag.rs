@@ -1,25 +1,11 @@
-//! The lag of a link as people type and read it: "2 d", "1.5 d", "4 h" or "−1 d 2 h".
+//! The lag of a link as people read it: "2 d", "1.5 d", "4 h" or "−1 d 2 h".
 
 use model::MINUTES_PER_DAY;
-use model::dates_input::parse_duration;
 
 const HOUR: u64 = 60;
 const DAY: u64 = MINUTES_PER_DAY.unsigned_abs();
 
-/// Working minutes from a typed lag. A number alone means days, nothing means no lag, and a minus
-/// lets the successor begin earlier. `None` if it is not understood.
-pub fn parse_lag(text: &str) -> Option<i64> {
-    let text = text.trim().replace('−', "-");
-    if text.is_empty() {
-        return Some(0);
-    }
-    match text.strip_prefix('-') {
-        Some(rest) => parse_duration(rest).map(|minutes| -minutes),
-        None => parse_duration(text.strip_prefix('+').unwrap_or(&text)),
-    }
-}
-
-/// A lag in a form that [`parse_lag`] reads back without loss.
+/// A lag in a form that `ui_kit::read_lag` reads back without loss.
 pub fn lag_text(minutes: i64) -> String {
     let sign = if minutes < 0 { "−" } else { "" };
     let parts = parts(minutes.unsigned_abs());

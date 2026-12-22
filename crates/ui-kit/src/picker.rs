@@ -10,7 +10,7 @@ use model::dates_input::{DateInputError, parse_date};
 use model::search::{self, Candidate};
 use model::{Catalog, ContactId, DateRange, FolderId, Importance, StatusId, WorkflowId};
 
-use crate::{Clock, Mark, Row, SearchList, chip_button, first_weekday, format, places};
+use crate::{Clock, Mark, Row, SearchList, chip_button, chip_row, first_weekday, format, places};
 
 /// One thing to choose.
 #[derive(Clone, Debug, PartialEq)]
@@ -277,9 +277,10 @@ pub fn date_picker(
     if let Some(date) = selected {
         entry.set_text(&date.to_string());
     }
-    let meaning = gtk::Label::builder().xalign(0.0).css_classes(["dimmed", "caption"]).build();
+    let meaning =
+        gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["dimmed", "caption"]).build();
     let calendar = gtk::Calendar::new();
-    let quick = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let quick = chip_row();
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(8)
@@ -289,7 +290,7 @@ pub fn date_picker(
     content.append(&meaning);
     content.append(&quick);
     content.append(&calendar);
-    let popover = popover(&content);
+    let popover = popover(&fit_narrow(&content));
 
     let show = {
         let (meaning, calendar) = (meaning.clone(), calendar.clone());
@@ -401,6 +402,23 @@ pub(crate) fn popover(content: &impl IsA<gtk::Widget>) -> gtk::Popover {
     gtk::Popover::builder().child(content).has_arrow(false).css_classes(["picker"]).build()
 }
 
+/// The narrowest window.
+const NARROWEST: i32 = 360;
+/// The most that fits into it, because a popover has a border.
+const NARROW: i32 = 350;
+
+/// For the content of a popover: never wider than the narrowest window, also with large text, and
+/// [`pop_at`] gives it more in a wider one. What is inside has to be able to wrap, such as a
+/// [`chip_row`].
+pub fn fit_narrow(content: &impl IsA<gtk::Widget>) -> adw::Clamp {
+    adw::Clamp::builder()
+        .maximum_size(NARROW)
+        .tightening_threshold(NARROW)
+        .unit(adw::LengthUnit::Px)
+        .child(content)
+        .build()
+}
+
 /// GTK puts a line between two sections of a menu, but only a moment after the menu has opened.
 /// The menu is higher then. In a place that has become too small, GTK would close it, so there has
 /// to be room for the lines from the start: 13 pixels each in Adwaita, and a little to spare.
@@ -447,6 +465,17 @@ pub fn pop_at(popover: &gtk::Popover, parent: &impl IsA<gtk::Widget>, at: Option
     popover.set_pointing_to(at.as_ref());
     popover.set_position(gtk::PositionType::Bottom);
     popover.set_halign(gtk::Align::Start);
+    // One that asks for more than there is would be cut off.
+    let room = parent.root().and_upcast::<gtk::Widget>().map_or(0, |window| window.width());
+    if room > 0 && popover.width_request() > room {
+        popover.set_width_request(room);
+    }
+    if let Some(clamp) = popover.child().and_downcast::<adw::Clamp>() {
+        let scaled = adw::LengthUnit::Sp.to_px(f64::from(NARROW), Some(&popover.settings()));
+        let most = (scaled as i32).min(room - (NARROWEST - NARROW)).max(NARROW);
+        clamp.set_maximum_size(most);
+        clamp.set_tightening_threshold(most);
+    }
     popover.connect_closed(|popover| {
         // Not at once: a click inside is still being handled.
         let popover = popover.clone();

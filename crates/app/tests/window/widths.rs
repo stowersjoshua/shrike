@@ -3,13 +3,14 @@
 //! A text that ends in an ellipsis is not cut off as long as enough of it is left to read, and
 //! neither is what scrolling can bring into view.
 
+use adw::prelude::*;
 use demo::known::{folders, tasks};
 use gtk::graphene::Rect;
-use gtk::prelude::*;
 use model::Scope;
 use ui_kit::{ViewKind, describe};
 
-use crate::stage::{Failure, Look, Stage, bounds, children, name_of, play};
+use crate::menus;
+use crate::stage::{Failure, Look, Stage, bounds, children, name_of, play, visit};
 
 /// Widths of libadwaita's shadows and of outlines that are drawn over the edge.
 const EDGE: f32 = 1.0;
@@ -24,7 +25,21 @@ fn cut_off(stage: &Stage) -> Vec<String> {
     if (window.width(), window.height()) != (width, height) {
         found.push(format!("the window needs {}x{}", window.width(), window.height()));
     }
-    look(&window, Rect::new(0.0, 0.0, width as f32, height as f32), &mut found);
+    let everywhere = Rect::new(0.0, 0.0, width as f32, height as f32);
+    look(&window, everywhere, &mut found);
+    for popover in popovers(stage) {
+        // What is in it is measured from its own corner.
+        if let Some(content) = popover.first_child()
+            && let Some(room) = bounds(&content)
+        {
+            look(&content, room, &mut found);
+        }
+        if let Some(place) = menus::place(&popover)
+            && !everywhere.inset_r(-EDGE, -EDGE).contains_rect(&place)
+        {
+            found.push(format!("a popover at {} leaves the window", text(&place)));
+        }
+    }
     found
 }
 
@@ -32,6 +47,9 @@ fn cut_off(stage: &Stage) -> Vec<String> {
 fn look(widget: &gtk::Widget, room: Rect, found: &mut Vec<String>) {
     if !widget.is_mapped() || widget.width() == 0 || widget.height() == 0 {
         return;
+    }
+    if widget.is::<gtk::Popover>() {
+        return; // Not inside of what it belongs to.
     }
     // Shades, shadows and the handles of scroll bars: the toolkit draws them where it wants.
     if widget.type_().name().ends_with("Gizmo") {
@@ -60,7 +78,9 @@ fn look(widget: &gtk::Widget, room: Rect, found: &mut Vec<String>) {
         let reach = |adjustment: Option<gtk::Adjustment>, start: f32, size: f32| match adjustment {
             Some(a) => {
                 let from = start - (a.value() - a.lower()) as f32;
-                (from, size.max((a.upper() - a.lower()) as f32))
+                // The page is what is left of the size inside of the padding.
+                let padding = size - a.page_size() as f32;
+                (from, size.max((a.upper() - a.lower()) as f32 + padding))
             }
             None => (start, size),
         };
@@ -160,6 +180,124 @@ async fn visit_all(stage: &Stage) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Every popover that is open.
+fn popovers(stage: &Stage) -> Vec<gtk::Popover> {
+    let mut open = Vec::new();
+    visit(&stage.root(), &mut |widget| open.extend(widget.downcast_ref::<gtk::Popover>().cloned()));
+    open
+}
+
+/// Does what a click on this button does.
+fn press(stage: &Stage, name: &str) -> Result<(), Failure> {
+    let button = stage.named(name).and_downcast::<gtk::Button>();
+    button.ok_or(format!("no button {name}"))?.emit_clicked();
+    Ok(())
+}
+
+fn act(stage: &Stage, action: &str) -> Result<(), Failure> {
+    let known = stage.root().activate_action(action, None);
+    known.map_err(|error| format!("{action}: {error}").into())
+}
+
+async fn popover_fits(stage: &Stage, name: &str) -> Result<(), Failure> {
+    stage.until(&format!("{name} is open"), || !popovers(stage).is_empty()).await?;
+    stage.settle().await;
+    // One that found no place closes at once.
+    if popovers(stage).is_empty() {
+        return Err(format!("{name} closed by itself at {:?}", stage.size).into());
+    }
+    all_fits(stage, name)
+}
+
+async fn close_popovers(stage: &Stage) -> Result<(), Failure> {
+    for popover in popovers(stage) {
+        popover.popdown();
+    }
+    stage.until("the popover is closed", || popovers(stage).is_empty()).await?;
+    stage.settle().await;
+    Ok(())
+}
+
+/// Every dialog, and the forms and menus that open in and above the views.
+async fn open_all(stage: &Stage) -> Result<(), Failure> {
+    stage.go(ViewKind::Table, folders::HARBOR_DRONE).await?;
+    let window = stage.window.window();
+    let dialog = || window.visible_dialog();
+    for (name, action) in [
+        ("the new task", "win.new-task"),
+        ("the preferences", "win.preferences"),
+        ("the shortcuts", "win.shortcuts"),
+        ("the facts about the application", "win.about"),
+    ] {
+        act(stage, action)?;
+        stage.until(&format!("{name} is open"), || dialog().is_some()).await?;
+        stage.settle().await;
+        all_fits(stage, name)?;
+        let open = dialog().ok_or("it closed")?;
+        if let Some(preferences) = open.downcast_ref::<adw::PreferencesDialog>() {
+            for page in ["notifications", "spaces"] {
+                preferences.set_visible_page_name(page);
+                stage.settle().await;
+                all_fits(stage, &format!("{name}, {page}"))?;
+            }
+        }
+        if name == "the new task" {
+            for button in
+                ["new-task-folder", "new-task-parent", "new-task-assignees", "new-task-status"]
+            {
+                press(stage, button)?;
+                popover_fits(stage, button).await?;
+                close_popovers(stage).await?;
+            }
+        }
+        open.force_close();
+        stage.until(&format!("{name} is closed"), || dialog().is_none()).await?;
+    }
+    stage.key("ctrl+k").await?;
+    stage.until("the palette is open", || stage.named("palette").is_some()).await?;
+    all_fits(stage, "the palette")?;
+    stage.key("Escape").await?;
+
+    act(stage, "win.saved-views")?;
+    popover_fits(stage, "the saved views").await?;
+    close_popovers(stage).await?;
+    stage.key("f10").await?;
+    popover_fits(stage, "the main menu").await?;
+    close_popovers(stage).await?;
+
+    stage.window.show_task(tasks::SHORELINE_DRIFT);
+    stage.until("the task is open", || stage.named("detail-dates").is_some()).await?;
+    stage.settle().await;
+    for button in [
+        "detail-status",
+        "detail-assignees",
+        "detail-dates",
+        "detail-importance",
+        "detail-add-folder",
+        "detail-more-fields",
+        "detail-add-link",
+    ] {
+        press(stage, button)?;
+        popover_fits(stage, button).await?;
+        close_popovers(stage).await?;
+    }
+    stage.key("f9").await?;
+
+    stage.go(ViewKind::Gantt, folders::HARBOR_DRONE).await?;
+    stage.window.context().selection.select_only(tasks::SHORELINE_DRIFT);
+    for action in ["view.move-chain", "view.edit-links"] {
+        act(stage, action)?;
+        popover_fits(stage, action).await?;
+        if action == "view.edit-links" {
+            stage.key("Return").await?;
+            stage.until("the link is open", || stage.named("link-kind").is_some()).await?;
+            popover_fits(stage, "the link").await?;
+        }
+        close_popovers(stage).await?;
+    }
+    Ok(())
+}
+
 fn at(name: &str, size: (i32, i32)) {
     with_text(name, size, 1.0);
 }
@@ -208,4 +346,30 @@ fn cap_adaptive__widths_700_large_text() {
 #[test]
 fn cap_adaptive__widths_1280_large_text() {
     with_text("widths::cap_adaptive__widths_1280_large_text", (1280, 800), 1.5);
+}
+
+fn dialogs(name: &str, size: (i32, i32), text_scale: f64) {
+    play(name, &[Look { size, text_scale, ..Look::default() }], async |_, desktop| {
+        open_all(&desktop.open(None).await?).await
+    });
+}
+
+#[test]
+fn cap_adaptive__widths_dialogs_360() {
+    dialogs("widths::cap_adaptive__widths_dialogs_360", (360, 640), 1.0);
+}
+
+#[test]
+fn cap_adaptive__widths_dialogs_360_large_text() {
+    dialogs("widths::cap_adaptive__widths_dialogs_360_large_text", (360, 640), 1.5);
+}
+
+#[test]
+fn cap_adaptive__widths_dialogs_1280() {
+    dialogs("widths::cap_adaptive__widths_dialogs_1280", (1280, 800), 1.0);
+}
+
+#[test]
+fn cap_adaptive__widths_dialogs_1280_large_text() {
+    dialogs("widths::cap_adaptive__widths_dialogs_1280_large_text", (1280, 800), 1.5);
 }

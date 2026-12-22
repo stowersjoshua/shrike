@@ -33,14 +33,34 @@ fn clock_times_are_read_as_people_write_them() {
     {
         assert_eq!(parse_clock_time(text), Ok(minutes), "{text}");
     }
-    for wrong in ["", "1:5", "1:75", "2d", "1h 30", "x", "-1:00", "inf", "NaN"] {
+    for wrong in ["", "1:5", "1:75", "2d", "1h 30", "x", "inf", "NaN"] {
+        assert_eq!(parse_clock_time(wrong), Err(FieldInputError::NotATime), "{wrong}");
+    }
+}
+
+/// A correction can take time away.
+#[test]
+fn clock_times_can_be_negative() {
+    for (text, minutes) in [
+        ("-1:30", -90),
+        ("−1:30", -90),
+        (" - 2h ", -120),
+        ("-1h 30m", -90),
+        ("-0:45", -45),
+        ("-0.5", -30),
+        ("+1:30", 90),
+        ("-0:00", 0),
+    ] {
+        assert_eq!(parse_clock_time(text), Ok(minutes), "{text}");
+    }
+    for wrong in ["-", "+", "--1:00", "-+1", "1:-30", "2h -30m", "-1:5", "-2d"] {
         assert_eq!(parse_clock_time(wrong), Err(FieldInputError::NotATime), "{wrong}");
     }
 }
 
 proptest! {
     #[test]
-    fn clock_times_are_read_back(minutes in 0..10_000_000_i64) {
+    fn clock_times_are_read_back(minutes in -10_000_000..10_000_000_i64) {
         prop_assert_eq!(parse_clock_time(&format_clock_time(minutes)), Ok(minutes));
     }
 

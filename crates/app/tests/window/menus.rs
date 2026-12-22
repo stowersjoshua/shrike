@@ -4,12 +4,13 @@ use demo::known::folders;
 use gtk::gdk::Rectangle;
 use gtk::graphene::Rect;
 use gtk::prelude::*;
-use ui_kit::{Pick, ViewKind, date_picker, person_picker, pop_at, task_menu};
+use ui_kit::change::shift_picker;
+use ui_kit::{Pick, ViewKind, date_picker, folder_picker, person_picker, pop_at, task_menu};
 
 use crate::stage::{Desktop, Failure, Look, Stage, bounds, children, pause, play};
 
 /// The part of a popover inside its shadow, as a place in the window.
-fn place(popover: &gtk::Popover) -> Option<Rect> {
+pub fn place(popover: &gtk::Popover) -> Option<Rect> {
     let content = children(popover.upcast_ref()).next()?;
     let inside = bounds(&content)?;
     let surface = popover.surface()?.downcast::<gtk::gdk::Popup>().ok()?;
@@ -29,6 +30,7 @@ async fn all_seen(stage: &Stage) -> Result<(), Failure> {
     let view = stage.named(ViewKind::Table.id()).ok_or("no table")?;
     let start = bounds(&view).ok_or("the table has no place")?;
     let catalog = context.data.catalog();
+    let task = context.data.tasks().tasks.first().ok_or("no tasks")?.clone();
     let (width, height) = (stage.size.0 as f32, stage.size.1 as f32);
     let mut bad = Vec::new();
     for (part, tall) in
@@ -40,7 +42,9 @@ async fn all_seen(stage: &Stage) -> Result<(), Failure> {
             let popovers = [
                 ("the menu", task_menu(&[])),
                 ("the people", person_picker(&catalog, Vec::new(), Pick::Many, |_| {})),
+                ("the folders", folder_picker(&catalog, Vec::new(), Pick::Many, |_| {})),
                 ("the dates", date_picker(context.data.clock(), None, true, |_| {})),
+                ("the days to move by", shift_picker(vec![task.clone()], context)),
             ];
             for (name, popover) in popovers {
                 pop_at(&popover, &view, Some(at));
@@ -72,7 +76,11 @@ async fn all_seen(stage: &Stage) -> Result<(), Failure> {
 }
 
 fn at(name: &str, size: (i32, i32)) {
-    play(name, &[Look { size, ..Look::default() }], async |_, desktop: Desktop| {
+    with_text(name, size, 1.0);
+}
+
+fn with_text(name: &str, size: (i32, i32), text_scale: f64) {
+    play(name, &[Look { size, text_scale, ..Look::default() }], async |_, desktop: Desktop| {
         let stage = desktop.open(None).await?;
         stage.go(ViewKind::Table, folders::HARBOR_DRONE).await?;
         all_seen(&stage).await
@@ -97,4 +105,9 @@ fn cap_adaptive__widths_menus_are_whole_in_a_narrow_window() {
 #[test]
 fn cap_adaptive__widths_menus_scroll_in_a_low_window() {
     at("menus::cap_adaptive__widths_menus_scroll_in_a_low_window", (700, 400));
+}
+
+#[test]
+fn cap_adaptive__widths_menus_are_whole_with_large_text() {
+    with_text("menus::cap_adaptive__widths_menus_are_whole_with_large_text", (360, 640), 1.5);
 }

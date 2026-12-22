@@ -73,18 +73,18 @@ window 0,0 1440x900
     link "Harbor trial dry run → Pilot readiness review" [FinishToStart] 1436,548 2x16
     link "Draft hazard log → Insurance certificate" [FinishToStart] 1324,618 2x30
     split "list" 686,129 4x771
-    label "“Replay harness for logs” waits for “Shoreline drift model”" 1089,386 284x36
-    combobox "Kind of link" #link-kind 1089,432 284x34
-      togglebutton 1089,432 284x34
-        label "Starts after the other finishes" 1099,437 212x24
-    spinbutton "Working time between them" #link-lag 1089,476 159x34
-      none "soon" [focused] 1089,476 93x34
-      presentation "value-decrease-symbolic" 1188,485 22x16
-      presentation "value-increase-symbolic" 1221,485 22x16
-    label "of work between" 1256,476 117x34
-    label "Type 2 d, 1.5 d or 4 h, or −1 d to overlap" 1089,520 284x18
-    button #remove-link 1089,548 284x34
-      label "Remove link" 1099,553 264x24
+    label "“Replay harness for logs” waits for “Shoreline drift model”" 1092,386 284x36
+    combobox "Kind of link" #link-kind 1092,432 284x34
+      togglebutton 1092,432 284x34
+        label "Starts after the other finishes" 1102,437 242x24
+    spinbutton "Working time between them" #link-lag 1092,476 159x34
+      none "soon" [focused] 1092,476 93x34
+      presentation "value-decrease-symbolic" 1191,485 22x16
+      presentation "value-increase-symbolic" 1224,485 22x16
+    label "of work between" 1259,476 117x34
+    label "Type 2 d, 1.5 d or 4 h, or −1 d to overlap" 1092,520 284x18
+    button #remove-link 1092,548 284x34
+      label "Remove link" 1102,553 264x24
   scrollbar 688,889 752x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

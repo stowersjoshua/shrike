@@ -176,7 +176,7 @@ impl Shell {
             .when(on_folder()),
             Command::new(
                 "toggle-sidebar",
-                "Show or hide the sidebar",
+                "Show or hide sidebar",
                 ViewGroup,
                 self.call(|s| s.toggle_sidebar()),
             )

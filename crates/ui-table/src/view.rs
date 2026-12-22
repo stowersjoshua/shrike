@@ -40,6 +40,9 @@ pub struct TableView {
     /// The day the lines were made for.
     day: Cell<Date>,
     pub folds: RefCell<Folds>,
+    /// What the user closed, put aside while a filter is on. A filter opens everything that holds
+    /// a match, and what is closed meanwhile only counts until the filter changes.
+    own_folds: RefCell<Option<Folds>>,
     /// The columns as they are drawn, which is ahead of the options while one is resized.
     pub columns: RefCell<Columns>,
     settings: RefCell<ViewSettings>,
@@ -90,6 +93,7 @@ impl TableView {
         root.set_widget_name(kind.id());
         let now = cx.data.clock().now();
         let settings = cx.options.get();
+        let own_folds = settings.filter.is_active().then(Folds::default);
 
         let this = Rc::new_cyclic(|this: &Weak<Self>| {
             let tools = Tools::new(this, my_work);
@@ -106,6 +110,7 @@ impl TableView {
                 zone: now.time_zone().clone(),
                 day: Cell::new(now.date()),
                 folds: RefCell::default(),
+                own_folds: RefCell::new(own_folds),
                 columns: RefCell::default(),
                 settings: RefCell::new(settings),
                 cursor: RefCell::default(),
@@ -214,9 +219,15 @@ impl TableView {
             self.tools.show(self);
             return;
         }
+        if old.filter != new.filter {
+            self.filter_folds(new.filter.is_active());
+        }
         if old.group != new.group {
             // The closed groups are not there any more.
             self.folds.borrow_mut().sections.clear();
+            if let Some(own) = &mut *self.own_folds.borrow_mut() {
+                own.sections.clear();
+            }
         }
         // Another arrangement is read from the top, unless the user was at some task.
         let seen =
@@ -225,6 +236,17 @@ impl TableView {
         self.update();
         if seen && self.cursor.borrow().is_some() {
             self.grid.reveal(self.cursor_line.get());
+        }
+    }
+
+    /// Opens everything for another filter, or closes again what the user had closed.
+    fn filter_folds(&self, is_filtered: bool) {
+        let mut own = self.own_folds.borrow_mut();
+        if is_filtered {
+            let now = self.folds.take();
+            own.get_or_insert(now);
+        } else if let Some(own) = own.take() {
+            self.folds.replace(own);
         }
     }
 
@@ -490,7 +512,9 @@ impl View for TableView {
         self.range_from.replace(None);
         self.picked.set(false);
         self.awaited.set(None);
-        self.settings.replace(self.cx.options.get());
+        let settings = self.cx.options.get();
+        self.own_folds.replace(settings.filter.is_active().then(Folds::default));
+        self.settings.replace(settings);
         self.wanted.set(Some(Position::default()));
         self.read_drafts();
         self.update();

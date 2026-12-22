@@ -75,6 +75,26 @@ pub fn readable(color: RGBA, background: RGBA, ratio: f32) -> RGBA {
     if lighter { RGBA::WHITE } else { RGBA::BLACK }
 }
 
+/// Where text goes on a color: the color itself if the text can be read on it, otherwise the
+/// nearest lightness of the same hue on which it can. The text may be translucent, and then it
+/// changes with what is behind it.
+pub fn behind_text(color: RGBA, text: RGBA, ratio: f32) -> RGBA {
+    let reads = |below: RGBA| contrast(over(text, below), below) >= ratio;
+    if reads(color) {
+        return color;
+    }
+    let away = away_from(text);
+    let end = if luminance(away) > 0.5 { 1.0 } else { 0.0 };
+    let [l, a, b] = to_oklab(color);
+    let steps = (1..=40).map(|step| from_oklab([l + (end - l) * step as f32 / 40.0, a, b]));
+    steps.into_iter().find(|below| reads(*below)).unwrap_or(away)
+}
+
+/// Black behind light text, white behind dark text.
+pub fn away_from(text: RGBA) -> RGBA {
+    if luminance(text) > 0.18 { RGBA::BLACK } else { RGBA::WHITE }
+}
+
 fn to_oklab(c: RGBA) -> [f32; 3] {
     let (r, g, b) = (to_linear(c.red()), to_linear(c.green()), to_linear(c.blue()));
     let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
@@ -153,6 +173,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn text_can_be_read_on_every_accent_color() {
+        let translucent = RGBA::new(0.0, 0.0, 0.0, 0.8);
+        for text in [RGBA::WHITE, RGBA::BLACK, translucent, rgba(Color(0x2a1512))] {
+            for hex in STATUSES {
+                let color = rgba(Color(hex));
+                let below = behind_text(color, text, 4.5);
+                assert!(contrast(over(text, below), below) >= 4.5, "{text} on {hex:x}");
+            }
+        }
+        let blue = rgba(Color(0x3584e4));
+        assert_ne!(behind_text(blue, RGBA::WHITE, 4.5), blue);
+        assert_eq!(behind_text(blue, RGBA::BLACK, 4.5), blue);
     }
 
     #[test]

@@ -1,12 +1,11 @@
 //! Dates and durations as people type them.
 
-use std::ops::RangeInclusive;
-
 use jiff::civil::{Date, Weekday};
 use jiff::{Span, ToSpan};
 
 use crate::MINUTES_PER_DAY;
-use crate::calendar::{MAX_DURATION, add_days};
+use crate::calendar::add_days;
+use crate::limits::{LONGEST, Limit, day_passed};
 use crate::query::week_start;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -16,12 +15,19 @@ pub enum DateInputError {
     Empty,
     #[error("Not a date. Try today, fri, +3d, 16 or 2027-01-04.")]
     NotUnderstood,
-    #[error("The date must be between 1970 and 2099.")]
-    OutOfRange,
+    /// A date that Wrike does not accept.
+    #[error("{0}.")]
+    OutOfRange(Limit),
 }
 
-/// The dates Wrike accepts.
-const YEARS: RangeInclusive<i16> = 1970..=2099;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum DurationInputError {
+    #[error("Not a duration. Try 3, 0.5d, 4h or 2w.")]
+    NotUnderstood,
+    /// More than Wrike accepts.
+    #[error("{}.", Limit::Longest)]
+    TooLong,
+}
 
 const MONTHS: [&str; 12] = [
     "january",
@@ -81,14 +87,14 @@ pub fn parse_date(text: &str, today: Date, first_weekday: Weekday) -> Result<Dat
         ["next", "week"] => Some(in_next_week(Weekday::Monday)),
         ["next", "month"] => today.last_of_month().tomorrow().ok(),
         ["next", day] => weekday(day).map(in_next_week),
-        ["in", rest @ ..] => distance(&rest.concat(), false).and_then(|by| shift(today, by)),
+        ["in", rest @ ..] => distance(&rest.concat(), false).map(|by| shift(today, by)),
         [word] => single_word(word, today),
         [a, b] => month_and_day(a, b, None, today).or_else(|| spaced_distance(a, b, today)),
         [a, b, year] => year.parse().ok().and_then(|y| month_and_day(a, b, Some(y), today)),
         _ => None,
     };
     let date = date.ok_or(DateInputError::NotUnderstood)?;
-    if YEARS.contains(&date.year()) { Ok(date) } else { Err(DateInputError::OutOfRange) }
+    day_passed(date).map_or(Ok(date), |limit| Err(DateInputError::OutOfRange(limit)))
 }
 
 fn single_word(word: &str, today: Date) -> Option<Date> {
@@ -114,15 +120,16 @@ fn single_word(word: &str, today: Date) -> Option<Date> {
             .filter_map(|month| Date::new(month.year(), month.month(), day).ok())
             .find(|date| *date >= today);
     }
-    iso(word).or_else(|| distance(word, true).and_then(|by| shift(today, by)))
+    iso(word).or_else(|| distance(word, true).map(|by| shift(today, by)))
 }
 
 fn spaced_distance(number: &str, unit: &str, today: Date) -> Option<Date> {
-    shift(today, distance(&format!("{number}{unit}"), false)?)
+    Some(shift(today, distance(&format!("{number}{unit}"), false)?))
 }
 
-fn shift(today: Date, by: Span) -> Option<Date> {
-    today.checked_add(by).ok()
+/// The end of the calendar if the way leads out of it, so that it counts as too far.
+fn shift(today: Date, by: Span) -> Date {
+    today.saturating_add(by)
 }
 
 /// `+3d`, `2w`. A bare number needs a sign, because without one it is a day of the month.
@@ -134,16 +141,17 @@ fn distance(text: &str, bare_needs_sign: bool) -> Option<Span> {
     };
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
     let (number, unit) = rest.split_at(digits);
-    // Five digits are enough for every date in range, and too few to overflow a span.
-    let number = Some(number).filter(|n| n.len() <= 5)?.parse::<i32>().ok()? * sign;
+    if number.is_empty() {
+        return None;
+    }
+    // Enough to leave the range in every unit but years, and too few to overflow a span.
+    let number = number.parse::<i32>().map_or(99_999, |n| n.min(99_999)) * sign;
     match unit {
         "" if bare_needs_sign && rest.len() == text.len() => None,
         "" | "d" | "day" | "days" => Some(number.days()),
         "w" | "wk" | "week" | "weeks" => Some(number.weeks()),
         "m" | "mo" | "month" | "months" => Some(number.months()),
-        "y" | "yr" | "year" | "years" => {
-            Some(number).filter(|n| n.abs() < 1_000).map(|n| n.years())
-        }
+        "y" | "yr" | "year" | "years" => Some(number.clamp(-9_999, 9_999).years()),
         _ => None,
     }
 }
@@ -195,13 +203,20 @@ fn is_short_for(text: &str, word: &str) -> bool {
 }
 
 /// Working minutes from text such as `3`, `0.5d`, `4h`, `1d 4h`, `90m` or `2w`. A bare number
-/// means days, and a week has five of them. `None` if it is not understood or too long.
+/// means days, and a week has five of them. `None` if it is not understood or too long;
+/// [`read_duration`] tells which.
 pub fn parse_duration(text: &str) -> Option<i64> {
+    read_duration(text).ok()
+}
+
+/// Like [`parse_duration`], with a reason for the user.
+pub fn read_duration(text: &str) -> Result<i64, DurationInputError> {
+    let wrong = DurationInputError::NotUnderstood;
     let text = text.to_lowercase().replace(',', ".");
     let mut rest = text.trim();
     let mut total = 0.0;
     if rest.is_empty() {
-        return None;
+        return Err(wrong);
     }
     while !rest.is_empty() {
         let number = rest.bytes().take_while(|b| b.is_ascii_digit() || *b == b'.').count();
@@ -216,13 +231,13 @@ pub fn parse_duration(text: &str) -> Option<i64> {
             "d" | "day" | "days" => MINUTES_PER_DAY,
             "h" | "hr" | "hour" | "hours" => 60,
             "m" | "min" | "minute" | "minutes" => 1,
-            _ => return None,
+            _ => return Err(wrong),
         };
-        total += value.parse::<f64>().ok()? * minutes as f64;
+        total += value.parse::<f64>().map_err(|_| wrong)? * minutes as f64;
         rest = after.trim_start();
     }
     let minutes = total.round();
-    (minutes <= MAX_DURATION as f64).then_some(minutes as i64)
+    if minutes <= LONGEST as f64 { Ok(minutes as i64) } else { Err(DurationInputError::TooLong) }
 }
 
 /// Working time in a form that [`parse_duration`] reads back, such as `1d 4h`.

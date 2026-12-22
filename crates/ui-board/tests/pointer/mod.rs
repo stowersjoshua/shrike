@@ -1,10 +1,12 @@
 //! What a drag, a key or a click changes, and what happens if somebody else is quicker.
 
+use std::time::Duration;
+
 use adw::prelude::*;
-use demo::known::{folders, people, statuses, tasks};
+use demo::known::{fields, folders, people, statuses, tasks};
 use demo::{Clock, DataSet, DemoBackend, Options};
 use gtk::gdk;
-use model::{Backend, Edit, Property, Scope, TaskId, ViewSettings};
+use model::{Backend, Edit, FieldValue, Property, Scope, TaskId, ViewSettings};
 use ui_kit::Position;
 
 use crate::stage::{Stage, play, until, wait};
@@ -305,6 +307,99 @@ fn cards_stay_on_screen_when_the_board_gets_another_size() {
             assert_eq!(content.current_breakpoint().is_some(), shown);
         }
         assert_eq!(stage.in_view(0), before);
+    });
+}
+
+/// The board by the platforms, of which one task has several, and the title of that task. The
+/// answers take a while, as they do on a busy computer.
+async fn open_by_platform(latency: u64) -> (Stage, String) {
+    let clock = Clock::fixed();
+    let options = Options { latency: Duration::from_millis(latency), ..Options::default() };
+    let demo = DemoBackend::with(DataSet::new(&clock), clock, options);
+    let stage = Stage::open(demo, ESTUARY, (1800, 1200)).await;
+    stage.context.options.update(|settings: &mut ViewSettings| {
+        settings.group = Some(Property::Field(fields::PLATFORMS));
+    });
+    let task = stage.task(tasks::EVERY_FIELD);
+    assert_eq!(platforms(&stage), ["Estuary Mapper", "Harbor Drone", "Bench rig"]);
+    until("the columns are there", || {
+        stage.columns().iter().any(|(label, cards)| {
+            label.starts_with("Bench rig") && cards.iter().any(|card| card.label == task.title)
+        })
+    })
+    .await;
+    stage.settle().await;
+    (stage, task.title)
+}
+
+fn platforms(stage: &Stage) -> Vec<String> {
+    match stage.task(tasks::EVERY_FIELD).fields.get(&fields::PLATFORMS) {
+        Some(FieldValue::Choices(choices)) => choices.clone(),
+        other => panic!("not a list: {other:?}"),
+    }
+}
+
+/// Without waiting for an answer.
+fn drop_on(stage: &Stage, (title, from): (&str, &str), to: &str) {
+    let (x, y) = stage.card(from, title);
+    stage.press((x, y));
+    stage.drag((stage.left_edge(to) + 60.0 - x, 0.0));
+    stage.let_go();
+}
+
+#[test]
+fn two_quick_drops_of_a_task_with_several_choices_both_count() {
+    play("pointer::two_quick_drops_of_a_task_with_several_choices_both_count", || async {
+        let (stage, title) = open_by_platform(150).await;
+        drop_on(&stage, (&title, "Estuary Mapper"), "Tidepool Rover");
+        drop_on(&stage, (&title, "Bench rig"), "Shore station");
+        assert_eq!(platforms(&stage).len(), 3, "there is no answer yet");
+        until("both are stored", || platforms(&stage).contains(&"Shore station".to_owned())).await;
+        stage.settle().await;
+        assert_eq!(platforms(&stage), ["Harbor Drone", "Tidepool Rover", "Shore station"]);
+    });
+}
+
+#[test]
+fn a_card_that_is_dropped_again_before_the_answer_has_only_the_last_choice() {
+    let name = "pointer::a_card_that_is_dropped_again_before_the_answer_has_only_the_last_choice";
+    play(name, || async {
+        let (stage, title) = open_by_platform(150).await;
+        drop_on(&stage, (&title, "Estuary Mapper"), "Tidepool Rover");
+        drop_on(&stage, (&title, "Estuary Mapper"), "Shore station");
+        until("both are stored", || platforms(&stage).contains(&"Shore station".to_owned())).await;
+        stage.settle().await;
+        assert_eq!(platforms(&stage), ["Harbor Drone", "Bench rig", "Shore station"]);
+        // Much later, the list is again what is in the data and nothing else.
+        wait(400).await;
+        let list = FieldValue::Choices(vec!["Estuary Mapper".into(), "Bench rig".into()]);
+        let edit = Edit::SetField(tasks::EVERY_FIELD, fields::PLATFORMS, Some(list));
+        stage.demo.colleague(people::MARA, &edit).expect("a possible change");
+        until("it is there", || platforms(&stage).len() == 2).await;
+        stage.settle().await;
+        drop_on(&stage, (&title, "Bench rig"), "Harbor Drone");
+        until("it is stored", || platforms(&stage).contains(&"Harbor Drone".to_owned())).await;
+        assert_eq!(platforms(&stage), ["Estuary Mapper", "Harbor Drone"]);
+    });
+}
+
+#[test]
+fn a_choice_that_a_colleague_adds_during_a_drag_stays() {
+    play("pointer::a_choice_that_a_colleague_adds_during_a_drag_stays", || async {
+        let (stage, title) = open_by_platform(0).await;
+        let (x, y) = stage.card("Bench rig", &title);
+        stage.press((x, y));
+        stage.drag((stage.left_edge("Tidepool Rover") + 60.0 - x, 0.0));
+        let list = ["Estuary Mapper", "Harbor Drone", "Bench rig", "Shore station"];
+        let list = FieldValue::Choices(list.map(str::to_owned).to_vec());
+        let edit = Edit::SetField(tasks::EVERY_FIELD, fields::PLATFORMS, Some(list));
+        stage.demo.colleague(people::MARA, &edit).expect("a possible change");
+        stage.settle().await;
+        stage.release().await;
+        assert_eq!(
+            platforms(&stage),
+            ["Estuary Mapper", "Harbor Drone", "Shore station", "Tidepool Rover"]
+        );
     });
 }
 

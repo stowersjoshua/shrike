@@ -7,7 +7,7 @@ pub enum FieldInputError {
     /// "1,5" means different things to different people.
     #[error("Use a point for decimals, as in 1250.5.")]
     CommaInNumber,
-    #[error("Not a time. Type it like 1:30, 2h or 45m.")]
+    #[error("Not a time. Type it like 1:30, 2h, 45m or -1:30.")]
     NotATime,
 }
 
@@ -39,8 +39,17 @@ pub fn parse_number(text: &str) -> Result<String, FieldInputError> {
 }
 
 /// Minutes of clock time from `1:30`, `1h 30m`, `45m` or `2`, which means hours. Days are
-/// refused, because they would be working time, which this is not.
+/// refused, because they would be working time, which this is not. A sign in front is for all of
+/// it: `-1h 30m` takes away an hour and a half.
 pub fn parse_clock_time(text: &str) -> Result<i64, FieldInputError> {
+    let text = text.trim();
+    match text.strip_prefix(['-', '−']) {
+        Some(rest) => clock_time(rest).map(|minutes| -minutes),
+        None => clock_time(text.strip_prefix('+').unwrap_or(text)),
+    }
+}
+
+fn clock_time(text: &str) -> Result<i64, FieldInputError> {
     let wrong = FieldInputError::NotATime;
     let text = text.trim().to_lowercase();
     let whole = |text: &str| -> Option<i64> {

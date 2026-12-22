@@ -11,7 +11,7 @@ use model::{
 use proptest::prelude::*;
 use timeline::{
     Change, Command, Input, Interaction, Limit, Plan, Point, Preview, Reaction, Role, announce,
-    hidden_text, lag_text, nudge, nudge_all, parse_lag, tooltip,
+    hidden_text, lag_text, nudge, nudge_all, tooltip,
 };
 
 use crate::fixture::{
@@ -414,24 +414,19 @@ fn a_task_outside_of_the_limits_only_moves_to_where_wrike_accepts_it() {
 #[test]
 fn a_lag_can_be_a_part_of_a_day() {
     let cases = [
-        ("1.5 d", 720, "1.5 d"),
-        ("4 h", 240, "4 h"),
-        ("4h", 240, "4 h"),
-        ("0.5", 240, "4 h"),
-        ("2", 960, "2 d"),
-        ("−1 d", -480, "−1 d"),
-        ("-2 h", -120, "−2 h"),
-        ("+1d 2h", 600, "1.25 d"),
-        ("1d 1h", 540, "1 d 1 h"),
-        ("100 min", 100, "1 h 40 min"),
-        ("", 0, "0 d"),
+        (720, "1.5 d"),
+        (240, "4 h"),
+        (960, "2 d"),
+        (-480, "−1 d"),
+        (-120, "−2 h"),
+        (600, "1.25 d"),
+        (540, "1 d 1 h"),
+        (100, "1 h 40 min"),
+        (0, "0 d"),
     ];
-    for (typed, minutes, shown) in cases {
-        assert_eq!(parse_lag(typed), Some(minutes), "{typed}");
+    // How they are typed is in `ui_kit::read_lag`.
+    for (minutes, shown) in cases {
         assert_eq!(lag_text(minutes), shown);
-    }
-    for nonsense in ["soon", "1 x", "--1", "1d 4"] {
-        assert_eq!(parse_lag(nonsense), None, "{nonsense}");
     }
 }
 

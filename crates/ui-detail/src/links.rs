@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
-use model::dates_input::{format_duration, parse_duration};
+use model::dates_input::{DurationInputError, format_duration};
 use model::{Color, Edit, Link, LinkId, LinkKind, Task, TaskDetail, replay};
-use ui_kit::{Swatch, describe, icon_button, pop_at};
+use ui_kit::{Swatch, describe, fit_narrow, icon_button, pop_at, read_lag};
 
 use crate::cx::Cx;
 use crate::parts::{Section, Shown, Trouble, arrange, come_back, link_button, note};
@@ -73,16 +73,12 @@ fn kind_text(link: &Link) -> String {
     }
 }
 
-/// Working minutes from "2d", "-1d 4h" or nothing.
-fn parse_lag(text: &str) -> Option<i64> {
-    let text = text.trim().replace('−', "-");
-    if text.is_empty() {
-        return Some(0);
-    }
-    match text.strip_prefix('-') {
-        Some(rest) => parse_duration(rest).map(|minutes| -minutes),
-        None => parse_duration(text.strip_prefix('+').unwrap_or(&text)),
-    }
+/// Working minutes from "2d", "-1d 4h" or nothing, or what to type instead.
+fn typed_lag(text: &str) -> Result<i64, &'static str> {
+    read_lag(text).map_err(|error| match error {
+        DurationInputError::NotUnderstood => "Not a duration. Try 2d, 4h or -1d.",
+        DurationInputError::TooLong => "Too long. A lag can have up to 3,749 working days.",
+    })
 }
 
 impl Links {
@@ -229,7 +225,7 @@ impl Inner {
         let trouble = Trouble::new();
         content.append(trouble.widget());
         let popover = gtk::Popover::builder()
-            .child(&content)
+            .child(&fit_narrow(&content))
             .has_arrow(false)
             .css_classes(["picker"])
             .width_request(260)
@@ -245,8 +241,8 @@ impl Inner {
                 match key {
                     gdk::Key::Escape => given_up.set(true),
                     gdk::Key::Return | gdk::Key::KP_Enter => {
-                        if parse_lag(&entry.text()).is_none() {
-                            trouble.set(Some(LAG_HELP));
+                        if let Err(why) = typed_lag(&entry.text()) {
+                            trouble.set(Some(why));
                             return glib::Propagation::Stop;
                         }
                     }
@@ -270,10 +266,13 @@ impl Inner {
             if given_up.get() {
                 return;
             }
-            let Some(lag) = parse_lag(&entry.text()) else {
-                trouble.set(Some(LAG_HELP));
-                come_back(popover);
-                return;
+            let lag = match typed_lag(&entry.text()) {
+                Ok(lag) => lag,
+                Err(why) => {
+                    trouble.set(Some(why));
+                    come_back(popover);
+                    return;
+                }
             };
             let new = Link { kind: kind.get(), lag, ..link };
             if new != link {
@@ -358,8 +357,6 @@ impl Inner {
     }
 }
 
-const LAG_HELP: &str = "Not a duration. Try 2d, 4h or -1d.";
-
 #[cfg(test)]
 #[expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
 mod tests {
@@ -383,11 +380,12 @@ mod tests {
 
     #[test]
     fn cap_task_detail__fields_read_a_typed_lag() {
-        assert_eq!(parse_lag(""), Some(0));
-        assert_eq!(parse_lag("2d"), Some(960));
-        assert_eq!(parse_lag("+4h"), Some(240));
-        assert_eq!(parse_lag("−1d"), Some(-480));
-        assert_eq!(parse_lag(&format_duration(-1200)), Some(-1200));
-        assert_eq!(parse_lag("soon"), None);
+        assert_eq!(typed_lag(""), Ok(0));
+        assert_eq!(typed_lag("2d"), Ok(960));
+        assert_eq!(typed_lag("+4h"), Ok(240));
+        assert_eq!(typed_lag("−1d"), Ok(-480));
+        assert_eq!(typed_lag(&format_duration(-1200)), Ok(-1200));
+        assert!(typed_lag("soon").is_err_and(|why| why.starts_with("Not a duration.")));
+        assert!(typed_lag("99999d").is_err_and(|why| why.starts_with("Too long.")));
     }
 }
