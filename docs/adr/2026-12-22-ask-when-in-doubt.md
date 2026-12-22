@@ -13,7 +13,8 @@ user saw. These rules came out of the second review of the engine:
 - **Later edits of the same thing** do not get past a question about an earlier one. They still expect what
   the user saw, so they wait as well if Wrike has something else.
 - **What Wrike moves along** is read right before a move leaves and right after it. Only a change in
-  between counts as Wrike's own, and only if Wrike dates it within 2 seconds of the move.
+  between counts as Wrike's own, and only if Wrike dates it within 2 seconds of the move and the working
+  time of the task is the same as before. Links that Wrike names and we do not know yet are read first.
 - **A task stays where the user put it.** If a move can push away a task that the user gave dates to in the
   same action or later, that task is watched until a read from 30 seconds afterward shows it in its place.
   If Wrike moved it, the user's dates are sent again. If somebody else may have done it, the user is asked.

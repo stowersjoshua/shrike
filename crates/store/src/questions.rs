@@ -108,6 +108,12 @@ impl View<'_> {
         Ok(column::<String>(self.conn, LINKS_TO_FETCH, [])?.into_iter().map(Id::from).collect())
     }
 
+    /// Whether some task names this link and we do not know its ends, or not whether it is there.
+    pub fn is_link_to_fetch(&self, link: &Id) -> Result<bool> {
+        let sql = "SELECT refetch = 1 FROM link_base WHERE remote_id = ?1";
+        Ok(value(self.conn, sql, [link.as_str()])?.unwrap_or(false))
+    }
+
     /// Which tasks are below which others: each subtask with its parent tasks, by Wrike's ids.
     pub fn parents_of_subtasks(&self) -> Result<Vec<(Id, Id)>> {
         let sql = "SELECT child.remote_id, parent.remote_id FROM task_parent p

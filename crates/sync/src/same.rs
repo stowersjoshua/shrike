@@ -40,6 +40,19 @@ pub(crate) fn same_schedule(a: &Schedule, b: &Schedule) -> bool {
     }
 }
 
+/// Whether Wrike can have made these dates from the others by moving a task along with another one.
+/// It keeps the working time then, so a task that got longer was changed by somebody.
+pub(crate) fn is_shifted(before: &Schedule, after: &Schedule) -> bool {
+    match (before, after) {
+        (
+            Schedule::Planned { duration, work_on_weekends, .. },
+            Schedule::Planned { duration: now, work_on_weekends: weekends, .. },
+        ) => (duration, work_on_weekends) == (now, weekends),
+        (Schedule::Milestone { .. }, Schedule::Milestone { .. }) => true,
+        _ => same_schedule(before, after),
+    }
+}
+
 /// Whether Wrike's answer to an edit shows that it did not do it: the old value is still there.
 ///
 /// `None` in the answer means that nothing can be said for certain, and so do all values that

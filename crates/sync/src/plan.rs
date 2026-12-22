@@ -4,7 +4,8 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use model::{EditId, TaskId};
+use api::Id;
+use model::{Edit, EditId, TaskId};
 use store::{Entity, Intent, IntentState, Store, StoreError, View};
 
 use crate::decide::{FRESH, Judge, Outcome, Verdict};
@@ -35,6 +36,7 @@ pub(crate) struct Plan {
 struct Judged {
     outcomes: Vec<(Arc<Intent>, Outcome)>,
     needs: Vec<(Subject, Ms)>,
+    links: BTreeSet<Id>,
     plan: Plan,
     /// Some edits were not looked at closely, although there is room for another request.
     is_partial: bool,
@@ -73,6 +75,7 @@ impl Engine {
             for (subject, since) in judged.needs {
                 self.push.need(subject, since);
             }
+            self.push.needed_links = judged.links;
             self.push.plan = judged.plan;
             if judged.outcomes.is_empty() {
                 break;
@@ -171,10 +174,18 @@ impl Engine {
                         Verdict::Send => {
                             let missing = self.unseen_followers(&view, chains, &judge, intent)?;
                             judged.needs.extend(missing.iter().skip(1));
-                            let first = missing.first();
-                            looking.extend(first.map(|_| intent.entity));
-                            first
-                                .map_or(Verdict::Send, |(task, since)| Verdict::Look(*task, *since))
+                            let links = self.unknown_links(&view, chains, intent)?;
+                            if !missing.is_empty() || !links.is_empty() {
+                                looking.insert(intent.entity);
+                            }
+                            match missing.first() {
+                                Some((task, since)) => Verdict::Look(*task, *since),
+                                None if links.is_empty() => Verdict::Send,
+                                None => {
+                                    judged.links.extend(links);
+                                    Verdict::Wait
+                                }
+                            }
                         }
                         verdict => verdict,
                     }
@@ -247,6 +258,25 @@ impl Engine {
             }
         }
         Ok(missing)
+    }
+
+    /// The links that have to be read before an edit may move other tasks. A colleague can have
+    /// made them just now, and Wrike moves the tasks behind them as well.
+    fn unknown_links(
+        &self,
+        view: &View<'_>,
+        chains: &mut Chains,
+        intent: &Intent,
+    ) -> Result<BTreeSet<Id>> {
+        if self.push.unknown_links.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let mut moved = chains.followers(view, &self.push.line, &self.family, intent)?;
+        if let Edit::SetSchedule(task, _) = intent.edit {
+            moved.insert(task);
+        }
+        let links = moved.iter().filter_map(|task| self.push.unknown_links.get(task)).flatten();
+        Ok(links.filter(|link| !self.reads.is_bad(link)).cloned().collect())
     }
 
     /// Whether an answer about a task is to be expected. One that cannot be read must not hold up
