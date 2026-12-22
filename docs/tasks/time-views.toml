@@ -1,0 +1,7 @@
+goal = "The Gantt and the calendar are remembered in saved views, have the shared menu, and take any date and duration that Wrike takes"
+capabilities = ["gantt_view", "gantt_edit", "calendar", "saved_views"]
+owns = ["crates/ui-gantt/**", "crates/ui-calendar/**", "crates/timeline/**", "crates/app/src/saved_views.rs", "crates/app/examples/shot/**", "tests/golden/**", "docs/screenshots/**"]
+needs = []
+out_of_scope = ["The table, the board and the task pane", "Changes of the model"]
+context = ["docs/guides/ui-views.md"]
+review = true

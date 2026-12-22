@@ -1,0 +1,7 @@
+goal = "What the reviews of the table, the task pane and the board saw but did not fix is fixed"
+capabilities = ["table", "task_detail", "board", "create_task"]
+owns = ["crates/ui-table/**", "crates/ui-detail/**", "crates/ui-board/**", "crates/app/src/task_edits.rs", "crates/app/src/window.rs", "crates/app/src/window/**", "crates/app/examples/shot/**", "tests/golden/**"]
+needs = []
+out_of_scope = ["The Gantt and the calendar", "Changes of the model"]
+context = ["docs/guides/ui-views.md"]
+review = true

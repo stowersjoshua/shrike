@@ -1,7 +1,0 @@
-goal = "The program uses what the runtime now offers when data is damaged or the user signs out, and says exactly why it cannot start"
-capabilities = ["sign_in", "offline_edits"]
-owns = ["crates/runtime/**", "crates/app/src/account.rs", "crates/app/src/program.rs", "crates/app/src/sign_in.rs", "crates/app/src/sign_out.rs", "crates/app/src/trouble.rs", "crates/app/src/preferences.rs", "crates/app/tests/start/account.rs", "crates/app/examples/shot/**", "tests/golden/**", "docs/screenshots/**"]
-needs = []
-out_of_scope = ["The sync engine", "The views"]
-context = ["docs/adr/2026-12-21-damaged-data-is-set-aside.md", "docs/adr/2026-12-21-sync-model.md"]
-review = true
