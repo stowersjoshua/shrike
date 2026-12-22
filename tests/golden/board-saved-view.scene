@@ -1,0 +1,25 @@
+# A saved view brings back the lanes of the board, also when it is opened from the table.
+size 1100x700
+style light
+open "Harbor Drone" board
+click "Lanes off"
+type "assignee"
+key Return
+wait 100
+click saved-views
+type "By person"
+key Return
+wait 100
+click "Lanes assignee"
+type "off"
+key Return
+wait 100
+expect "Lanes off"
+open "Harbor Drone" table
+click saved-views
+click "By person"
+wait 100
+open "Harbor Drone" board
+wait 100
+expect "Lanes assignee"
+click saved-views

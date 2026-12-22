@@ -1,18 +1,23 @@
 //! Named arrangements of a folder, kept on this computer. They are the same in all its views.
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gtk::glib;
 use gtk::prelude::*;
 use model::{Backend, FolderId, Scope, ViewSettings};
 use serde::{Deserialize, Serialize};
-use ui_kit::{LiveData, ViewOptions, chip_button, describe, icon_button, pop_at};
+use ui_kit::{LiveData, View, ViewOptions, chip_button, describe, icon_button, pop_at};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct SavedView {
     name: String,
     settings: ViewSettings,
+    /// What each view had to itself, by the id of its kind. Views that were not open yet when
+    /// this was saved are missing, and so are all of them in what older versions stored.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    views: BTreeMap<String, serde_json::Value>,
 }
 
 /// The saved views of the folder that is shown.
@@ -25,17 +30,29 @@ pub struct SavedViews {
     state: Rc<State>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct State {
     folder: Cell<Option<FolderId>>,
     views: RefCell<Vec<SavedView>>,
+    /// The views of the folder that were built so far.
+    built: RefCell<Vec<Rc<dyn View>>>,
+    /// What an opened view has for those that were not.
+    waiting: RefCell<BTreeMap<String, serde_json::Value>>,
     /// Nothing is written before the old list is known, or it would be lost.
     loaded: Cell<bool>,
 }
 
 impl std::fmt::Debug for SavedViews {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("SavedViews").field(&self.state).finish()
+        f.debug_struct("SavedViews").field("views", &self.state.views).finish_non_exhaustive()
+    }
+}
+
+impl SavedView {
+    /// Whether `now` looks like this, as far as both know the views.
+    fn is_shown(&self, now: &Self) -> bool {
+        let same = |(id, own)| now.views.get(id).is_none_or(|other| other == own);
+        self.settings == now.settings && self.views.iter().all(same)
     }
 }
 
@@ -75,6 +92,40 @@ impl SavedViews {
         self.button.upcast_ref()
     }
 
+    /// The same for the toolbar of a view, whose own choices are saved from now on as well.
+    pub fn button_for(&self, view: &Rc<dyn View>) -> &gtk::Widget {
+        let mut built = self.state.built.borrow_mut();
+        if !built.iter().any(|known| known.kind() == view.kind()) {
+            built.push(view.clone());
+            if let Some(arrangement) = self.state.waiting.borrow_mut().remove(view.kind().id()) {
+                view.arrange(&arrangement);
+            }
+        }
+        self.button()
+    }
+
+    /// What is on screen now.
+    fn now(&self, name: String) -> SavedView {
+        let built = self.state.built.borrow();
+        let own = |view: &Rc<dyn View>| Some((view.kind().id().to_owned(), view.arrangement()?));
+        SavedView {
+            name,
+            settings: self.options.get(),
+            views: built.iter().filter_map(own).collect(),
+        }
+    }
+
+    fn show(&self, view: &SavedView) {
+        let mut waiting = view.views.clone();
+        for view in self.state.built.borrow().iter() {
+            if let Some(arrangement) = waiting.remove(view.kind().id()) {
+                view.arrange(&arrangement);
+            }
+        }
+        self.state.waiting.replace(waiting);
+        self.options.set(view.settings.clone());
+    }
+
     /// Opens the list below its chip.
     pub fn open(&self) {
         let popover = self.popover();
@@ -106,6 +157,7 @@ impl SavedViews {
         };
         self.state.folder.set(folder);
         self.state.views.borrow_mut().clear();
+        self.state.waiting.borrow_mut().clear();
         self.state.loaded.set(false);
         let Some(folder) = folder else { return };
         let this = self.clone();
@@ -164,11 +216,13 @@ impl SavedViews {
         while let Some(old) = content.first_child() {
             content.remove(&old);
         }
-        let now = self.options.get();
+        let now = self.now(String::new());
         let views = self.state.views.borrow().clone();
         if views.is_empty() {
             let hint = gtk::Label::builder()
-                .label("Keep this filter, sorting, grouping and these columns under a name.")
+                .label(
+                    "Keep how the tasks are filtered, sorted, grouped and laid out under a name.",
+                )
                 .wrap(true)
                 .max_width_chars(34)
                 .xalign(0.0)
@@ -188,17 +242,16 @@ impl SavedViews {
             let open = gtk::Button::builder().child(&label).css_classes(["flat"]).build();
             open.set_hexpand(true);
             describe::set_label(&open, &view.name);
-            if view.settings == now {
+            if view.is_shown(&now) {
                 label.add_css_class("heading");
             }
-            let options = self.options.clone();
-            let weak = popover.downgrade();
-            let settings = view.settings.clone();
+            let this = self.clone();
+            let (weak, chosen) = (popover.downgrade(), view.clone());
             open.connect_clicked(move |_| {
                 if let Some(popover) = weak.upgrade() {
                     popover.popdown();
                 }
-                options.set(settings.clone());
+                this.show(&chosen);
             });
             let remove = icon_button("user-trash-symbolic", &format!("Remove “{}”", view.name));
             let this = self.clone();
@@ -242,7 +295,7 @@ impl SavedViews {
                     entry.add_css_class("error");
                     return;
                 }
-                let view = SavedView { name, settings: this.options.get() };
+                let view = this.now(name);
                 let (entry, popover) = (entry.clone(), popover.clone());
                 this.change(
                     move |views| put(views, view),
@@ -277,7 +330,7 @@ mod tests {
     use std::task::{Context, Poll, Waker};
 
     use demo::known::{fields, folders, people};
-    use model::{Condition, Property, Sort, Test};
+    use model::{Comparison, Condition, Property, Sort, Test};
 
     use super::*;
 
@@ -304,7 +357,11 @@ mod tests {
         };
         let test = Test::AssignedTo(vec![people::RAVI]);
         settings.filter.conditions.push(Condition { negate: true, test });
-        let mine = SavedView { name: "Not mine".into(), settings };
+        let test = Test::FieldCompares(fields::BUDGET, Comparison::Between(9.99, 1e6));
+        settings.filter.conditions.push(Condition { negate: false, test });
+        let lanes = serde_json::json!({ "lanes": "Assignees" });
+        let views = BTreeMap::from([("board".to_owned(), lanes)]);
+        let mine = SavedView { name: "Not mine".into(), settings, views };
         let mut views = Vec::new();
         put(&mut views, SavedView { settings: ViewSettings::default(), ..mine.clone() });
         put(&mut views, SavedView { name: "Plain".into(), ..mine.clone() });
@@ -317,5 +374,28 @@ mod tests {
         assert_eq!(read, views);
         assert_eq!(read[0], mine);
         assert_eq!(now(load(&backend, FolderId(12))), Ok(Vec::new()), "each folder has its own");
+    }
+
+    #[test]
+    fn cap_saved_views__persist_opens_views_of_older_versions() {
+        // As version 0.1 wrote them, before views had anything of their own.
+        const OLD: &str = r#"[{"name":"By status","settings":{
+            "filter":{"text":"","conditions":[
+                {"negate":false,"test":{"DateWithin":{"property":"Due","range":"ThisWeek"}}}]},
+            "sort":{"By":{"property":"Due","descending":false}},"group":"Status",
+            "columns":[["Title",380],["Due",90]],"show_completed":false}}]"#;
+        let backend = demo::DemoBackend::new();
+        let folder = folders::HARBOR_DRONE;
+        now(backend.save_local(key(folder), OLD.to_owned())).expect("it is stored");
+        let read = now(load(&backend, folder)).expect("it is readable");
+        let [view] = &read[..] else { panic!("{read:?}") };
+        assert_eq!(
+            (view.name.as_str(), view.settings.group),
+            ("By status", Some(Property::Status))
+        );
+        assert!(view.views.is_empty());
+        // The board may look any way; the old view says nothing about it.
+        let views = BTreeMap::from([("board".to_owned(), serde_json::json!({ "lanes": null }))]);
+        assert!(view.is_shown(&SavedView { views, ..view.clone() }));
     }
 }

@@ -721,7 +721,7 @@ impl Shell {
                 let settings = view.settings_popover();
                 let mut tools = view.toolbar();
                 if view.kind() != ViewKind::MyWork {
-                    tools.push(self.saved_views.button().clone());
+                    tools.push(self.saved_views.button_for(&view).clone());
                 }
                 self.filter_bar.set_tools(&tools, settings.as_ref());
                 self.registry.install_for(VIEW, view.commands(), &view.widget());
