@@ -1,0 +1,19 @@
+---
+source: crates/timeline/tests/it/scale.rs
+expression: "Zoom::ALL.map(text).concat()"
+---
+Days
+  January 2027
+  10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
+Weeks
+  January 2027 | February 2027
+  4 | 11 | 18 | 25 | 1
+Months
+  January 2027 | February 2027 | March 2027
+  4 | 11 | 18 | 25 | 1 | 8 | 15 | 22 | 1 | 8 | 15 | 22 | 29
+Quarters
+  2027
+  Jan | Feb | Mar | Apr | May | Jun | Jul | Aug
+Years
+  2027 | 2028
+  Q1 | Q2 | Q3 | Q4 | Q1 | Q2 | Q3 | Q4
