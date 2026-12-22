@@ -80,3 +80,21 @@ fn an_answer_that_lags_behind_is_no_refusal() {
     assert_eq!((run.pending(), run.attention().len()), (0, 0));
     assert_eq!(title_changes(&run), 1);
 }
+
+/// Wrike says 200 but keeps the old value.
+#[test]
+fn a_title_that_wrike_did_not_take_does_not_count_as_done() {
+    let (mut run, ids) = Run::small();
+    let old = run.sim.world().task(&ids.sand).unwrap().title;
+    run.rewrite = Some(Box::new(move |request, reply| match (request, reply) {
+        (Request::UpdateTask { .. }, Reply::Tasks(mut page)) => {
+            page.items[0].title.clone_from(&old);
+            Reply::Tasks(page)
+        }
+        (_, reply) => reply,
+    }));
+    run.submit(Edit::SetTitle(run.id(&ids.sand), "Mine".into()));
+    run.pass(5);
+    let is_noticed = run.pending() > 0 || !run.attention().is_empty();
+    assert!(is_noticed, "the edit counts as done: {:?}", run.edits()[0].state);
+}

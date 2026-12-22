@@ -188,3 +188,44 @@ fn success_goes_on_although_the_clock_was_set_back() {
     run.pass(300);
     assert!(run.now().duration_since(last(&run).unwrap()).as_secs() < 300);
 }
+
+#[test]
+fn success_is_not_reported_while_deletions_cannot_be_read() {
+    let (mut run, ids) = Run::small();
+    run.disturb = Some(Box::new(|r| match r {
+        Request::ListTasks { scope: TaskScope::Folder { .. }, .. } => Some(BROKEN),
+        _ => None,
+    }));
+    let start = run.now();
+    run.sim.outside().delete_task(&ids.launch).unwrap();
+    run.pass(3600);
+    let is_right = run.task(&ids.launch).is_none();
+    let status = run.status().clone();
+    assert!(
+        is_right || status.last_success.unwrap() < start || status.phase != SyncPhase::Idle,
+        "a deleted task is shown, and the status says all is well"
+    );
+}
+
+/// The first load is over, but a space that is taken back is still empty.
+#[test]
+fn success_is_not_reported_before_a_space_is_loaded_again() {
+    let (mut run, ids) = Run::small();
+    let folder = |run: &Run, id: &Id| run.view().folder_by_remote(id).unwrap().unwrap();
+    let (boatyard, garden) = (folder(&run, &ids.boatyard), folder(&run, &ids.garden));
+    run.step(Input::SetSynced(vec![garden]));
+    run.pass(600);
+    run.disturb = Some(Box::new(|r| match r {
+        Request::ListTasks { scope: TaskScope::Folder { .. }, .. } => {
+            Some(Fault::Slow(Duration::from_secs(30)))
+        }
+        _ => None,
+    }));
+    let start = run.now();
+    run.step(Input::SetSynced(vec![boatyard, garden]));
+    run.pass(20);
+    run.step(Input::SyncNow);
+    run.pass(5);
+    let status = run.status().clone();
+    assert!(run.task(&ids.sand).is_some() || status.last_success.unwrap() < start, "{status:?}");
+}

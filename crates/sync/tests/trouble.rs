@@ -7,7 +7,8 @@ mod common;
 use api::{Id, Request};
 use common::Run;
 use model::{Edit, Problem, Resolution};
-use sim::Fault;
+use sim::{Fault, Sim};
+use sync::Options;
 
 const BROKEN: Fault = Fault::ServerError { code: 500, applied: false };
 
@@ -76,4 +77,43 @@ fn an_endpoint_that_fails_is_not_asked_again_and_again() {
     run.disturb = None;
     run.pass(20 * 60);
     assert_eq!((run.pending(), run.attention().len()), (0, 0));
+}
+
+#[test]
+fn reference_data_that_fails_does_not_stop_everything() {
+    let (sim, ids) = Sim::small();
+    let mut run = Run::new(sim, Options::new(1));
+    run.crash();
+    run.disturb = Some(Box::new(|r| matches!(r, Request::ListColors).then_some(BROKEN)));
+    run.crash();
+    run.pass(6 * 3600);
+    assert!(run.view().task_by_remote(&ids.sand).unwrap().is_some(), "no task after six hours");
+}
+
+#[test]
+fn a_task_that_wrike_cannot_show_does_not_hold_back_other_edits() {
+    let (mut run, ids) = Run::small();
+    run.pass(120);
+    let bad = ids.beans.clone();
+    run.disturb = Some(Box::new(move |r| match r {
+        Request::GetTasks { ids, .. } if ids.contains(&bad) => Some(BROKEN),
+        _ => None,
+    }));
+    run.submit(Edit::SetTitle(run.id(&ids.beans), "Plant peas".into()));
+    run.pass(600);
+    let mut waits = Vec::new();
+    for round in 0..12 {
+        let wanted = format!("Sand it {round}");
+        run.submit(Edit::SetTitle(run.id(&ids.sand), wanted.clone()));
+        let from = run.sim.now();
+        for _ in 0..3600 {
+            if run.sim.world().task(&ids.sand).unwrap().title.as_ref() == Some(&wanted) {
+                break;
+            }
+            run.pass(1);
+        }
+        waits.push(run.sim.now().as_second() - from.as_second());
+        run.pass(200);
+    }
+    assert!(waits.iter().all(|wait| *wait < 30), "{waits:?}");
 }

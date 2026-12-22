@@ -1,5 +1,5 @@
-//! Measurements of the review. Run them with
-//! `./dev/run cargo test --release -p sync --test review_speed -- --ignored --nocapture --test-threads 1`.
+//! Measurements, which prove nothing by themselves. Run them with
+//! `./dev/run cargo test --release -p sync --test speed -- --ignored --nocapture --test-threads 1`.
 
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
 #![allow(clippy::print_stdout, clippy::allow_attributes, reason = "measurements")]
@@ -8,10 +8,11 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::Run;
+use api::{Id, Request};
+use common::{Run, count};
 use jiff::civil::date;
 use model::{Edit, EditBatch, Schedule, Scope, SyncPhase, TaskId};
-use sim::Sim;
+use sim::{Access, Sim};
 use sync::{Input, Options};
 
 const TASKS: usize = 50_000;
@@ -69,7 +70,7 @@ fn many_tasks() {
     let mut run = loaded(TASKS);
     run.pass(3600);
     say(&mut run, "an hour in use");
-    let copy = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("review-store");
+    let copy = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("speed-store");
     drop(std::fs::remove_dir_all(&copy));
     std::fs::create_dir_all(&copy).unwrap();
     for file in std::fs::read_dir(run.dir()).unwrap().flatten() {
@@ -148,4 +149,31 @@ fn long_chain() {
         run.pass(300);
         say(&mut run, "the five minutes after it");
     }
+}
+
+/// How many requests and how much time it takes until tasks are gone that are no longer shared.
+#[test]
+#[ignore = "a measurement"]
+fn a_folder_that_is_no_longer_shared() {
+    let mut sim = Sim::generated(3, 1500);
+    let mut folders = sim.world().folders();
+    folders.retain(|f| f.scope == Some(api::wire::ItemScope::WsFolder));
+    let tasks = sim.world().tasks();
+    let inside = |id: &Id| {
+        tasks.iter().filter(|t| t.parent_ids.as_ref().is_some_and(|p| p.contains(id))).count()
+    };
+    let folder = folders.iter().max_by_key(|f| inside(&f.id)).unwrap().id.clone();
+    let number = inside(&folder);
+    sim.quirks().rate_limit = None;
+    let mut run = Run::new(sim, Options::new(1));
+    run.pass(600);
+    assert_eq!(run.status().phase, SyncPhase::Idle);
+    run.sim.outside().set_access(&folder, Some(Access::None)).unwrap();
+    run.sent.clear();
+    run.pass(3600);
+    let single = count(&run, |r| matches!(r, Request::GetTasks { .. }));
+    println!(
+        "{number} tasks directly in the folder, {single} reads by id in an hour, {} in all",
+        run.sent.len()
+    );
 }
