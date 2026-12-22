@@ -1,0 +1,747 @@
+//! Random histories of server changes, user edits, sending, failures and undo. After every step
+//! the promises of the store are checked against a second, simpler computation.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::support::{World, at, comment, day, folders, link, planned, task};
+use api::wire;
+use model::replay::{self, Effect};
+use model::{
+    Edit, EditBatch, FieldValue, FolderId, Importance, LinkKind, NewTask, Receipt, Resolution,
+    Schedule, Scope, Side, Task, TaskId, TaskSet,
+};
+use proptest::prelude::*;
+use store::{
+    ChangeSet, Confirmed, Entity, Intent, IntentState, Reader, Store, StoreError, Trouble,
+};
+
+/// A step in a form that shrinks well: what to do, and three numbers to choose with.
+type Step = (u8, u8, u8, u8);
+
+struct Run {
+    world: World,
+    reader: Reader,
+    /// What Wrike has.
+    server: BTreeMap<String, wire::Task>,
+    links: BTreeMap<String, wire::Dependency>,
+    comments: BTreeMap<String, wire::Comment>,
+    folders: Vec<wire::Folder>,
+    clock: i64,
+    receipts: Vec<Receipt>,
+    /// A view that is only ever patched.
+    patched: TaskSet,
+}
+
+/// What views can show about one task, without the content of related tasks.
+#[derive(Clone, Debug, PartialEq)]
+struct Seen {
+    detail: String,
+    scopes: BTreeSet<Place>,
+}
+
+/// A folder, or `None` for "my work".
+type Place = Option<FolderId>;
+
+fn look(reader: &Reader) -> BTreeMap<TaskId, Seen> {
+    reader
+        .read(|view| {
+            let catalog = view.catalog()?;
+            let mut scopes: BTreeMap<TaskId, BTreeSet<Place>> = BTreeMap::new();
+            let all = catalog.folders.keys().map(|f| (Scope::Folder(*f), Some(*f)));
+            for (scope, name) in all.chain([(Scope::MyWork, None)]) {
+                for task in view.tasks(scope)?.tasks {
+                    scopes.entry(task.id).or_default().insert(name);
+                }
+            }
+            let mut out = BTreeMap::new();
+            for id in (1..60).map(TaskId) {
+                let Some(d) = view.detail(id)? else { continue };
+                let ids = |tasks: &[Task]| {
+                    let mut ids: Vec<_> = tasks.iter().map(|t| t.id).collect();
+                    ids.sort();
+                    ids
+                };
+                let links: Vec<_> = d.links.iter().map(|(link, _)| *link).collect();
+                let detail = format!(
+                    "{:?}",
+                    (
+                        &d.task,
+                        &d.description,
+                        ids(&d.subtasks),
+                        ids(&d.parents),
+                        links,
+                        &d.followers,
+                        &d.comments,
+                        &d.attachments,
+                        &d.approvals,
+                        d.complete
+                    )
+                );
+                out.insert(id, Seen { detail, scopes: scopes.remove(&id).unwrap_or_default() });
+            }
+            assert!(scopes.is_empty(), "tasks in a scope without a detail: {scopes:?}");
+            Ok(out)
+        })
+        .unwrap()
+}
+
+impl Run {
+    fn new() -> Self {
+        let world = World::new();
+        let reader = world.store.reader().unwrap();
+        let mut run = Self {
+            world,
+            reader,
+            server: BTreeMap::new(),
+            links: BTreeMap::new(),
+            comments: BTreeMap::new(),
+            folders: folders(),
+            clock: 10,
+            receipts: Vec::new(),
+            patched: TaskSet::default(),
+        };
+        for i in 1..=4 {
+            let told = task(&format!("T{i}"), 10);
+            run.world.fetch(&told);
+            run.server.insert(format!("T{i}"), told);
+        }
+        run.patched = run.reader.tasks(run.home()).unwrap();
+        run
+    }
+
+    fn home(&self) -> Scope {
+        Scope::Folder(self.world.folder("HOME"))
+    }
+
+    fn tick(&mut self) -> i64 {
+        self.clock += 1;
+        self.clock
+    }
+
+    fn local_task(&self, n: u8) -> TaskId {
+        TaskId(i64::from(n % 9) + 1)
+    }
+
+    fn remote_folder(n: u8) -> &'static str {
+        ["YARD", "SHED", "ATTIC", "AWAY", "HOME"][usize::from(n) % 5]
+    }
+
+    fn server_task(&mut self, n: u8) -> Option<String> {
+        let count = self.server.len();
+        self.server.keys().nth(usize::from(n) % count.max(1)).cloned()
+    }
+
+    /// One step. Returns the change set if there was a write.
+    fn step(&mut self, (kind, a, b, c): Step) -> Option<ChangeSet> {
+        match kind % 16 {
+            0..=4 => self.user_edit(a, b, c),
+            5 | 6 => self.server_change(a, b, c),
+            7..=9 => self.send(a, b),
+            10 => self.undo(a),
+            11 => self.decide(a, b),
+            12 => self.move_folder(a, b),
+            13 => self.server_links(a, b),
+            14 => self.server_comments(a, b),
+            _ => {
+                let asked = self.world.store.next_request();
+                let id = self.local_task(a);
+                let result = self.world.store.write(|tx| match b % 3 {
+                    0 => tx.apply_task_attachments(id, &[], asked),
+                    1 => tx.apply_task_approvals(
+                        id,
+                        &[wire::Approval {
+                            id: format!("A{}", c % 3).as_str().into(),
+                            title: Some(format!("Review {a}")),
+                            ..Default::default()
+                        }],
+                    ),
+                    _ => tx.apply_task_approvals(id, &[]),
+                });
+                Some(result.unwrap().1)
+            }
+        }
+    }
+
+    fn user_edit(&mut self, a: u8, b: u8, c: u8) -> Option<ChangeSet> {
+        let w = &self.world;
+        let (id, other) = (self.local_task(a), self.local_task(c / 24));
+        let folder = w.folder(Self::remote_folder(c));
+        let person = w.person(["Ada", "Ben", "Cat"][usize::from(c) % 3]);
+        let edit = match b % 19 {
+            0 | 1 => Edit::SetTitle(id, format!("Mine {}", c % 3)),
+            2 => Edit::SetStatus(id, w.status(["New", "Busy", "Done"][usize::from(c) % 3])),
+            3 => Edit::SetImportance(id, [Importance::High, Importance::Low][usize::from(c) % 2]),
+            4 => Edit::SetSchedule(
+                id,
+                Schedule::Milestone { due: day(4, i8::try_from(c % 5).unwrap() + 1) },
+            ),
+            5 => Edit::SetField(
+                id,
+                w.field("Size"),
+                (!c.is_multiple_of(3)).then(|| FieldValue::Number(c.to_string())),
+            ),
+            6 => Edit::SetDescription(id, format!("<b>Mine</b> {}", c % 3)),
+            7 => Edit::AddAssignee(id, person),
+            8 => Edit::RemoveAssignee(id, person),
+            9 => Edit::AddFolder(id, folder),
+            10 => Edit::RemoveFolder(id, folder),
+            11 => Edit::AddParent(id, other),
+            12 => Edit::RemoveParent(id, other),
+            13 => Edit::MoveNextTo {
+                task: id,
+                anchor: other,
+                side: if c.is_multiple_of(2) { Side::Above } else { Side::Below },
+            },
+            14 => Edit::CreateTask(NewTask {
+                title: format!("New {c}"),
+                folder: (c.is_multiple_of(2)).then_some(folder),
+                parent: (c.is_multiple_of(3) || c % 2 == 1).then_some(other),
+                status: None,
+                schedule: Schedule::UNSCHEDULED,
+                assignees: vec![person],
+                importance: Importance::Normal,
+                description: "new".into(),
+            }),
+            15 => Edit::DeleteTask(id),
+            16 => Edit::RestoreTask(id),
+            17 => {
+                let detail = w.store.view().detail(id).unwrap()?;
+                match (detail.comments.last(), c % 3) {
+                    (Some(last), 1) => {
+                        Edit::ChangeComment { comment: last.id, markup: format!("Changed {c}") }
+                    }
+                    (Some(last), 2) => Edit::DeleteComment(last.id),
+                    (last, _) => Edit::AddComment {
+                        task: id,
+                        markup: format!("Said {c}"),
+                        reply_to: last.map(|c| c.id).filter(|_| c.is_multiple_of(2)),
+                    },
+                }
+            }
+            _ => {
+                let detail = w.store.view().detail(id).unwrap()?;
+                match (detail.links.last(), c % 3) {
+                    (Some((link, _)), 1) => Edit::ChangeLink {
+                        link: link.id,
+                        kind: LinkKind::FinishToFinish,
+                        lag: i64::from(c),
+                    },
+                    (Some((link, _)), 2) => Edit::RemoveLink(link.id),
+                    _ => Edit::AddLink {
+                        predecessor: id,
+                        successor: other,
+                        kind: LinkKind::FinishToFinish,
+                        lag: 0,
+                    },
+                }
+            }
+        };
+        self.world.now += jiff::SignedDuration::from_secs(1);
+        let mut edits = vec![edit];
+        if c.is_multiple_of(5) {
+            edits.push(Edit::SetTitle(id, format!("Also {}", c % 2)));
+        }
+        let batch = EditBatch { label: "Random".into(), edits };
+        match self.world.store.submit(&batch, self.world.now) {
+            Ok((receipt, changes)) => {
+                self.receipts.push(receipt);
+                Some(changes)
+            }
+            Err(StoreError::NotFound | StoreError::Invalid(_)) => None,
+            Err(other) => panic!("{other}"),
+        }
+    }
+
+    fn server_change(&mut self, a: u8, b: u8, c: u8) -> Option<ChangeSet> {
+        let second = self.tick();
+        let id = self.server_task(a)?;
+        let other = self.server_task(c)?;
+        let told = self.server.get_mut(&id)?;
+        told.updated_date = Some(at(second));
+        match b % 9 {
+            0 | 1 => told.title = Some(format!("Theirs {}", c % 3)),
+            2 => {
+                let done = c.is_multiple_of(2);
+                told.custom_status_id = Some(if done { "DONE" } else { "BUSY" }.into());
+                told.status = Some(if done {
+                    wire::StatusGroup::Completed
+                } else {
+                    wire::StatusGroup::Active
+                });
+                told.completed_date = done.then(|| at(second));
+            }
+            3 => told.dates = Some(planned(day(3, 2), day(3, 3))),
+            4 => told.parent_ids = Some(vec![Self::remote_folder(c).into()]),
+            5 => {
+                told.responsible_ids = Some(vec![["ADA", "BEN", "CAT"][usize::from(c) % 3].into()])
+            }
+            6 if other != id => told.super_task_ids = Some(vec![other.as_str().into()]),
+            7 => {
+                told.scope = Some(match told.scope {
+                    Some(wire::ItemScope::RbTask) => wire::ItemScope::WsTask,
+                    _ => wire::ItemScope::RbTask,
+                });
+            }
+            _ => told.description = Some(format!("<p>Theirs</p> {c}")),
+        }
+        let told = told.clone();
+        Some(self.world.fetch(&told))
+    }
+
+    /// Moves an edit along: sends one and lets it succeed, get lost, be refused or conflict.
+    fn send(&mut self, a: u8, b: u8) -> Option<ChangeSet> {
+        let under_way: Vec<Intent> =
+            self.world.unsettled().into_iter().filter(|i| i.state != IntentState::Queued).collect();
+        if let Some(intent) = under_way.iter().find(|i| i.state.is_live()) {
+            let edits = [intent.id];
+            if !b.is_multiple_of(4) || intent.state == IntentState::Uncertain && b.is_multiple_of(8)
+            {
+                return self.succeed(intent);
+            }
+            let store = &mut self.world.store;
+            return Some(match intent.state {
+                IntentState::Sending => store.write(|tx| tx.mark_uncertain(&edits)).unwrap().1,
+                _ => store.write(|tx| tx.requeue(&edits, None, true)).unwrap().1,
+            });
+        }
+        let sendable = self.world.sendable();
+        let intent = sendable.get(usize::from(a) % sendable.len().max(1))?;
+        let edits = [intent.id];
+        let store = &mut self.world.store;
+        let trouble = match b % 12 {
+            0 => Trouble::Conflict,
+            1 => Trouble::Rejected("No.".into()),
+            _ => return Some(store.write(|tx| tx.mark_sending(&edits)).unwrap().1),
+        };
+        Some(store.write(|tx| tx.set_aside(&edits, &trouble)).unwrap().1)
+    }
+
+    /// Wrike applies the edit and answers.
+    fn succeed(&mut self, intent: &Intent) -> Option<ChangeSet> {
+        let second = self.tick();
+        let view = self.world.store.view();
+        let of_task = |id: TaskId| view.remote_id(Entity::Task(id)).unwrap().unwrap();
+        let of_folder = |id| view.remote_folder(id).unwrap().unwrap();
+        let of_person = |id| view.remote_contact(id).unwrap().unwrap();
+        let fresh = |prefix: &str| format!("{prefix}{}", 100 + second);
+        let new;
+        let (target, change): (String, Change) = match &intent.edit {
+            Edit::CreateTask(edit) => {
+                let mut told = task(&fresh("T"), second);
+                told.title = Some(edit.title.clone());
+                told.description = Some(edit.description.clone());
+                told.parent_ids = Some(edit.folder.into_iter().map(of_folder).collect());
+                told.super_task_ids = Some(edit.parent.into_iter().map(of_task).collect());
+                told.responsible_ids = Some(edit.assignees.iter().map(|p| of_person(*p)).collect());
+                new = told.id.to_string();
+                self.server.insert(new.clone(), told);
+                (new, Box::new(|_| {}))
+            }
+            Edit::AddLink { predecessor, successor, kind: _, lag } => {
+                let mut told =
+                    link(&fresh("L"), of_task(*predecessor).as_str(), of_task(*successor).as_str());
+                told.lag_time = Some(*lag);
+                told.relation_type = Some(wire::RelationType::FinishToFinish);
+                self.links.insert(told.id.to_string(), told.clone());
+                return Some(self.world.confirm(intent.id, Confirmed::Link(&told)));
+            }
+            Edit::ChangeLink { link, lag, .. } => {
+                let remote = view.remote_id(Entity::Link(*link)).unwrap().unwrap();
+                let Some(told) = self.links.get_mut(remote.as_str()) else {
+                    return Some(self.world.confirm(intent.id, Confirmed::Removed));
+                };
+                told.lag_time = Some(*lag);
+                let told = told.clone();
+                return Some(self.world.confirm(intent.id, Confirmed::Link(&told)));
+            }
+            Edit::RemoveLink(link) => {
+                let remote = view.remote_id(Entity::Link(*link)).unwrap().unwrap();
+                self.links.remove(remote.as_str());
+                return Some(self.world.confirm(intent.id, Confirmed::Removed));
+            }
+            Edit::AddComment { task, markup, .. } => {
+                let told = comment(&fresh("C"), of_task(*task).as_str(), markup, second);
+                self.comments.insert(told.id.to_string(), told.clone());
+                return Some(self.world.confirm(intent.id, Confirmed::Comment(&told)));
+            }
+            Edit::ChangeComment { comment, markup } => {
+                let remote = view.remote_id(Entity::Comment(*comment)).unwrap().unwrap();
+                let Some(told) = self.comments.get_mut(remote.as_str()) else {
+                    return Some(self.world.confirm(intent.id, Confirmed::Removed));
+                };
+                told.text = Some(markup.clone());
+                let told = told.clone();
+                return Some(self.world.confirm(intent.id, Confirmed::Comment(&told)));
+            }
+            Edit::DeleteComment(comment) => {
+                let remote = view.remote_id(Entity::Comment(*comment)).unwrap().unwrap();
+                self.comments.remove(remote.as_str());
+                return Some(self.world.confirm(intent.id, Confirmed::Removed));
+            }
+            other => {
+                let id = of_task(other.task().unwrap()).to_string();
+                let edit = other.clone();
+                let ids = match &edit {
+                    Edit::AddAssignee(_, p) | Edit::RemoveAssignee(_, p) => Some(of_person(*p)),
+                    Edit::AddFolder(_, f) | Edit::RemoveFolder(_, f) => Some(of_folder(*f)),
+                    Edit::AddParent(_, t) | Edit::RemoveParent(_, t) => Some(of_task(*t)),
+                    Edit::SetStatus(_, s) => view.remote_status(*s).unwrap(),
+                    Edit::SetField(_, f, _) => view.remote_field(*f).unwrap(),
+                    _ => None,
+                };
+                (id, Box::new(move |told| serve(told, &edit, ids, second)))
+            }
+        };
+        let told = self.server.get_mut(&target).unwrap();
+        change(told);
+        told.updated_date = Some(at(second));
+        let told = told.clone();
+        Some(self.world.confirm(intent.id, Confirmed::Task(&told)))
+    }
+
+    fn undo(&mut self, a: u8) -> Option<ChangeSet> {
+        let index = self.receipts.len().checked_sub(1 + usize::from(a % 4))?;
+        self.world.now += jiff::SignedDuration::from_secs(1);
+        match self.world.store.undo(self.receipts[index].undo, self.world.now) {
+            Ok((receipt, changes)) => {
+                self.receipts.push(receipt);
+                Some(changes)
+            }
+            Err(StoreError::NotFound | StoreError::Invalid(_)) => None,
+            Err(other) => panic!("{other}"),
+        }
+    }
+
+    fn decide(&mut self, a: u8, b: u8) -> Option<ChangeSet> {
+        let waiting = self.world.store.view().attention().unwrap();
+        let item = waiting.get(usize::from(a) % waiting.len().max(1))?;
+        let how = if b.is_multiple_of(2) { Resolution::UseMine } else { Resolution::Discard };
+        match self.world.store.write(|tx| tx.resolve(item.id, how)) {
+            Ok(((), changes)) => Some(changes),
+            Err(StoreError::NotFound | StoreError::Invalid(_)) => None,
+            Err(other) => panic!("{other}"),
+        }
+    }
+
+    fn move_folder(&mut self, a: u8, b: u8) -> Option<ChangeSet> {
+        let id = ["YARD", "SHED", "ATTIC"][usize::from(a) % 3];
+        let to = Self::remote_folder(b);
+        for folder in &mut self.folders {
+            if let Some(children) = &mut folder.child_ids {
+                children.retain(|child| child.as_str() != id);
+                if folder.id.as_str() == to {
+                    children.push(id.into());
+                }
+            }
+            if folder.id.as_str() == id {
+                folder.parent_ids = Some(vec![to.into()]);
+            }
+        }
+        let all = self.folders.clone();
+        Some(self.world.store.write(|tx| tx.apply_folders(&all, true)).unwrap().1)
+    }
+
+    /// Adds or removes a link in Wrike, then scans and loads what the scan found.
+    fn server_links(&mut self, a: u8, b: u8) -> Option<ChangeSet> {
+        let second = self.tick();
+        if b.is_multiple_of(3) {
+            self.links.pop_first();
+        } else {
+            let (from, to) = (self.server_task(a)?, self.server_task(b)?);
+            if from != to {
+                let id = format!("L{}", 100 + second);
+                self.links.insert(id.clone(), link(&id, &from, &to));
+            }
+        }
+        let scan: Vec<wire::Task> = self
+            .server
+            .keys()
+            .map(|id| wire::Task {
+                id: id.as_str().into(),
+                dependency_ids: Some(
+                    self.links
+                        .values()
+                        .filter(|l| {
+                            [&l.predecessor_id, &l.successor_id]
+                                .iter()
+                                .any(|end| end.as_ref().unwrap().as_str() == id)
+                        })
+                        .map(|l| l.id.clone())
+                        .collect(),
+                ),
+                ..Default::default()
+            })
+            .collect();
+        let store = &mut self.world.store;
+        let asked = store.next_request();
+        let links = &self.links;
+        let ((), changes) = store
+            .write(|tx| {
+                tx.apply_link_scan(&scan, asked)?;
+                let missing = tx.view()?.links_to_fetch()?;
+                let found: Vec<_> =
+                    missing.iter().filter_map(|id| links.get(id.as_str())).cloned().collect();
+                tx.apply_links(&found, asked)
+            })
+            .unwrap();
+        Some(changes)
+    }
+
+    fn server_comments(&mut self, a: u8, b: u8) -> Option<ChangeSet> {
+        let second = self.tick();
+        let id = self.server_task(a)?;
+        if b.is_multiple_of(3) {
+            self.comments.pop_first();
+        } else {
+            let mut told = comment(&format!("C{}", 100 + second), &id, &format!("Hi {b}"), second);
+            told.root_comment_id = self
+                .comments
+                .values()
+                .find(|c| c.task_id == told.task_id && c.root_comment_id.is_none())
+                .map(|c| c.id.clone());
+            self.comments.insert(told.id.to_string(), told);
+        }
+        let all: Vec<_> = self
+            .comments
+            .values()
+            .filter(|c| c.task_id.as_ref().unwrap().as_str() == id)
+            .cloned()
+            .collect();
+        let local = self.world.id(&id);
+        let asked = self.world.store.next_request();
+        let write = self.world.store.write(|tx| tx.apply_task_comments(local, &all, asked));
+        Some(write.unwrap().1)
+    }
+
+    /// The change set names exactly the tasks that a fresh query shows differently.
+    fn check_changes(
+        &mut self,
+        before: &BTreeMap<TaskId, Seen>,
+        changes: Option<&ChangeSet>,
+    ) -> Result<(), TestCaseError> {
+        let after = look(&self.reader);
+        let differs = |id: &&TaskId| before.get(id) != after.get(id);
+        let different: BTreeSet<TaskId> =
+            before.keys().chain(after.keys()).filter(differs).copied().collect();
+        let named: BTreeSet<TaskId> =
+            changes.iter().flat_map(|c| &c.tasks.tasks).copied().collect();
+        let wrong: Vec<_> = named
+            .symmetric_difference(&different)
+            .map(|id| (id, before.get(id), after.get(id)))
+            .collect();
+        prop_assert!(wrong.is_empty(), "named {named:?}, but different: {different:?} {wrong:#?}");
+
+        let home = self.home();
+        if !named.is_empty() {
+            let ids: Vec<TaskId> = named.into_iter().collect();
+            self.patched.apply(self.reader.patch(home, &ids).unwrap());
+        }
+        let mut fresh = self.reader.tasks(home).unwrap();
+        self.patched.generation = fresh.generation;
+        self.patched.tasks.sort_by_key(|t| t.id);
+        self.patched.links.sort_by_key(|l| l.id);
+        fresh.tasks.sort_by_key(|t| t.id);
+        prop_assert_eq!(&self.patched, &fresh);
+        Ok(())
+    }
+
+    /// `effective = replay(base, live intents in order)`, computed by the model alone.
+    fn check_replay(&self) -> Result<(), TestCaseError> {
+        let view = self.world.store.view();
+        let catalog = view.catalog().unwrap();
+        let intents = view.unsettled().unwrap();
+        for id in (1..60).map(TaskId) {
+            let mut expected = view.server_task(id).unwrap();
+            let mut in_bin = false;
+            for intent in &intents {
+                let draft = matches!(intent.edit, Edit::CreateTask(_) | Edit::AddAttachment { .. });
+                if !(intent.state.is_live() || draft) {
+                    continue;
+                }
+                let cx = replay::Context {
+                    catalog: &catalog,
+                    at: intent.created,
+                    rank: intent.rank.as_deref(),
+                };
+                if intent.entity == Entity::Task(id)
+                    && let Edit::CreateTask(new) = &intent.edit
+                {
+                    expected = Some(replay::create(id, new, None, &cx));
+                } else if let Some(task) = &mut expected {
+                    match replay::apply(task, &intent.edit, &cx) {
+                        Effect::Deleted => in_bin = true,
+                        Effect::Restored => in_bin = false,
+                        Effect::Changed | Effect::Unchanged => {}
+                    }
+                } else if intent.edit == Edit::RestoreTask(id) {
+                    // What the bin holds is not visible from outside.
+                    in_bin = true;
+                }
+            }
+            let shown = view.task(id).unwrap();
+            if let (Some(expected), Some(shown)) = (&mut expected, &shown) {
+                expected.sync = shown.sync;
+                if shown.permalink.is_none() {
+                    expected.status = shown.status;
+                }
+            }
+            if !in_bin {
+                prop_assert_eq!(expected, shown, "{:#?}", intents);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What a request changes on the server.
+type Change = Box<dyn FnOnce(&mut wire::Task)>;
+
+/// What Wrike does with an edit of a task's own row.
+fn serve(told: &mut wire::Task, edit: &Edit, id: Option<api::Id>, second: i64) {
+    let add = |list: &mut Option<Vec<api::Id>>, id: Option<api::Id>| {
+        let list = list.get_or_insert_default();
+        list.extend(id.filter(|id| !list.contains(id)));
+    };
+    let remove = |list: &mut Option<Vec<api::Id>>, id: Option<api::Id>| {
+        list.get_or_insert_default().retain(|other| Some(other) != id.as_ref());
+    };
+    match edit {
+        Edit::DeleteTask(_) => told.scope = Some(wire::ItemScope::RbTask),
+        Edit::RestoreTask(_) => told.scope = Some(wire::ItemScope::WsTask),
+        Edit::SetTitle(_, title) => told.title = Some(title.clone()),
+        Edit::SetStatus(..) => {
+            let done = id.as_ref().is_some_and(|id| id.as_str() == "DONE");
+            told.custom_status_id = id;
+            told.status =
+                Some(if done { wire::StatusGroup::Completed } else { wire::StatusGroup::Active });
+            told.completed_date = done.then(|| at(second));
+        }
+        Edit::SetImportance(_, importance) => {
+            told.importance = Some(format!("{importance:?}").as_str().into());
+        }
+        Edit::SetSchedule(_, Schedule::Milestone { due }) => {
+            told.dates = Some(wire::TaskDates {
+                kind: Some(wire::DatesType::Milestone),
+                due: Some(*due),
+                ..Default::default()
+            });
+        }
+        Edit::SetSchedule(..) => told.dates = Some(wire::TaskDates::default()),
+        Edit::SetField(_, _, value) => {
+            told.custom_fields = Some(match value {
+                Some(FieldValue::Number(text)) => {
+                    vec![wire::CustomFieldValue { id: id.unwrap(), value: Some(text.clone()) }]
+                }
+                _ => vec![],
+            });
+        }
+        Edit::SetDescription(_, markup) => told.description = Some(markup.clone()),
+        Edit::AddAssignee(..) => add(&mut told.responsible_ids, id),
+        Edit::RemoveAssignee(..) => remove(&mut told.responsible_ids, id),
+        Edit::AddFolder(..) => add(&mut told.parent_ids, id),
+        Edit::RemoveFolder(..) => remove(&mut told.parent_ids, id),
+        Edit::AddParent(..) => add(&mut told.super_task_ids, id),
+        Edit::RemoveParent(..) => remove(&mut told.super_task_ids, id),
+        Edit::MoveNextTo { .. } => told.priority = Some(format!("{second:0>8}")),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Everything the user can get back to after settling: nothing is waiting for ever.
+fn drain(run: &mut Run) -> Result<(), TestCaseError> {
+    for _ in 0..400 {
+        let waiting = run.world.store.view().attention().unwrap();
+        if let Some(item) = waiting.first() {
+            run.world.store.write(|tx| tx.resolve(item.id, Resolution::Discard)).unwrap();
+            continue;
+        }
+        let under_way = run
+            .world
+            .unsettled()
+            .into_iter()
+            .find(|i| matches!(i.state, IntentState::Sending | IntentState::Uncertain));
+        if let Some(intent) = under_way {
+            run.succeed(&intent);
+            continue;
+        }
+        match run.world.sendable().first() {
+            Some(next) => run.world.send(next.id),
+            None => break,
+        }
+    }
+    let left = run.world.unsettled();
+    prop_assert!(left.is_empty(), "never sent: {left:#?}");
+    let intents = run.world.store.view();
+    for id in (1..60).map(TaskId) {
+        prop_assert_eq!(intents.task(id).unwrap(), intents.server_task(id).unwrap());
+    }
+    Ok(())
+}
+
+/// `PROPTEST_CASES=5000 ./dev/run cargo nextest run -p store --release` searches longer.
+fn cases() -> u32 {
+    std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(48)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        max_shrink_iters: 4000,
+        failure_persistence: None,
+        ..ProptestConfig::with_cases(cases())
+    })]
+
+    #[test]
+    fn effective_rows_and_change_sets_are_always_right(
+        steps in prop::collection::vec(any::<Step>(), 1..60)
+    ) {
+        let mut run = Run::new();
+        let mut before = look(&run.reader);
+        for (index, step) in steps.into_iter().enumerate() {
+            let changes = run.step(step);
+            run.check_changes(&before, changes.as_ref())?;
+            run.check_replay()?;
+            before = look(&run.reader);
+            if index % 8 == 7 {
+                prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+            }
+        }
+        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+
+        // The same data after a restart, except that sending edits are now uncertain.
+        let dir = run.world.dir.path().join("account");
+        let shown = look(&run.reader);
+        run.world.store = Store::open(&dir).unwrap();
+        prop_assert_eq!(&look(&run.reader), &shown);
+
+        drain(&mut run)?;
+        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn undoing_everything_unsent_restores_everything(
+        edits in prop::collection::vec((0..19_u8, any::<u8>(), any::<u8>()), 1..12)
+    ) {
+        let mut run = Run::new();
+        let before = look(&run.reader);
+        for (b, a, c) in edits {
+            run.user_edit(a, b, c);
+        }
+        let after = look(&run.reader);
+        let mut undone = Vec::new();
+        while let Some(receipt) = run.receipts.pop() {
+            undone.push(run.world.undo(&receipt));
+        }
+        prop_assert_eq!(&look(&run.reader), &before);
+        prop_assert!(run.world.unsettled().is_empty());
+
+        for receipt in undone.into_iter().rev() {
+            run.world.undo(&receipt);
+        }
+        // The redone edits are newer, which shows in their times.
+        let shape = |seen: &BTreeMap<TaskId, Seen>| {
+            seen.iter().map(|(id, s)| (*id, s.scopes.clone())).collect::<Vec<_>>()
+        };
+        prop_assert_eq!(shape(&look(&run.reader)), shape(&after));
+        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    }
+}
