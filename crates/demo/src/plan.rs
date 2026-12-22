@@ -1,0 +1,381 @@
+//! Tasks and links, and the single changes that can be made to them.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use jiff::Timestamp;
+use model::{
+    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderId,
+    Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
+};
+
+use model::replay::{self, Context, Effect, Inverse};
+
+use crate::dataset::Record;
+
+/// One consistent set of tasks and links. The world keeps two: what Wrike has, and what the user
+/// sees.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Plan {
+    pub(crate) records: BTreeMap<TaskId, Record>,
+    pub(crate) links: BTreeMap<LinkId, Link>,
+}
+
+/// A change with every open question answered: ids are assigned and positions are known. It can
+/// therefore be applied again and again with the same result.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Op {
+    /// Changes one existing task without needing anything else.
+    Task(Edit),
+    /// Puts something back where it was.
+    Insert {
+        task: TaskId,
+        member: Member,
+        at: usize,
+    },
+    Rank {
+        task: TaskId,
+        rank: String,
+    },
+    Create(Box<Record>),
+    PutLink(Link),
+    DropLink(LinkId),
+    PutComment {
+        task: TaskId,
+        comment: Comment,
+    },
+    DropComment {
+        task: TaskId,
+        comment: CommentId,
+    },
+    PutAttachment {
+        task: TaskId,
+        attachment: Attachment,
+    },
+    DropAttachment {
+        task: TaskId,
+        attachment: AttachmentId,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Member {
+    Assignee(ContactId),
+    Folder(FolderId),
+    Parent(TaskId),
+}
+
+/// A value two people can set differently at the same time. Lists merge, so they have no slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Slot {
+    Title(TaskId),
+    Status(TaskId),
+    Importance(TaskId),
+    Schedule(TaskId),
+    Field(TaskId, FieldId),
+    Description(TaskId),
+    Link(LinkId),
+    Comment(CommentId),
+}
+
+impl Op {
+    pub(crate) fn slot(&self) -> Option<Slot> {
+        match self {
+            Self::Task(edit) => match edit {
+                Edit::SetTitle(task, _) => Some(Slot::Title(*task)),
+                Edit::SetStatus(task, _) => Some(Slot::Status(*task)),
+                Edit::SetImportance(task, _) => Some(Slot::Importance(*task)),
+                Edit::SetSchedule(task, _) => Some(Slot::Schedule(*task)),
+                Edit::SetField(task, field, _) => Some(Slot::Field(*task, *field)),
+                Edit::SetDescription(task, _) => Some(Slot::Description(*task)),
+                _ => None,
+            },
+            Self::PutLink(link) => Some(Slot::Link(link.id)),
+            Self::PutComment { comment, .. } => Some(Slot::Comment(comment.id)),
+            _ => None,
+        }
+    }
+
+    /// The task whose record changes. Links belong to no record.
+    pub(crate) fn task(&self) -> Option<TaskId> {
+        match self {
+            Self::Task(edit) => edit.task(),
+            Self::Create(record) => Some(record.task.id),
+            Self::Insert { task, .. }
+            | Self::Rank { task, .. }
+            | Self::PutComment { task, .. }
+            | Self::DropComment { task, .. }
+            | Self::PutAttachment { task, .. }
+            | Self::DropAttachment { task, .. } => Some(*task),
+            Self::PutLink(_) | Self::DropLink(_) => None,
+        }
+    }
+
+    /// True for text or files that exist nowhere else until they are sent.
+    pub(crate) fn adds_content(&self) -> bool {
+        matches!(self, Self::Create(_) | Self::PutComment { .. } | Self::PutAttachment { .. })
+    }
+
+    /// The closest public description. `original` is the edit this operation came from or undoes.
+    pub(crate) fn as_edit(&self, original: &Edit) -> Edit {
+        match self {
+            Self::Task(edit) => edit.clone(),
+            Self::Insert { task, member, .. } => match *member {
+                Member::Assignee(who) => Edit::AddAssignee(*task, who),
+                Member::Folder(folder) => Edit::AddFolder(*task, folder),
+                Member::Parent(parent) => Edit::AddParent(*task, parent),
+            },
+            Self::Create(record) => Edit::CreateTask(NewTask {
+                title: record.task.title.clone(),
+                folder: record.task.folders.first().copied(),
+                parent: record.task.parents.first().copied(),
+                status: Some(record.task.status),
+                schedule: record.task.schedule,
+                assignees: record.task.assignees.clone(),
+                importance: record.task.importance,
+                description: record.description.clone(),
+            }),
+            Self::DropLink(link) => Edit::RemoveLink(*link),
+            Self::PutLink(link) if matches!(original, Edit::ChangeLink { .. }) => {
+                Edit::ChangeLink { link: link.id, kind: link.kind, lag: link.lag }
+            }
+            Self::PutLink(link) => Edit::AddLink {
+                predecessor: link.predecessor,
+                successor: link.successor,
+                kind: link.kind,
+                lag: link.lag,
+            },
+            Self::DropComment { comment, .. } => Edit::DeleteComment(*comment),
+            Self::PutComment { comment, .. } if matches!(original, Edit::ChangeComment { .. }) => {
+                Edit::ChangeComment { comment: comment.id, markup: comment.markup.clone() }
+            }
+            Self::PutComment { task, comment } => Edit::AddComment {
+                task: *task,
+                markup: comment.markup.clone(),
+                reply_to: comment.reply_to,
+            },
+            Self::Rank { .. } | Self::PutAttachment { .. } | Self::DropAttachment { .. } => {
+                original.clone()
+            }
+        }
+    }
+}
+
+impl Plan {
+    pub(crate) fn task(&self, id: TaskId) -> Option<&Task> {
+        self.records.get(&id).map(|record| &record.task)
+    }
+
+    /// Tasks by parent. Built when needed: a few thousand tasks take well under a millisecond.
+    pub(crate) fn children(&self) -> HashMap<TaskId, Vec<TaskId>> {
+        let mut children: HashMap<TaskId, Vec<TaskId>> = HashMap::new();
+        for record in self.records.values().filter(|record| !record.deleted) {
+            for parent in &record.task.parents {
+                children.entry(*parent).or_default().push(record.task.id);
+            }
+        }
+        children
+    }
+
+    /// `from` and everything below it, leaving out deleted tasks. Safe with cycles.
+    pub(crate) fn below(&self, from: impl IntoIterator<Item = TaskId>) -> BTreeSet<TaskId> {
+        let children = self.children();
+        let mut found = BTreeSet::new();
+        let mut open: Vec<TaskId> = from.into_iter().collect();
+        while let Some(id) = open.pop() {
+            let there = self.records.get(&id).is_some_and(|record| !record.deleted);
+            if there && found.insert(id) {
+                open.extend(children.get(&id).into_iter().flatten());
+            }
+        }
+        found
+    }
+
+    /// Tasks that can be reached from some folder. A subtask disappears with its last parent.
+    pub(crate) fn reachable(&self) -> BTreeSet<TaskId> {
+        let roots = self.records.values().filter(|record| !record.task.folders.is_empty());
+        self.below(roots.map(|record| record.task.id))
+    }
+
+    pub(crate) fn scope(&self, catalog: &Catalog, scope: Scope) -> BTreeSet<TaskId> {
+        match scope {
+            Scope::Folder(folder) => {
+                let folders: BTreeSet<FolderId> =
+                    catalog.folders_under(folder).into_iter().collect();
+                let direct = self.records.values().filter(|record| {
+                    record.task.folders.iter().any(|folder| folders.contains(folder))
+                });
+                self.below(direct.map(|record| record.task.id))
+            }
+            Scope::MyWork => {
+                let mut tasks = self.reachable();
+                tasks.retain(|id| self.task(*id).is_some_and(|task| is_my_work(catalog, task)));
+                tasks
+            }
+        }
+    }
+
+    /// The operation that takes back `op`, or `None` if `op` would change nothing.
+    pub(crate) fn inverse(&self, op: &Op) -> Option<Op> {
+        match op {
+            Op::Task(edit) => {
+                let record = self.records.get(&edit.task()?)?;
+                inverse_edit(record, edit)
+            }
+            Op::Insert { task, member, .. } => Some(Op::Task(match *member {
+                Member::Assignee(who) => Edit::RemoveAssignee(*task, who),
+                Member::Folder(folder) => Edit::RemoveFolder(*task, folder),
+                Member::Parent(parent) => Edit::RemoveParent(*task, parent),
+            })),
+            Op::Rank { task, rank } => {
+                let old = &self.task(*task)?.rank;
+                (old != rank).then(|| Op::Rank { task: *task, rank: old.clone() })
+            }
+            Op::Create(record) => Some(Op::Task(Edit::DeleteTask(record.task.id))),
+            Op::PutLink(link) => match self.links.get(&link.id) {
+                Some(old) => (old != link).then_some(Op::PutLink(*old)),
+                None => Some(Op::DropLink(link.id)),
+            },
+            Op::DropLink(link) => self.links.get(link).copied().map(Op::PutLink),
+            Op::PutComment { task, comment } => match self.comment(*task, comment.id) {
+                Some(old) => (old.markup != comment.markup)
+                    .then(|| Op::PutComment { task: *task, comment: old.clone() }),
+                None => Some(Op::DropComment { task: *task, comment: comment.id }),
+            },
+            Op::DropComment { task, comment } => {
+                let comment = self.comment(*task, *comment)?.clone();
+                Some(Op::PutComment { task: *task, comment })
+            }
+            Op::PutAttachment { task, attachment } => {
+                Some(Op::DropAttachment { task: *task, attachment: attachment.id })
+            }
+            Op::DropAttachment { task, attachment } => {
+                let mut all = self.records.get(task)?.attachments.iter();
+                let attachment = all.find(|other| other.id == *attachment)?.clone();
+                Some(Op::PutAttachment { task: *task, attachment })
+            }
+        }
+    }
+
+    pub(crate) fn comment(&self, task: TaskId, id: CommentId) -> Option<&Comment> {
+        self.records.get(&task)?.comments.iter().find(|comment| comment.id == id)
+    }
+
+    /// Makes the change. `mark` is what new comments and files say about being sent. Changes to
+    /// a missing task are skipped, because it may be created only by an edit that was dropped.
+    pub(crate) fn apply(&mut self, catalog: &Catalog, op: &Op, at: Timestamp, mark: SyncState) {
+        match op {
+            Op::Create(record) => {
+                self.records.insert(record.task.id, (**record).clone());
+                return;
+            }
+            Op::PutLink(link) => {
+                self.links.insert(link.id, *link);
+                return;
+            }
+            Op::DropLink(link) => {
+                self.links.remove(link);
+                return;
+            }
+            _ => {}
+        }
+        let Some(record) = op.task().and_then(|task| self.records.get_mut(&task)) else { return };
+        match op {
+            Op::Task(edit) => change_record(catalog, record, edit, at),
+            Op::Insert { member, at, .. } => match *member {
+                Member::Assignee(who) => insert(&mut record.task.assignees, who, *at),
+                Member::Folder(folder) => insert(&mut record.task.folders, folder, *at),
+                Member::Parent(parent) => insert(&mut record.task.parents, parent, *at),
+            },
+            Op::Rank { rank, .. } => record.task.rank.clone_from(rank),
+            Op::PutComment { comment, .. } => {
+                record.comments.retain(|other| other.id != comment.id);
+                record.comments.push(Comment { sync: mark, ..comment.clone() });
+                record.comments.sort_by_key(|comment| (comment.created, comment.id));
+            }
+            Op::DropComment { comment, .. } => {
+                record.comments.retain(|other| other.id != *comment);
+            }
+            Op::PutAttachment { attachment, .. } => {
+                record.attachments.push(Attachment { sync: mark, ..attachment.clone() });
+                record.task.attachment_count += 1;
+            }
+            Op::DropAttachment { attachment, .. } => {
+                let before = record.attachments.len();
+                record.attachments.retain(|other| other.id != *attachment);
+                if record.attachments.len() < before {
+                    record.task.attachment_count = record.task.attachment_count.saturating_sub(1);
+                }
+            }
+            Op::Create(_) | Op::PutLink(_) | Op::DropLink(_) => {}
+        }
+        // As everywhere else, comments do not count as a change of the task's row.
+        if !matches!(op, Op::Task(_) | Op::PutComment { .. } | Op::DropComment { .. }) {
+            record.task.updated = record.task.updated.max(at);
+        }
+    }
+
+    /// A rank directly above or below `anchor` in the order everybody shares.
+    pub(crate) fn rank_next_to(&self, task: TaskId, anchor: TaskId, side: Side) -> Option<String> {
+        let others = self.records.values().map(|record| &record.task).filter(|o| o.id != task);
+        let ranks = others.map(|other| other.rank.as_str());
+        Some(replay::rank_next_to(&self.task(anchor)?.rank, side, ranks))
+    }
+
+    /// Above every other task.
+    pub(crate) fn first_rank(&self) -> String {
+        let highest = self.records.values().map(|record| record.task.rank.as_str()).max();
+        replay::rank_between(None, highest)
+    }
+}
+
+fn inverse_edit(record: &Record, edit: &Edit) -> Option<Op> {
+    let task = &record.task;
+    let back = |at: Option<usize>, member| at.map(|at| Op::Insert { task: task.id, member, at });
+    match edit {
+        Edit::DeleteTask(_) if record.deleted => None,
+        Edit::RestoreTask(_) if !record.deleted => None,
+        Edit::SetDescription(_, new) => (*new != record.description)
+            .then(|| Op::Task(Edit::SetDescription(task.id, record.description.clone()))),
+        // Adding again would put them last, which is not where they were.
+        Edit::RemoveAssignee(_, who) => {
+            back(position(&task.assignees, who), Member::Assignee(*who))
+        }
+        Edit::RemoveFolder(_, folder) => {
+            back(position(&task.folders, folder), Member::Folder(*folder))
+        }
+        Edit::RemoveParent(_, parent) => {
+            back(position(&task.parents, parent), Member::Parent(*parent))
+        }
+        _ => match replay::inverse(task, edit) {
+            Inverse::Edit(edit) => Some(Op::Task(edit)),
+            Inverse::Nothing | Inverse::Unknown => None,
+        },
+    }
+}
+
+/// The row is changed by the function every backend shares; the rest of the record is ours.
+fn change_record(catalog: &Catalog, record: &mut Record, edit: &Edit, at: Timestamp) {
+    if let Edit::SetDescription(_, text) = edit {
+        record.description.clone_from(text);
+    }
+    match replay::apply(&mut record.task, edit, &Context { catalog, at, rank: None }) {
+        Effect::Deleted => record.deleted = true,
+        Effect::Restored => record.deleted = false,
+        Effect::Changed | Effect::Unchanged => {}
+    }
+}
+
+fn position<T: PartialEq>(items: &[T], item: &T) -> Option<usize> {
+    items.iter().position(|other| other == item)
+}
+
+fn insert<T: PartialEq>(items: &mut Vec<T>, item: T, at: usize) {
+    if !items.contains(&item) {
+        items.insert(at.min(items.len()), item);
+    }
+}
+
+fn is_my_work(catalog: &Catalog, task: &Task) -> bool {
+    catalog.status_group(task.status) == StatusGroup::Active
+        && catalog.me.is_some_and(|me| task.assignees.contains(&me))
+}
