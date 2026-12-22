@@ -10,6 +10,7 @@ use model::FolderId;
 use ui_kit::{Density, LiveData, Prefs, Saving, Style, ThemeFile, Toasts};
 
 use crate::account::{Account, Person};
+use crate::notify::Switches;
 use crate::sign_out::Kept;
 
 /// A page of the dialog to open first.
@@ -40,6 +41,7 @@ pub fn dialog(
         adw::PreferencesDialog::builder().search_enabled(false).content_height(560).build();
     dialog.set_widget_name("preferences");
     dialog.add(&appearance(prefs, theme));
+    dialog.add(&notifications(data, toasts));
     dialog.add(&spaces(data, toasts));
     if let Some(signed_in) = signed_in
         && let Some(person) = signed_in.person()
@@ -101,6 +103,57 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
         group.add(&row);
         page.add(&group);
     }
+    page
+}
+
+/// What to hear about on the desktop.
+fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
+    let page = adw::PreferencesPage::builder()
+        .title("Notifications")
+        .icon_name("preferences-system-notifications-symbolic")
+        .build();
+    let group = adw::PreferencesGroup::builder()
+        .description("Shown on your desktop while Wrike Client is open.")
+        .build();
+    let row = |title: &str, subtitle: &str| {
+        // Until the saved choice is there, which takes a moment, nothing can be chosen.
+        adw::SwitchRow::builder().title(title).subtitle(subtitle).sensitive(false).build()
+    };
+    let assignments = row("Assignments", "A task is newly assigned to you");
+    let mentions = row("Mentions", "A comment mentions you or a group you are in");
+    group.add(&assignments);
+    group.add(&mentions);
+    page.add(&group);
+
+    let (backend, toasts) = (data.backend().clone(), toasts.clone());
+    glib::spawn_future_local(async move {
+        let saved = Switches::load(&backend).await;
+        for (row, is_on) in [(&assignments, saved.assignments), (&mentions, saved.mentions)] {
+            row.set_active(is_on);
+            row.set_sensitive(true);
+        }
+        let (first, second) = (assignments.downgrade(), mentions.downgrade());
+        let save = move || {
+            let (Some(assignments), Some(mentions)) = (first.upgrade(), second.upgrade()) else {
+                return;
+            };
+            let chosen =
+                Switches { assignments: assignments.is_active(), mentions: mentions.is_active() };
+            let (backend, toasts, saving) = (backend.clone(), toasts.clone(), Saving::begin());
+            glib::spawn_future_local(async move {
+                if let Err(error) = chosen.save(&backend).await {
+                    toasts.error(&format!("Could not save what to notify about: {error}"));
+                }
+                tracing::debug!(?chosen, "chose what to notify about");
+                saving.done();
+            });
+        };
+        assignments.connect_active_notify({
+            let save = save.clone();
+            move |_| save()
+        });
+        mentions.connect_active_notify(move |_| save());
+    });
     page
 }
 

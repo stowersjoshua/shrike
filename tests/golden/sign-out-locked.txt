@@ -223,16 +223,19 @@ window 0,0 1440x900
     list 454,558 532x44
       button 454,558 532x44
         label "Sign out…" 687,560 66x40
-    tablist 531,176 378x34
-      tab 531,176 124x34
-        presentation "applications-graphics-symbolic" 543,185 16x16
-        label "Appearance" 565,185 78x16
-      tab 658,176 124x34
-        presentation "space-symbolic" 685,185 16x16
-        label "Spaces" 707,185 48x16
-      tab [checked] 785,176 124x34
-        presentation "avatar-default-symbolic" 809,185 16x16
-        label "Account" 831,185 54x16
+    tablist 457,176 525x34
+      tab 457,176 129x34
+        presentation "applications-graphics-symbolic" 471,185 16x16
+        label "Appearance" 493,185 78x16
+      tab 589,176 129x34
+        presentation "preferences-system-notifications-symbolic" 601,185 16x16
+        label "Notifications" 623,185 83x16
+      tab 721,176 129x34
+        presentation "space-symbolic" 750,185 16x16
+        label "Spaces" 772,185 48x16
+      tab [checked] 853,176 129x34
+        presentation "avatar-default-symbolic" 879,185 16x16
+        label "Account" 901,185 54x16
     button 1000,176 34x34
       presentation "window-close-symbolic" 1005,181 24x24
   alertdialog 0,0 1440x900

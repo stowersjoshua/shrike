@@ -108,16 +108,19 @@ window 0,0 360x640
         button 200,649 134x34
           label "Open the folder" 217,654 100x24
     scrollbar 349,126 11x468
-    tablist 27,597 306x40
-      tab 27,597 100x40
-        presentation "applications-graphics-symbolic" 69,601 16x16
-        label "Appearance" 41,617 72x20
-      tab 130,597 100x40
-        presentation "space-symbolic" 172,601 16x16
-        label "Spaces" 157,617 46x20
-      tab [checked] 233,597 100x40
-        presentation "avatar-default-symbolic" 275,601 16x16
-        label "Account" 257,617 52x20
+    tablist 16,597 328x40
+      tab 16,597 80x40
+        presentation "applications-graphics-symbolic" 48,601 16x16
+        label "Appearance" 20,617 72x20
+      tab 99,597 80x40
+        presentation "preferences-system-notifications-symbolic" 131,601 16x16
+        label "Notifications" 101,617 76x20
+      tab 182,597 80x40
+        presentation "space-symbolic" 214,601 16x16
+        label "Spaces" 199,617 46x20
+      tab [checked] 265,597 79x40
+        presentation "avatar-default-symbolic" 296,601 16x16
+        label "Account" 278,617 52x20
     label "Preferences" 46,95 268x16
     button 320,86 34x34
       presentation "window-close-symbolic" 325,91 24x24

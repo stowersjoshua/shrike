@@ -8,14 +8,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use adw::prelude::*;
-use demo::DemoBackend;
+use demo::{DemoBackend, Script};
 use gtk::{gio, glib};
-use model::Backend;
+use model::{Backend, TaskId};
 use runtime::{AccountError, Later, Settings, Start};
 use tracing_subscriber::EnvFilter;
 use ui_kit::Clock;
 
 use crate::account::{Account, LocalAccount};
+use crate::history::Page;
+use crate::notify::{self, Notifier};
 use crate::trouble::{self, Trouble};
 use crate::{APP_ID, Options, Window, sign_in};
 
@@ -27,6 +29,11 @@ const TRIES: u32 = 10;
 const BETWEEN_TRIES: Duration = Duration::from_millis(200);
 /// The simulator has data of its own, so that it can never touch the user's.
 const SIMULATOR: &str = "WRIKE_CLIENT_SIM";
+/// In the demo, colleagues do things that concern the user, each after so many milliseconds, such
+/// as "500,0,3000". Without it, nobody does.
+const DEMO_NEWS: &str = "WRIKE_CLIENT_DEMO_NEWS";
+/// How many milliseconds every answer takes in the demo.
+const DEMO_LATENCY: &str = "WRIKE_CLIENT_DEMO_LATENCY";
 
 /// Runs until the last window is closed and everything is saved. `demo` shows invented data.
 pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
@@ -48,7 +55,10 @@ pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
         state: RefCell::new(State::Idle),
         news: RefCell::default(),
         again: Cell::new(false),
+        notifier: Notifier::new(&app),
+        wanted: Cell::new(None),
     }));
+    program.follow_clicks();
     app.connect_startup(move |_| {
         crate::init();
         gtk::Window::set_default_icon_name(APP_ID);
@@ -118,6 +128,18 @@ struct Inner {
     news: RefCell<Option<String>>,
     /// The user started the program again while it was ending.
     again: Cell<bool>,
+    notifier: Notifier,
+    /// What the user clicked on while there was no window that could show it.
+    wanted: Cell<Option<Wanted>>,
+}
+
+/// What a click on a notification opens.
+#[derive(Clone, Copy, Debug)]
+enum Wanted {
+    Task(TaskId),
+    MyWork,
+    /// As it is.
+    Window,
 }
 
 enum State {
@@ -149,19 +171,64 @@ enum Opened {
 
 impl Program {
     fn activate(&self) {
-        match &*self.0.state.borrow() {
+        if let Some(window) = self.window() {
+            return window.present();
+        }
+        match *self.0.state.borrow() {
             State::Idle => {}
-            State::Starting(window) => {
-                if let Some(window) = window {
-                    window.present();
-                }
-                return;
-            }
-            State::Page(window, _) => return window.present(),
-            State::Open(window, _) => return window.window().present(),
             State::Ending => return self.0.again.set(true),
+            State::Starting(_) | State::Page(..) | State::Open(..) => return,
         }
         self.start();
+    }
+
+    fn window(&self) -> Option<adw::ApplicationWindow> {
+        match &*self.0.state.borrow() {
+            State::Starting(window) => window.clone(),
+            State::Page(window, _) => Some(window.clone()),
+            State::Open(window, _) => Some(window.window().clone()),
+            State::Idle | State::Ending => None,
+        }
+    }
+
+    /// Notifications start actions of the application.
+    fn follow_clicks(&self) {
+        let task = gio::SimpleAction::new(notify::SHOW_TASK, Some(glib::VariantTy::INT64));
+        let this = self.clone();
+        task.connect_activate(move |_, id| {
+            if let Some(id) = id.and_then(glib::Variant::get) {
+                this.show(Wanted::Task(TaskId(id)));
+            }
+        });
+        self.0.app.add_action(&task);
+        for (name, wanted) in
+            [(notify::SHOW_MY_WORK, Wanted::MyWork), (notify::SHOW_WINDOW, Wanted::Window)]
+        {
+            let action = gio::SimpleAction::new(name, None);
+            let this = self.clone();
+            action.connect_activate(move |_, _| this.show(wanted));
+            self.0.app.add_action(&action);
+        }
+    }
+
+    /// Raises the window with this in it, at once or as soon as there is one again.
+    fn show(&self, wanted: Wanted) {
+        self.0.wanted.set(Some(wanted));
+        self.0.notifier.let_to_front(self.window().as_ref());
+        self.activate();
+        if let State::Open(window, _) = &*self.0.state.borrow() {
+            self.show_wanted(window);
+        }
+    }
+
+    fn show_wanted(&self, window: &Window) {
+        match self.0.wanted.take() {
+            Some(Wanted::Task(task)) => window.show_task(task),
+            Some(Wanted::MyWork) => window.go(Page::MyWork),
+            Some(Wanted::Window) => {}
+            None => return,
+        }
+        tracing::debug!("opened from a notification");
     }
 
     fn start(&self) {
@@ -217,7 +284,7 @@ impl Program {
         tracing::debug!(ms = self.0.started.elapsed().as_millis(), "startup: data open");
         match opened {
             Opened::Demo => {
-                self.show_window(Arc::new(DemoBackend::interactive()), None).await;
+                self.show_window(Arc::new(demo()), None).await;
             }
             Opened::Ready(account, backend) => {
                 self.show_window(backend, Some(Rc::new(account))).await;
@@ -270,8 +337,9 @@ impl Program {
     }
 
     async fn show_window(&self, backend: Arc<dyn Backend>, account: Option<Rc<dyn Account>>) {
+        let (watched, opened) = self.0.notifier.watch(backend.clone());
         let options = Options {
-            backend,
+            backend: watched,
             clock: Clock::system(),
             theme: Some(ui_kit::theme_path()),
             preferences: None,
@@ -290,6 +358,8 @@ impl Program {
         }
         self.closes(window.window());
         report_first_frame(window.window(), self.0.started);
+        // The pane slides in if the window is there already, which looks odd at its first frame.
+        self.show_wanted(&window);
         window.window().present();
         window.on_signed_out({
             let (this, account) = (self.clone(), account.clone());
@@ -302,6 +372,7 @@ impl Program {
         if let Some(news) = self.0.news.take() {
             window.tell(&news);
         }
+        self.0.notifier.start(&window, backend, opened);
         self.replace(State::Open(window, account));
     }
 
@@ -309,6 +380,9 @@ impl Program {
         tracing::debug!("asking for a token");
         // The page says itself what is kept on this computer.
         self.0.news.take();
+        // The next account has other tasks.
+        self.0.notifier.stop();
+        self.0.wanted.take();
         let done = {
             let (this, account) = (self.clone(), account.clone());
             move |backend| {
@@ -415,6 +489,8 @@ impl Program {
                 return;
             }
             this.close_account(account).await;
+            this.0.notifier.stop();
+            this.0.notifier.flush().await;
             tracing::info!(ms = asked.elapsed().as_millis(), "everything is saved");
             if let Some(window) = window {
                 window.window().destroy();
@@ -447,6 +523,18 @@ impl Opened {
             Self::Demo | Self::AlreadyRunning => None,
         }
     }
+}
+
+fn demo() -> DemoBackend {
+    let milliseconds = |name| {
+        let text = std::env::var(name).unwrap_or_default();
+        let parts = text.split(',').filter_map(|part| part.trim().parse().ok());
+        parts.map(Duration::from_millis).collect::<Vec<_>>()
+    };
+    let latency = milliseconds(DEMO_LATENCY).first().copied().unwrap_or_default();
+    let demo = DemoBackend::interactive_with(latency);
+    demo.play(Script::news(&milliseconds(DEMO_NEWS)));
+    demo
 }
 
 fn report_first_frame(window: &adw::ApplicationWindow, started: Instant) {
