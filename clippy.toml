@@ -2,3 +2,23 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-dbg-in-tests = true
 allow-print-in-tests = true
+
+# Calls that work in a small test and hurt in the application. Each reason says what to do instead.
+# A justified exception is written at the call: #[expect(clippy::disallowed_methods, reason = "…")]
+# `allow-invalid` is for crates that not every crate uses. It also hides a wrong path, so prove a new
+# entry by breaking it once.
+disallowed-methods = [
+  # Blocking
+  { path = "std::thread::sleep", reason = "it freezes the thread, and tests get slow. Use a timer of the event loop (glib::timeout_future, tokio::time::sleep) or, in the engine, return when to be called again" },
+  { path = "glib::MainContext::block_on", allow-invalid = true, reason = "it freezes the window until the future is done. Use glib::spawn_future_local and update the widget when the result arrives" },
+  { path = "reqwest::blocking::get", allow-invalid = true, reason = "it blocks a thread for the whole request. Use the async client in the api crate" },
+  { path = "reqwest::blocking::Client::new", allow-invalid = true, reason = "it blocks a thread for each request. Use the async client in the api crate" },
+  { path = "reqwest::blocking::Client::builder", allow-invalid = true, reason = "it blocks a thread for each request. Use the async client in the api crate" },
+  # The wall clock: code that reads it cannot be tested or replayed. Instant::now, which only measures
+  # durations, is allowed; the engine still gets its time as a parameter.
+  { path = "std::time::SystemTime::now", reason = "the result changes with every run. Take the time as a parameter; only the runtime reads the clock" },
+  { path = "jiff::Timestamp::now", allow-invalid = true, reason = "the result changes with every run. Take the time as a parameter; only the runtime reads the clock" },
+  { path = "jiff::ZonedDateTime::now", allow-invalid = true, reason = "the result changes with every run. Take today as a parameter; only the runtime reads the clock" },
+  # Drawing
+  { path = "gtk4::prelude::SnapshotExt::append_cairo", allow-invalid = true, reason = "it draws on the CPU and uploads a texture for every frame. Use append_color, rounded clips, append_layout or a gsk::Path" },
+]

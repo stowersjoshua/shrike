@@ -594,7 +594,7 @@ fn cap_instant_views__offline_large_folder_is_ready_in_time() {
 #[test]
 fn the_interactive_plan_surrounds_today() {
     let backend = DemoBackend::interactive();
-    let today = jiff::ZonedDateTime::now().date();
+    let today = Clock::system().today();
     let due = task(&backend, tasks::DUE_TODAY).schedule.due().unwrap();
     assert!((today - due).get_days().abs() <= 7, "{due} is not near {today}");
     let id = tasks::WATER_INGRESS_TEST;

@@ -26,6 +26,7 @@ impl Clock {
     }
 
     /// The real time in the user's time zone. The plan is shifted by whole weeks to surround today.
+    #[expect(clippy::disallowed_methods, reason = "this is the clock that others are given")]
     pub fn system() -> Self {
         Self::from_fn(ZonedDateTime::now)
     }

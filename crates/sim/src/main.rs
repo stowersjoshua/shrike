@@ -63,6 +63,7 @@ fn settings(mut words: impl Iterator<Item = String>) -> Result<Option<Settings>,
     Ok(Some(settings))
 }
 
+#[expect(clippy::disallowed_methods, reason = "the invented account should surround today")]
 fn run(settings: Settings) -> io::Result<()> {
     let Settings { options, size, seed, small, faults } = settings;
     let world = if small {
