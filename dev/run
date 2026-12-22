@@ -28,7 +28,16 @@ args=(run --rm --init --security-opt label=disable --network host
   -e RUSTC_WRAPPER=sccache -e SCCACHE_DIR=/cache/sccache -e "SCCACHE_BASEDIRS=$here"
   -e SCCACHE_SERVER_UDS=/tmp/sccache.sock -e SCCACHE_CACHE_SIZE=8G -e CARGO_INCREMENTAL=0
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e 'GIT_CONFIG_VALUE_0=*')
-case "$engine" in *docker) args+=(--user "$(id -u):$(id -g)");; esac
+if [[ "$engine" == *docker ]]; then
+  # Podman adds the caller to the image's list of users, docker does not, and dbus-daemon refuses
+  # to start for a user who is not in it.
+  users="$cache/passwd-$(id -u)"
+  if [[ ! -s "$users" ]]; then
+    printf 'root:x:0:0:root:/root:/bin/bash\ndev:x:%s:%s:dev:/tmp:/bin/bash\n' "$(id -u)" "$(id -g)" >"$users.$$"
+    mv "$users.$$" "$users"
+  fi
+  args+=(--user "$(id -u):$(id -g)" -v "$users:/etc/passwd:ro")
+fi
 for v in RUST_LOG RUST_BACKTRACE PROPTEST_CASES CARGO_BUILD_JOBS; do [[ -n "${!v:-}" ]] && args+=(-e "$v"); done
 [[ -t 0 && -t 1 ]] && args+=(-it)
 exec "$engine" "${args[@]}" "$image" "${@:-bash}"
