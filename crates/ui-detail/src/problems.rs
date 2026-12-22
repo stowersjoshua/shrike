@@ -1,0 +1,222 @@
+//! Edits that Wrike refused or that conflict, explained next to what they changed.
+
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use gtk::glib;
+use gtk::prelude::*;
+use markup::Document;
+use model::{AttentionItem, Edit, EditId, FieldId, Problem, Resolution, TaskDetail};
+
+use crate::cx::Cx;
+use crate::parts::{Shown, Trouble, arrange, value_label};
+
+/// The part of the pane that an edit belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Place {
+    Title,
+    Status,
+    Importance,
+    Dates,
+    Assignees,
+    Folders,
+    Parents,
+    Field(FieldId),
+    Description,
+    Links,
+    Comments,
+    Attachments,
+    /// The task as a whole.
+    Top,
+}
+
+pub(crate) struct Problems {
+    cx: Rc<Cx>,
+    shown: Shown<Vec<AttentionItem>>,
+}
+
+impl Problems {
+    pub(crate) fn new(cx: &Rc<Cx>) -> Self {
+        Self { cx: cx.clone(), shown: Shown::new() }
+    }
+
+    /// Another task is shown, whose boxes are empty.
+    pub(crate) fn forget(&self) {
+        self.shown.forget();
+    }
+
+    /// Fills the box of each place. `places` lists every place with its box, `Top` included.
+    pub(crate) fn show(
+        &self,
+        detail: &TaskDetail,
+        items: Vec<AttentionItem>,
+        places: &[(Place, gtk::Box)],
+    ) {
+        let items: Vec<_> = items.into_iter().filter(|item| concerns(item, detail)).collect();
+        let boxes: HashSet<_> = places.iter().map(|(place, _)| *place).collect();
+        if !self.shown.set(items.clone()) {
+            return;
+        }
+        let place = |item: &AttentionItem| {
+            let place = place_of(&item.edit);
+            if boxes.contains(&place) { place } else { Place::Top }
+        };
+        for (at, root) in places {
+            let cards: Vec<_> = items
+                .iter()
+                .filter(|item| place(item) == *at)
+                .map(|item| self.card(item))
+                .collect();
+            arrange(root, &cards);
+            root.set_visible(!cards.is_empty());
+        }
+    }
+
+    fn card(&self, item: &AttentionItem) -> gtk::Widget {
+        let written = written(&item.edit);
+        let (title, lines, mine, discard) = match &item.problem {
+            Problem::Conflict { mine, theirs } => {
+                let show = |text: &str| match item.edit {
+                    Edit::SetDescription(..) | Edit::ChangeComment { .. } => preview(text),
+                    _ => text.to_owned(),
+                };
+                let lines = vec![
+                    format!("Yours: {}", or_nothing(&show(mine))),
+                    format!("In Wrike: {}", or_nothing(&show(theirs))),
+                ];
+                ("Also changed in Wrike", lines, Some("Keep mine"), "Use theirs")
+            }
+            Problem::Rejected { message } => {
+                let mut lines = vec![message.clone()];
+                lines.extend(written.map(|text| format!("You wrote: {text}")));
+                ("Wrike refused this edit", lines, Some("Try again"), "Discard")
+            }
+            Problem::TaskGone => {
+                let mut lines = vec!["The task was deleted in Wrike.".to_owned()];
+                lines.extend(written.map(|text| format!("You wrote: {text}")));
+                ("Not saved in Wrike", lines, None, "Discard my edit")
+            }
+            Problem::MaybeSent => {
+                let mut lines: Vec<_> =
+                    written.map(|text| format!("“{text}”")).into_iter().collect();
+                lines.push("Sending it again could notify people twice.".to_owned());
+                (
+                    "This comment may have been sent already",
+                    lines,
+                    Some("Send again"),
+                    "Do not send",
+                )
+            }
+        };
+        let card = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(4)
+            .css_classes(["detail-problem"])
+            .build();
+        card.set_widget_name("detail-problem");
+        let head = gtk::Box::builder().spacing(7).build();
+        head.append(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+        let title = value_label(title, false);
+        title.add_css_class("heading");
+        title.set_hexpand(true);
+        head.append(&title);
+        card.append(&head);
+        for line in lines {
+            let label = value_label(&line, false);
+            // A long text is only here to be recognized.
+            label.set_lines(6);
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            card.append(&label);
+        }
+        let trouble = Trouble::new();
+        card.append(trouble.widget());
+        let buttons =
+            gtk::Box::builder().spacing(6).css_classes(["detail-problem-choices"]).build();
+        for (label, how) in [(mine, Resolution::UseMine), (Some(discard), Resolution::Discard)] {
+            let Some(label) = label else { continue };
+            buttons.append(&self.choice(label, item.id, how, &buttons, &trouble));
+        }
+        card.append(&buttons);
+        card.upcast()
+    }
+
+    fn choice(
+        &self,
+        label: &str,
+        edit: EditId,
+        how: Resolution,
+        buttons: &gtk::Box,
+        trouble: &Trouble,
+    ) -> gtk::Button {
+        let button = gtk::Button::with_label(label);
+        let (cx, buttons, trouble) = (self.cx.clone(), buttons.downgrade(), trouble.clone());
+        button.connect_clicked(move |_| {
+            let Some(buttons) = buttons.upgrade() else { return };
+            // One answer only. The card goes away when the backend reports the new state.
+            buttons.set_sensitive(false);
+            let (reply, trouble) = (cx.backend().resolve(edit, how), trouble.clone());
+            glib::spawn_future_local(async move {
+                if let Err(error) = reply.await {
+                    trouble.set(Some(&format!("That did not work: {error}")));
+                    buttons.set_sensitive(true);
+                }
+            });
+        });
+        button
+    }
+}
+
+fn concerns(item: &AttentionItem, detail: &TaskDetail) -> bool {
+    let task = detail.task.id;
+    match &item.edit {
+        Edit::AddLink { predecessor, successor, .. } => [*predecessor, *successor].contains(&task),
+        Edit::ChangeLink { link, .. } | Edit::RemoveLink(link) => {
+            item.task == Some(task) || detail.links.iter().any(|(known, _)| known.id == *link)
+        }
+        _ => item.task == Some(task),
+    }
+}
+
+fn place_of(edit: &Edit) -> Place {
+    match edit {
+        Edit::SetTitle(..) => Place::Title,
+        Edit::SetStatus(..) => Place::Status,
+        Edit::SetImportance(..) => Place::Importance,
+        Edit::SetSchedule(..) => Place::Dates,
+        Edit::SetField(_, field, _) => Place::Field(*field),
+        Edit::SetDescription(..) => Place::Description,
+        Edit::AddAssignee(..) | Edit::RemoveAssignee(..) => Place::Assignees,
+        Edit::AddFolder(..) | Edit::RemoveFolder(..) => Place::Folders,
+        Edit::AddParent(..) | Edit::RemoveParent(..) => Place::Parents,
+        Edit::AddLink { .. } | Edit::ChangeLink { .. } | Edit::RemoveLink(_) => Place::Links,
+        Edit::AddComment { .. } | Edit::ChangeComment { .. } | Edit::DeleteComment(_) => {
+            Place::Comments
+        }
+        Edit::AddAttachment { .. } => Place::Attachments,
+        Edit::CreateTask(_)
+        | Edit::DeleteTask(_)
+        | Edit::RestoreTask(_)
+        | Edit::MoveNextTo { .. } => Place::Top,
+    }
+}
+
+/// The text of an edit that would be lost with it.
+fn written(edit: &Edit) -> Option<String> {
+    let text = match edit {
+        Edit::SetTitle(_, title) => title.clone(),
+        Edit::SetDescription(_, markup)
+        | Edit::AddComment { markup, .. }
+        | Edit::ChangeComment { markup, .. } => preview(markup),
+        Edit::AddAttachment { path, .. } => path.file_name()?.to_string_lossy().into_owned(),
+        _ => return None,
+    };
+    (!text.is_empty()).then_some(text)
+}
+
+fn preview(markup: &str) -> String {
+    Document::parse(markup).preview(400)
+}
+
+fn or_nothing(text: &str) -> &str {
+    if text.trim().is_empty() { "nothing" } else { text }
+}

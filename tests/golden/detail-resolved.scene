@@ -1,0 +1,7 @@
+# A conflict is decided where it is explained.
+style dark
+open "Telemetry pipeline" table
+task "Alert when a boat stops reporting"
+expect detail-problem
+click "Keep mine"
+expect-not detail-problem

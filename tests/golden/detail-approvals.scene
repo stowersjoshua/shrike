@@ -1,0 +1,4 @@
+style light
+size 1180x1500
+open "Estuary Mapper" table
+task "Release sonar firmware to the boat"

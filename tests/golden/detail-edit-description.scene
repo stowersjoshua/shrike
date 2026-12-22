@@ -1,0 +1,16 @@
+style dark
+size 1180x1100
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-edit-description
+wait 100
+key ctrl+End
+key Return
+type "Ask "
+type "@"
+wait 100
+type "mara"
+key Return
+type "about "
+key ctrl+b
+type "June"

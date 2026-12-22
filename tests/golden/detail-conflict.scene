@@ -1,0 +1,3 @@
+style dark
+open "Telemetry pipeline" table
+task "Alert when a boat stops reporting"

@@ -1,0 +1,4 @@
+style dark
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+scroll detail-pane 400

@@ -1,0 +1,20 @@
+# Each edit shows at once: tick a box, add a subtask, rename, answer a thread.
+style dark
+size 1180x1300
+open "Harbor Drone" table
+task "Shoreline drift model"
+click "Compare with tide gauges"
+expect "Item ticked"
+click detail-add-subtask
+type "Order spare buoys"
+key Return
+expect "Complete Order spare buoys"
+click detail-title
+key ctrl+a
+type "Shoreline drift model, second try"
+key Return
+expect "Renamed to “Shoreline drift model, second try”"
+click "Reply"
+type "On it"
+key ctrl+Return
+expect "Reply added"

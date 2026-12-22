@@ -1,0 +1,6 @@
+# Links a task that comes first.
+style dark
+size 1180x1000
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-add-link

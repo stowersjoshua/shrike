@@ -18,5 +18,5 @@ pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
 }
 
 pub fn detail(context: ViewContext) -> Rc<dyn DetailView> {
-    placeholder::detail(context)
+    ui_detail::new(context)
 }

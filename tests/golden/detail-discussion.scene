@@ -1,0 +1,4 @@
+style dark
+size 1180x1700
+open "Estuary Mapper" table
+task "Decide between one and two transducers"

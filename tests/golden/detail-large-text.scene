@@ -1,0 +1,5 @@
+style dark
+contrast high
+text-scale 1.5
+open "Harbor Drone" table
+task "Shoreline drift model"

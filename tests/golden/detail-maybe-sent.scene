@@ -1,0 +1,4 @@
+style dark
+size 1180x1200
+open "Telemetry pipeline" table
+task "Answer the harbor office about data access"

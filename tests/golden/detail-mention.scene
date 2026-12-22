@@ -1,0 +1,12 @@
+# The name can be typed right after the @, without waiting for the picker.
+style light
+size 1180x1200
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-comment
+type "Ask @the"
+wait 100
+key Return
+type "about it"
+key ctrl+Return
+expect "Comment added"
