@@ -71,10 +71,12 @@ pub fn window(
         ))
         .build();
     content.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
-    let (place, kept) = (content.downgrade(), Kept::of(account));
+    let (place, kept, picture) = (content.downgrade(), Kept::of(account), welcome.clone());
     glib::spawn_future_local(async move {
         if let (Some(kept), Some(content)) = (kept.await, place.upgrade()) {
             content.add_top_bar(&kept.banner());
+            // The banner takes the room of the picture.
+            picture.set_visible(false);
         }
     });
     let window = crate::small_window(app, &content);
