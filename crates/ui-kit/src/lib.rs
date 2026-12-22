@@ -15,6 +15,7 @@
 //! | Save something the user typed | [`Saving`], so that quitting waits for it |
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
+//! | How much is open in a folder | [`OpenCounts`] |
 //! | Dates and durations as text | [`format`] |
 //! | Rules of your own | [`add_style`] |
 //!
@@ -33,6 +34,7 @@ mod filter_text;
 pub mod format;
 mod live;
 mod marks;
+mod open_counts;
 pub mod paint;
 mod palette;
 mod picker;
@@ -58,6 +60,7 @@ pub use filter_bar::*;
 pub use filter_text::{describe_condition, property_text};
 pub use live::*;
 pub use marks::*;
+pub use open_counts::*;
 pub use palette::*;
 pub use picker::*;
 pub use preedit::*;
