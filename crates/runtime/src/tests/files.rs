@@ -12,7 +12,7 @@ use super::{Bench, find, submit, until, wait};
 use crate::LocalBackend;
 
 /// The file on the task that has one.
-fn notes(backend: &LocalBackend, bench: &Bench) -> (TaskId, AttachmentId) {
+pub(super) fn notes(backend: &LocalBackend, bench: &Bench) -> (TaskId, AttachmentId) {
     let title = bench.sim().world().task(&bench.ids.sand).unwrap().title.unwrap();
     let task = find(backend, &title).unwrap();
     backend.set_viewing(None, Some(task));
@@ -148,4 +148,36 @@ fn a_pasted_file_survives_undo_and_redo() {
     assert_eq!(backend.unsent(), 1);
     bench.reconnect(sim);
     until(&backend, "uploaded", || backend.unsent() == 0 && !kept.exists());
+}
+
+#[test]
+fn a_file_that_is_called_like_an_unfinished_download_is_kept_too() {
+    let mut bench = Bench::new();
+    let (_accounts, backend) = bench.synced();
+    let (task, _) = notes(&backend, &bench);
+    let kept = wait(backend.keep_file("Hull.part".into(), b"steel".to_vec())).unwrap();
+    submit(&backend, Edit::AddAttachment { task, path: kept });
+    until(&backend, "uploaded", || backend.unsent() == 0);
+    let files = wait(backend.detail(task)).unwrap().attachments;
+    let id = files.iter().find(|file| file.name == "Hull.part").unwrap().id;
+    let path = wait(backend.attachment_file(id)).unwrap();
+    bench.disconnect();
+    assert_eq!(wait(backend.attachment_file(id)), Ok(path));
+}
+
+#[test]
+fn the_rest_of_a_download_goes_when_the_application_ends() {
+    let bench = Bench::new();
+    let (accounts, backend) = bench.synced();
+    let (_, file) = notes(&backend, &bench);
+    wait(backend.attachment_file(file)).unwrap();
+    wait(accounts.close()).unwrap();
+    drop((accounts, backend));
+    // As after a crash.
+    let cache = bench.dir.path().join("cache").join(bench.data().file_name().unwrap());
+    let rest = cache.join("partial/7");
+    std::fs::create_dir_all(&rest).unwrap();
+    std::fs::write(rest.join("notes.txt.part"), "half").unwrap();
+    let _running = bench.start();
+    assert_eq!(all_files(&cache), 1, "only the complete one");
 }

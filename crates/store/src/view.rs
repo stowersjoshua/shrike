@@ -398,6 +398,14 @@ impl View<'_> {
         self.intents(entries(self.conn, "WHERE o.state <= 4", [])?)
     }
 
+    /// Those of [`Self::unsettled`] that bring a file to Wrike. Cheap, however many others wait.
+    pub fn uploads(&self) -> Result<Vec<Intent>> {
+        // With the plus sign, SQLite looks for attachments and not for everything that waits.
+        let mut found = entries(self.conn, "WHERE o.entity_kind = 3 AND +o.state <= 4", [])?;
+        found.retain(|entry| matches!(entry.edit, Edit::AddAttachment { .. }));
+        self.intents(found)
+    }
+
     /// One edit in whatever state it is.
     pub fn intent(&self, id: EditId) -> Result<Intent> {
         self.show_intent(entry(self.conn, id)?)

@@ -50,6 +50,20 @@ fn an_eventful_session() {
     bench.sim().faults().next(Fault::Unauthorized);
     until(&backend, "signed out", || backend.sync_status().phase == model::SyncPhase::NeedsSignIn);
     wait(accounts.sign_out()).unwrap();
+    let limits = std::fs::read_to_string("/proc/self/limits").unwrap();
+    let cores = limits.lines().find(|line| line.starts_with("Max core file size")).unwrap();
+    assert_eq!(cores.split_whitespace().nth(4), Some("0"), "a core dump has the token: {cores}");
+}
+
+#[test]
+fn describing_the_backend_for_developers_tells_nothing_private() {
+    let bench = Bench::new();
+    let (accounts, backend) = bench.synced();
+    let text = format!("{:?}", crate::Start::Ready(accounts, backend));
+    assert!(text.contains("Idle"), "the status is useful: {text}");
+    for private in ["Boatyard", "Robin", "sim-token"] {
+        assert!(!text.contains(private), "{private:?} is in {text}");
+    }
 }
 
 #[test]
@@ -58,6 +72,8 @@ fn the_log_tells_what_happened_and_nothing_private() {
     let status = Command::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--exact", "tests::log::an_eventful_session"])
         .env("RUNTIME_LOG_TEST_DIR", dir.path())
+        .env_remove("RUST_BACKTRACE")
+        .env_remove("RUST_LOG")
         .output()
         .unwrap();
     assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stdout));
@@ -65,8 +81,14 @@ fn the_log_tells_what_happened_and_nothing_private() {
     for expected in ["something is broken", "log.rs", "syncing failed", "request refused"] {
         assert!(log.contains(expected), "{expected:?} is missing in\n{log}");
     }
+    // The desktop keeps what applications write there, in the journal of the system.
+    let terminal = String::from_utf8_lossy(&status.stderr);
+    assert!(terminal.contains("something is broken"), "{terminal}");
     let private = ["sim-token", "dinghy", "paint", "Boatyard", "Robin", "Vale", "Bearer"];
     for text in private {
-        assert!(!log.to_lowercase().contains(&text.to_lowercase()), "{text:?} is in\n{log}");
+        for place in [&*log, &*terminal] {
+            let has = place.to_lowercase().contains(&text.to_lowercase());
+            assert!(!has, "{text:?} is in\n{place}");
+        }
     }
 }

@@ -25,8 +25,14 @@ impl Carrier {
         Self { tokio, queue, epoch: 0, flying: HashMap::new() }
     }
 
-    pub(crate) fn send(&mut self, client: Client, no: RequestNo, request: Request) {
-        let work = self.tokio.spawn(async move { client.send(&request).await });
+    /// Without a client, the answer is that nothing was sent. The engine waits for one.
+    pub(crate) fn send(&mut self, client: Option<Client>, no: RequestNo, request: Request) {
+        let work = self.tokio.spawn(async move {
+            match client {
+                Some(client) => client.send(&request).await,
+                None => Err(NetError::NotSent { reason: "no client could be made".to_owned() }),
+            }
+        });
         self.flying.insert(no, work.abort_handle());
         let (queue, epoch) = (self.queue.clone(), self.epoch);
         self.tokio.spawn(async move {

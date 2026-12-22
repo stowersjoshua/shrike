@@ -71,14 +71,20 @@ impl Store {
         Self::open_with(dir, schema::MIGRATIONS)
     }
 
+    /// The files of the database in this directory. While it is open, all of them are there. If one
+    /// is deleted or replaced meanwhile, what is written afterward can be lost.
+    pub fn files(dir: &Path) -> [PathBuf; 3] {
+        ["", "-wal", "-shm"].map(|ending| dir.join(format!("{FILE}{ending}")))
+    }
+
     fn open_with(dir: &Path, migrations: &[&str]) -> Result<Self> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
         fs::set_permissions(dir, Permissions::from_mode(0o700))?;
         let path = dir.join(FILE);
         // SQLite gives its side files the permissions of the main file, so that one comes first.
         OpenOptions::new().write(true).create(true).truncate(false).mode(0o600).open(&path)?;
-        for name in [FILE.to_owned(), format!("{FILE}-wal"), format!("{FILE}-shm")] {
-            match fs::set_permissions(dir.join(name), Permissions::from_mode(0o600)) {
+        for file in Self::files(dir) {
+            match fs::set_permissions(file, Permissions::from_mode(0o600)) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     return Err(error.into());
                 }

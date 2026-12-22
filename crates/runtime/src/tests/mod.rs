@@ -5,9 +5,12 @@
 mod accounts;
 mod buses;
 mod conformance;
+mod disk;
 mod end_to_end;
 mod failures;
 mod files;
+mod leaving;
+mod load;
 mod log;
 mod speed;
 mod standin;
@@ -36,6 +39,21 @@ fn wait<T>(future: impl Future<Output = T>) -> T {
     runtime
         .block_on(async { tokio::time::timeout(PATIENCE, future).await })
         .expect("there should be an answer by now")
+}
+
+/// Lets time pass, for something that must not happen.
+fn pause(milliseconds: u64) {
+    std::thread::park_timeout(Duration::from_millis(milliseconds));
+}
+
+/// Waits until something is true, whoever makes it so.
+#[track_caller]
+fn eventually(what: &str, is_true: impl Fn() -> bool) {
+    let end = Instant::now() + PATIENCE;
+    while !is_true() {
+        assert!(Instant::now() < end, "still not: {what}");
+        pause(5);
+    }
 }
 
 /// Waits until something is true. Looks at once, and then after every event.

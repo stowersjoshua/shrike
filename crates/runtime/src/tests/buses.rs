@@ -86,6 +86,10 @@ pub(super) struct Drawer {
     pub locked: bool,
     /// Whether the user types the password when asked.
     pub opens: bool,
+    /// The user has not reacted to the prompt yet.
+    pub waits: bool,
+    /// How many prompts were shown.
+    pub prompts: u32,
     next: u32,
 }
 
@@ -142,13 +146,20 @@ impl Prompt {
         _window: &str,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
-        let opens = {
-            let mut drawer = self.0.lock().unwrap();
-            drawer.locked = !drawer.opens;
-            drawer.opens
-        };
-        let unlocked = Variant::from(if opens { vec![path(DRAWER)] } else { Vec::new() });
-        Self::completed(&emitter, !opens, unlocked).await?;
+        self.0.lock().unwrap().prompts += 1;
+        let (content, emitter) = (self.0.clone(), emitter.to_owned());
+        tokio::spawn(async move {
+            while content.lock().unwrap().waits {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let opens = {
+                let mut drawer = content.lock().unwrap();
+                drawer.locked = !drawer.opens;
+                drawer.opens
+            };
+            let unlocked = Variant::from(if opens { vec![path(DRAWER)] } else { Vec::new() });
+            Self::completed(&emitter, !opens, unlocked).await.unwrap();
+        });
         Ok(())
     }
 
@@ -258,6 +269,21 @@ impl FakeKeyring {
     pub fn lock(&self, opens: bool) {
         let mut drawer = self.content.lock().unwrap();
         (drawer.locked, drawer.opens) = (true, opens);
+    }
+
+    /// Locked, and the user looks at the prompt without doing anything until [`Self::react`].
+    pub fn hesitate(&self) {
+        let mut drawer = self.content.lock().unwrap();
+        (drawer.locked, drawer.waits, drawer.prompts) = (true, true, 0);
+    }
+
+    pub fn react(&self, opens: bool) {
+        let mut drawer = self.content.lock().unwrap();
+        (drawer.opens, drawer.waits) = (opens, false);
+    }
+
+    pub fn prompts(&self) -> u32 {
+        self.content.lock().unwrap().prompts
     }
 
     pub fn secrets(&self) -> Vec<String> {

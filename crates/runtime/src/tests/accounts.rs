@@ -18,17 +18,17 @@ use crate::settings::Bus;
 use crate::{AccountError, Accounts, LocalBackend, Settings, Start};
 
 /// A server, a keyring and a computer without any account.
-struct Office {
-    server: Server,
-    bus: PrivateBus,
-    keyring: FakeKeyring,
-    dir: TempDir,
+pub(super) struct Office {
+    pub server: Server,
+    pub bus: PrivateBus,
+    pub keyring: FakeKeyring,
+    pub dir: TempDir,
 }
 
-const TOKEN: &str = "sim-token";
+pub(super) const TOKEN: &str = "sim-token";
 
 impl Office {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let mut sim = Sim::small().0;
         sim.quirks().rate_limit = None;
         let server = Server::start(sim, Options::default()).unwrap();
@@ -37,38 +37,38 @@ impl Office {
         Self { server, bus, keyring, dir: tempfile::tempdir().unwrap() }
     }
 
-    fn settings(&self) -> Settings {
+    pub fn settings(&self) -> Settings {
         with_keyring(&self.dir, &self.bus).with_loopback()
     }
 
-    fn start(&self) -> Start {
+    pub fn start(&self) -> Start {
         wait(start_with(self.settings(), stand_in)).unwrap()
     }
 
-    fn signed_out(&self) -> Accounts {
+    pub fn signed_out(&self) -> Accounts {
         match self.start() {
             Start::SignedOut(accounts) => accounts,
             other => panic!("somebody is signed in: {other:?}"),
         }
     }
 
-    fn connect(&self, accounts: &Accounts, token: &str) -> Result<LocalBackend, AccountError> {
+    pub fn connect(&self, accounts: &Accounts, token: &str) -> Result<LocalBackend, AccountError> {
         wait(accounts.connect(self.server.url(), token.to_owned()))
     }
 
-    fn signed_in(&self) -> (Accounts, LocalBackend) {
+    pub fn signed_in(&self) -> (Accounts, LocalBackend) {
         let accounts = self.signed_out();
         let backend = self.connect(&accounts, TOKEN).unwrap();
         until(&backend, "synced", || backend.sync_status().last_success.is_some());
         (accounts, backend)
     }
 
-    fn account_dir(&self) -> PathBuf {
+    pub fn account_dir(&self) -> PathBuf {
         let mut data = fs::read_dir(self.dir.path().join("data")).unwrap();
         data.find_map(|entry| Some(entry.unwrap().path()).filter(|path| path.is_dir())).unwrap()
     }
 
-    fn accounts_on_disk(&self) -> usize {
+    pub fn accounts_on_disk(&self) -> usize {
         let data = fs::read_dir(self.dir.path().join("data")).unwrap();
         data.filter(|entry| entry.as_ref().unwrap().path().is_dir()).count()
     }
@@ -93,7 +93,7 @@ fn a_token_is_kept_only_in_the_keyring_and_used_after_a_restart() {
 }
 
 #[track_caller]
-fn assert_no_file_has(dir: &Path, text: &str) {
+pub(super) fn assert_no_file_has(dir: &Path, text: &str) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let mode = fs::metadata(&path).unwrap().permissions().mode();
