@@ -10,6 +10,7 @@ use adw::prelude::*;
 use demo::known::tasks;
 use gtk::gdk::{Key, ModifierType};
 use gtk::{gio, glib};
+use timeline::Scale;
 
 use super::stage::{Stage, on_stage_with_readers};
 
@@ -275,5 +276,31 @@ fn a_screen_reader_follows_the_cursor() {
         stage.rest();
         let closed = (before.1, "expanded".to_owned(), false);
         assert!(reader.heard.borrow().contains(&closed), "{:?}", reader.heard.borrow());
+    });
+}
+
+#[test]
+fn cap_gantt_view__out_of_view_a_screen_reader_hears_where_the_bar_is() {
+    on_stage_with_readers(|| {
+        let stage = Stage::new();
+        let reader = Reader::new();
+        let (_, list) = reader.chart();
+        let says = || {
+            let row = reader.row(&reader.children(&list), "Shoreline drift model");
+            reader.text(&row, "Description")
+        };
+        let near = says();
+        assert!(near.contains("Followed by"), "{near}");
+        let gantt = &stage.gantt;
+        let here = gantt.chart.borrow().scale;
+        for (days, side) in [(400.0, "Before"), (-400.0, "After")] {
+            let there = Scale::new(here.pixels_per_day(), here.day_at(0.0) + days, 0.0);
+            gantt.place(Some(there));
+            stage.rest();
+            assert_eq!(says(), format!("{side} the dates on screen, press G to go there. {near}"));
+        }
+        gantt.place(Some(here));
+        stage.rest();
+        assert_eq!(says(), near);
     });
 }

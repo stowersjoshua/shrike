@@ -1,6 +1,6 @@
 //! The mouse, the touchpad and touch.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -92,6 +92,9 @@ impl Gantt {
         let weak = self.this.clone();
         double.connect_pressed(move |_, presses, x, y| {
             if let (Some(this), 2) = (weak.upgrade(), presses) {
+                if this.has_just_followed(x, y) {
+                    return;
+                }
                 let item = this.item_at(x, y);
                 this.open_item(item);
             }
@@ -189,6 +192,9 @@ impl Gantt {
                     Some(timeline::describe_link(&chart.plan, link))
                 }
                 Hit::Bar { row, .. } | Hit::Edge { row, .. } => self.bar_text(&chart, row),
+                Hit::Signpost { row, .. } => {
+                    Some(format!("{}\nClick to go there", self.bar_text(&chart, row)?))
+                }
                 Hit::Handle { .. } => Some("Drag to another bar to link the tasks".into()),
                 Hit::Row(_) | Hit::Empty => None,
             },
@@ -222,7 +228,21 @@ impl Gantt {
 
     // ---- Events ----
 
+    /// The second click of a double click on a pointer to a bar. The first one did it all, and the
+    /// chart is on its way.
+    fn has_just_followed(&self, x: f64, y: f64) -> bool {
+        let time = self.canvas.settings().gtk_double_click_time();
+        let time = Duration::from_millis(u64::from(time.unsigned_abs()));
+        self.followed
+            .get()
+            .is_some_and(|(at, when)| (at.x - x).hypot(at.y - y) < PAN && when.elapsed() < time)
+    }
+
     pub fn pressed(&self, x: f64, y: f64, keys: gdk::ModifierType) {
+        if self.has_just_followed(x, y) {
+            self.press.set(Press::None);
+            return;
+        }
         self.finish_nudge();
         self.stop_animation();
         self.canvas.grab_focus();
@@ -256,7 +276,7 @@ impl Gantt {
         match hit {
             Hit::Handle { .. } | Hit::Edge { .. } | Hit::Bar { item: Item::Task(_), .. } => true,
             Hit::Row(row) => chart.task_of(row).is_some_and(|task| task.schedule.span().is_none()),
-            Hit::Bar { .. } | Hit::Link(_) | Hit::Empty => false,
+            Hit::Bar { .. } | Hit::Link(_) | Hit::Signpost { .. } | Hit::Empty => false,
         }
     }
 
@@ -329,10 +349,21 @@ impl Gantt {
 
     /// Hands input to `timeline` and does what it answers.
     pub fn act(&self, input: Input) -> Reaction {
-        let mut reaction = {
+        let (mut reaction, signposts_changed) = {
             let marks = self.marks.borrow();
-            self.chart.borrow_mut().handle(input, &marks.selected)
+            let mut chart = self.chart.borrow_mut();
+            let signposts = |chart: &crate::chart::Chart| {
+                let hover = chart.interaction.hover();
+                let hovered = hover.filter(|hit| matches!(hit, Hit::Signpost { .. }));
+                (hovered, chart.interaction.is_dragging())
+            };
+            let before = signposts(&chart);
+            let reaction = chart.handle(input, &marks.selected);
+            (reaction, signposts(&chart) != before)
         };
+        if signposts_changed {
+            self.canvas.redraw(&[Layer::Signposts]);
+        }
         if let (Some(_), Some(done)) = (reaction.edits.take(), reaction.done.take()) {
             self.commit(done, true);
         }
@@ -468,6 +499,11 @@ impl Gantt {
         self.canvas.redraw(&[Layer::Front]);
         match (hit, hit.row()) {
             (Hit::Link(link), _) => self.edit_link(link, pointer),
+            // Like the triangle of a row, it changes what is on screen and not what is selected.
+            (Hit::Signpost { row, .. }, _) => {
+                self.followed.set(pointer.map(|at| (at, Instant::now())));
+                self.show_bar(row);
+            }
             (_, Some(row)) => self.select_row(row, keys),
             _ => {
                 self.marks.borrow_mut().cursor = None;

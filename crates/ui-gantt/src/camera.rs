@@ -98,7 +98,11 @@ impl Gantt {
             .target(&target)
             .build();
         animation.connect_done({
-            let done = self.call(|this| this.goal.set(None));
+            let done = self.call(|this| {
+                this.goal.set(None);
+                // Whether the bar of the row can be seen is part of what is said about it.
+                this.speak_cursor();
+            });
             move |_| done()
         });
         self.goal.set(Some(to));
@@ -154,26 +158,41 @@ impl Gantt {
         self.say("Today is in the middle of the timeline");
     }
 
+    /// Goes to the bar of the row with the cursor, which may be a project.
     pub fn go_to_bar(&self) {
-        let Some(task) = self.context.selection.cursor() else { return };
-        self.show_row_of(task);
-        let target = {
-            let chart = self.chart.borrow();
-            let Some(row) = chart.rows.rows_of(task).next().and_then(|at| chart.row(at)) else {
-                return;
-            };
-            let Some(span) = row.span else { return };
-            let (days, width) = (span.days(), chart.frame.view().0);
-            let middle = f64::midpoint(days.start.into(), days.end.into());
-            let long = f64::from(days.end - days.start) * chart.scale.pixels_per_day() > width;
-            if long {
-                chart.scale.reveal(days.start.into()..days.end.into(), width, 24.0)
-            } else {
-                chart.scale.center_on(middle, width)
-            }
-        };
+        if let Some(task) = self.context.selection.cursor() {
+            self.show_row_of(task);
+        }
+        let Some(row) = self.cursor_row() else { return };
+        self.chart.borrow_mut().reveal_row(row);
         self.place(None);
+        self.show_bar(row);
+    }
+
+    /// Scrolls to other dates so that the bar of a row can be seen well: in the middle, or from
+    /// its start if it is longer than the window.
+    pub fn show_bar(&self, row: usize) {
+        let (title, target) = {
+            let chart = self.chart.borrow();
+            let Some(row) = chart.row(row) else { return };
+            let title = chart.title(row.item).to_owned();
+            let target = row.span.map(|span| {
+                let (days, width) = (span.days(), chart.frame.view().0);
+                let (start, end) = (f64::from(days.start), f64::from(days.end));
+                if (end - start) * chart.scale.pixels_per_day() > width {
+                    chart.scale.reveal(start..end, width, 24.0)
+                } else {
+                    chart.scale.center_on(f64::midpoint(start, end), width)
+                }
+            });
+            (title, target)
+        };
+        let Some(target) = target else {
+            self.say(&format!("{title} has no dates"));
+            return;
+        };
         self.glide(target, 220);
+        self.say(&format!("{title} is on screen"));
     }
 
     /// Scrolls as little as possible to show a task that was chosen elsewhere.

@@ -24,7 +24,7 @@ window 0,0 640x800
     button "View options" 615,53 24x24
       togglebutton 615,53 24x24
         presentation "view-options-symbolic" 620,53 14x24
-  application "Gantt chart" #gantt [focused] 0,85 640x715
+  application "Gantt chart" #gantt [focused] 0,85 640x701
     row "Airframe" [expanded] 0,129 269x28
     row "Machine prototype frame" 0,157 269x28
     row "Water-ingress test" 0,185 269x28
@@ -54,12 +54,21 @@ window 0,0 640x800
     bar "Operator console" [Jan 11 → Feb 17] 403,415 237x16
     bar "Live track overlay" [Jan 11 → Jan 22] 403,443 192x16
     bar "Offline chart packs" [Jan 18 → Jan 30] 515,471 125x16
+    signpost "Seal supplier selected" [after, Jan 29] 573,217 63x20
+    signpost "Replay harness for logs" [after, Feb 1] 580,357 56x20
+    signpost "Harbor trial dry run" [after, Feb 11] 573,385 63x20
+    signpost "Alarm acknowledgement flow" [after] 619,497 17x20
+    signpost "Accessibility pass" [after, Feb 9] 580,525 56x20
+    signpost "Pilot readiness review" [after, Feb 19] 573,553 63x20
+    signpost "Certification paperwork" [after, Feb 3] 580,581 56x20
+    signpost "Draft hazard log" [after, Feb 3] 580,609 56x20
+    signpost "Insurance certificate" [after, Feb 12] 573,637 63x20
     link "Machine prototype frame → Water-ingress test" [FinishToStart] 585,198 37x2
     link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 441,324 131x2
     link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 601,450 2x58
-    split "list" 267,129 4x671
-  scrollbar 269,776 371x24
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    split "list" 267,129 4x657
+  scrollbar 269,786 371x14
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

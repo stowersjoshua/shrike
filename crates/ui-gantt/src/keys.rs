@@ -23,6 +23,12 @@ impl Gantt {
         let has_task =
             move || weak.upgrade().is_some_and(|this| this.context.selection.cursor().is_some());
         let weak = self.this.clone();
+        let has_row = move || {
+            weak.upgrade().is_some_and(|this| {
+                this.cursor_row().is_some() || this.context.selection.cursor().is_some()
+            })
+        };
+        let weak = self.this.clone();
         let can_move = move || weak.upgrade().is_some_and(|this| this.movers(Kind::Move).is_some());
         let weak = self.this.clone();
         let can_complete = move || weak.upgrade().is_some_and(|this| this.can_complete());
@@ -37,7 +43,7 @@ impl Gantt {
             )
             .keys(&["g"])
             .also("scroll show")
-            .when(has_task.clone()),
+            .when(has_row),
             Command::new(
                 "move-later",
                 "Move one working day later",
@@ -313,7 +319,7 @@ impl Gantt {
         true
     }
 
-    fn cursor_row(&self) -> Option<usize> {
+    pub fn cursor_row(&self) -> Option<usize> {
         let cursor = self.marks.borrow().cursor?;
         self.chart.borrow().rows.position(cursor)
     }

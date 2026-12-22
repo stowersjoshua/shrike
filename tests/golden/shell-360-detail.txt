@@ -22,7 +22,7 @@ window 0,0 360x640
     button "View options" 554,53 24x24
       togglebutton 554,53 24x24
         presentation "view-options-symbolic" 559,53 14x24
-  application "Gantt chart" #gantt 0,85 360x509
+  application "Gantt chart" #gantt 0,85 360x495
     row "Airframe" [expanded] 0,129 151x28
     row "Machine prototype frame" 0,157 151x28
     row "Water-ingress test" 0,185 151x28
@@ -39,7 +39,7 @@ window 0,0 360x640
     row "Alarm acknowledgement flow" 0,493 151x28
     row "Accessibility pass" 0,521 151x28
     row "Pilot readiness review" 0,549 151x28
-    row "Certification paperwork" [expanded] 0,577 151x17
+    row "Certification paperwork" [expanded] 0,577 151x3
     bar "Airframe" [Jan 4 → Feb 5] 151,135 209x16
     bar "Machine prototype frame" [Jan 11 → Jan 21] 151,163 152x16
     bar "Water-ingress test" [Jan 25 → Jan 28] 351,191 9x16
@@ -50,13 +50,19 @@ window 0,0 360x640
     bar "Operator console" [Jan 11 → Feb 17] 151,415 209x16
     bar "Live track overlay" [Jan 11 → Jan 22] 151,443 168x16
     bar "Offline chart packs" [Jan 18 → Jan 30] 239,471 121x16
+    signpost "Seal supplier selected" [after, Jan 29] 293,217 63x20
+    signpost "Replay harness for logs" [after, Feb 1] 300,357 56x20
+    signpost "Harbor trial dry run" [after, Feb 11] 293,385 63x20
+    signpost "Alarm acknowledgement flow" [after] 339,497 17x20
+    signpost "Accessibility pass" [after, Feb 9] 300,525 56x20
+    signpost "Pilot readiness review" [after, Feb 19] 293,553 63x20
     link "Machine prototype frame → Water-ingress test" [FinishToStart] 309,198 37x2
     link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 165,324 131x2
     link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 325,450 2x58
-    split "list" 149,129 4x465
+    split "list" 149,129 4x451
   scrollbar 151,583 209x11
   scrollbar 349,129 11x465
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

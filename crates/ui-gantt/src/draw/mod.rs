@@ -4,11 +4,11 @@ mod front;
 mod list;
 mod pen;
 mod plan;
+mod signposts;
 
 use std::collections::HashSet;
 
 use gtk::gdk::RGBA;
-use jiff::civil::Date;
 use model::{LinkId, StatusGroup, Task, TaskId};
 use timeline::{Point, Rect, RowId};
 use ui_kit::Palette;
@@ -47,6 +47,7 @@ pub fn layer(layer: Layer, pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
         Layer::Base => base(pen, chart),
         Layer::Tint => tint(pen, chart, marks),
         Layer::Plan => plan::draw(pen, chart),
+        Layer::Signposts => signposts::draw(pen, chart),
         Layer::Today => today(pen, chart),
         Layer::List => list::draw(pen, chart),
         Layer::Header => {
@@ -187,12 +188,6 @@ fn bar_color(chart: &Chart, palette: &Palette, task: &Task) -> RGBA {
             color::over(color::alpha(color, faded), palette.view_bg)
         }
     }
-}
-
-/// For the narrow columns of the list: "Jan 28", or "12/28/25" where the year is in doubt.
-fn cell_date(date: Date, today: Date) -> String {
-    let near = (timeline::day_number(date) - timeline::day_number(today)).abs() < 180;
-    date.strftime(if near { "%b %-d" } else { "%-m/%-d/%y" }).to_string()
 }
 
 #[cfg(test)]

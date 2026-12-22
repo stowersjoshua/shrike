@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use jiff::civil::Date;
 
-use crate::day::day_number;
+use crate::day::{Days, day_number};
 use crate::range::accepted_days;
 
 /// Where a date is on screen. `x` is measured from the left edge of the timeline.
@@ -92,19 +92,43 @@ impl Scale {
         self.left..self.day_at(width)
     }
 
-    /// The same scale where a plan is opened: at its beginning if that also shows today, otherwise
-    /// a while before today.
+    /// The same scale where a plan with these bars is opened: at its beginning if that also shows
+    /// today, otherwise a while before today. If no bar at all would be on screen then, at the one
+    /// that is nearest to today.
     #[must_use]
-    pub fn opening(self, plan: Option<Range<f64>>, today: Date, width: f64) -> Self {
+    pub fn opening(self, bars: impl Iterator<Item = Days>, today: Date, width: f64) -> Self {
         let per_day = self.pixels_per_day;
         let today = f64::from(day_number(today)) + 0.5;
         let around_today = Self::new(per_day, today, width / 3.0);
-        let Some(plan) = plan else { return around_today };
-        let from_start = Self::new(per_day, plan.start, 22.0);
-        let shows_both = (0.0..width * 0.7).contains(&from_start.x_of(today));
-        let nothing_around_today =
-            around_today.x_of(plan.end) < 0.0 || around_today.x_of(plan.start) > width;
-        if shows_both || nothing_around_today { from_start } else { around_today }
+        let shown = around_today.visible(width);
+        let mut first = f64::INFINITY;
+        // The end of the last bar before what is shown, and the start of the first one after it.
+        let (mut before, mut after) = (f64::NEG_INFINITY, f64::INFINITY);
+        let mut is_near = false;
+        for bar in bars {
+            let (start, end) = (f64::from(bar.start), f64::from(bar.end));
+            first = first.min(start);
+            if end <= shown.start {
+                before = before.max(end);
+            } else if start >= shown.end {
+                after = after.min(start);
+            } else {
+                is_near = true;
+            }
+        }
+        let from_start = Self::new(per_day, first, 22.0);
+        if first.is_infinite() {
+            around_today
+        } else if (0.0..width * 0.7).contains(&from_start.x_of(today)) {
+            from_start
+        } else if is_near {
+            around_today
+        } else if today - before <= after - today {
+            // What led up to it is worth more space than the empty weeks that follow.
+            Self::new(per_day, before, width * 2.0 / 3.0)
+        } else {
+            Self::new(per_day, after, 22.0)
+        }
     }
 
     /// Goes back to where a task can be: some days around these and around all that Wrike accepts.

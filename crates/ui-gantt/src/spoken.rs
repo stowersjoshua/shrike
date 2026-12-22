@@ -12,7 +12,7 @@ use gtk::accessible::{Property, Relation, State};
 use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
-use timeline::{Item, Row, RowId};
+use timeline::{Item, Row, RowId, Side};
 
 use crate::canvas::Canvas;
 use crate::chart::Chart;
@@ -329,6 +329,16 @@ fn spoken(chart: &Chart, marks: &Marks, at: usize, row: &Row, place: (i32, i32))
             });
             (format!("{title}{}", dates.unwrap_or_default()), String::new())
         }
+    };
+    // What the pointer at the edge of the row tells everybody else.
+    let away = chart.live().signpost(at).map(|signpost| match signpost.side {
+        Side::Before => "Before the dates on screen, press G to go there",
+        Side::After => "After the dates on screen, press G to go there",
+    });
+    let description = match (away, description.as_str()) {
+        (None, _) => description,
+        (Some(away), "") => away.to_owned(),
+        (Some(away), links) => format!("{away}. {links}"),
     };
     let (y, height) = (chart.row_y(at), chart.metrics.row_height);
     Spoken {

@@ -7,6 +7,7 @@
 mod menus;
 mod panes;
 mod patches;
+mod scroll_bars;
 mod stage;
 mod styles;
 mod themes;

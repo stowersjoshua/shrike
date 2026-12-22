@@ -1,0 +1,10 @@
+# Bars before and after the dates on screen have a pointer at that edge. The one below the mouse
+# lights up.
+style light
+open "Harbor Drone" gantt
+click row:"Pilot readiness review"
+key g
+key ctrl+equal
+key ctrl+equal
+expect signpost:"Water-ingress test"
+hover signpost:"Water-ingress test"

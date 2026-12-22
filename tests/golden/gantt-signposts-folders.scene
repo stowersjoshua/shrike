@@ -1,0 +1,7 @@
+# A folder has a pointer too, with the year of a date that is far away.
+style light
+open "Field Robotics" gantt
+key minus
+key ctrl+equal
+key ctrl+equal
+key ctrl+equal

@@ -4,12 +4,14 @@ use gtk::gdk::RGBA;
 use gtk::graphene;
 use gtk::gsk;
 use gtk::prelude::*;
-use timeline::{BarKind, BarShape, End, Hit, LinkShape, Point, Preview, Rect, Role, Scene};
+use timeline::{
+    BarKind, BarShape, End, Hit, Item, LinkShape, Point, Preview, Rect, Role, Scene, Signpost,
+};
 use ui_kit::color;
 use ui_kit::paint::TextStyle;
 
 use super::pen::{Pen, Shape, alpha};
-use super::{Marks, RADIUS, in_timeline, near_view, plan};
+use super::{Marks, RADIUS, in_timeline, near_view, plan, signposts};
 use crate::chart::Chart;
 
 pub fn draw(pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
@@ -79,6 +81,7 @@ fn veil(pen: &Pen<'_>, chart: &Chart, marks: &Marks, preview: &Preview, left: f6
         });
     }
     let mut rows: Vec<usize> = scene.bars.iter().filter(moves).map(|bar| bar.row).collect();
+    rows.extend(moved_signposts(&scene, preview).map(|signpost| signpost.row));
     rows.sort_unstable();
     // Neighbors are painted together: a whole chain can move.
     for run in rows.chunk_by(|a, b| a + 1 >= *b) {
@@ -94,6 +97,17 @@ fn veil(pen: &Pen<'_>, chart: &Chart, marks: &Marks, preview: &Preview, left: f6
     for link in scene.links.iter().filter(|l| l.conflict && still(l)) {
         plan::badge(pen, chart, link, left, top);
     }
+}
+
+/// Pointers to bars that move but are out of view.
+fn moved_signposts<'a>(
+    scene: &'a Scene,
+    preview: &'a Preview,
+) -> impl Iterator<Item = &'a Signpost> {
+    scene.signposts.iter().filter(|signpost| match signpost.item {
+        Item::Task(task) => preview.schedule(task).is_some(),
+        Item::Folder(_) => false,
+    })
 }
 
 /// Everything that moves, at its new place.
@@ -136,6 +150,11 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
     }
     for link in scene.links.iter().filter(|l| l.conflict && preview.conflict(l.link).is_some()) {
         plan::badge(pen, chart, link, left, top);
+    }
+    if !chart.interaction.is_dragging() {
+        for signpost in moved_signposts(scene, preview) {
+            signposts::signpost(pen, signpost, false, left, top);
+        }
     }
 }
 

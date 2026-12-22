@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt [focused] 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
     row "Survey planning" [expanded] 236,129 452x28
     row "Survey plan for the spring campaign" 236,157 452x28
     row "Agree survey lines with the river authority" 236,185 452x28
@@ -52,7 +52,7 @@ window 0,0 1440x900
     row "Sound velocity profiles" 236,801 452x28
     row "Decide between one and two transducers" 236,829 452x28
     row "Release sonar firmware to the boat" 236,857 452x28
-    row "Mapping software" [expanded] 236,885 452x15
+    row "Mapping software" [expanded] 236,885 452x1
     bar "Survey planning" [Nov 30, 2026 → Feb 5] 792,135 322x16
     bar "Survey plan for the spring campaign" [Dec 28, 2026 → Jan 29] 925,163 156x16
     bar "Agree survey lines with the river authority" [Jan 8 → Jan 19] 977,191 57x16
@@ -80,7 +80,6 @@ window 0,0 1440x900
     bar "Sound velocity profiles" [Jan 11 → Jan 22] 991,807 57x16
     bar "Decide between one and two transducers" [Dec 29, 2026 → Jan 20] 930,835 109x16
     bar "Release sonar firmware to the boat" [Feb 8 → Feb 11] 1124,863 19x16
-    bar "Mapping software" [Dec 24, 2026 → Mar 12] 906,891 375x9
     link "Agree survey lines with the river authority → Survey plan approved" [FinishToStart] 1040,198 2x86
     link "Replace the thruster seals → Anode replacement" [FinishToStart] 1033,352 19x2
     link "Anode replacement → Paint and cure" [FinishToStart] 1073,366 2x44
@@ -91,9 +90,9 @@ window 0,0 1440x900
     link "Decide between one and two transducers → Mount for the second transducer" [FinishToStart, conflict] 1045,576 2x268
     link "Patch test over the old ferry berth → Release sonar firmware to the boat" [FinishToStart, conflict] 1182,730 2x128
     link "Primer coat → Top coat" [FinishToStart] 1087,450 2x30
-    link "Sound velocity profiles → Outlier filter" [StartToStart, conflict] 962,814 2x86
-    link "Release sonar firmware to the boat → Color ramp that stays readable in sunlight" [FinishToStart, conflict] 1149,870 2x30
-    split "list" 686,129 4x771
+    link "Sound velocity profiles → Outlier filter" [StartToStart, conflict] 962,814 2x72
+    link "Release sonar firmware to the boat → Color ramp that stays readable in sunlight" [FinishToStart, conflict] 1149,870 2x16
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   scrollbar 1416,129 24x771
   button "Back" #back 247,10 28x26

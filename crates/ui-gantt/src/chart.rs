@@ -366,7 +366,8 @@ impl Chart {
 
     /// Where the timeline starts when it is opened.
     pub fn opening(&self) -> Scale {
-        self.scale.opening(self.days(), self.today, self.frame.view().0)
+        let bars = self.rows.as_slice().iter().filter_map(|row| Some(row.span?.days()));
+        self.scale.opening(bars, self.today, self.frame.view().0)
     }
 
     pub fn header(&self) -> Rc<Header> {
@@ -476,7 +477,8 @@ impl Chart {
         self.scene
             .borrow_mut()
             .get_or_insert_with(|| {
-                Rc::new(layout(&self.rows, self.scale, self.view(), &self.metrics, None))
+                let (rows, view) = (&self.rows, self.view());
+                Rc::new(layout(rows, self.scale, view, &self.metrics, self.today, None))
             })
             .clone()
     }
@@ -488,7 +490,7 @@ impl Chart {
             .borrow_mut()
             .get_or_insert_with(|| {
                 let (rows, view) = (&self.rows, self.view());
-                Rc::new(layout(rows, self.scale, view, &self.metrics, Some(preview)))
+                Rc::new(layout(rows, self.scale, view, &self.metrics, self.today, Some(preview)))
             })
             .clone()
     }

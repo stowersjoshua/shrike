@@ -9,8 +9,8 @@ use model::{Link, LinkKind, Scope, Task, TaskId, TaskPatch, WorkCalendar};
 use timeline::{Command, Input, Interaction, Plan, critical_path, nudge, nudge_all};
 
 use crate::fixture::{
-    AIRFRAME, NAVIGATION, ROOT, Screen, TaskExt, day, everything, link, milestone, plan, planned,
-    query, task,
+    AIRFRAME, NAVIGATION, ROOT, Screen, TODAY, TaskExt, day, everything, link, milestone, plan,
+    planned, query, task,
 };
 
 /// 5,000 tasks over three years in two folders, with subtasks, and 3,000 links.
@@ -78,10 +78,10 @@ fn targets_for_a_large_plan() {
         let first = rows.as_slice()[715].span.unwrap().days().start;
         let scale = scale.reveal(f64::from(first)..f64::from(first + 5), 1_600.0, 200.0);
         let metrics = timeline::Metrics::COMPACT;
-        let scene = timeline::layout(rows, scale, screen.view, &metrics, None);
+        let scene = timeline::layout(rows, scale, screen.view, &metrics, TODAY, None);
         println!("{} bars and {} links in view", scene.bars.len(), scene.links.len());
         measure(&format!("lay out one viewport ({name})"), ms(1), || {
-            timeline::layout(rows, scale, screen.view, &metrics, None)
+            timeline::layout(rows, scale, screen.view, &metrics, TODAY, None)
         });
         measure(&format!("date header ({name})"), ms(1), || {
             timeline::header(scale, 1_600.0, &metrics, Weekday::Monday)
@@ -136,7 +136,7 @@ fn targets_for_a_large_plan() {
     });
     measure("lay out one viewport with that preview", ms(1), || {
         let metrics = timeline::Metrics::COMPACT;
-        timeline::layout(&screen.rows, screen.scale, screen.view, &metrics, Some(&chain))
+        timeline::layout(&screen.rows, screen.scale, screen.view, &metrics, TODAY, Some(&chain))
     });
 
     screen.scale = timeline::Scale::new(16.0, f64::from(timeline::day_number(day(1, 4))), 0.0);

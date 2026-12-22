@@ -24,6 +24,11 @@ pub enum Hit {
         item: Item,
     },
     Link(LinkId),
+    /// The pointer to a bar that is out of view.
+    Signpost {
+        row: usize,
+        item: Item,
+    },
     /// A row, but nothing in it.
     Row(usize),
     /// Below the last row.
@@ -36,6 +41,7 @@ impl Hit {
             Self::Handle { row, .. }
             | Self::Edge { row, .. }
             | Self::Bar { row, .. }
+            | Self::Signpost { row, .. }
             | Self::Row(row) => Some(row),
             Self::Link(_) | Self::Empty => None,
         }
@@ -72,7 +78,12 @@ pub fn hit_test(scene: &Scene, rows: &Rows, view: Viewport, metrics: &Metrics, a
     let row = ((at.y + view.scroll) / metrics.row_height).floor();
     let row = (row >= 0.0 && row < rows.len() as f64).then_some(row as usize);
 
-    for bar in scene.bars.iter().filter(|b| Some(b.row) == row) {
+    let signpost = row.and_then(|row| scene.signpost(row));
+    if let Some(signpost) = signpost.filter(|signpost| signpost.takes(at.x)) {
+        return Hit::Signpost { row: signpost.row, item: signpost.item };
+    }
+    // What reacts around a bar must not be found where only the bar is out of view.
+    for bar in scene.bars.iter().filter(|b| signpost.is_none() && Some(b.row) == row) {
         let reach = bar.rect.height.max(metrics.min_target).min(metrics.row_height) / 2.0;
         if (at.y - bar.rect.middle()).abs() > reach {
             continue;

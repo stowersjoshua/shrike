@@ -5,6 +5,7 @@ mod arrangement;
 mod edit;
 mod menu;
 mod several;
+mod signposts;
 mod speed;
 mod spoken;
 mod stage;

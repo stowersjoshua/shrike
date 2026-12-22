@@ -32,7 +32,7 @@ window 0,0 1000x500
       none "1,5" [focused] 295,153 208x34
     label "EUR" 520,153 26x34
     label "Use a point for decimals, as in 1250.5." 286,195 260x16
-  application "Gantt chart" #gantt 236,85 764x415
+  application "Gantt chart" #gantt 236,85 764x401
     row "Survey planning" [expanded] 236,129 428x28
     row "Survey plan for the spring campaign" 236,157 428x28
     row "Agree survey lines with the river authority" 236,185 428x28
@@ -45,8 +45,7 @@ window 0,0 1000x500
     row "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 236,381 428x28
     row "Paint and cure" [expanded] 236,409 428x28
     row "Primer coat" 236,437 428x28
-    row "Top coat" 236,465 428x28
-    row "Back in the water" 236,493 428x7
+    row "Top coat" 236,465 428x21
     bar "Survey planning" [Nov 30, 2026 → Feb 5] 664,135 336x16
     bar "Survey plan for the spring campaign" [Dec 28, 2026 → Jan 29] 664,163 296x16
     bar "Agree survey lines with the river authority" [Jan 8 → Jan 19] 664,191 136x16
@@ -58,11 +57,13 @@ window 0,0 1000x500
     bar "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Jan 19 → Jan 27] 784,387 144x16
     bar "Paint and cure" [Jan 27 → Feb 10] 912,415 88x16
     bar "Primer coat" [Jan 27 → Jan 29] 912,443 48x16
+    signpost "Survey plan approved" [after, Feb 5] 940,273 56x20
+    signpost "Top coat" [after] 979,469 17x17
     link "Agree survey lines with the river authority → Survey plan approved" [FinishToStart] 806,282 194x2
     link "Replace the thruster seals → Anode replacement" [FinishToStart] 822,352 19x2
     link "Anode replacement → Paint and cure" [FinishToStart] 918,366 2x44
     link "Primer coat → Top coat" [FinishToStart] 966,478 34x2
-    split "list" 662,129 4x371
+    split "list" 662,129 4x357
   scrollbar 664,489 336x11
   scrollbar 989,129 11x371
   button "Back" #back 247,10 28x26

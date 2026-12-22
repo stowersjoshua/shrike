@@ -1,0 +1,4 @@
+# Nothing is near today, so the chart opens where the last work was.
+style dark
+open "Archive" gantt
+expect bar:"Tidepool Rover"

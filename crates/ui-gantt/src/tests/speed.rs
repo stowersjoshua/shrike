@@ -76,10 +76,15 @@ fn frames_of_a_large_plan_are_fast() {
             let path = if critical { ", critical path" } else { "" };
             for zoom in [Zoom::Days, Zoom::Weeks, Zoom::Months, Zoom::Years] {
                 let name = format!("scroll down, {}{path}", zoom.name().to_lowercase());
-                check(&name, scroll(&stage, zoom, (0.0, 90.0)), &mut report);
+                check(&name, scroll(&stage, zoom, -10.0, (0.0, 90.0)), &mut report);
             }
             let name = format!("scroll across, weeks{path}");
-            check(&name, scroll(&stage, Zoom::Weeks, (40.0, 0.0)), &mut report);
+            check(&name, scroll(&stage, Zoom::Weeks, -300.0, (40.0, 0.0)), &mut report);
+            // Every row has a pointer to its bar.
+            let name = format!("scroll down, all out of view{path}");
+            check(&name, scroll(&stage, Zoom::Weeks, 4_000.0, (0.0, 90.0)), &mut report);
+            let signposts = stage.gantt.chart.borrow().scene().signposts.len();
+            assert!(signposts > 20, "only {signposts} pointers");
         }
         check("zoom around the pointer", zoom(&stage), &mut report);
         check("hover", hover(&stage), &mut report);
@@ -120,13 +125,13 @@ fn draw_layers(stage: &Stage, layers: &[Layer]) {
     }
 }
 
-/// Everything moves with each frame, so all of it is laid out and drawn again.
-fn scroll(stage: &Stage, zoom: Zoom, (across, down): (f64, f64)) -> Vec<Duration> {
+/// Everything moves with each frame, so all of it is laid out and drawn again. Begins so many days
+/// after today.
+fn scroll(stage: &Stage, zoom: Zoom, days: f64, (across, down): (f64, f64)) -> Vec<Duration> {
     {
         let mut chart = stage.gantt.chart.borrow_mut();
         let today = f64::from(timeline::day_number(chart.today));
-        let from = if across > 0.0 { today - 300.0 } else { today - 10.0 };
-        chart.set_scale(timeline::Scale::new(zoom.pixels_per_day(), from, 0.0));
+        chart.set_scale(timeline::Scale::new(zoom.pixels_per_day(), today + days, 0.0));
         chart.set_scroll(if across > 0.0 { 20_000.0 } else { 0.0 });
     }
     // The first frame has to make all texts; a view that opens has the time for it.

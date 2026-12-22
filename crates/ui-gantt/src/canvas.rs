@@ -20,6 +20,8 @@ pub enum Layer {
     Today,
     /// Links, bars and labels.
     Plan,
+    /// Pointers to bars that are out of view.
+    Signposts,
     /// The task list on the left.
     List,
     /// The dates and the column titles.
@@ -29,8 +31,16 @@ pub enum Layer {
 }
 
 impl Layer {
-    pub const ALL: [Self; 7] =
-        [Self::Base, Self::Tint, Self::Today, Self::Plan, Self::List, Self::Header, Self::Front];
+    pub const ALL: [Self; 8] = [
+        Self::Base,
+        Self::Tint,
+        Self::Today,
+        Self::Plan,
+        Self::Signposts,
+        Self::List,
+        Self::Header,
+        Self::Front,
+    ];
 }
 
 type Draw = Box<dyn Fn(&gtk::Snapshot)>;

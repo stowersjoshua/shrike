@@ -245,7 +245,7 @@ impl Screen {
     }
 
     pub fn draw(&mut self, preview: Option<&timeline::Preview>) {
-        self.scene = layout(&self.rows, self.scale, self.view, &METRICS, preview);
+        self.scene = layout(&self.rows, self.scale, self.view, &METRICS, TODAY, preview);
     }
 
     pub fn stage(&self) -> Stage<'_> {

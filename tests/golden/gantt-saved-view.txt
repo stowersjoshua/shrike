@@ -32,7 +32,7 @@ window 0,0 1200x700
     button "View options" 1166,53 24x24
       togglebutton 1166,53 24x24
         presentation "view-options-symbolic" 1171,53 14x24
-  application "Gantt chart" #gantt 236,85 964x615
+  application "Gantt chart" #gantt 236,85 964x601
     row "Airframe" [cursor, collapsed] 236,129 452x28
     row "Navigation" [collapsed] 236,157 452x28
     row "Operator console" [collapsed] 236,185 452x28
@@ -42,7 +42,8 @@ window 0,0 1200x700
     bar "Navigation" [Jan 7 → Feb 18] 744,163 456x16
     bar "Operator console" [Jan 11 → Feb 17] 787,191 405x16
     bar "Certification paperwork" [Feb 3 → Feb 17] 1032,247 160x16
-    split "list" 686,129 4x571
+    signpost "Pilot readiness review" [after, Feb 19] 1133,217 63x20
+    split "list" 686,129 4x557
   scrollbar 688,689 512x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
