@@ -1,7 +1,0 @@
-goal = "The chart is useful when most dates are long ago, and the last small leftovers are gone"
-capabilities = ["gantt_view", "board", "adaptive"]
-owns = ["crates/ui-*/**", "crates/timeline/**", "crates/app/src/**", "crates/app/tests/window/**", "tests/golden/**"]
-needs = []
-out_of_scope = ["The sync engine, the store and the runtime", "Changes of the model"]
-context = ["docs/guides/ui-views.md"]
-review = true

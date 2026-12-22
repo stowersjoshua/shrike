@@ -4,8 +4,8 @@
 user saw. These rules came out of the second review of the engine:
 
 - **A look counts only from after the edit.** What was read before can be older than what a colleague did.
-  Whatever changes, moves or deletes a task, a link or a comment leaves within 5 seconds of the answer to that look, or there
-  is another look. The same goes for the tasks that Wrike moves along. An answer that took longer than that
+  Whatever changes, moves or deletes a task, a link or a comment leaves within 5 seconds of the answer to
+  that look, or there is another look. The same goes for the tasks that Wrike moves along. An answer that took longer than that
   is old when it comes and does not count, unless three in a row were slow: then the connection is slow, and
   edits must leave nevertheless.
 - **After a lost answer**, an edit is sent again only if the task's `updatedDate` is the one from before.
@@ -30,8 +30,8 @@ user saw. These rules came out of the second review of the engine:
   a later edit that still waits must not replace it either without a question of its own.
 - **A new value answers an old question.** If the user gives a title, status, date or other short value once
   more and it arrives, the question about the last one ends. Descriptions, comments and text fields keep
-  their question, because the text in it may be nowhere else. So do dates if the user moved
-  several tasks at once: whoever moves a chain has not answered a question about one of its tasks.
+  their question, because the text in it may be nowhere else. So do dates if the user moved several tasks
+  at once: whoever moves a chain has not answered a question about one of its tasks.
 - **A chain settles from the front.** Wrike moves linked tasks in the same second. If one has not moved, it
   is looked at again after 3 seconds before the next edit leaves. Only the first task that is out of place
   is sent again, and a second time only after 5 quiet seconds.

@@ -1,7 +1,0 @@
-goal = "The deterministic engine: pull, push, verification, conflicts, budget"
-capabilities = ["sync", "offline_edits", "comments"]
-owns = ["crates/sync/**", "crates/store/**", "crates/sim/**"]
-needs = []
-out_of_scope = ["Threads, HTTP and timers"]
-context = ["docs/research/sync-engine.md", "docs/adr/2026-12-21-sync-model.md"]
-review = true

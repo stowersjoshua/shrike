@@ -13,7 +13,8 @@ one does that with your tasks.
 
 ![A plan as a timeline, with the details of a task](docs/screenshots/gantt-dark.png)
 
-It is young: so far it was only tested against a simulated Wrike.
+It is young: so far it was tested against a simulated Wrike that makes every kind of trouble, and once
+against the real one.
 `shrike --demo` shows everything with invented data and sends nothing.
 
 ## Install

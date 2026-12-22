@@ -17,7 +17,8 @@ impl Scenario {
     /// Everything can go wrong here as well, and some tasks are in no space.
     pub fn linked(seed: u64) -> Self {
         let mut quirks = Quirks::random(seed);
-        // Nobody knows yet whether Wrike moves the tasks after a moved one at once.
+        // Wrike moved the tasks after a moved one in the same second whenever that was measured. It
+        // promises nothing, so it may also take its time here.
         let seconds = [0, 0, 0, 1, 5, 15][Rng::stream(seed, 4).below(6)];
         quirks.cascade_delay = Duration::from_secs(seconds);
         let mut scenario = Self::with(seed, quirks, Sim::scattered).with_trouble();
