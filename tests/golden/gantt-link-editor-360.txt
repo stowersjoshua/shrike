@@ -1,0 +1,103 @@
+window 0,0 360x640
+  generic #filter-bar 0,46 748x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 79x24
+      button "Filter" 41,54 77x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 43x22
+    button "Status is not completed" 126,54 217x22
+      label "Status" 135,54 54x22
+      label "is not completed" 194,54 146x22
+    button "Remove Status is not completed" 343,54 22x22
+      presentation "window-close-symbolic" 345,59 14x12
+    togglebutton "Critical path" #gantt-critical 372,53 153x24
+      label "Critical path" 382,54 103x22
+      label "off" 490,54 25x22
+    button #gantt-zoom 531,53 98x24
+      togglebutton 531,53 98x24
+        label "Weeks" 541,54 58x22
+    button #gantt-today 635,53 73x24
+      label "Today" 645,54 53x22
+    button "View options" 714,53 24x24
+      togglebutton 714,53 24x24
+        presentation "view-options-symbolic" 719,53 14x24
+  application "Gantt chart" #gantt 0,85 360x493
+    row "Airframe" [expanded] 0,137 151x33
+    row "Machine prototype frame" 0,170 151x33
+    row "Water-ingress test" 0,203 151x33
+    row "Seal supplier selected" 0,236 151x33
+    row "Navigation" [expanded] 0,269 151x33
+    row "Sonar driver port" [expanded] 0,302 151x33
+    row "Depth filter tuning" 0,335 151x33
+    row "Shoreline drift model" [selected, cursor] 0,368 151x33
+    row "Replay harness for logs" 0,401 151x33
+    row "Harbor trial dry run" 0,434 151x33
+    row "Operator console" [expanded] 0,467 151x33
+    row "Live track overlay" 0,500 151x33
+    row "Offline chart packs" 0,533 151x33
+    row "Alarm acknowledgement flow" 0,566 151x12
+    bar "Airframe" [Jan 4 → Feb 5] 151,143 209x22
+    bar "Machine prototype frame" [Jan 11 → Jan 21] 151,176 126x22
+    bar "Water-ingress test" [Jan 25 → Jan 28] 325,209 35x22
+    bar "Navigation" [Jan 7 → Feb 18] 151,275 209x22
+    bar "Sonar driver port" [Jan 7 → Jan 20] 151,308 110x22
+    bar "Depth filter tuning" [Jan 13 → Jan 20] 151,341 110x22
+    bar "Shoreline drift model" [Jan 14 → Jan 28] 151,374 209x22
+    bar "Operator console" [Jan 11 → Feb 17] 151,473 209x22
+    bar "Live track overlay" [Jan 11 → Jan 22] 151,506 142x22
+    bar "Offline chart packs" [Jan 18 → Jan 30] 213,539 147x22
+    signpost "Seal supplier selected" [after, Jan 29] 263,240 93x26
+    signpost "Replay harness for logs" [after, Feb 1] 274,405 82x26
+    signpost "Harbor trial dry run" [after, Feb 11] 263,438 93x26
+    signpost "Alarm acknowledgement flow" [after] 335,570 21x9
+    link "Machine prototype frame → Water-ingress test" [FinishToStart] 283,219 37x2
+    link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 151,367 118x2
+    link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 299,516 2x63
+    split "list" 149,137 4x441
+    label "“Shoreline drift model” waits for “Sonar driver port”" 18,151 324x54
+    radiogroup "Kind of link" 18,215 324x213
+      radio "Starts after the other finishes" #finish-to-start [focused checked] 18,215 324x60
+        label "Starts after the other finishes" 45,218 154x54
+      radio "Starts after the other starts" #start-to-start 18,275 324x33
+        label "Starts after the other starts" 45,278 279x27
+      radio "Finishes after the other finishes" #finish-to-finish 18,308 324x60
+        label "Finishes after the other finishes" 45,311 179x54
+      radio "Finishes after the other starts" #start-to-finish 18,368 324x60
+        label "Finishes after the other starts" 45,371 158x54
+    spinbutton "Working time between them" #link-lag 18,438 324x39
+      none "0 d" 18,438 258x39
+      presentation "value-decrease-symbolic" 282,449 22x16
+      presentation "value-increase-symbolic" 315,449 22x16
+    label "of work between" 18,485 175x27
+    label "Type 2 d, 1.5 d or 4 h, or −1 d to overlap" 18,522 324x53
+    button #remove-link 18,585 324x37
+      label "Remove link" 28,590 304x27
+  scrollbar 151,581 209x11
+  scrollbar 349,137 11x455
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Harbor Drone" #page-title 123,0 102x46
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,595 328x42
+    tab 16,595 80x42
+      presentation "view-table-symbolic" 47,599 16x16
+      label "Table" 30,615 51x22
+    tab 99,595 80x42
+      presentation "view-board-symbolic" 131,599 16x16
+      label "Board" 112,615 54x22
+    tab [checked] 182,595 80x42
+      presentation "view-gantt-symbolic" 213,599 16x16
+      label "Gantt" 196,615 51x22
+    tab 265,595 79x42
+      presentation "view-calendar-symbolic" 296,599 16x16
+      label "Calendar" 265,615 79x22

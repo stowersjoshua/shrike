@@ -301,7 +301,7 @@ fn looking_at_a_link_does_not_round_its_lag() {
         assert_eq!(lag_of(&stage, link), 100);
 
         let form = link_form(&stage, link);
-        named::<gtk::DropDown>(&form, "link-kind").set_selected(2);
+        named::<gtk::CheckButton>(&form, "finish-to-finish").set_active(true);
         form.popdown();
         stage.until("the kind is stored", |s| kind_of(s, link) == LinkKind::FinishToFinish);
         assert_eq!(lag_of(&stage, link), 100, "only the kind was changed");
@@ -318,7 +318,7 @@ fn a_link_form_keeps_what_somebody_else_changed_meanwhile() {
         let edit = Edit::ChangeLink { link, kind, lag: 3 * 480 };
         stage.backend.colleague(people::MARA, &edit).unwrap();
         stage.until("the new lag is here", |s| lag_of(s, link) == 3 * 480);
-        named::<gtk::DropDown>(&form, "link-kind").set_selected(2);
+        named::<gtk::CheckButton>(&form, "finish-to-finish").set_active(true);
         form.popdown();
         stage.until("the kind is stored", |s| kind_of(s, link) == LinkKind::FinishToFinish);
         assert_eq!(lag_of(&stage, link), 3 * 480);

@@ -221,14 +221,7 @@ impl Gantt {
             .max_width_chars(36)
             .css_classes(["heading"])
             .build();
-        let names: Vec<&str> = KINDS.iter().map(|(_, name)| *name).collect();
-        let kind = gtk::DropDown::from_strings(&names);
-        kind.set_list_factory(kind.factory().as_ref());
-        kind.set_factory(Some(&shortened_text()));
-        let now = KINDS.iter().position(|(kind, _)| *kind == link.kind).unwrap_or(0);
-        kind.set_selected(now as u32);
-        describe::set_label(&kind, "Kind of link");
-        kind.set_widget_name("link-kind");
+        let (kinds, kind) = kind_choice(link.kind);
 
         let (lag, hint) = lag_field(link.lag);
         let shown = lag.text();
@@ -248,7 +241,7 @@ impl Gantt {
             .margin_end(10)
             .build();
         content.append(&title);
-        content.append(&kind);
+        content.append(&kinds);
         content.append(&lag_row);
         content.append(&hint);
         content.append(&remove);
@@ -296,8 +289,7 @@ impl Gantt {
             // here is taken from the form.
             let current = this.chart.borrow().plan.link(id).copied();
             if let Some(current) = current.filter(|_| keep.get()) {
-                let chosen = KINDS.get(kind.selected() as usize).map(|k| k.0);
-                let kind = chosen.filter(|kind| *kind != link.kind).unwrap_or(current.kind);
+                let kind = if kind.get() == link.kind { current.kind } else { kind.get() };
                 // The text also counts if it was not confirmed with Enter.
                 let typed = if lag.text() == shown { Some(current.lag) } else { typed_lag(&lag) };
                 let minutes = typed.unwrap_or(current.lag);
@@ -446,26 +438,37 @@ impl Gantt {
     }
 }
 
-/// For the button of a drop-down with long texts, which GTK never shortens. Their begin and their
-/// end tell them apart.
-fn shortened_text() -> gtk::SignalListItemFactory {
-    let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(|_, item| {
-        let label =
-            gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::Middle).build();
-        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
-            item.set_child(Some(&label));
-        }
-    });
-    factory.connect_bind(|_, item| {
-        let Some(item) = item.downcast_ref::<gtk::ListItem>() else { return };
-        let label = item.child().and_downcast::<gtk::Label>();
-        let text = item.item().and_downcast::<gtk::StringObject>();
-        if let (Some(label), Some(text)) = (label, text) {
-            label.set_text(&text.string());
-        }
-    });
-    factory
+/// A button for each kind of link, as in the task's details, and what is chosen. Not a drop-down,
+/// which shows long texts in one line only.
+fn kind_choice(now: LinkKind) -> (gtk::Box, Rc<Cell<LinkKind>>) {
+    let chosen = Rc::new(Cell::new(now));
+    let kinds = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .accessible_role(gtk::AccessibleRole::RadioGroup)
+        .build();
+    describe::set_label(&kinds, "Kind of link");
+    let mut first: Option<gtk::CheckButton> = None;
+    for (kind, name) in KINDS {
+        let label = gtk::Label::builder().label(name).xalign(0.0).wrap(true).build();
+        let button = gtk::CheckButton::builder().child(&label).active(kind == now).build();
+        button.set_widget_name(match kind {
+            LinkKind::FinishToStart => "finish-to-start",
+            LinkKind::StartToStart => "start-to-start",
+            LinkKind::FinishToFinish => "finish-to-finish",
+            LinkKind::StartToFinish => "start-to-finish",
+        });
+        describe::set_label(&button, name);
+        button.set_group(first.as_ref());
+        first.get_or_insert_with(|| button.clone());
+        let chosen = chosen.clone();
+        button.connect_toggled(move |button| {
+            if button.is_active() {
+                chosen.set(kind);
+            }
+        });
+        kinds.append(&button);
+    }
+    (kinds, chosen)
 }
 
 /// The most working days that a form moves by.

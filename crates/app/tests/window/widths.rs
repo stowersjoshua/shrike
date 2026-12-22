@@ -290,7 +290,7 @@ async fn open_all(stage: &Stage) -> Result<(), Failure> {
         popover_fits(stage, action).await?;
         if action == "view.edit-links" {
             stage.key("Return").await?;
-            stage.until("the link is open", || stage.named("link-kind").is_some()).await?;
+            stage.until("the link is open", || stage.named("finish-to-start").is_some()).await?;
             popover_fits(stage, "the link").await?;
         }
         close_popovers(stage).await?;
