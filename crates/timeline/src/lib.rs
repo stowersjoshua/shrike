@@ -38,7 +38,7 @@ pub use geometry::{BarKind, BarShape, LinkShape, Metrics, Point, Rect, Scene, Vi
 pub use header::{Header, HeaderCell, days_off, header, today_x};
 pub use hit::{Hit, hit_test};
 pub use interaction::{Cursor, Input, Interaction, Reaction, Scroll, Stage};
-pub use lag::{lag_text, parse_lag};
+pub use lag::lag_text;
 pub use model::limits::Limit;
 pub use moves::{Change, Command, PendingLink, Preview, Role, TaskChange, nudge, nudge_all};
 pub use plan::Plan;

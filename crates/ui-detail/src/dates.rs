@@ -101,10 +101,17 @@ impl DatesForm {
         let start = entry("Start", "none", "dates-start", 10);
         let due = entry("Due", "fri, +3d, 16", "dates-due", 10);
         let duration = entry("Working time", "2d 4h", "dates-duration", 6);
-        let line = gtk::Box::builder().spacing(6).build();
+        // One line, except with large text in a narrow window.
+        let line = adw::WrapBox::builder()
+            .child_spacing(6)
+            .line_spacing(6)
+            .justify(adw::JustifyMode::Fill)
+            .justify_last_line(true)
+            .build();
         for (name, entry) in [("Start", &start), ("Due", &due), ("Takes", &duration)] {
             let label = note(name);
             let field = gtk::Box::new(gtk::Orientation::Vertical, 3);
+            field.set_hexpand(true);
             field.append(&label);
             field.append(entry);
             line.append(&field);
@@ -416,7 +423,7 @@ pub(crate) fn dates_popover(
     });
     content.append(&none);
     let popover = gtk::Popover::builder()
-        .child(&content)
+        .child(&ui_kit::fit_narrow(&content))
         .has_arrow(false)
         .css_classes(["picker"])
         .width_request(320)
