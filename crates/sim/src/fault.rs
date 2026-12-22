@@ -25,8 +25,8 @@ pub enum Fault {
     HtmlPage { code: u16, applied: bool },
     /// A good answer that takes this long, see [`Answer::took`](crate::Answer::took).
     Slow(Duration),
-    /// A good answer, but lists show the old state of the changed tasks for this long. Reads by id
-    /// are up to date.
+    /// A good answer, but lists show the old state of the changed tasks and folders for this long.
+    /// Reads by id are up to date.
     HiddenFromLists(Duration),
 }
 

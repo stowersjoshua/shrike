@@ -44,7 +44,11 @@ impl Request {
             Self::ListFolders { .. } if kind(body)? == "folderTree" => {
                 list::<wire::FolderNode>(body).map(Reply::FolderTree)
             }
-            Self::ListFolders { .. } | Self::GetFolders { .. } => page(body).map(Reply::Folders),
+            Self::ListFolders { .. }
+            | Self::GetFolders { .. }
+            | Self::CreateFolder { .. }
+            | Self::UpdateFolder { .. }
+            | Self::DeleteFolder { .. } => page(body).map(Reply::Folders),
             Self::ListTasks { .. }
             | Self::GetTasks { .. }
             | Self::CreateTask { .. }

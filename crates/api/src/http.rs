@@ -2,13 +2,18 @@
 
 use std::path::PathBuf;
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::params::{self, Pairs};
 use crate::request::*;
 use crate::wire::RelationType;
-use crate::{DateRange, Id, InstantRange, NetError, Request};
+use crate::{DateRange, Id, InstantRange, NetError, Request, params};
+
+mod parts;
+
+use parts::{
+    at_most, below, call, fields, finite, from_parts, in_space, many, nothing, of_item, one, pairs,
+    read, read_dependency, read_id, read_ids, take_descendants, with,
+};
 
 /// What every path in [`HttpRequest`] is relative to.
 pub const BASE_PATH: &str = "/api/v4";
@@ -200,6 +205,12 @@ impl Request {
                 call(Get, path, query)
             }
             Self::GetFolders { ids, fields } => call(Get, many("folders", ids)?, &with(fields)),
+
+            Self::CreateFolder { parent, folder } => {
+                call(Post, below("folders", parent, "folders")?, folder)
+            }
+            Self::UpdateFolder { id, change } => call(Put, one("folders", id)?, change),
+            Self::DeleteFolder { id } => call(Delete, one("folders", id)?, none),
 
             Self::ListTasks { scope, query } => {
                 let (path, descendants) = match scope {
@@ -404,6 +415,14 @@ impl Request {
             (Get, ["folders", ids]) => {
                 Self::GetFolders { ids: read_ids(ids)?, fields: fields(pairs)? }
             }
+            (Post, ["folders", id, "folders"]) => {
+                Self::CreateFolder { parent: read_id(id)?, folder: read(pairs)? }
+            }
+            // A bulk change allows less, and nothing here needs it.
+            (Put, ["folders", id]) if !id.contains(',') => {
+                Self::UpdateFolder { id: read_id(id)?, change: read(pairs)? }
+            }
+            (Delete, ["folders", id]) => nothing(pairs, Self::DeleteFolder { id: read_id(id)? })?,
 
             (Get, ["tasks"]) => Self::ListTasks { scope: TaskScope::Account, query: read(pairs)? },
             (Get, ["spaces", id, "tasks"]) => {
@@ -547,134 +566,4 @@ impl Request {
         };
         Ok(request)
     }
-}
-
-// Encoding.
-
-fn with<F: Clone>(fields: &[F]) -> Fields<F> {
-    Fields { fields: fields.to_vec() }
-}
-
-fn pairs<P: Serialize>(params: &P) -> Result<Pairs, InvalidRequest> {
-    params::to_pairs(params).map_err(|_| InvalidRequest("a parameter cannot be written".into()))
-}
-
-fn call<P: Serialize>(
-    method: Method,
-    path: String,
-    params: &P,
-) -> Result<HttpRequest, InvalidRequest> {
-    Ok(from_parts(method, path, &pairs(params)?))
-}
-
-/// Parameters of a write go in the body: it has no length limit and does not end up in logs.
-fn from_parts(method: Method, path: String, pairs: &Pairs) -> HttpRequest {
-    let encoded = params::encode(pairs);
-    let (query, body) = match method {
-        Method::Get | Method::Delete => (encoded, Body::Empty),
-        Method::Post | Method::Put => (String::new(), Body::Form(encoded)),
-    };
-    HttpRequest { method, path, query, body, save_to: None }
-}
-
-fn segment(id: &Id) -> Result<String, InvalidRequest> {
-    match id.as_str() {
-        "" => Err(InvalidRequest("an id is empty".into())),
-        // These change the path even when percent-encoded.
-        "." | ".." => Err(InvalidRequest("an id is not usable in an address".into())),
-        id => Ok(params::percent_encode(id)),
-    }
-}
-
-fn one(entity: &str, id: &Id) -> Result<String, InvalidRequest> {
-    Ok(format!("/{entity}/{}", segment(id)?))
-}
-
-fn below(entity: &str, id: &Id, list: &str) -> Result<String, InvalidRequest> {
-    Ok(format!("/{entity}/{}/{list}", segment(id)?))
-}
-
-fn in_space(space: &Option<Id>, list: &str) -> Result<String, InvalidRequest> {
-    match space {
-        Some(id) => below("spaces", id, list),
-        None => Ok(format!("/{list}")),
-    }
-}
-
-fn of_item(item: &Item, list: &str) -> Result<String, InvalidRequest> {
-    match item {
-        Item::Task(id) => below("tasks", id, list),
-        Item::Folder(id) => below("folders", id, list),
-    }
-}
-
-fn many(entity: &str, ids: &[Id]) -> Result<String, InvalidRequest> {
-    at_most(MAX_IDS_PER_READ, entity, ids)
-}
-
-fn at_most(limit: usize, entity: &str, ids: &[Id]) -> Result<String, InvalidRequest> {
-    if ids.is_empty() {
-        return Err(InvalidRequest("no ids were given".into()));
-    }
-    if ids.len() > limit {
-        return Err(InvalidRequest(format!("{} ids were given, at most {limit} fit", ids.len())));
-    }
-    let ids: Vec<_> = ids.iter().map(segment).collect::<Result<_, _>>()?;
-    Ok(format!("/{entity}/{}", ids.join(",")))
-}
-
-/// JSON has no way to write the others, so they would be dropped silently.
-fn finite(hours: Option<f64>) -> Result<(), InvalidRequest> {
-    match hours {
-        Some(hours) if !hours.is_finite() => {
-            Err(InvalidRequest("the number of hours is not a number".into()))
-        }
-        _ => Ok(()),
-    }
-}
-
-// Decoding.
-
-fn read<P: DeserializeOwned>(pairs: Pairs) -> Result<P, DecodeError> {
-    params::from_pairs(pairs).map_err(DecodeError::InvalidParameter)
-}
-
-fn fields<F: DeserializeOwned>(pairs: Pairs) -> Result<Vec<F>, DecodeError> {
-    read::<Fields<F>>(pairs).map(|params| params.fields)
-}
-
-fn nothing(pairs: Pairs, request: Request) -> Result<Request, DecodeError> {
-    read::<Nothing>(pairs).map(|Nothing {}| request)
-}
-
-fn read_id(segment: &str) -> Result<Id, DecodeError> {
-    match params::percent_decode(segment) {
-        Some(id) if !id.is_empty() => Ok(Id::new(id)),
-        _ => Err(DecodeError::InvalidParameter("malformed id".into())),
-    }
-}
-
-fn read_ids(segment: &str) -> Result<Vec<Id>, DecodeError> {
-    segment.split(',').map(read_id).collect()
-}
-
-fn take_descendants(pairs: &mut Pairs) -> Result<bool, DecodeError> {
-    let place = pairs.iter().position(|(name, _)| name == "descendants");
-    let value = place.map(|place| pairs.remove(place).1);
-    value.and_then(|value| value.parse().ok()).ok_or_else(|| {
-        DecodeError::InvalidParameter("`descendants` must be `true` or `false`".into())
-    })
-}
-
-fn read_dependency(pairs: Pairs) -> Result<NewDependency, DecodeError> {
-    let form: DependencyForm = read(pairs)?;
-    let other = match (form.predecessor_id, form.successor_id) {
-        (Some(id), None) => OtherEnd::Predecessor(id),
-        (None, Some(id)) => OtherEnd::Successor(id),
-        _ => {
-            let message = "give either `predecessorId` or `successorId`";
-            return Err(DecodeError::InvalidParameter(message.into()));
-        }
-    };
-    Ok(NewDependency { other, relation_type: form.relation_type, lag_time: form.lag_time })
 }
