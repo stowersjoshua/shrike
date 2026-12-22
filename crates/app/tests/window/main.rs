@@ -1,0 +1,11 @@
+//! The real window with the invented data, in a headless compositor. These tests look at the
+//! widgets and at what they draw, so nobody has to compare pictures.
+
+#![cfg(test)]
+#![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
+
+mod patches;
+mod stage;
+mod styles;
+mod themes;
+mod widths;
