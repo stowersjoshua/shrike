@@ -1,0 +1,31 @@
+# Text and numbers in custom fields are typed; the rows follow at once.
+size 1300x600
+style light
+open "Estuary Mapper" table
+click add-filter
+type "supplier"
+key Return
+wait 100
+type "seal"
+key Return
+wait 50
+expect "Remove Supplier reference contains “seal”"
+click "Remove Supplier reference contains “seal”"
+click add-filter
+type "budget"
+key Return
+wait 100
+type "1000"
+click filter-operator
+wait 100
+key Down
+key Down
+key Down
+key Down
+key Down
+key Return
+wait 100
+expect "is between"
+type "20000"
+wait 50
+expect "Remove Budget 1,000 EUR to 20,000 EUR"
