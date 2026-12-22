@@ -31,6 +31,7 @@
 
 mod build;
 mod calendar;
+mod cascade;
 mod fault;
 mod generate;
 #[cfg(feature = "http")]
@@ -45,6 +46,7 @@ mod server;
 mod small;
 mod table;
 mod text;
+mod words;
 mod world;
 mod write;
 

@@ -42,6 +42,8 @@ fn an_eventful_session() {
     backend.sync_now();
     until(&backend, "sent", || backend.unsent() == 0);
     bench.sim().faults().next(Fault::Unauthorized);
+    // The round may be over already, and then nothing would be asked for a while.
+    backend.sync_now();
     until(&backend, "signed out", || backend.sync_status().phase == model::SyncPhase::NeedsSignIn);
     wait(accounts.sign_out()).unwrap();
     let limits = std::fs::read_to_string("/proc/self/limits").unwrap();

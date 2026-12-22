@@ -11,6 +11,7 @@ use store::{StoreError, Tx, View};
 
 use crate::Engine;
 use crate::job::What;
+use crate::watch::Watched;
 
 const MARKS: &str = "sync";
 const NOTES: &str = "sync-edits";
@@ -33,7 +34,7 @@ pub(crate) struct Marks {
     /// What has to be done again earlier than usual: this long after it was last done, in
     /// milliseconds.
     pub wishes: Vec<(What, i64)>,
-    /// When the ids of a space were last compared.
+    /// When the ids of a folder were last compared.
     pub scans: BTreeMap<Id, Timestamp>,
     /// Folders that appeared and whose tasks may have come along unnoticed.
     pub new_folders: BTreeSet<Id>,
@@ -47,7 +48,7 @@ pub(crate) struct Marks {
     pub left_out: BTreeSet<Id>,
     /// Tasks to read by id, because something about them is doubtful.
     pub probe: BTreeSet<Id>,
-    /// Tasks outside of all spaces, which no scan reaches.
+    /// Tasks in no folder that we know, which only a scan of the root folder reaches.
     pub loose: BTreeSet<Id>,
     /// The comments of a task came with replies among them. Until that was seen, replies are
     /// asked for.
@@ -79,6 +80,13 @@ pub(crate) struct Notes {
     /// Dates that Wrike gave to a task because the user moved an earlier one. An edit that was
     /// made on top of the old dates does not conflict with them.
     pub moved: BTreeMap<EditId, Schedule>,
+    /// Edits that left, and when the task was last changed before that. If that is still so, the
+    /// edit did not arrive. New tasks are here as well, without a time.
+    pub sent: BTreeMap<EditId, Option<Timestamp>>,
+    /// Dates that Wrike made of those that the user asked for, where it had to correct them.
+    pub given: BTreeMap<EditId, Schedule>,
+    /// Tasks that edits can have moved, until it is clear that they are where the user put them.
+    pub watched: BTreeMap<TaskId, Watched>,
 }
 
 /// An edit that can make Wrike move other tasks.
@@ -87,6 +95,15 @@ pub(crate) struct Move {
     pub by: EditId,
     /// The dates of those tasks before.
     pub before: Vec<(TaskId, Schedule)>,
+    /// When those tasks were last changed before.
+    #[serde(default)]
+    pub updated: BTreeMap<TaskId, Timestamp>,
+    /// When the edit arrived, if its answer told. Later changes of the task do not count.
+    #[serde(default)]
+    pub arrived: Option<Timestamp>,
+    /// Those that could not be read right before, so they may have had other dates than we know.
+    #[serde(default)]
+    pub unseen: BTreeSet<TaskId>,
 }
 
 impl Marks {

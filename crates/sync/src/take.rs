@@ -7,6 +7,7 @@ use model::{Catalog, FolderId, Task, TaskId, WorkflowId};
 use store::{Applied, Entity, RequestNo, Store, Tx, View};
 
 use crate::job::{Subject, What};
+use crate::scan::is_outside;
 use crate::{Engine, MINUTE, Result, SECOND};
 
 /// Which answer a task came with.
@@ -67,6 +68,15 @@ impl Engine {
         }
 
         let applied = tx.apply_task(task, asked)?;
+        // Wrike tells whole seconds, so of two answers with the same time, the store cannot know
+        // which one is late. The list comes again, and what it says for good is right.
+        let is_late = |listed: &wire::Task| {
+            listed.updated_date == task.updated_date
+                && (applied != Applied::Stored || contradicts(listed, task))
+        };
+        if self.walks.seen.get(&task.id).is_some_and(is_late) {
+            self.walks.seen.remove(&task.id);
+        }
         if applied == Applied::Stored {
             self.family.note(task);
         }
@@ -109,8 +119,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Keeps the list of tasks that are in no folder that we know and below no task that is. No
-    /// scan of a space can tell when one of them is erased.
+    /// Keeps the list of tasks that are in no folder that we know and below no task that is. Only
+    /// a scan of the root folder can tell when one of them is erased.
     fn note_place(
         &mut self,
         tx: &mut Tx<'_>,
@@ -146,9 +156,10 @@ impl Engine {
         Ok(())
     }
 
-    /// Asks for all loose tasks again. In the first load, subtasks can come before their parent,
+    /// Asks for all loose tasks again, unless a scan compares them. In the first load, subtasks can come before their parent,
     /// so some only seemed loose.
     pub(crate) fn probe_loose(&mut self, view: &View<'_>) -> Result<()> {
+        let is_compared = self.compares_all(view)?;
         let catalog = view.catalog()?;
         let loose = &mut self.marks.loose;
         loop {
@@ -171,7 +182,9 @@ impl Engine {
             }
             loose.retain(|remote| !placed.contains(remote));
         }
-        self.marks.probe.extend(loose.iter().cloned());
+        if !is_compared {
+            self.marks.probe.extend(loose.iter().cloned());
+        }
         Ok(())
     }
 
@@ -203,7 +216,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Whether a task is only in spaces that the user does not want.
+    /// Whether a task is only in spaces that the user does not want. One that is also in a folder
+    /// outside of all spaces stays.
     pub(crate) fn is_left_out(&self, view: &View<'_>, task: TaskId) -> Result<bool> {
         let catalog = view.catalog()?;
         let (mut tasks, mut folders) = (vec![task], Vec::new());
@@ -219,12 +233,10 @@ impl Engine {
             if !seen_folders.insert(id) {
                 continue;
             }
-            if catalog.spaces.contains(&id) {
-                if catalog.synced.contains(&id) {
-                    return Ok(false);
-                }
-                found = true;
+            if catalog.synced.contains(&id) || is_outside(&catalog, id) {
+                return Ok(false);
             }
+            found |= catalog.spaces.contains(&id);
             folders.extend(catalog.folders.get(&id).into_iter().flat_map(|f| &f.parents));
         }
         Ok(found)
@@ -259,8 +271,20 @@ impl Engine {
             engine.marks.taken_back.retain(|space| !left_out.contains(space));
             engine.marks.left_out = left_out;
             tx.set_synced(&synced)?;
+            let view = tx.view()?;
+            let mut unwanted = Vec::new();
             for task in going {
+                if engine.is_left_out(&view, task)? {
+                    unwanted.push(task);
+                }
+            }
+            for task in unwanted {
                 tx.remove_outside(task)?;
+            }
+            if let Some(root) = tx.view()?.root_folder()? {
+                // It names all tasks, so what it has listed until now does not fit any more.
+                engine.scans.forget(&root);
+                engine.marks.scans.remove(&root);
             }
             // Rows that are dropped now may be news later.
             engine.walks.seen.clear();
@@ -275,6 +299,25 @@ fn is_here(view: &View<'_>, task: Option<TaskId>) -> Result<bool> {
         Some(task) => view.server_task(task)?.is_some(),
         None => false,
     })
+}
+
+/// Whether two answers about a task do not agree. What only one of them tells does not count.
+fn contradicts(one: &wire::Task, other: &wire::Task) -> bool {
+    fn differ<T: PartialEq>(one: &Option<T>, other: &Option<T>) -> bool {
+        matches!((one, other), (Some(one), Some(other)) if one != other)
+    }
+    differ(&one.title, &other.title)
+        || differ(&one.description, &other.description)
+        || differ(&one.scope, &other.scope)
+        || differ(&one.custom_status_id, &other.custom_status_id)
+        || differ(&one.importance, &other.importance)
+        || differ(&one.dates, &other.dates)
+        || differ(&one.priority, &other.priority)
+        || differ(&one.custom_fields, &other.custom_fields)
+        || differ(&one.parent_ids, &other.parent_ids)
+        || differ(&one.super_task_ids, &other.super_task_ids)
+        || differ(&one.responsible_ids, &other.responsible_ids)
+        || differ(&one.follower_ids, &other.follower_ids)
 }
 
 /// Whether what a list says about a task differs from what we have, in a way that Wrike does not

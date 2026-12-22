@@ -129,7 +129,11 @@ pub(crate) enum Subject {
 #[derive(Clone, Debug)]
 pub(crate) struct Look {
     pub at: Ms,
+    /// When the answer came.
+    pub came: Ms,
     pub found: Found,
+    /// How many answers in a row took so long that they were old when they came.
+    pub slow: u32,
 }
 
 #[derive(Clone, Debug)]

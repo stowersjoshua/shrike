@@ -35,6 +35,7 @@ mod family;
 mod folders;
 mod job;
 mod line;
+mod lost;
 mod marks;
 mod moves;
 mod open;
@@ -50,6 +51,7 @@ mod take;
 mod timing;
 mod translate;
 mod walk;
+mod watch;
 
 pub use timing::HISTORY;
 

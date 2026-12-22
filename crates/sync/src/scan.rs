@@ -1,18 +1,26 @@
 //! Comparing all ids of a folder. This finds what Wrike does not report as a change: links,
 //! moved folders, tasks that are erased or hidden from us.
+//!
+//! The account's root folder contains every task, also those outside of all spaces, so one scan of
+//! it is enough. If the user left spaces out, it would name tasks that are not wanted here, and
+//! an account may refuse to list it. Then each space is compared, and each folder that is in none.
+//! That leaves tasks in no folder at all, which are read by id, see `probe_loose`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use api::request::{SortOrder, TaskListField as Field, TaskQuery, TaskScope, TaskSort};
 use api::wire;
 use api::{Id, Page, Request};
-use model::Scope;
+use model::{Catalog, FolderId, Scope};
 use store::{RequestNo, Store, View};
 
 use crate::job::{Job, Want, What};
 use crate::take::{From, differs};
 use crate::walk::{earlier, list_fields};
 use crate::{Activity, Engine, HOUR, MINUTE, Ms, Priority, Result};
+
+/// How long the spaces are compared one by one until the root folder is tried again.
+const NEXT_TRY: Ms = 6 * HOUR;
 
 #[derive(Debug, Default)]
 pub(crate) struct Scans {
@@ -39,7 +47,7 @@ struct Run {
     token: Option<String>,
     pages: i64,
     rows: Rows,
-    listed: Vec<wire::Task>,
+    listed: HashSet<Id>,
 }
 
 impl Scans {
@@ -77,8 +85,7 @@ impl Engine {
     pub(crate) fn want_scans(&mut self, view: &View<'_>, wants: &mut Vec<Want>) -> Result<()> {
         let mut due: BTreeSet<Id> = self.scans.runs.keys().cloned().collect();
         let hour = if self.activity == Activity::Active { HOUR } else { 6 * HOUR };
-        for space in &view.catalog()?.synced {
-            let Some(id) = view.remote_folder(*space)? else { continue };
+        for id in self.compared(view)? {
             match self.marks.scans.get(&id) {
                 Some(last) => {
                     let at = self.ms_of(*last) + hour;
@@ -105,6 +112,49 @@ impl Engine {
         Ok(())
     }
 
+    /// The folders whose scans together find every task that the user wants.
+    fn compared(&self, view: &View<'_>) -> Result<Vec<Id>> {
+        let root = view.root_folder()?.filter(|_| self.marks.left_out.is_empty());
+        let lists_all = root.as_ref().is_some_and(|root| self.lists(root));
+        let mut found: Vec<Id> = root.into_iter().collect();
+        if lists_all {
+            return Ok(found);
+        }
+        let catalog = view.catalog()?;
+        for folder in &catalog.synced {
+            found.extend(view.remote_folder(*folder)?);
+        }
+        for folder in catalog.folders.values() {
+            if is_outside(&catalog, folder.id) {
+                found.extend(view.remote_folder(folder.id)?);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Whether Wrike answers when it is asked for the tasks of a folder.
+    fn lists(&self, folder: &Id) -> bool {
+        self.scans.refused.get(folder).is_none_or(|until| *until <= self.now)
+    }
+
+    /// The list of everything may be too long for Wrike. Then shorter ones have to do.
+    pub(crate) fn scan_failed(&mut self, view: &View<'_>, folder: &Id) -> Result<()> {
+        let key = Job::Scan(folder.clone());
+        let fails = self.troubles.get(&key).is_some_and(|setback| setback.count >= 3);
+        if fails && view.root_folder()?.as_ref() == Some(folder) {
+            self.troubles.remove(&key);
+            self.scans.runs.remove(folder);
+            self.scans.refused.insert(folder.clone(), self.now + NEXT_TRY);
+        }
+        Ok(())
+    }
+
+    /// Whether one scan compares everything that there is.
+    pub(crate) fn compares_all(&self, view: &View<'_>) -> Result<bool> {
+        let root = view.root_folder()?.filter(|_| self.marks.left_out.is_empty());
+        Ok(root.is_some_and(|root| self.lists(&root)))
+    }
+
     pub(crate) fn scan_request(&mut self, folder: &Id) -> Request {
         let rows = if self.marks.new_folders.contains(folder) {
             Rows::TasksWithText
@@ -113,7 +163,7 @@ impl Engine {
         } else {
             Rows::Tasks
         };
-        let start = Run { token: None, pages: 0, rows, listed: Vec::new() };
+        let start = Run { token: None, pages: 0, rows, listed: HashSet::new() };
         let run = self.scans.runs.entry(folder.clone()).or_insert(start);
         let fields = match run.rows {
             Rows::Tasks => list_fields(false),
@@ -163,34 +213,36 @@ impl Engine {
             } else {
                 tx.apply_link_scan(&page.items, asked)?;
             }
-            run.listed.extend(page.items.into_iter().map(|task| wire::Task {
-                description: None,
-                custom_fields: None,
-                ..task
-            }));
-            if run.token.is_some() {
-                engine.scans.runs.insert(folder.clone(), run);
-                return Ok(());
-            }
-            if let Some(id) = tx.view()?.folder_by_remote(folder)? {
-                let mut doubtful: BTreeSet<Id> = BTreeSet::new();
-                if engine.marks.first.done {
-                    let diff = tx.compare_scan(id, &run.listed)?;
-                    doubtful.extend(diff.fetch);
-                    doubtful.extend(diff.missing.into_iter().map(|(_, id)| id));
-                }
+            let mut doubtful: BTreeSet<Id> = BTreeSet::new();
+            if engine.marks.first.done {
                 let view = tx.view()?;
-                for task in &run.listed {
+                doubtful.extend(view.outdated(&page.items)?);
+                for task in &page.items {
                     if let Some(known) = view.task_by_remote(&task.id)?
-                        && engine.marks.first.done
                         && differs(&view, known, task)?
                     {
                         doubtful.insert(task.id.clone());
                     }
                 }
-                doubtful.retain(|id| !engine.reads.gave_up(id, engine.now));
-                engine.marks.probe.extend(doubtful);
-                engine.reads.known_links.extend(view.known_links(Scope::Folder(id))?);
+            }
+            run.listed.extend(page.items.into_iter().map(|task| task.id));
+            let is_done = run.token.is_none();
+            let root = tx.view()?.root_folder()?;
+            let known =
+                tx.view()?.folder_by_remote(folder)?.filter(|_| root.as_ref() != Some(folder));
+            // A folder that is gone by now has nothing to compare with.
+            let is_there = known.is_some() || root.as_ref() == Some(folder);
+            if is_done && is_there {
+                if engine.marks.first.done {
+                    doubtful.extend(tx.not_listed(known, &run.listed)?);
+                }
+                engine.reads.known_links.extend(tx.view()?.known_links(known)?);
+            }
+            doubtful.retain(|id| !engine.reads.gave_up(id, engine.now));
+            engine.marks.probe.extend(doubtful);
+            if run.token.is_some() {
+                engine.scans.runs.insert(folder.clone(), run);
+                return Ok(());
             }
             if engine.marks.first.done {
                 let wall = engine.wall;
@@ -207,13 +259,21 @@ impl Engine {
     }
 
     /// Wrike does not list this folder. Nothing is removed because of that.
-    pub(crate) fn scan_refused(&mut self, folder: &Id) {
-        self.scans.runs.remove(folder);
+    pub(crate) fn scan_refused(&mut self, view: &View<'_>, folder: &Id) -> Result<()> {
+        let run = self.scans.runs.remove(folder);
+        if view.root_folder()?.as_ref() == Some(folder) {
+            // After the first page, only the token for the next one is too old.
+            let is_token = run.is_some_and(|run| run.pages > 0);
+            let wait = if is_token { 10 * MINUTE } else { NEXT_TRY };
+            self.scans.refused.insert(folder.clone(), self.now + wait);
+            return Ok(());
+        }
         self.scans.refused.insert(folder.clone(), self.now + 10 * MINUTE);
         self.marks.new_folders.remove(folder);
         self.marks.taken_back.remove(folder);
         // If the folder is gone, the list of all folders tells.
         self.hurry(What::AllFolders, 10 * MINUTE);
+        Ok(())
     }
 
     /// Makes scans due, unless they were done very recently.
@@ -223,4 +283,12 @@ impl Engine {
         self.scans.view_changed();
         self.scans.refused.clear();
     }
+}
+
+/// Whether a folder is at the top although it is no space. Old accounts have such folders, and a
+/// folder can be shared without what it is in.
+pub(crate) fn is_outside(catalog: &Catalog, folder: FolderId) -> bool {
+    let is_known = |id: &FolderId| catalog.folders.contains_key(id);
+    !catalog.spaces.contains(&folder)
+        && catalog.folders.get(&folder).is_some_and(|folder| !folder.parents.iter().any(is_known))
 }

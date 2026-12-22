@@ -1,0 +1,10 @@
+goal = "Undoing the deletion of a task brings its links back as well"
+capabilities = ["undo", "offline_edits"]
+owns = ["crates/sync/**", "crates/store/**", "crates/sim/**"]
+needs = []
+out_of_scope = [
+    "Links that a colleague removed before the deletion",
+    "Moving other tasks: a link that comes back must not change dates that the user did not touch",
+]
+context = ["docs/research/wrike-api.md", "docs/adr/2026-12-22-ask-when-in-doubt.md"]
+review = true

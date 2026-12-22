@@ -569,6 +569,28 @@ fn quirk_read_delay() {
     assert!(sim.handle(&get(&[&new])).is_ok());
 }
 
+/// The tasks after a moved one follow later, and by as much as if they had followed at once.
+#[test]
+fn quirk_cascade_delay() {
+    let (mut now, ids) = small(|_| {});
+    let (mut later, _) = small(|quirks| quirks.cascade_delay = 5 * SECOND);
+    let dates = |sim: &Sim| sim.world().task(&ids.paint).unwrap().dates.unwrap();
+    let before = dates(&later);
+    for day in [9, 11] {
+        let new = Dates::span(date(2026, 3, day), date(2026, 3, day + 1));
+        let change = TaskChange { dates: Some(new), ..Default::default() };
+        let request = Request::UpdateTask { id: ids.sand.clone(), change };
+        now.handle(&request).unwrap();
+        later.handle(&request).unwrap();
+    }
+    assert_eq!(dates(&later), before);
+    assert!(!later.is_settled());
+    later.advance(5 * SECOND);
+    assert!(later.is_settled());
+    assert_ne!(dates(&later), before);
+    assert_eq!(dates(&later), dates(&now));
+}
+
 #[test]
 fn quirk_rate_limit() {
     let limit = RateLimit { requests: 3, per: MINUTE };

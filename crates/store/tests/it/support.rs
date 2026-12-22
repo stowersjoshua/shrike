@@ -229,7 +229,7 @@ impl World {
     }
 
     pub fn confirm(&mut self, id: EditId, confirmed: Confirmed) -> ChangeSet {
-        self.store.write(|tx| tx.acknowledge(&[id], &confirmed)).unwrap().1
+        self.store.write(|tx| tx.acknowledge(&[id], &confirmed, None)).unwrap().1
     }
 
     /// Sends the only edit and confirms it with this answer.

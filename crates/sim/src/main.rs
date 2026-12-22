@@ -69,7 +69,12 @@ fn run(settings: Settings) -> io::Result<()> {
     let world = if small {
         World::small().0
     } else {
-        World::generate(&WorldSpec { seed, tasks: size, start: Timestamp::now() })
+        World::generate(&WorldSpec {
+            seed,
+            tasks: size,
+            start: Timestamp::now(),
+            is_scattered: true,
+        })
     };
     let count = world.tasks().len();
     let mut sim = Sim::new(world, seed);

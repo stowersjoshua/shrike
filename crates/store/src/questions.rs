@@ -2,12 +2,12 @@
 
 use api::{Id, wire};
 use jiff::Timestamp;
-use model::{LinkId, Scope, TaskId};
+use model::{Edit, EditId, LinkId, Schedule, TaskId};
 
 use crate::apply::Confirmed;
 use crate::error::Result;
-use crate::intent::{Entity, Intent, Slot, Value};
-use crate::outbox::task_value;
+use crate::intent::{Entity, Intent, Slot, Value, entry};
+use crate::outbox::{first_made, task_value};
 use crate::record::{self, collect, column, value};
 use crate::tx::Tx;
 use crate::view::View;
@@ -33,17 +33,68 @@ impl View<'_> {
     }
 
     /// The tasks that directly wait for this one in Wrike, whatever the user's edits will change.
+    /// Also because of a link that is missing in a list and is asked for again.
     pub fn successors(&self, task: TaskId) -> Result<Vec<TaskId>> {
         let sql = "SELECT DISTINCT successor FROM link_base
-                   WHERE predecessor = ?1 AND state = 1 AND successor IS NOT NULL";
+                   WHERE predecessor = ?1 AND (state = 1 OR refetch = 1)
+                     AND successor IS NOT NULL";
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
     }
 
-    /// The tasks that this one directly waits for in Wrike.
+    /// The tasks that this one directly waits for in Wrike, because of the same links.
     pub fn predecessors(&self, task: TaskId) -> Result<Vec<TaskId>> {
         let sql = "SELECT DISTINCT predecessor FROM link_base
-                   WHERE successor = ?1 AND state = 1 AND predecessor IS NOT NULL";
+                   WHERE successor = ?1 AND (state = 1 OR refetch = 1)
+                     AND predecessor IS NOT NULL";
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
+    }
+
+    /// When a task was last changed in Wrike, as far as we know. Also for one in the recycle bin.
+    pub fn changed_at(&self, task: TaskId) -> Result<Option<Timestamp>> {
+        let sql = "SELECT updated FROM task_base WHERE lid = ?1";
+        value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(record::time).transpose()
+    }
+
+    /// The dates that the user gave a task, with the edits that did it, oldest first. Only those
+    /// that Wrike has or had, and that belong to the same action as `than` or to a later one:
+    /// moving a task moves those that wait for it, except where the user said otherwise. An answer
+    /// to a question about an edit counts as made at that time.
+    pub fn own_dates(&self, task: TaskId, than: EditId) -> Result<Vec<(EditId, Schedule)>> {
+        let since = first_made(self.conn, &entry(self.conn, than)?)?;
+        let sql = "SELECT seq FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
+                     AND state IN (5, 7) AND max(batch, ifnull(insisted, 0)) >= ?2
+                   ORDER BY max(batch, ifnull(insisted, 0)), ifnull(insisted, 0), seq";
+        let mut dates = Vec::new();
+        for id in column::<i64>(self.conn, sql, [task.0, since])? {
+            let entry = entry(self.conn, EditId(id))?;
+            if let Edit::SetSchedule(_, wanted) = entry.edit {
+                dates.push((entry.id, wanted));
+            }
+        }
+        Ok(dates)
+    }
+
+    /// The last edit that can still change the dates of a task or delete it. Also if it waits for
+    /// the user, unless `known` is a later edit: then it changes nothing until there is an answer.
+    pub fn waiting_dates(&self, task: TaskId, known: Option<EditId>) -> Result<Option<EditId>> {
+        let sql = "SELECT max(seq) FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot IN ('schedule', 'exists')
+                     AND (state <= 2 OR state <= 4 AND seq > ?2)";
+        let known = known.map_or(0, |known| known.0);
+        Ok(value::<Option<i64>>(self.conn, sql, [task.0, known])?.flatten().map(EditId))
+    }
+
+    /// The settled edit that has the last word about the dates of a task, if it was not taken back.
+    pub fn last_dates(&self, task: TaskId) -> Result<Option<EditId>> {
+        let sql = "SELECT seq FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
+                     AND state IN (5, 7, 9)
+                   ORDER BY max(batch, ifnull(insisted, 0)) DESC,
+                     ifnull(insisted, 0) DESC, -- An answer comes after the edits of that action.
+                     seq DESC
+                   LIMIT 1";
+        Ok(value::<i64>(self.conn, sql, [task.0])?.map(EditId))
     }
 
     /// Tasks whose last answer could not be used.
@@ -58,13 +109,22 @@ impl View<'_> {
         Ok(column::<String>(self.conn, LINKS_TO_FETCH, [])?.into_iter().map(Id::from).collect())
     }
 
-    /// All links we have, for reading their type and lag again.
-    pub fn known_links(&self, scope: Scope) -> Result<Vec<Id>> {
-        let mut out = Vec::new();
-        for link in self.tasks(scope)?.links {
-            out.extend(self.remote_id(Entity::Link(link.id))?);
-        }
-        Ok(out)
+    /// Whether some task names this link and we do not know its ends, or not whether it is there.
+    pub fn is_link_to_fetch(&self, link: &Id) -> Result<bool> {
+        let sql = "SELECT refetch = 1 FROM link_base WHERE remote_id = ?1";
+        Ok(value(self.conn, sql, [link.as_str()])?.unwrap_or(false))
+    }
+
+    /// Which tasks are below which others: each subtask with its parent tasks, by Wrike's ids.
+    pub fn parents_of_subtasks(&self) -> Result<Vec<(Id, Id)>> {
+        let sql = "SELECT child.remote_id, parent.remote_id FROM task_parent p
+                   JOIN task_base child ON child.lid = p.child
+                   JOIN task_base parent ON parent.lid = p.parent
+                   WHERE child.remote_id IS NOT NULL AND parent.remote_id IS NOT NULL";
+        let pair =
+            |row: &rusqlite::Row<'_>| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?));
+        let pairs = collect(self.conn, sql, [], pair)?;
+        Ok(pairs.into_iter().map(|(child, parent)| (child.into(), parent.into())).collect())
     }
 
     /// Tasks whose first missing answer waits for a second look.

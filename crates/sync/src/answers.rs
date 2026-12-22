@@ -203,8 +203,13 @@ impl Engine {
         };
         match failure {
             Failure::NotSent | Failure::SlowDown | Failure::SignIn => {}
-            Failure::Unclear(message) => self.set_back(&flight.job, message),
-            Failure::Refused(message) => self.refused(flight, message),
+            Failure::Unclear(message) => {
+                self.set_back(&flight.job, message);
+                if let Job::Scan(folder) = &flight.job {
+                    self.scan_failed(&store.view(), folder)?;
+                }
+            }
+            Failure::Refused(message) => self.refused(store, flight, message)?,
         }
         Ok(())
     }
@@ -270,10 +275,10 @@ impl Engine {
     }
 
     /// Wrike will not answer this question.
-    fn refused(&mut self, flight: &Flight, message: String) {
+    fn refused(&mut self, store: &Store, flight: &Flight, message: String) -> Result<()> {
         match &flight.job {
             Job::Reference(item) => self.reference_done(item),
-            Job::Scan(folder) => self.scan_refused(folder),
+            Job::Scan(folder) => self.scan_refused(&store.view(), folder)?,
             Job::Created(edit, true) => self.not_created(*edit, true, flight.at),
             Job::LinksOf(_)
             | Job::Comments(_)
@@ -287,5 +292,6 @@ impl Engine {
                 self.set_back(job, Some(message));
             }
         }
+        Ok(())
     }
 }

@@ -70,6 +70,25 @@ pub(crate) fn value(
     }
 }
 
+/// A value of a task with several, so with the name of what it is.
+pub(crate) fn change(
+    slot: Slot,
+    new: &Value,
+    catalog: &Catalog,
+    title: impl Fn(TaskId) -> Option<String>,
+) -> String {
+    let name = match slot {
+        Slot::Title => "Title",
+        Slot::Status => "Status",
+        Slot::Importance => "Importance",
+        Slot::Schedule => "Dates",
+        Slot::Description => return "New description".to_owned(),
+        Slot::Field(id) => catalog.fields.get(&id).map_or("Field", |field| &field.title),
+        _ => return value(slot, new, catalog, title),
+    };
+    format!("{name}: {}", value(slot, new, catalog, title))
+}
+
 fn or_empty(text: String) -> String {
     if text.trim().is_empty() { "Empty".to_owned() } else { text }
 }

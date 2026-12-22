@@ -10,28 +10,33 @@ use store::{Entity, Intent, Slot, Trouble, Value, View};
 use crate::job::{Found, Job, Subject};
 use crate::push::Push;
 use crate::reads::Reads;
-use crate::same::{same_markup, same_value};
-use crate::translate::file_name;
+use crate::same::same_value;
 use crate::{MINUTE, Ms, Result, SECOND, Setback};
 
 /// What was read longer ago is read again before something is written over it.
-const FRESH: Ms = MINUTE;
+pub(crate) const FRESH: Ms = MINUTE;
+/// Tasks and their links belong to everybody. So they are read right before a write that changes
+/// or moves them: this long after the answer, they are read again. The same if the answer itself
+/// took longer.
+pub(crate) const JUST_READ: Ms = 5 * SECOND;
+/// If this many answers in a row are slow, the next one will be as well. Then the last one has to
+/// do, or else nothing would ever leave. It also counts for longer, because an edit can need
+/// several answers, one after the other.
+const MOST_SLOW: u32 = 3;
 /// How long a comment can still be taken back. Wrike notifies people at once.
-const COMMENT_HOLD: Ms = 5 * SECOND;
+pub(crate) const COMMENT_HOLD: Ms = 5 * SECOND;
 /// Then the user should know, because something is wrong that trying again does not solve.
 const MOST_ATTEMPTS: u32 = 10;
 
-const NOT_CONFIRMED: &str = "Wrike did not confirm this change after several attempts. \
+pub(crate) const NOT_CONFIRMED: &str = "Wrike did not confirm this change after several attempts. \
     Compare the task with Wrike, then try again or discard the change.";
 const LINKED_OTHERWISE: &str =
     "These tasks are already linked in another way. Change that link instead.";
-const COMMENT_GONE: &str = "The comment that this answers was deleted in Wrike. \
+pub(crate) const COMMENT_GONE: &str = "The comment that this answers was deleted in Wrike. \
     Copy your text if you need it, then discard the reply.";
 const UNREADABLE: &str = "Wrike has not been able to show this task for more than half an hour, so \
     the change was not sent. Look at the task in Wrike, then try again or discard the change.";
-const UNREADABLE_SINCE: &str = "This change may have arrived, but Wrike has not been able to show \
-    the task since. Look at the task in Wrike, then try again or discard the change.";
-const ERASED: &str = "The task was erased in Wrike and cannot be brought back.";
+pub(crate) const ERASED: &str = "The task was erased in Wrike and cannot be brought back.";
 
 /// What to do about an edit.
 #[derive(Debug)]
@@ -62,16 +67,14 @@ pub(crate) enum Outcome {
     Aside(Trouble),
 }
 
-fn aside(reason: &str) -> Verdict {
+pub(crate) fn aside(reason: &str) -> Verdict {
     Verdict::Do(Outcome::Aside(Trouble::Rejected(reason.to_owned())))
 }
 
-const GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::TaskGone));
+pub(crate) const GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::TaskGone));
 
 pub(crate) struct Judge<'a> {
     pub now: Ms,
-    /// Unix time in milliseconds.
-    pub wall: i64,
     pub view: &'a View<'a>,
     pub push: &'a Push,
     pub reads: &'a Reads,
@@ -87,9 +90,12 @@ impl Judge<'_> {
     /// needs the store.
     pub fn queued(&self, intent: &Intent, is_quick: bool) -> Result<Verdict> {
         let refused = self.push.refused.get(&intent.id);
-        let since = refused.map_or(0, |(at, _)| *at).max(self.now - FRESH);
+        // What was read before the user made the edit can be older than what the user saw, and
+        // what somebody changed in between must not be taken for that.
+        let known = self.push.line.since(intent.id);
+        let since = refused.map_or(0, |(at, _)| *at).max(known).max(self.now - FRESH);
         let verdict = match (&intent.edit, intent.entity) {
-            (Edit::CreateTask(_), _) => Verdict::Send,
+            (Edit::CreateTask(_), _) => self.new_task(intent, known)?,
             (Edit::AddLink { predecessor, .. }, _) => match refused {
                 None => Verdict::Send,
                 Some(_) => self.new_link(intent, *predecessor, since),
@@ -104,8 +110,10 @@ impl Judge<'_> {
             (Edit::AddAttachment { task, .. }, _) => {
                 match self.look(Subject::Files(*task), since) {
                     None => Verdict::Look(Subject::Files(*task), since),
-                    Some(Found::Gone) => GONE,
-                    Some(_) => Verdict::Send,
+                    Some(found) => self.arrived(intent, found).unwrap_or(match found {
+                        Found::Gone => GONE,
+                        _ => Verdict::Send,
+                    }),
                 }
             }
             (_, Entity::Task(task)) => self.task(intent, task, since, is_quick)?,
@@ -122,7 +130,7 @@ impl Judge<'_> {
     }
 
     /// What a read has shown, if it is not too old.
-    fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
+    pub fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
         let look = self.push.looks.get(&subject).filter(|look| look.at >= since)?;
         let old = look.at + FRESH + 1;
         if old > self.now {
@@ -132,8 +140,8 @@ impl Judge<'_> {
     }
 
     fn task(&self, intent: &Intent, task: TaskId, since: Ms, is_quick: bool) -> Result<Verdict> {
-        if self.reads.suspects.contains_key(&task) {
-            return Ok(Verdict::Wait);
+        if let Some(verdict) = self.suspect(task, UNREADABLE)? {
+            return Ok(verdict);
         }
         let line = &self.push.line;
         let mut earlier = line
@@ -145,7 +153,7 @@ impl Judge<'_> {
             Edit::DeleteTask(_) => earlier.next().is_some(),
             _ => earlier.any(|other| other.slot == Slot::Exists && other.entity == intent.entity),
         };
-        let is_moving = intent.slot == Slot::Schedule
+        let is_moving = matches!(intent.slot, Slot::Schedule | Slot::Exists)
             && self.push.notes.moves.iter().any(|open| {
                 open.by != intent.id && open.before.iter().any(|(moved, _)| *moved == task)
             });
@@ -153,7 +161,7 @@ impl Judge<'_> {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
-        let Some(found) = self.look(subject, since) else {
+        let Some(found) = self.just_read(subject, since) else {
             return Ok(Verdict::Look(subject, since));
         };
         if is_quick {
@@ -166,9 +174,8 @@ impl Judge<'_> {
                 return Ok(Verdict::Do(Outcome::Seen));
             }
             (Edit::RestoreTask(_), false) if is_gone => return Ok(aside(ERASED)),
-            (Edit::DeleteTask(_), true) | (Edit::RestoreTask(_), false) => {
-                return Ok(Verdict::Send);
-            }
+            (Edit::DeleteTask(_), true) => return self.deletion(intent),
+            (Edit::RestoreTask(_), false) => return Ok(Verdict::Send),
             (_, true) => {}
             (_, false) => {
                 // Restoring a task brings its subtasks back.
@@ -186,22 +193,85 @@ impl Judge<'_> {
         self.compare(intent)
     }
 
+    /// A task that could not be read once may be gone. A second look tells, but not at once.
+    pub fn suspect(&self, task: TaskId, hopeless: &str) -> Result<Option<Verdict>> {
+        if !self.reads.suspects.contains_key(&task) {
+            return Ok(None);
+        }
+        let is_hopeless = self.is_hopeless(Subject::Task(task))?;
+        Ok(Some(if is_hopeless { aside(hopeless) } else { Verdict::Wait }))
+    }
+
+    /// What Wrike has told just now.
+    pub fn just_read(&self, subject: Subject, since: Ms) -> Option<&Found> {
+        let found = self.look(subject, since)?;
+        let look = self.push.looks.get(&subject)?;
+        let longer = match look.slow {
+            0 => 0,
+            slow if slow < MOST_SLOW => return None,
+            _ => 2 * (look.came - look.at),
+        };
+        let old = look.came + JUST_READ + longer + 1;
+        if old > self.now {
+            self.until.set(self.until.get().min(old));
+        }
+        (old > self.now).then_some(found)
+    }
+
+    /// A deletion takes away everything, so all of it has to be as the user saw it.
+    fn deletion(&self, intent: &Intent) -> Result<Verdict> {
+        let changes = self.view.changes_since_seen(intent.id)?;
+        let moved = self.moved_to(intent);
+        let is_known = |(slot, then, now): &(Slot, Value, Value)| {
+            same_value(*slot, then, now)
+                || moved.as_ref().is_some_and(|moved| same_value(*slot, moved, now))
+        };
+        let is_as_seen = changes.is_some_and(|changes| changes.iter().all(is_known));
+        Ok(if is_as_seen { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
+    }
+
+    /// A new task leaves without a look, unless it may already have arrived and the user wants to
+    /// try again. If looking still does not work, the user has the last word.
+    fn new_task(&self, intent: &Intent, since: Ms) -> Result<Verdict> {
+        let subject = Subject::Created(intent.id);
+        let is_new = !self.push.notes.sent.contains_key(&intent.id);
+        if is_new || self.look(subject, since).is_some() {
+            return Ok(Verdict::Send);
+        }
+        let fails = self.setback(subject)?.is_some_and(|setback| setback.count >= 2);
+        Ok(if fails { Verdict::Send } else { Verdict::Look(subject, since) })
+    }
+
     /// The heart of it: send only if Wrike still has what the user saw.
     fn compare(&self, intent: &Intent) -> Result<Verdict> {
         let current = self.view.current_value(intent.id)?;
         if same_value(intent.slot, &current, &intent.wanted) {
             return Ok(Verdict::Do(Outcome::Seen));
         }
-        let moved = self.push.notes.moved.get(&intent.id).map(|to| Value::Schedule(*to));
+        let moved = self.moved_to(intent);
         let is_expected = intent.slot == Slot::Place
             || same_value(intent.slot, &current, &intent.expected)
             || moved.is_some_and(|moved| same_value(intent.slot, &current, &moved));
         Ok(if is_expected { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
     }
 
+    /// The dates that Wrike gave a task because of another edit, after the user made this one.
+    fn moved_to(&self, intent: &Intent) -> Option<Value> {
+        let notes = &self.push.notes;
+        let to = notes.moved.get(&intent.id).or_else(|| {
+            let task = intent.edit.task().filter(|_| intent.slot == Slot::Schedule)?;
+            // It takes back an edit that was still waiting when Wrike moved the task.
+            let known = notes.watched.get(&task).filter(|known| !known.is_doubtful)?;
+            let was_there =
+                same_value(Slot::Schedule, &intent.expected, &Value::Schedule(known.before));
+            was_there.then_some(&known.after)
+        });
+        to.map(|to| Value::Schedule(*to))
+    }
+
     fn link(&self, intent: &Intent, link: LinkId, since: Ms, is_quick: bool) -> Result<Verdict> {
         let subject = Subject::Link(link);
-        Ok(match self.look(subject, since) {
+        Ok(match self.just_read(subject, since) {
             None => Verdict::Look(subject, since),
             Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::RemoveLink(_)) => {
@@ -219,7 +289,7 @@ impl Judge<'_> {
         }
     }
 
-    fn effect_on_links(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
+    pub fn effect_on_links(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
         let Edit::AddLink { predecessor, successor, kind, lag } = &intent.edit else {
             return None;
         };
@@ -246,7 +316,7 @@ impl Judge<'_> {
         is_quick: bool,
     ) -> Result<Verdict> {
         let subject = Subject::Comment(comment);
-        Ok(match self.look(subject, since) {
+        Ok(match self.just_read(subject, since) {
             None => Verdict::Look(subject, since),
             Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::DeleteComment(_)) => {
@@ -258,19 +328,15 @@ impl Judge<'_> {
     }
 
     fn new_comment(&self, intent: &Intent, since: Ms) -> Verdict {
-        let age = self.wall - intent.created.as_millisecond();
-        if (0..COMMENT_HOLD).contains(&age) {
-            return Verdict::Later(self.now + COMMENT_HOLD - age);
+        let due = self.push.line.since(intent.id) + COMMENT_HOLD;
+        if self.now < due {
+            return Verdict::Later(due);
         }
         let Some(subject) = subject(intent) else { return GONE };
         let Some(found) = self.look(subject, since) else {
             return Verdict::Look(subject, since);
         };
-        // Known only if it was on its way before. Then the user may be sending it again although
-        // it has arrived in the meantime.
-        if self.push.notes.before.contains_key(&intent.id)
-            && let Some(verdict) = self.effect(intent, found)
-        {
+        if let Some(verdict) = self.arrived(intent, found) {
             return verdict;
         }
         match found {
@@ -278,6 +344,12 @@ impl Judge<'_> {
             Found::Gone => GONE,
             _ => Verdict::Send,
         }
+    }
+
+    /// Something new that was on its way before. The user may be sending it again although it has
+    /// arrived in the meantime.
+    fn arrived(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
+        self.push.notes.before.get(&intent.id).and_then(|_| self.effect(intent, found))
     }
 
     fn setback(&self, subject: Subject) -> Result<Option<&Setback>> {
@@ -291,7 +363,7 @@ impl Judge<'_> {
     }
 
     /// Whether Wrike answers about everything else, but not about this, and has not for long.
-    fn is_hopeless(&self, subject: Subject) -> Result<bool> {
+    pub fn is_hopeless(&self, subject: Subject) -> Result<bool> {
         Ok(self.setback(subject)?.is_some_and(Setback::is_hopeless))
     }
 
@@ -299,167 +371,6 @@ impl Judge<'_> {
     pub fn is_slow(&self, verdict: &Verdict) -> Result<bool> {
         let Verdict::Look(subject, _) = verdict else { return Ok(false) };
         Ok(self.setback(*subject)?.is_some_and(|setback| setback.count >= 2))
-    }
-
-    /// An edit that was sent and whose answer is missing.
-    pub fn uncertain(&self, intent: &Intent) -> Result<Verdict> {
-        let verdict = self.outcome(intent)?;
-        Ok(match (&verdict, &intent.edit) {
-            // Sending one of these again could make a second one, so only a look can settle it.
-            (_, Edit::CreateTask(_) | Edit::AddAttachment { .. }) => verdict,
-            (Verdict::Look(subject, _), edit) if self.is_hopeless(*subject)? => match edit {
-                Edit::AddComment { .. } => Verdict::Do(Outcome::Aside(Trouble::MaybeSent)),
-                _ => aside(UNREADABLE_SINCE),
-            },
-            _ => verdict,
-        })
-    }
-
-    fn outcome(&self, intent: &Intent) -> Result<Verdict> {
-        let lost = self.push.lost.get(&intent.id).copied().unwrap_or(0);
-        // Requests can take effect after we gave up on them, and lists lag behind.
-        let wait = match intent.edit {
-            Edit::CreateTask(_) => 60 * SECOND,
-            Edit::AddComment { .. } | Edit::AddAttachment { .. } => 45 * SECOND,
-            _ => 30 * SECOND,
-        };
-        let Some(subject) = subject(intent) else { return Ok(aside(NOT_CONFIRMED)) };
-        if let Subject::Task(task) = subject
-            && self.reads.suspects.contains_key(&task)
-        {
-            return Ok(Verdict::Wait);
-        }
-        if self.now < lost {
-            return Ok(Verdict::Later(lost));
-        }
-        let Some(found) = self.push.look(subject, lost) else {
-            return Ok(Verdict::Look(subject, lost));
-        };
-        let effect = match subject {
-            Subject::Task(task) => self.effect_on_task(intent, task, found)?,
-            Subject::Link(_) | Subject::Comment(_) => {
-                let removes = matches!(intent.edit, Edit::RemoveLink(_) | Edit::DeleteComment(_));
-                match found {
-                    Found::Gone if removes => Some(Verdict::Do(Outcome::Removed)),
-                    // The judgment of an unsent edit says the rest.
-                    Found::Gone => Some(Verdict::Do(Outcome::Again)),
-                    _ => self.shows(intent)?.then_some(Verdict::Do(Outcome::Seen)),
-                }
-            }
-            _ => self.effect(intent, found),
-        };
-        if let Some(verdict) = effect {
-            return Ok(verdict);
-        }
-        let sure = lost + wait;
-        Ok(if self.push.look(subject, sure).is_some() {
-            Verdict::Do(match intent.edit {
-                // People would be notified twice, so only the user can decide.
-                Edit::AddComment { .. } => Outcome::Aside(Trouble::MaybeSent),
-                _ => Outcome::Again,
-            })
-        } else if self.now < sure {
-            Verdict::Later(sure)
-        } else {
-            Verdict::Look(subject, sure)
-        })
-    }
-
-    fn shows(&self, intent: &Intent) -> Result<bool> {
-        let current = self.view.current_value(intent.id)?;
-        Ok(same_value(intent.slot, &current, &intent.wanted))
-    }
-
-    fn effect_on_task(
-        &self,
-        intent: &Intent,
-        task: TaskId,
-        found: &Found,
-    ) -> Result<Option<Verdict>> {
-        let is_gone = matches!(found, Found::Gone);
-        let is_here = !is_gone && self.view.server_task(task)?.is_some();
-        Ok(match (&intent.edit, is_here) {
-            (Edit::DeleteTask(_), false) | (Edit::RestoreTask(_), true) => {
-                Some(Verdict::Do(Outcome::Seen))
-            }
-            (Edit::DeleteTask(_), true) => None,
-            (Edit::RestoreTask(_), false) => is_gone.then(|| aside(ERASED)),
-            // Back in line, where it waits for a task that is being restored.
-            (_, false) => Some(Verdict::Do(Outcome::Again)),
-            (_, true) => self.shows(intent)?.then_some(Verdict::Do(Outcome::Seen)),
-        })
-    }
-
-    /// Finds a new thing in a list of its kind.
-    fn effect(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
-        match (&intent.edit, found) {
-            (Edit::AddLink { .. }, found) => self.effect_on_links(intent, found),
-            (Edit::AddComment { .. }, Found::Comments(comments)) => {
-                let new =
-                    self.alike_comments(intent, comments).find(|c| self.is_new(intent, &c.id));
-                new.map(|comment| Verdict::Do(Outcome::Comment(Box::new(comment.clone()))))
-            }
-            (Edit::AddAttachment { .. }, Found::Files(files)) => {
-                let new = self.alike_files(intent, files).find(|f| self.is_new(intent, &f.id));
-                new.map(|file| Verdict::Do(Outcome::File(Box::new(file.clone()))))
-            }
-            (Edit::AddComment { reply_to: Some(_), .. }, Found::Gone) => Some(aside(COMMENT_GONE)),
-            (Edit::AddComment { .. } | Edit::AddAttachment { .. }, Found::Gone) => Some(GONE),
-            _ => None,
-        }
-    }
-
-    fn is_new(&self, intent: &Intent, id: &Id) -> bool {
-        let notes = &self.push.notes;
-        let before = notes.before.get(&intent.id);
-        !notes.ours.contains(id) && !before.is_some_and(|before| before.contains(id))
-    }
-
-    fn is_mine(&self, author: Option<&Id>) -> bool {
-        self.me.is_none() || author.is_none() || self.me.as_ref() == author
-    }
-
-    fn alike_comments<'c>(
-        &self,
-        intent: &Intent,
-        comments: &'c [wire::Comment],
-    ) -> impl Iterator<Item = &'c wire::Comment> {
-        let mine = match &intent.edit {
-            Edit::AddComment { markup, .. } => markup.as_str(),
-            _ => "",
-        };
-        comments.iter().filter(move |comment| {
-            self.is_mine(comment.author_id.as_ref())
-                && same_markup(comment.text.as_deref().unwrap_or_default(), mine)
-        })
-    }
-
-    fn alike_files<'f>(
-        &self,
-        intent: &Intent,
-        files: &'f [wire::Attachment],
-    ) -> impl Iterator<Item = &'f wire::Attachment> {
-        let name = match &intent.edit {
-            Edit::AddAttachment { path, .. } => file_name(path),
-            _ => String::new(),
-        };
-        files.iter().filter(move |file| {
-            self.is_mine(file.author_id.as_ref()) && file.name.as_deref() == Some(&name)
-        })
-    }
-
-    /// The things that look like this edit although it was not sent yet.
-    pub fn alike_before(&self, intent: &Intent) -> Vec<Id> {
-        let found = subject(intent).and_then(|subject| self.push.look(subject, 0));
-        match found {
-            Some(Found::Comments(comments)) => {
-                self.alike_comments(intent, comments).map(|c| c.id.clone()).collect()
-            }
-            Some(Found::Files(files)) => {
-                self.alike_files(intent, files).map(|f| f.id.clone()).collect()
-            }
-            _ => Vec::new(),
-        }
     }
 }
 

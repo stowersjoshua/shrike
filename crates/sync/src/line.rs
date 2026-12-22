@@ -14,8 +14,8 @@ use jiff::Timestamp;
 use model::{Edit, EditId, TaskId};
 use store::{Entity, Intent, IntentState, Store, StoreError, View};
 
-use crate::Result;
-use crate::decide::creates;
+use crate::decide::{COMMENT_HOLD, creates};
+use crate::{Ms, Result};
 
 #[derive(Debug, Default)]
 pub(crate) struct Line {
@@ -32,6 +32,9 @@ pub(crate) struct Line {
     /// Edits that bring back a task and are still going to.
     restores: BTreeSet<EditId>,
     live: usize,
+    /// When the engine first knew that an edit wants to go to Wrike, or that the user wants it
+    /// again. Reads from before that say nothing about what the user has seen.
+    since: BTreeMap<EditId, Ms>,
     /// Ids never change, so each is looked up once.
     remotes: RefCell<BTreeMap<Entity, Id>>,
 }
@@ -52,12 +55,15 @@ fn is_open(state: IntentState) -> bool {
 
 impl Line {
     /// Reads what changed. Returns whether anything did.
-    pub fn refresh(&mut self, store: &mut Store) -> Result<bool> {
+    pub fn refresh(&mut self, store: &mut Store, now: Ms, wall: Timestamp) -> Result<bool> {
         let mut changed: BTreeSet<EditId> = store.changed_edits().into_iter().collect();
         let view = store.view();
         if !self.is_loaded {
             self.is_loaded = true;
             for intent in view.unsettled()? {
+                // The clock on the wall is all that is left to tell how old it is.
+                let age = wall.as_millisecond() - intent.created.as_millisecond();
+                self.since.insert(intent.id, now - age.clamp(0, COMMENT_HOLD));
                 self.put(intent);
             }
             return Ok(true);
@@ -74,9 +80,15 @@ impl Line {
             };
             // A create carries later edits of its task, so it changes with them.
             carriers.extend(found.as_ref().and_then(|new| self.makers.get(&new.entity)));
+            let was_live = self.edits.get(id).is_some_and(|old| old.state.is_live());
             self.remove(*id);
             if let Some(intent) = found.filter(|intent| is_open(intent.state)) {
+                if intent.state.is_live() && !was_live {
+                    self.since.insert(*id, now);
+                }
                 self.put(intent);
+            } else {
+                self.since.remove(id);
             }
         }
         carriers.retain(|id| !changed.contains(id) && self.edits.contains_key(id));
@@ -135,6 +147,11 @@ impl Line {
     /// How many edits Wrike has not confirmed yet, without those that wait for the user.
     pub fn pending(&self) -> usize {
         self.live
+    }
+
+    /// See the field.
+    pub fn since(&self, id: EditId) -> Ms {
+        self.since.get(&id).copied().unwrap_or(0)
     }
 
     pub fn contains(&self, id: EditId) -> bool {

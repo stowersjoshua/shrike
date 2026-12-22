@@ -1,9 +1,9 @@
 //! Taking in what Wrike answered.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use api::{Id, wire};
-use model::{CommentId, Edit, FolderId, LinkId, TaskId};
+use model::{CommentId, Edit, LinkId, TaskId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Result, StoreError};
@@ -45,16 +45,6 @@ pub enum Confirmed<'a> {
     Seen,
 }
 
-/// The result of comparing a full list of ids with what we have.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ScanDiff {
-    /// Tasks we do not know, or know only in an older state.
-    pub fetch: Vec<Id>,
-    /// Tasks we have in this folder that the list does not name. Only suspects: read them by id
-    /// before removing anything.
-    pub missing: Vec<(TaskId, Id)>,
-}
-
 struct BaseRow {
     state: i64,
     updated: Option<i64>,
@@ -75,7 +65,7 @@ impl Tx<'_> {
     pub fn apply_task(&mut self, task: &wire::Task, asked: RequestNo) -> Result<Applied> {
         self.step(|tx| {
             let (lid, created) = tx.find_task(task)?;
-            let applied = tx.store_task(lid, task, asked, false)?;
+            let applied = tx.store_task(lid, task, asked, None)?;
             if let Some(entry) = created {
                 tx.settle_acknowledged(&entry)?;
             }
@@ -138,19 +128,24 @@ impl Tx<'_> {
             .ok_or(StoreError::NotFound)
     }
 
-    /// With `confirms`, the answer belongs to our own write, and only the time that Wrike gave it
-    /// can make it old.
+    /// `confirms` is the request with our own write, if this is the answer to it. Then only the
+    /// time that Wrike gave it can make it old, or a later request that shows the same second:
+    /// Wrike tells only whole seconds, and somebody else may have been quick.
     fn store_task(
         &mut self,
         lid: i64,
         task: &wire::Task,
         asked: RequestNo,
-        confirms: bool,
+        confirms: Option<RequestNo>,
     ) -> Result<Applied> {
         let old = self.base_row(lid)?;
+        let is_older = |write: RequestNo| {
+            (task.updated_date.map(|t| t.as_second()), write.number())
+                < (old.updated, old.fetched_no)
+        };
         let updated = task.updated_date.map(|t| t.as_second());
         let asked = asked.number();
-        if !confirms {
+        if confirms.is_none() {
             if asked <= old.acked_no {
                 if updated < old.updated {
                     return Ok(Applied::Older);
@@ -164,7 +159,7 @@ impl Tx<'_> {
             if known && (updated, asked) <= (old.updated, old.fetched_no) {
                 return Ok(Applied::Older);
             }
-        } else if updated.is_some() && updated < old.updated {
+        } else if updated.is_some() && confirms.is_some_and(is_older) {
             // A list that left after our write was faster and shows what happened since.
             run(
                 self.conn,
@@ -186,7 +181,7 @@ impl Tx<'_> {
         let mine = self.note_assignment(lid, task, old.state, old.mine)?;
         // While our own write is being confirmed, everything asked before now is out of date.
         let now = RequestNo(self.requests).number();
-        let (fetched, acked) = if confirms { (now, now) } else { (asked, old.acked_no) };
+        let (fetched, acked) = if confirms.is_some() { (now, now) } else { (asked, old.acked_no) };
         run(
             self.conn,
             "UPDATE task_base SET state = ?2, updated = ?3, fetched_no = ?4, acked_no = ?5,
@@ -211,7 +206,12 @@ impl Tx<'_> {
     }
 
     /// Takes in Wrike's answer to a write of ours.
-    pub(crate) fn confirm(&mut self, entry: &Entry, confirmed: &Confirmed) -> Result<Applied> {
+    pub(crate) fn confirm(
+        &mut self,
+        entry: &Entry,
+        confirmed: &Confirmed,
+        asked: Option<RequestNo>,
+    ) -> Result<Applied> {
         let entity = entry.entity;
         let now = RequestNo(self.requests);
         match *confirmed {
@@ -225,13 +225,13 @@ impl Tx<'_> {
                     // Two requests for one create arrived. We already work with the other task,
                     // and this one must not take its place.
                     let twin = self.lid(Known::Task, &task.id)?;
-                    return self.store_task(twin, task, now, false);
+                    return self.store_task(twin, task, now, None);
                 }
                 self.bind(entity, &task.id)?;
                 if matches!(entry.edit, Edit::CreateTask(_)) {
                     self.created_by_us(entity)?;
                 }
-                let applied = self.store_task(lid.0, task, now, true)?;
+                let applied = self.store_task(lid.0, task, now, Some(asked.unwrap_or(now)))?;
                 if task.dependency_ids.is_some() {
                     self.match_links(std::slice::from_ref(task), now)?;
                 }
@@ -429,7 +429,8 @@ impl Tx<'_> {
             let known = Known { lid: row.get(1)?, state: row.get(2)?, fresh: newest >= asked };
             Ok((row.get::<_, String>(0)?, known))
         };
-        let named: HashSet<&str> = tasks
+        // Sorted, so that new links get their numbers in the same order in every run.
+        let named: BTreeSet<&str> = tasks
             .iter()
             .flat_map(|task| task.dependency_ids.iter().flatten())
             .map(Id::as_str)
@@ -453,7 +454,9 @@ impl Tx<'_> {
         }
         for (remote, link) in &known {
             if link.state == PRESENT && !link.fresh && !named.contains(remote.as_str()) {
-                run(self.conn, "UPDATE link_base SET state = 3 WHERE lid = ?1", [link.lid])?;
+                // Right after our own write, a list can still show what was before. So ask again.
+                let sql = "UPDATE link_base SET state = 3, refetch = acked_no > 0 WHERE lid = ?1";
+                run(self.conn, sql, [link.lid])?;
                 self.work.links.insert(link.lid);
             }
         }
@@ -865,41 +868,6 @@ impl Tx<'_> {
         let after = other_state(self.conn, task)?;
         self.work.other_pairs.entry(task.0).or_insert((before, String::new())).1 = after;
         Ok(())
-    }
-
-    /// Compares a full list of a folder's tasks, with at least their ids and times, to what we
-    /// have there. Changes nothing.
-    pub fn compare_scan(&mut self, folder: FolderId, listed: &[wire::Task]) -> Result<ScanDiff> {
-        self.settle()?;
-        let have = collect(
-            self.conn,
-            "SELECT DISTINCT b.lid, b.remote_id, b.updated FROM folder_closure c
-             JOIN task_home h ON h.folder = c.descendant JOIN task_base b ON b.lid = h.task
-             WHERE c.ancestor = ?1 AND b.state = 1
-               AND NOT EXISTS (
-                 SELECT 1 FROM outbox o WHERE o.entity_kind = 0 AND o.entity = b.lid
-                   AND o.state <= 4 AND (o.slot LIKE 'folder:%' OR o.slot LIKE 'parent:%'))",
-            [folder.0],
-            |row| Ok((row.get::<_, String>(1)?, row.get::<_, i64>(0)?)),
-        )?;
-        let mut missing: HashMap<String, i64> = have.into_iter().collect();
-        let mut diff = ScanDiff::default();
-        for task in listed {
-            missing.remove(task.id.as_str());
-            let known: Option<(i64, Option<i64>)> = self
-                .conn
-                .prepare_cached("SELECT state, updated FROM task_base WHERE remote_id = ?1")?
-                .query_row([task.id.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))
-                .optional()?;
-            let listed_at = task.updated_date.map(|t| t.as_second());
-            if !matches!(known, Some((PRESENT, updated)) if updated >= listed_at) {
-                diff.fetch.push(task.id.clone());
-            }
-        }
-        diff.missing =
-            missing.into_iter().map(|(remote, lid)| (TaskId(lid), Id::from(remote))).collect();
-        diff.missing.sort_by_key(|(id, _)| *id);
-        Ok(diff)
     }
 }
 

@@ -4,10 +4,11 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use model::EditId;
+use api::Id;
+use model::{Edit, EditId, TaskId};
 use store::{Entity, Intent, IntentState, Store, StoreError, View};
 
-use crate::decide::{Judge, Outcome, Verdict};
+use crate::decide::{FRESH, Judge, Outcome, Verdict};
 use crate::job::{Job, Subject};
 use crate::line::Turn;
 use crate::moves::{Chains, Earlier};
@@ -35,6 +36,7 @@ pub(crate) struct Plan {
 struct Judged {
     outcomes: Vec<(Arc<Intent>, Outcome)>,
     needs: Vec<(Subject, Ms)>,
+    links: BTreeSet<Id>,
     plan: Plan,
     /// Some edits were not looked at closely, although there is room for another request.
     is_partial: bool,
@@ -43,7 +45,7 @@ struct Judged {
 impl Engine {
     /// Takes in what became of edits and links.
     pub(crate) fn notice_edits(&mut self, store: &mut Store) -> Result<()> {
-        self.push.is_stirred |= self.push.line.refresh(store)?;
+        self.push.is_stirred |= self.push.line.refresh(store, self.now, self.wall)?;
         self.push.is_stirred |= self.push.chains.refresh(store)?;
         Ok(())
     }
@@ -73,6 +75,7 @@ impl Engine {
             for (subject, since) in judged.needs {
                 self.push.need(subject, since);
             }
+            self.push.needed_links = judged.links;
             self.push.plan = judged.plan;
             if judged.outcomes.is_empty() {
                 break;
@@ -121,6 +124,8 @@ impl Engine {
         let line = &self.push.line;
         let mut judged =
             Judged { plan: Plan { until: Ms::MAX, ..Plan::default() }, ..Judged::default() };
+        judged.plan.wake = self.next_look();
+        judged.plan.until = judged.plan.wake.unwrap_or(Ms::MAX);
         if line.all().next().is_none() {
             return Ok(judged);
         }
@@ -134,6 +139,9 @@ impl Engine {
         let free = PARALLEL_WRITES.saturating_sub(flying);
         let mut room = if is_quick { free } else { usize::MAX };
         let mut busy = 0;
+        // Tasks with an edit that waits only for a look at other tasks. The rest of their edits
+        // waits as well, so that they can share a request.
+        let mut looking: BTreeSet<Entity> = BTreeSet::new();
         // All edits of a task are looked at together, because some have to stay together. The
         // value says whether they are looked at closely.
         let mut begun: BTreeMap<Entity, bool> = BTreeMap::new();
@@ -162,7 +170,26 @@ impl Engine {
                 Turn::Ready if is_held => Verdict::Wait,
                 Turn::Ready => {
                     let is_close = *begun.entry(intent.entity).or_insert(room > 0);
-                    judge.queued(intent, !is_close)?
+                    match judge.queued(intent, !is_close)? {
+                        Verdict::Send if self.meets_a_move(&view, chains, intent)? => Verdict::Wait,
+                        Verdict::Send => {
+                            let missing = self.unseen_followers(&view, chains, &judge, intent)?;
+                            judged.needs.extend(missing.iter().skip(1));
+                            let links = self.unknown_links(&view, chains, intent)?;
+                            if !missing.is_empty() || !links.is_empty() {
+                                looking.insert(intent.entity);
+                            }
+                            match missing.first() {
+                                Some((task, since)) => Verdict::Look(*task, *since),
+                                None if links.is_empty() => Verdict::Send,
+                                None => {
+                                    judged.links.extend(links);
+                                    Verdict::Wait
+                                }
+                            }
+                        }
+                        verdict => verdict,
+                    }
                 }
             };
             if matches!(verdict, Verdict::Send) {
@@ -191,6 +218,7 @@ impl Engine {
                 Verdict::Later(at) => {
                     judged.plan.wake = Some(judged.plan.wake.map_or(at, |wake| wake.min(at)));
                 }
+                Verdict::Send if looking.contains(&intent.entity) => {}
                 Verdict::Send => {
                     // A task must not lose its last place before it gets the new one.
                     let mut moves = line.naming(intent.entity).filter(|other| {
@@ -213,6 +241,67 @@ impl Engine {
         Ok(judged)
     }
 
+    /// Whether an edit can move a task of which nobody knows yet what the last move did to it. Then
+    /// it has to wait, or else nobody can tell what came of which.
+    fn meets_a_move(&self, view: &View<'_>, chains: &mut Chains, intent: &Intent) -> Result<bool> {
+        let open = self.push.notes.moves.iter().filter(|open| open.by != intent.id);
+        let moving: BTreeSet<TaskId> =
+            open.flat_map(|open| open.before.iter().map(|(task, _)| *task)).collect();
+        if moving.is_empty() {
+            return Ok(false);
+        }
+        let moved = chains.followers(view, &self.push.line, &self.family, intent)?;
+        Ok(!moved.is_disjoint(&moving))
+    }
+
+    /// What has to be read before an edit may move other tasks. Afterward, only a look from right
+    /// before tells what Wrike moved from what somebody else had changed until then.
+    fn unseen_followers(
+        &self,
+        view: &View<'_>,
+        chains: &mut Chains,
+        judge: &Judge<'_>,
+        intent: &Intent,
+    ) -> Result<Vec<(Subject, Ms)>> {
+        let since = self.push.line.since(intent.id).max(self.now - FRESH);
+        let mut missing = Vec::new();
+        for task in chains.followers(view, &self.push.line, &self.family, intent)? {
+            if judge.just_read(Subject::Task(task), since).is_none()
+                && self.is_readable(view, task)?
+            {
+                missing.push((Subject::Task(task), since));
+            }
+        }
+        Ok(missing)
+    }
+
+    /// The links that have to be read before an edit may move other tasks. A colleague can have
+    /// made them just now, and Wrike moves the tasks behind them as well.
+    fn unknown_links(
+        &self,
+        view: &View<'_>,
+        chains: &mut Chains,
+        intent: &Intent,
+    ) -> Result<BTreeSet<Id>> {
+        if self.push.unknown_links.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        let mut moved = chains.followers(view, &self.push.line, &self.family, intent)?;
+        if let Edit::SetSchedule(task, _) = intent.edit {
+            moved.insert(task);
+        }
+        let links = moved.iter().filter_map(|task| self.push.unknown_links.get(task)).flatten();
+        Ok(links.filter(|link| !self.reads.is_bad(link)).cloned().collect())
+    }
+
+    /// Whether an answer about a task is to be expected. One that cannot be read must not hold up
+    /// the others.
+    pub(crate) fn is_readable(&self, view: &View<'_>, task: TaskId) -> Result<bool> {
+        let remote = self.push.line.remote(view, Entity::Task(task))?;
+        Ok(!self.reads.suspects.contains_key(&task)
+            && !remote.is_some_and(|id| self.reads.is_bad(&id)))
+    }
+
     pub(crate) fn judge_with<'a>(&'a self, view: &'a View<'a>) -> Result<Judge<'a>> {
         let me = match view.catalog()?.me {
             Some(me) => view.remote_contact(me)?,
@@ -220,7 +309,6 @@ impl Engine {
         };
         Ok(Judge {
             now: self.now,
-            wall: self.wall.as_millisecond(),
             view,
             push: &self.push,
             reads: &self.reads,

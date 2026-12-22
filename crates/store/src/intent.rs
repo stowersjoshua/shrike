@@ -52,7 +52,7 @@ impl Entity {
 }
 
 /// The part of an entity that an edit sets. Two edits of one slot replace each other.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Slot {
     /// Whether the entity is there at all.
     Exists,
