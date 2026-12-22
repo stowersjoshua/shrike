@@ -2,7 +2,8 @@
 //! place, also where one pane lies over another.
 
 use demo::known::{folders, tasks};
-use ui_kit::ViewKind;
+use gtk::prelude::*;
+use ui_kit::{ViewKind, describe};
 
 use crate::stage::{Desktop, Failure, Look, Stage, play};
 use crate::widths::is_in;
@@ -88,4 +89,34 @@ fn keys_leave_a_sidebar_on_top_at_700() {
 #[test]
 fn keys_leave_a_sidebar_on_top_at_360() {
     at("panes::keys_leave_a_sidebar_on_top_at_360", (360, 640), sidebar_on_top);
+}
+
+/// What the button of the sidebar says that it does, on screen and to a screen reader.
+async fn sidebar_button(stage: &Stage, wanted: Option<&str>) -> Result<(), Failure> {
+    let says = || {
+        let button = stage.named("toggle-sidebar")?;
+        Some((button.tooltip_text()?.to_string(), describe::label(&button)?.to_string()))
+    };
+    let wanted = wanted.map(|text| (text.to_owned(), text.to_owned()));
+    stage.until(&format!("the button says {wanted:?}"), || says() == wanted).await
+}
+
+#[test]
+fn the_sidebar_button_says_what_it_does_now() {
+    let name = "panes::the_sidebar_button_says_what_it_does_now";
+    let looks = [(1440, 900), (360, 640)].map(|size| Look { size, ..Look::default() });
+    play(name, &looks, async |run, desktop| {
+        let stage = table(&desktop).await?;
+        // Beside the content, the sidebar has the command in its own menu.
+        let hides = (run == 1).then_some("Hide the sidebar");
+        if run == 0 {
+            sidebar_button(&stage, None).await?;
+            stage.key("shift+f9").await?;
+        }
+        sidebar_button(&stage, Some("Show the sidebar")).await?;
+        stage.key("shift+f9").await?;
+        sidebar_button(&stage, hides).await?;
+        stage.key("shift+f9").await?;
+        sidebar_button(&stage, Some("Show the sidebar")).await
+    });
 }

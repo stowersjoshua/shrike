@@ -24,7 +24,7 @@ window 0,0 360x640
     presentation "syncing-symbolic" 132,293 96x96
     label "Tasks are still on their way" 12,413 336x22
     label "This is the first sync. What belongs here appears by itself." 12,447 336x37
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

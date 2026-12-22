@@ -528,10 +528,10 @@ impl Shell {
         });
         self.outer.connect_show_sidebar_notify(move |_| toggled());
         for property in ["collapsed", "show-sidebar"] {
-            let button = self.header.sidebar.clone();
-            button.set_visible(self.outer.is_collapsed());
+            let header = self.header.clone();
+            header.sidebar_changed(&self.outer);
             self.outer.connect_notify_local(Some(property), move |outer, _| {
-                button.set_visible(outer.is_collapsed() || !outer.shows_sidebar());
+                header.sidebar_changed(outer);
             });
         }
 

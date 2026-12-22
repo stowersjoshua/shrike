@@ -68,7 +68,7 @@ window 0,0 360x640
         title "Shoreline drift model" 42,637 202x32
         due "Shoreline drift model" [Jan 28] 244,637 104x32
     scrollbar 349,85 11x555
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back [disabled] 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

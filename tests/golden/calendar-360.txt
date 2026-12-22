@@ -112,7 +112,7 @@ window 0,0 360x640
       day "2027-02-06" [day off] 309,519 51x75
       more "2027-02-06" [+5 more] 309,560 51x17
       bar "Replay harness for logs" [Ready · Feb 1 → Feb 9 · 7 days] 54,541 306x17
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

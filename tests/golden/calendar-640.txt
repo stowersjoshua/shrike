@@ -110,7 +110,7 @@ window 0,0 640x700
         listitem 6,696 628x28
           label "Shared time source for all sensors" 31,696 595x28
       scrollbar 616,584 24x116
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

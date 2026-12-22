@@ -72,7 +72,7 @@ window 0,0 360x700
         title "Yearly safety briefing for everybody on site" 42,669 202x32
         due "Yearly safety briefing for everybody on site" [Jan 28] 244,669 104x32
     scrollbar 336,85 24x615
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back [disabled] 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

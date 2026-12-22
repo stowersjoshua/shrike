@@ -116,7 +116,7 @@ window 0,0 960x900
       milestone "Release 0.14" [Ready · Feb 3 (milestone)] 414,834 133x28
       bar "Load test with twenty simulated boats" [Backlog · Feb 5 → Feb 10 · 4 days] 689,834 271x28
       bar "Ingest" [In Progress · Dec 29, 2026 → Feb 11 · 32 days, goes on] 0,864 960x28
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

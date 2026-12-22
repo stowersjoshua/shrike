@@ -53,7 +53,7 @@ window 0,0 360x800
       button 28,877 120x26
         label "Discard my edit" 38,877 100x26
     scrollbar 336,46 24x754
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16
