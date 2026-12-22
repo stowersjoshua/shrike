@@ -176,6 +176,14 @@ impl TableView {
             });
         }
         self.connect_keys();
+        self.root.connect_unmap({
+            let weak = self.this.clone();
+            move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.leave_open_editor();
+                }
+            }
+        });
         // "Today" is another day after midnight, also if nothing else changes.
         let weak = self.this.clone();
         glib::timeout_add_seconds_local(60, move || {
@@ -460,7 +468,10 @@ impl View for TableView {
     }
 
     fn set_scope(&self, _: Scope) {
-        self.close_editor();
+        if !self.put_away() {
+            // Its row is not here anymore.
+            self.close_editor();
+        }
         self.folds.replace(Folds::default());
         self.cursor.replace(None);
         self.cursor_line.set(0);
