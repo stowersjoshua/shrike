@@ -19,23 +19,30 @@ pub type Reply<T> = Pin<Box<dyn Future<Output = Result<T, BackendError>> + Send 
 ///
 /// Views follow one pattern: subscribe, ask for a [`TaskSet`], show it, and on
 /// [`Event::Changed`] ask for a [`TaskPatch`] with the ids that changed.
+///
+/// An implementation has to pass the checks in `model::conformance`.
 pub trait Backend: Send + Sync {
     /// The current reference data. Cheap; call it again after [`Event::CatalogChanged`].
     fn catalog(&self) -> Arc<Catalog>;
 
     fn tasks(&self, scope: Scope) -> Reply<TaskSet>;
 
+    /// Answers for every id that was asked, either as present or as absent.
     fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch>;
 
+    /// [`BackendError::NotFound`] for an unknown task.
     fn detail(&self, task: TaskId) -> Reply<TaskDetail>;
 
+    /// Finds what contains every word, or a word that begins with it, ignoring case.
     fn search(&self, query: SearchQuery) -> Reply<Vec<SearchHit>>;
 
     /// Stores the edits and shows them in every view. Sending happens later.
-    /// Either all edits are accepted or none.
+    /// Either all edits are accepted or none. An edit that [`crate::replay::check`] refuses gives
+    /// [`BackendError::Invalid`], and one of an unknown task [`BackendError::NotFound`].
     fn submit(&self, batch: EditBatch) -> Reply<Receipt>;
 
     /// Reverts a batch: unsent edits are dropped, sent ones are reversed with new edits.
+    /// Edits made after the batch stay.
     /// The returned receipt undoes the undo.
     fn undo(&self, token: UndoToken) -> Reply<Receipt>;
 

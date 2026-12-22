@@ -13,12 +13,16 @@
 mod backend;
 pub mod calendar;
 mod catalog;
+#[cfg(feature = "conformance")]
+pub mod conformance;
+pub mod dates_input;
 mod edit;
 mod id_map;
 mod ids;
 pub mod query;
 pub mod replay;
 mod schedule;
+pub mod search;
 mod task;
 mod text;
 mod view;
