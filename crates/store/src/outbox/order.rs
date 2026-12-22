@@ -228,24 +228,4 @@ impl Tx<'_> {
         });
         Ok(found)
     }
-
-    /// A task that does not get its new place after all keeps the old one.
-    pub(super) fn keep_old_place(&mut self, dropped: &Entry) -> Result<()> {
-        if !matches!(dropped.edit, Edit::AddFolder(..) | Edit::AddParent(..)) {
-            return Ok(());
-        }
-        let (kind, lid) = dropped.entity.code();
-        let queued = IntentState::Queued.code();
-        let waiting = entries(
-            self.conn,
-            "WHERE o.batch = ?1 AND o.entity_kind = ?2 AND o.entity = ?3 AND o.state = ?4",
-            [dropped.batch, kind, lid, queued],
-        )?;
-        for other in waiting {
-            if matches!(other.edit, Edit::RemoveFolder(..) | Edit::RemoveParent(..)) {
-                self.discard(&other)?;
-            }
-        }
-        Ok(())
-    }
 }

@@ -7,6 +7,8 @@
 mod changes;
 mod conformance;
 mod files;
+mod folder_properties;
+mod folders;
 mod news;
 mod outbox;
 mod properties;

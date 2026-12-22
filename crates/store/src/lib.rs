@@ -27,6 +27,7 @@ mod missing;
 mod news;
 mod notes;
 mod outbox;
+mod places;
 mod project;
 mod questions;
 mod record;

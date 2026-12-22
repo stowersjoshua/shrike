@@ -25,8 +25,14 @@ pub(crate) fn brought_back(conn: &Connection) -> Result<HashSet<i64>> {
 
 /// Replays the user's edits on the folders that Wrike has.
 pub(crate) fn lay_edits_on(conn: &Connection, catalog: &mut Catalog) -> Result<()> {
-    for entry in waiting(conn)? {
-        match folded(conn, &entry)? {
+    let all = waiting(conn)?;
+    for (at, entry) in all.iter().enumerate() {
+        // While a deletion is on its way, the user can want the folder back already.
+        let is_restored = || {
+            let mut later = all[at..].iter().filter(|later| later.entity == entry.entity);
+            later.any(|later| matches!(later.edit, Edit::RestoreFolder(_)))
+        };
+        match folded(conn, entry)? {
             Edit::CreateFolder(new) => {
                 let id = model::FolderId(entry.entity.code().1);
                 if !catalog.folders.contains_key(&id) {
@@ -34,8 +40,8 @@ pub(crate) fn lay_edits_on(conn: &Connection, catalog: &mut Catalog) -> Result<(
                 }
             }
             Edit::RenameFolder(id, title) => _ = catalog.rename_folder(id, &title),
-            Edit::DeleteFolder(id) => _ = catalog.remove_folder(id),
-            // Those are loaded like the folders that Wrike has.
+            Edit::DeleteFolder(id) if !is_restored() => _ = catalog.remove_folder(id),
+            // Restored ones are loaded like the folders that Wrike has.
             _ => {}
         }
     }

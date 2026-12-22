@@ -47,25 +47,74 @@ impl Tx<'_> {
                 made.iter().chain(&again).map(|e| (e.entity, e.slot)).collect();
             made.reverse();
             tx.entries_in_link_order(&mut made)?;
-            for old in &made {
-                // An earlier step may have changed it.
-                tx.take_back(&entry(tx.conn, old.id)?, batch, now)?;
-            }
             let places: Vec<Entry> = made.iter().chain(&again).cloned().collect();
             let mut new = Made::default();
-            for old in again {
-                if let Some(origin) = tx.origin(&old)? {
-                    // Earlier edits may have been undone since, so it goes back further now.
-                    tx.reverse(&origin, batch, now)?;
+            // A folder goes only once nothing is in it, and nothing goes into one that is not there.
+            // So what can be deleted again and every folder that can come back is first.
+            let mut later = Vec::new();
+            for old in &again {
+                let is_done = matches!(
+                    old.edit,
+                    Edit::DeleteTask(_) | Edit::DeleteFolder(_) | Edit::CreateFolder(_)
+                ) && made.iter().all(|other| other.entity != old.entity)
+                    && match tx.make_again(old, &again, batch, now, &mut new) {
+                        Err(StoreError::Invalid(_) | StoreError::NotFound) => false,
+                        other => other.map(|()| true)?,
+                    };
+                if !is_done {
+                    later.push(old);
+                }
+            }
+            let mut full = Vec::new();
+            for old in &made {
+                // An earlier step may have changed it.
+                let old = entry(tx.conn, old.id)?;
+                match tx.check_vanishing(&old) {
+                    Err(StoreError::Invalid(_)) => full.push(old),
+                    other => other.and_then(|()| tx.take_back(&old, batch, now))?,
+                }
+            }
+            let deletes = |old: &&Entry| matches!(old.edit, Edit::DeleteFolder(_));
+            let (mut deleted, rest): (Vec<_>, Vec<_>) = later.into_iter().partition(deletes);
+            for old in rest {
+                tx.make_again(old, &again, batch, now, &mut new)?;
+            }
+            // Folders can be in each other. The last one that is not empty stops all of it.
+            while let Some(old) = full.first() {
+                let at = full.iter().position(|old| tx.check_vanishing(old).is_ok()).unwrap_or(0);
+                if at == 0 && tx.check_vanishing(old).is_err() && !deleted.is_empty() {
+                    tx.make_again(deleted.remove(0), &again, batch, now, &mut new)?;
                     continue;
                 }
-                let entity = old.creates().then_some(old.entity);
-                new.note(tx.push(&old.edit, batch, now, entity, None)?);
+                let old = entry(tx.conn, full.remove(at).id)?;
+                tx.take_back(&old, batch, now)?;
+            }
+            for old in deleted {
+                tx.make_again(old, &again, batch, now, &mut new)?;
             }
             tx.settle_redo(token.0, &touched, batch, now)?;
             tx.check_places(&places)?;
             Ok(new.receipt(batch))
         })
+    }
+
+    /// Makes an edit again that the undone action had taken out.
+    fn make_again(
+        &mut self,
+        old: &Entry,
+        again: &[Entry],
+        batch: i64,
+        now: Timestamp,
+        new: &mut Made,
+    ) -> Result<()> {
+        if let Some(origin) = self.origin(old)? {
+            // Earlier edits may have been undone since, so it goes back further now.
+            return self.reverse(&origin, batch, now);
+        }
+        let entity = old.creates().then_some(old.entity);
+        let edit = self.where_it_was(old, again)?;
+        new.note(self.push(&edit, batch, now, entity, None)?);
+        Ok(())
     }
 
     /// Undoing an edit that changed nothing leaves no trace in the outbox, and edits below it can

@@ -269,8 +269,12 @@ impl Tx<'_> {
             let entry = tx.expect(edit, &waiting, IntentState::Queued)?;
             let mut halves = tx.other_half(&entry)?;
             halves.push(entry);
-            for entry in halves {
-                tx.decide(&entry, how)?;
+            for entry in &halves {
+                tx.decide(entry, how)?;
+            }
+            if how == Resolution::UseMine {
+                // The user can have deleted the folder meanwhile, because it was empty.
+                tx.check_places(&halves)?;
             }
             Ok(())
         })

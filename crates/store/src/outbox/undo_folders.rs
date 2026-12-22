@@ -7,7 +7,8 @@ use rusqlite::params;
 
 use crate::error::{Result, StoreError};
 use crate::folders::nowhere;
-use crate::intent::{Entity, Entry, IntentState, Slot, Value, unsettled_of};
+use crate::intent::{Entity, Entry, IntentState, Slot, Value, entries, unsettled_of};
+use crate::places::{adds, leaves};
 use crate::record::{self, run};
 use crate::tx::Tx;
 
@@ -89,6 +90,65 @@ impl Tx<'_> {
                 }
             }
             self.touch(&entry)?;
+        }
+        Ok(())
+    }
+
+    /// The edit that makes something again. When its first folder went, a new task got the one that
+    /// it was in then. If that is gone as well, one of the edits that come back with it knows where
+    /// it was last.
+    pub(super) fn where_it_was(&mut self, old: &Entry, again: &[Entry]) -> Result<Edit> {
+        let mut edit = old.edit.clone();
+        if let Edit::CreateTask(NewTask { folder: Some(folder), .. }) = &mut edit {
+            self.settle()?;
+            let folders = &self.catalog()?.folders;
+            if !folders.contains_key(folder) {
+                let mut homes =
+                    again.iter().rev().filter(|e| e.entity == old.entity).filter_map(|e| {
+                        let Edit::AddFolder(_, home) = e.edit else { return None };
+                        folders.contains_key(&home).then_some(home)
+                    });
+                *folder = homes.next().unwrap_or(*folder);
+            }
+        }
+        Ok(edit)
+    }
+
+    /// A task that does not get its new place after all keeps the old one.
+    pub(super) fn keep_old_place(&mut self, dropped: &Entry) -> Result<()> {
+        let Entity::Task(task) = dropped.entity else { return Ok(()) };
+        if !adds(&dropped.edit) {
+            return Ok(());
+        }
+        let halves = entries(
+            self.conn,
+            "WHERE o.batch = ?1 AND o.entity_kind = 0 AND o.entity = ?2 AND o.state IN (0, 7)",
+            [dropped.batch, task.0],
+        )?;
+        for other in halves {
+            if !matches!(other.edit, Edit::RemoveFolder(..) | Edit::RemoveParent(..)) {
+                continue;
+            }
+            // Above all, a move to a place that the task has not reached yet counts again.
+            let mut earlier = self.carried(other.id)?;
+            earlier.retain(|earlier| earlier.batch != other.batch);
+            if leaves(&other) {
+                self.discard(&other)?;
+            } else {
+                self.move_to(&other, IntentState::Discarded)?;
+            }
+            for earlier in &earlier {
+                self.bring_back(earlier)?;
+            }
+        }
+        // That place can be gone by now. Then it stays where it was before that.
+        for other in unsettled_of(self.conn, dropped.entity)?.iter().rev().filter(|e| leaves(e)) {
+            self.settle()?;
+            let shown = record::task(self.conn, task.0)?;
+            if shown.is_none_or(|task| !(task.folders.is_empty() && task.parents.is_empty())) {
+                break;
+            }
+            self.discard(other)?;
         }
         Ok(())
     }
