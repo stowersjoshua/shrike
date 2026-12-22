@@ -1,0 +1,226 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 832x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    togglebutton "Critical path" #gantt-critical 708,53 111x24
+      label "Critical path" 718,54 69x22
+      label "off" 792,54 17x22
+    button #gantt-zoom 825,53 79x24
+      togglebutton 825,53 79x24
+        label "Weeks" 835,54 39x22
+    button #gantt-today 910,53 55x24
+      label "Today" 920,54 35x22
+    button #saved-views 971,53 55x24
+      label "Views" 981,54 35x22
+    button "View options" 1032,53 24x24
+      togglebutton 1032,53 24x24
+        presentation "view-options-symbolic" 1037,53 14x24
+  application "Gantt chart" #gantt [focused] 236,85 832x815
+    row "Airframe" [expanded] 236,129 452x28
+    row "Machine prototype frame" 236,157 452x28
+    row "Water-ingress test" 236,185 452x28
+    row "Seal supplier selected" 236,213 452x28
+    row "Navigation" [expanded] 236,241 452x28
+    row "Sonar driver port" [expanded] 236,269 452x28
+    row "Depth filter tuning" [selected, cursor] 236,297 452x28
+    row "Shoreline drift model" 236,325 452x28
+    row "Replay harness for logs" 236,353 452x28
+    row "Harbor trial dry run" 236,381 452x28
+    row "Operator console" [expanded] 236,409 452x28
+    row "Live track overlay" 236,437 452x28
+    row "Offline chart packs" 236,465 452x28
+    row "Alarm acknowledgement flow" 236,493 452x28
+    row "Accessibility pass" 236,521 452x28
+    row "Pilot readiness review" 236,549 452x28
+    row "Certification paperwork" [expanded] 236,577 452x28
+    row "Draft hazard log" 236,605 452x28
+    row "Insurance certificate" 236,633 452x28
+    bar "Airframe" [Jan 4 → Feb 5] 688,135 380x16
+    bar "Machine prototype frame" [Jan 11 → Jan 21] 776,163 176x16
+    bar "Water-ingress test" [Jan 25 → Jan 28] 1000,191 64x16
+    bar "Seal supplier selected" [Jan 29] 1064,219 4x16
+    bar "Navigation" [Jan 7 → Feb 18] 712,247 356x16
+    bar "Sonar driver port" [Jan 7 → Jan 20] 712,275 224x16
+    bar "Depth filter tuning" [Jan 13 → Jan 20] 808,303 128x16
+    bar "Shoreline drift model" [Jan 14 → Jan 28] 824,331 240x16
+    bar "Operator console" [Jan 11 → Feb 17] 776,415 292x16
+    bar "Live track overlay" [Jan 11 → Jan 22] 776,443 192x16
+    bar "Offline chart packs" [Jan 18 → Jan 30] 888,471 180x16
+    link "Machine prototype frame → Water-ingress test" [FinishToStart] 958,198 37x2
+    link "Water-ingress test → Seal supplier selected" [FinishToStart] 1054,212 2x16
+    link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 814,324 131x2
+    link "Shoreline drift model → Replay harness for logs" [FinishToStart] 1063,338 5x2
+    link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 974,506 94x2
+    split "list" 686,129 4x771
+  scrollbar 688,889 380x11
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Harbor Drone" #page-title 317,0 87x46
+  generic #view-switcher 491,6 295x34
+    tablist 491,6 295x34
+      tab 494,9 64x28
+        label "Table" 502,15 48x16
+      separator 559,12 1x22
+      tab 561,9 66x28
+        label "Board" 569,15 50x16
+      separator 628,12 1x22
+      tab [checked] 630,9 63x28
+        label "Gantt" 638,15 47x16
+      separator 694,12 1x22
+      tab 696,9 87x28
+        label "Calendar" 704,15 71x16
+  button "4 edits need you" #problems 786,10 128x26
+    img "dialog-warning-symbolic" 792,10 16x26
+    label "4 edits need you" 813,10 95x26
+  button "Synced 8 s ago" #sync 916,10 28x26
+    togglebutton 916,10 28x26
+      img "sync-ok-symbolic" 922,10 16x26
+  button "New task" #new-task 950,8 101x30
+    img "list-add-symbolic" 960,10 16x26
+    label "New task" 982,10 59x26
+  group #detail 1068,0 372x900
+    generic #detail-pane 1069,46 371x854
+      textbox "Title" #detail-title 1079,60 347x28
+      label "Status" 1085,88 104x26
+      button "Status: In Progress" #detail-status 1189,88 231x26
+        label "In Progress" 1212,91 70x20
+      label "Assignees" 1085,116 104x26
+      button "Assignees: Ines Sato" #detail-assignees 1189,116 231x26
+        img "Ines Sato" 1196,119 20x20
+        label "Ines Sato" 1223,119 57x20
+      label "Dates" 1085,144 104x26
+      button "Dates: Jan 13 → Jan 20 · 6 days" #detail-dates 1189,144 231x26
+        label "Jan 13 → Jan 20 · 6 days" 1196,147 158x20
+      label "Importance" 1085,172 104x26
+      button "Importance: High" #detail-importance 1189,172 231x26
+        label "High" 1196,175 29x20
+      label "Folders" 1085,200 104x26
+      group #detail-folders 1189,200 231x28
+        button "Add to a folder" #detail-add-folder 1196,203 22x22
+          presentation "list-add-symbolic" 1196,207 22x14
+      label "Subtask of" 1085,230 104x26
+      group #detail-parents 1189,230 231x30
+        button "Sonar driver port" 1197,234 117x22
+          label "Sonar driver port" 1206,234 99x22
+        button "Add a parent task" #detail-add-parent 1319,234 22x22
+          presentation "list-add-symbolic" 1319,238 22x14
+      label "Subsystem" 1085,260 104x26
+      button "Subsystem: Sensors" #field-1 1189,260 231x26
+        label "Sensors" 1212,263 51x20
+      button #detail-more-fields 1077,288 107x28
+        label "Another field…" 1085,291 91x22
+      generic #detail-description 1085,330 335x67
+        heading "Description" 1085,341 74x26
+        label 1165,341 223x26
+        button "Edit the description" #detail-edit-description 1394,341 26x26
+          presentation "document-edit-symbolic" 1394,347 26x14
+        button #detail-add-description 1077,369 125x28
+          label "Add a description" 1085,372 109x22
+      generic #detail-subtasks 1085,411 335x73
+        heading "Subtasks" 1085,422 60x26
+        label 1151,422 237x26
+        button "New subtask with details" #detail-new-subtask 1394,422 26x26
+          presentation "document-new-symbolic" 1394,428 26x14
+        textbox "Add a subtask" #detail-add-subtask 1085,454 335x30
+          none "Add a subtask" 1095,455 315x28
+            label "Add a subtask" 1095,455 315x28
+      generic #detail-links 1085,498 335x55
+        heading "Dependencies" 1085,509 92x26
+        label 1183,509 205x26
+        button "Link to another task" #detail-add-link 1394,509 26x26
+          presentation "list-add-symbolic" 1394,515 26x14
+        label "Not linked to other tasks" 1085,537 335x16
+      generic #detail-attachments 1085,567 335x55
+        heading "Attachments" 1085,578 83x26
+        label 1174,578 214x26
+        button "Attach files" #detail-attach 1394,578 26x26
+          presentation "list-add-symbolic" 1394,584 26x14
+        label "Drop files here or paste a picture" 1085,606 335x16
+      generic #detail-comments 1085,636 335x91
+        heading "Comments" 1085,647 70x26
+        label 1161,647 259x26
+        label "No comments yet" 1085,675 335x16
+        textbox "Write a comment…" #detail-comment 1086,698 333x28
+        label "Write a comment…" 1086,698 333x28
+      label "Created 32 days ago by Ines Sato\nUpdated 7 days ago\nFollowed by Ines Sato" 1085,745 335x58
+      button 1077,803 103x28
+        label "Open in Wrike" 1085,806 87x22
+    label "Sonar driver port" 1080,0 105x46
+    button "Open in Wrike" 1311,8 36x30
+      presentation "adw-external-link-symbolic" 1321,15 16x16
+    button "Hide the detail pane" #close-detail 1353,8 36x30
+      presentation "pane-end-symbolic" 1363,15 16x16
+    button 1395,0 34x46
+      presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button [current] 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

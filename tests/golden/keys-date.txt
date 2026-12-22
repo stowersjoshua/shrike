@@ -226,76 +226,76 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-  textbox "Date" 794,349 312x34
-    none "+3d" [focused] 803,349 294x34
-  label "Thursday, January 21, 2027" 794,391 312x16
-  button 794,415 55x24
-    label "Today" 804,416 35x22
-  button 855,415 78x24
-    label "Tomorrow" 865,416 58x22
-  button 939,415 96x24
-    label "Next Monday" 949,416 76x22
-  button 1041,415 65x24
-    label "No date" 1051,416 45x22
-  button 794,447 34x34
-    presentation "pan-start-symbolic" 799,456 24x16
-  label "January" 828,447 68x34
-  button 896,447 34x34
-    presentation "pan-end-symbolic" 901,456 24x16
-  button 989,447 34x34
-    presentation "pan-start-symbolic" 994,456 24x16
-  label "2027" 1023,447 49x34
-  button 1072,447 34x34
-    presentation "pan-end-symbolic" 1077,456 24x16
-  label "Sun" 797,485 42x22
-  label "Mon" 842,485 41x22
-  label "Tue" 886,485 41x22
-  label "Wed" 930,485 41x22
-  label "Thu" 974,485 41x22
-  label "Fri" 1018,485 41x22
-  label "Sat" 1062,485 41x22
-  label "27" 797,510 42x22
-  label "28" 842,510 41x22
-  label "29" 886,510 41x22
-  label "30" 930,510 41x22
-  label "31" 974,510 41x22
-  label "1" 1018,510 41x22
-  label "2" 1062,510 41x22
-  label "3" 797,535 42x22
-  label "4" 842,535 41x22
-  label "5" 886,535 41x22
-  label "6" 930,535 41x22
-  label "7" 974,535 41x22
-  label "8" 1018,535 41x22
-  label "9" 1062,535 41x22
-  label "10" 797,560 42x22
-  label "11" 842,560 41x22
-  label "12" 886,560 41x22
-  label "13" 930,560 41x22
-  label "14" 974,560 41x22
-  label "15" 1018,560 41x22
-  label "16" 1062,560 41x22
-  label "17" 797,585 42x22
-  label "18" 842,585 41x22
-  label "19" 886,585 41x22
-  label "20" 930,585 41x22
-  label "21" [selected] 974,585 41x22
-  label "22" 1018,585 41x22
-  label "23" 1062,585 41x22
-  label "24" 797,610 42x22
-  label "25" 842,610 41x22
-  label "26" 886,610 41x22
-  label "27" 930,610 41x22
-  label "28" 974,610 41x22
-  label "29" 1018,610 41x22
-  label "30" 1062,610 41x22
-  label "31" 797,635 42x22
-  label "1" 842,635 41x22
-  label "2" 886,635 41x22
-  label "3" 930,635 41x22
-  label "4" 974,635 41x22
-  label "5" 1018,635 41x22
-  label "6" 1062,635 41x22
+  textbox "Date" 1048,349 312x34
+    none "+3d" [focused] 1057,349 294x34
+  label "Thursday, January 21, 2027" 1048,391 312x16
+  button 1048,415 55x24
+    label "Today" 1058,416 35x22
+  button 1109,415 78x24
+    label "Tomorrow" 1119,416 58x22
+  button 1193,415 96x24
+    label "Next Monday" 1203,416 76x22
+  button 1295,415 65x24
+    label "No date" 1305,416 45x22
+  button 1048,447 34x34
+    presentation "pan-start-symbolic" 1053,456 24x16
+  label "January" 1082,447 68x34
+  button 1150,447 34x34
+    presentation "pan-end-symbolic" 1155,456 24x16
+  button 1243,447 34x34
+    presentation "pan-start-symbolic" 1248,456 24x16
+  label "2027" 1277,447 49x34
+  button 1326,447 34x34
+    presentation "pan-end-symbolic" 1331,456 24x16
+  label "Sun" 1051,485 42x22
+  label "Mon" 1096,485 41x22
+  label "Tue" 1140,485 41x22
+  label "Wed" 1184,485 41x22
+  label "Thu" 1228,485 41x22
+  label "Fri" 1272,485 41x22
+  label "Sat" 1316,485 41x22
+  label "27" 1051,510 42x22
+  label "28" 1096,510 41x22
+  label "29" 1140,510 41x22
+  label "30" 1184,510 41x22
+  label "31" 1228,510 41x22
+  label "1" 1272,510 41x22
+  label "2" 1316,510 41x22
+  label "3" 1051,535 42x22
+  label "4" 1096,535 41x22
+  label "5" 1140,535 41x22
+  label "6" 1184,535 41x22
+  label "7" 1228,535 41x22
+  label "8" 1272,535 41x22
+  label "9" 1316,535 41x22
+  label "10" 1051,560 42x22
+  label "11" 1096,560 41x22
+  label "12" 1140,560 41x22
+  label "13" 1184,560 41x22
+  label "14" 1228,560 41x22
+  label "15" 1272,560 41x22
+  label "16" 1316,560 41x22
+  label "17" 1051,585 42x22
+  label "18" 1096,585 41x22
+  label "19" 1140,585 41x22
+  label "20" 1184,585 41x22
+  label "21" [selected] 1228,585 41x22
+  label "22" 1272,585 41x22
+  label "23" 1316,585 41x22
+  label "24" 1051,610 42x22
+  label "25" 1096,610 41x22
+  label "26" 1140,610 41x22
+  label "27" 1184,610 41x22
+  label "28" 1228,610 41x22
+  label "29" 1272,610 41x22
+  label "30" 1316,610 41x22
+  label "31" 1051,635 42x22
+  label "1" 1096,635 41x22
+  label "2" 1140,635 41x22
+  label "3" 1184,635 41x22
+  label "4" 1228,635 41x22
+  label "5" 1272,635 41x22
+  label "6" 1316,635 41x22
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -315,10 +315,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

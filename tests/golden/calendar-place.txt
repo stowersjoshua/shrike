@@ -11,15 +11,17 @@ window 0,0 1440x900
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
-    togglebutton "Tasks without dates" #calendar-undated-toggle [checked] 1167,53 85x24
-      label "No dates" 1177,54 52x22
-      label "5" 1234,54 8x22
-    togglebutton [checked] 1258,53 57x24
-      label "Month" 1268,54 38x22
-    togglebutton 1315,53 52x24
-      label "Week" 1325,54 32x22
-    button 1373,53 55x24
-      label "Today" 1383,54 35x22
+    togglebutton "Tasks without dates" #calendar-undated-toggle [checked] 1106,53 85x24
+      label "No dates" 1116,54 52x22
+      label "5" 1173,54 8x22
+    togglebutton [checked] 1197,53 57x24
+      label "Month" 1207,54 38x22
+    togglebutton 1254,53 52x24
+      label "Week" 1264,54 32x22
+    button 1312,53 55x24
+      label "Today" 1322,54 35x22
+    button #saved-views 1373,53 55x24
+      label "Views" 1383,54 35x22
   generic #calendar 236,85 1204x815
     button "January 2027" #calendar-title 242,89 136x34
       togglebutton 242,89 136x34
@@ -68,7 +70,7 @@ window 0,0 1440x900
       day "2027-01-23" [day off] 1061,521 138x126
       bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 236,543 963x17
       bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days, goes on] 236,562 963x17
-      bar "Current meter on loan" [Unknown status · Jan 20 → Jan 20 · 1 day, selected] 652,581 132x17
+      bar "Current meter on loan" [Unknown status · Jan 20 · 1 day, selected] 652,581 132x17
       day "2027-01-24" [day off] 236,647 138x126
       day "2027-01-25" 374,647 137x126
       day "2027-01-26" 511,647 138x126
@@ -122,10 +124,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab [checked] 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

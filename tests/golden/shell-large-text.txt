@@ -234,24 +234,25 @@ window 0,0 1280x900
   button "Forward" #forward [disabled] 81,10 28x26
     presentation "go-next-symbolic" 83,15 24x16
   label "Harbor Drone" #page-title 123,0 130x46
-  label "Field Robotics / Programs" 260,0 238x46
-  generic #view-switcher 506,6 378x34
-    tablist 506,6 378x34
-      tab [checked] 509,9 81x28
-        label "Table" 517,11 65x24
-      separator 591,12 1x22
-      tab 593,9 85x28
-        label "Board" 601,11 69x24
-      separator 679,12 1x22
-      tab 681,9 81x28
-        label "Gantt" 689,11 65x24
-      separator 763,12 1x22
-      tab 765,9 116x28
-        label "Calendar" 773,11 100x24
-  button "4 edits need you, 2 edits waiting to be sent" #sync 912,10 175x26
-    togglebutton 912,10 175x26
-      img "dialog-warning-symbolic" 918,10 16x26
-      label "4 edits need you" 939,10 142x26
+  generic #view-switcher 428,6 378x34
+    tablist 428,6 378x34
+      tab [checked] 431,9 81x28
+        label "Table" 439,11 65x24
+      separator 513,12 1x22
+      tab 515,9 85x28
+        label "Board" 523,11 69x24
+      separator 601,12 1x22
+      tab 603,9 81x28
+        label "Gantt" 611,11 65x24
+      separator 685,12 1x22
+      tab 687,9 116x28
+        label "Calendar" 695,11 100x24
+  button "4 edits need you" #problems 882,10 175x26
+    img "dialog-warning-symbolic" 888,10 16x26
+    label "4 edits need you" 909,10 142x26
+  button "Synced 8 s ago" #sync 1059,10 28x26
+    togglebutton 1059,10 28x26
+      img "sync-ok-symbolic" 1065,10 16x26
   button "New task" #new-task 1093,8 130x30
     img "list-add-symbolic" 1103,10 16x26
     label "New task" 1125,10 88x26

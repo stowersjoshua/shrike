@@ -226,27 +226,27 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-  img "system-search-symbolic" 798,349 16x16
-  none "Find a status" [focused] 822,349 248x16
-    label "Find a status" 822,349 248x16
-  list 784,376 300x248
-    listitem [selected] 788,380 292x30
-      label "Backlog" 826,380 50x30
-    listitem 788,410 292x30
-      label "Ready" 826,410 39x30
-    listitem 788,440 292x30
-      label "In Progress" 826,440 70x30
-    listitem 788,470 292x30
-      label "In Review" 826,470 59x30
-    listitem 788,500 292x30
-      label "Blocked" 826,500 50x30
-      img "object-select-symbolic" 1056,500 16x30
-    listitem 788,530 292x30
-      label "Done" 826,530 33x30
-    listitem 788,560 292x30
-      label "On Hold" 826,560 51x30
-    listitem 788,590 292x30
-      label "Canceled" 826,590 59x30
+  img "system-search-symbolic" 668,349 16x16
+  none "Find a status" [focused] 692,349 248x16
+    label "Find a status" 692,349 248x16
+  list 654,376 300x248
+    listitem [selected] 658,380 292x30
+      label "Backlog" 696,380 50x30
+    listitem 658,410 292x30
+      label "Ready" 696,410 39x30
+    listitem 658,440 292x30
+      label "In Progress" 696,440 70x30
+    listitem 658,470 292x30
+      label "In Review" 696,470 59x30
+    listitem 658,500 292x30
+      label "Blocked" 696,500 50x30
+      img "object-select-symbolic" 926,500 16x30
+    listitem 658,530 292x30
+      label "Done" 696,530 33x30
+    listitem 658,560 292x30
+      label "On Hold" 696,560 51x30
+    listitem 658,590 292x30
+      label "Canceled" 696,590 59x30
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -266,10 +266,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

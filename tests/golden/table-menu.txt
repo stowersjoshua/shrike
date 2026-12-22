@@ -226,43 +226,43 @@ window 0,0 1440x900
         column "Days" 1134,85 70x30
         column "Importance" 1204,85 100x30
         column "Subsystem" 1304,85 110x30
-    menu 433,445 271x449
-      menuitem [focused selected] 462,472 213x32
+    menu 433,445 301x449
+      menuitem [focused selected] 462,472 243x32
         label "Open" 474,472 38x32
-        presentation "Return" 617,472 46x32
-      menuitem 462,504 213x32
+        presentation "Return" 647,472 46x32
+      menuitem 462,504 243x32
         label "Complete" 474,504 67x32
-        presentation "Ctrl+Return" 582,504 81x32
-      separator 462,542 213x1
-      menuitem 462,549 213x32
+        presentation "Ctrl+Return" 612,504 81x32
+      separator 462,542 243x1
+      menuitem 462,549 243x32
         label "Status…" 474,549 57x32
-        presentation "S" 653,549 10x32
-      menuitem 462,581 213x32
+        presentation "S" 683,549 10x32
+      menuitem 462,581 243x32
         label "Assignees…" 474,581 85x32
-        presentation "A" 652,581 11x32
-      menuitem 462,613 213x32
+        presentation "A" 682,581 11x32
+      menuitem 462,613 243x32
         label "Due date…" 474,613 75x32
-        presentation "D" 652,613 11x32
-      menuitem 462,645 213x32
+        presentation "D" 682,613 11x32
+      menuitem 462,645 243x32
         label "Move the dates…" 474,645 120x32
-        presentation "Shift+D" 611,645 52x32
-      menuitem 462,677 213x32
+        presentation "Shift+D" 641,645 52x32
+      menuitem 462,677 243x32
         label "Importance…" 474,677 92x32
-        presentation "P" 653,677 10x32
-      menuitem 462,709 213x32
+        presentation "P" 683,677 10x32
+      menuitem 462,709 243x32
         label "Location…" 474,709 73x32
-        presentation "L" 654,709 9x32
-      separator 462,747 213x1
-      menuitem 462,754 213x32
+        presentation "L" 684,709 9x32
+      separator 462,747 243x1
+      menuitem 462,754 243x32
         label "Copy" 474,754 37x32
-        presentation "Ctrl+C" 617,754 46x32
-      menuitem 462,786 213x32
+        presentation "Ctrl+C" 647,754 46x32
+      menuitem 462,786 243x32
         label "Copy as links" 474,786 93x32
-        presentation "Shift+Ctrl+L" 579,786 84x32
-      separator 462,824 213x1
-      menuitem 462,831 213x32
-        label "Delete" 474,831 45x32
-        presentation "Delete" 618,831 45x32
+        presentation "Shift+Ctrl+L" 609,786 84x32
+      separator 462,824 243x1
+      menuitem 462,831 243x32
+        label "Move to the recycle bin" 474,831 162x32
+        presentation "Delete" 648,831 45x32
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -282,10 +282,13 @@ window 0,0 1440x900
       separator 871,12 1x22
       tab 873,9 87x28
         label "Calendar" 881,15 71x16
-  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
-    togglebutton 1148,10 128x26
-      img "dialog-warning-symbolic" 1154,10 16x26
-      label "4 edits need you" 1175,10 95x26
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
   button "New task" #new-task 1282,8 101x30
     img "list-add-symbolic" 1292,10 16x26
     label "New task" 1314,10 59x26

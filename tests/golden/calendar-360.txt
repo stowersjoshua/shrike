@@ -19,7 +19,7 @@ window 0,0 360x640
       label "Today" 303,54 35x22
   generic #calendar 0,85 360x509
     button "January 2027" #calendar-title 6,89 136x34
-      togglebutton [focused] 6,89 136x34
+      togglebutton 6,89 136x34
         label "January 2027" 14,91 104x30
     button "Previous" #calendar-previous 144,89 36x34
       presentation "go-previous-symbolic" 154,98 16x16
@@ -32,7 +32,7 @@ window 0,0 360x640
     label "Thu" 207,123 51x14
     label "Fri" 258,123 51x14
     label "Sat" 309,123 51x14
-    group "Calendar" #calendar-grid 0,142 360x452
+    group "Calendar" #calendar-grid [focused] 0,142 360x452
       day "2026-12-27" [day off] 0,142 51x75
       day "2026-12-28" 51,142 52x75
       day "2026-12-29" 103,142 51x75
@@ -68,7 +68,7 @@ window 0,0 360x640
       bar "Live track overlay" [In Progress · Jan 11 → Jan 22 · 10 days] 54,315 306x17
       day "2027-01-17" [day off] 0,368 51x75
       more "2027-01-17" [+7 more] 0,409 51x17
-      day "2027-01-18" [today] 51,368 52x75
+      day "2027-01-18" [today, cursor] 51,368 52x75
       more "2027-01-18" [+8 more] 51,409 52x17
       day "2027-01-19" 103,368 51x75
       more "2027-01-19" [+8 more] 103,409 51x17
@@ -119,9 +119,8 @@ window 0,0 360x640
   button "Forward" #forward [disabled] 81,10 28x26
     presentation "go-next-symbolic" 83,15 24x16
   label "Harbor Drone" #page-title 123,0 87x46
-  button "4 edits need you, 2 edits waiting to be sent" #sync 233,10 28x26
-    togglebutton 233,10 28x26
-      img "dialog-warning-symbolic" 239,10 16x26
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
   button "New task" #new-task 267,8 36x30
     img "list-add-symbolic" 277,10 16x26
   button 315,0 34x46
