@@ -1,0 +1,117 @@
+//! What the engine remembers between runs. It is stored in the same transaction as the rows it
+//! stands for, so a crash at any point only repeats work.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use api::Id;
+use jiff::Timestamp;
+use model::{EditId, Schedule, TaskId};
+use serde::{Deserialize, Serialize};
+use store::{StoreError, Tx, Value, View};
+
+use crate::Engine;
+use crate::job::What;
+
+const MARKS: &str = "sync";
+const NOTES: &str = "sync-edits";
+
+/// How far the engine has read.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Marks {
+    pub recycle_bin: Option<Id>,
+    pub first: Descent,
+    pub texts: Descent,
+    /// The newest change that was seen in each list. Wrike's time, never ours.
+    pub changes: Option<Timestamp>,
+    pub bin: Option<Timestamp>,
+    pub folders: Option<Timestamp>,
+    pub comments: Option<Timestamp>,
+    pub times: Vec<(What, Timestamp)>,
+    /// When the ids of a space were last compared.
+    pub scans: BTreeMap<Id, Timestamp>,
+    /// Folders that appeared and whose tasks may have come along unnoticed.
+    pub new_folders: BTreeSet<Id>,
+    /// Spaces that the user does not want.
+    pub left_out: BTreeSet<Id>,
+    /// Tasks to read by id, because something about them is doubtful.
+    pub probe: BTreeSet<Id>,
+    /// Tasks outside of all spaces, which no scan reaches.
+    pub loose: BTreeSet<Id>,
+    /// Wrike leaves replies out of the comments of a task, so they have to be asked for.
+    pub replies_apart: bool,
+    pub last_success: Option<Timestamp>,
+}
+
+/// A walk through all tasks from the newest change to the oldest.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Descent {
+    /// Everything changed at this time or later was read.
+    pub until: Option<Timestamp>,
+    pub count: u32,
+    pub done: bool,
+}
+
+/// What has to be known about edits to judge them after a restart.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Notes {
+    /// For comments and files: the ids of those that looked the same before the first attempt.
+    pub before: BTreeMap<EditId, Vec<Id>>,
+    /// Comments and files that certainly belong to an edit which is settled.
+    pub ours: BTreeSet<Id>,
+    /// The subtasks of tasks that the user is deleting. Afterward Wrike no longer names them, and
+    /// does not always say what became of them.
+    pub subtasks: BTreeMap<EditId, Vec<Id>>,
+    pub moves: Vec<Move>,
+    /// Dates that Wrike gave to a task because the user moved an earlier one. An edit that was
+    /// made on top of the old dates does not conflict with them.
+    pub moved: BTreeMap<EditId, Schedule>,
+    /// What the user saw before the task was found deleted. If the user brings it back, that is
+    /// what an edit is compared with, because the store then only knows an empty value.
+    pub seen: BTreeMap<EditId, Value>,
+}
+
+/// An edit that can make Wrike move other tasks.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Move {
+    pub by: EditId,
+    /// The dates of those tasks before.
+    pub before: Vec<(TaskId, Schedule)>,
+}
+
+impl Marks {
+    pub fn set_time(&mut self, what: What, at: Timestamp) {
+        self.times.retain(|(known, _)| *known != what);
+        self.times.push((what, at));
+        self.times.sort();
+    }
+}
+
+pub(crate) fn load(view: &View<'_>) -> Result<(Marks, Notes), StoreError> {
+    let read = |name| view.feed(name);
+    let marks = read(MARKS)?.map(|json| serde_json::from_str(&json)).transpose()?;
+    let notes = read(NOTES)?.map(|json| serde_json::from_str(&json)).transpose()?;
+    Ok((marks.unwrap_or_default(), notes.unwrap_or_default()))
+}
+
+impl Engine {
+    pub(crate) fn has_unsaved_marks(&self) -> bool {
+        self.marks != self.saved || self.push.notes != self.push.saved
+    }
+
+    pub(crate) fn save_marks(&mut self, tx: &mut Tx<'_>) -> Result<(), StoreError> {
+        if self.marks != self.saved {
+            // Not a reason to write by itself, because it changes with every check.
+            self.marks.last_success = self.last_success;
+            tx.set_feed(MARKS, &serde_json::to_string(&self.marks)?)?;
+            self.saved = self.marks.clone();
+        }
+        if self.push.notes != self.push.saved {
+            tx.set_feed(NOTES, &serde_json::to_string(&self.push.notes)?)?;
+            self.push.saved = self.push.notes.clone();
+        }
+        Ok(())
+    }
+}
