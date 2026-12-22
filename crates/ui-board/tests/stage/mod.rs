@@ -311,6 +311,17 @@ impl Stage {
             .next()
     }
 
+    /// The column with a frame, which says that the keyboard is there but on no card.
+    pub fn column_with_focus(&self) -> Option<String> {
+        let mut found = None;
+        walk(&self.window.clone().upcast(), &mut |widget| {
+            if widget.has_css_class("board-column") && widget.has_css_class("cursor") {
+                found = describe::label(widget);
+            }
+        });
+        found
+    }
+
     /// Why something cannot be done, as shown in a column.
     pub fn refusal(&self) -> Option<String> {
         let mut text = None;

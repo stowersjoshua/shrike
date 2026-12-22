@@ -82,11 +82,17 @@ fn pressed(board: &Board, key: gdk::Key, state: gdk::ModifierType) -> bool {
     true
 }
 
-/// Puts the cursor on the first card in view without selecting it, so that keys have a place to
-/// start. The board does not scroll for it: the user may have just come back to this place.
+/// Puts the cursor on the first card in view, so that keys have a place to start.
 pub fn to_first_in_view(board: &Board) {
-    let first = board.page().and_then(|page| page.first_in_view());
-    if let Some((id, spot)) = first.and_then(|card| board.identify(card)) {
+    if let Some(card) = board.page().and_then(|page| page.first_in_view()) {
+        put_cursor(board, card);
+    }
+}
+
+/// Puts the cursor on a card without selecting it. The board does not scroll for it: the user did
+/// not ask for this, and may have just come back to this place.
+pub fn put_cursor(board: &Board, card: Card) {
+    if let Some((id, spot)) = board.identify(card) {
         let ids = board.shared.context.selection.ids();
         board.pointing.set(true);
         board.select(ids, id, spot);
