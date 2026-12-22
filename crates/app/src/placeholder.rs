@@ -1,4 +1,4 @@
-//! Stand-ins for the views and the detail pane until their crates are ready.
+//! Stand-ins for the views until their crates are ready.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -8,8 +8,8 @@ use gtk::glib;
 use gtk::prelude::*;
 use model::{Scope, TaskId, query};
 use ui_kit::{
-    Avatars, Command, CommandGroup, DetailView, Load, Swatch, View, ViewContext, ViewKind,
-    chip_button, empty_state, format,
+    Avatars, Command, CommandGroup, Load, Swatch, View, ViewContext, ViewKind, chip_button,
+    empty_state, format,
 };
 
 /// Shows the number of tasks per status and a plain list, to have something to click.
@@ -244,120 +244,5 @@ impl View for Placeholder {
         glib::timeout_add_local_once(std::time::Duration::from_millis(30), move || {
             adjustment.set_value(position.y);
         });
-    }
-}
-
-#[derive(Debug)]
-struct Detail {
-    context: ViewContext,
-    root: gtk::ScrolledWindow,
-    content: gtk::Box,
-    task: Cell<Option<TaskId>>,
-}
-
-pub fn detail(context: ViewContext) -> Rc<dyn DetailView> {
-    let content = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .css_classes(["detail"])
-        .build();
-    let root = gtk::ScrolledWindow::builder()
-        .child(&content)
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
-        .build();
-    let this = Rc::new(Detail { context, root, content, task: Cell::new(None) });
-    let weak = Rc::downgrade(&this);
-    this.context
-        .data
-        .on_any_task(move |ids| {
-            if let Some(this) = weak.upgrade()
-                && let Some(task) = this.task.get()
-                && (ids.is_empty() || ids.contains(&task))
-            {
-                this.load(task);
-            }
-        })
-        .tie(&this.root);
-    Rc::new(Handle(this))
-}
-
-impl Detail {
-    fn load(self: &Rc<Self>, id: TaskId) {
-        let this = self.clone();
-        glib::spawn_future_local(async move {
-            let reply = this.context.data.backend().detail(id).await;
-            if this.task.get() != Some(id) {
-                return;
-            }
-            match reply {
-                Ok(detail) => this.show(&detail),
-                Err(error) => {
-                    this.clear();
-                    let page =
-                        empty_state("dialog-error-symbolic", "Not available", &error.to_string());
-                    this.content.append(&page);
-                }
-            }
-        });
-    }
-
-    fn clear(&self) {
-        while let Some(old) = self.content.first_child() {
-            self.content.remove(&old);
-        }
-    }
-
-    fn show(&self, detail: &model::TaskDetail) {
-        self.clear();
-        let task = &detail.task;
-        let catalog = self.context.data.catalog();
-        let today = self.context.data.clock().today();
-        let title = gtk::Label::builder()
-            .label(&task.title)
-            .wrap(true)
-            .xalign(0.0)
-            .css_classes(["title-3"])
-            .build();
-        self.content.append(&title);
-        if let Some(status) = catalog.statuses.get(&task.status) {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 7);
-            row.append(&Swatch::new(status.color));
-            row.append(&gtk::Label::new(Some(&status.name)));
-            self.content.append(&row);
-        }
-        for line in [
-            format::schedule(&task.schedule, today),
-            format::count(detail.subtasks.len(), "subtask"),
-            format::count(detail.comments.len(), "comment"),
-        ] {
-            self.content.append(&gtk::Label::builder().label(line).xalign(0.0).build());
-        }
-        for (_, other) in &detail.links {
-            let label = format!("Linked to {}", other.title);
-            self.content.append(&gtk::Label::builder().label(label).xalign(0.0).build());
-        }
-    }
-}
-
-/// `set_task` starts work that needs a counted reference to the pane.
-#[derive(Debug)]
-struct Handle(Rc<Detail>);
-
-impl DetailView for Handle {
-    fn widget(&self) -> gtk::Widget {
-        self.0.root.clone().upcast()
-    }
-
-    fn set_task(&self, task: Option<TaskId>) {
-        self.0.task.set(task);
-        match task {
-            Some(task) => self.0.load(task),
-            None => self.0.clear(),
-        }
-    }
-
-    fn focus(&self) {
-        self.0.root.child_focus(gtk::DirectionType::TabForward);
     }
 }

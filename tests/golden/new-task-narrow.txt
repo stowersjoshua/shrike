@@ -1,0 +1,185 @@
+window 0,0 360x720
+  generic #filter-bar 0,46 360x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 150x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 97x22
+    button "Remove Status is not completed" 276,54 22x22
+      presentation "window-close-symbolic" 278,59 14x12
+  generic #my-work 0,85 360x635
+    label "My Work · 26 tasks" 12,99 336x19
+    label "Backlog 5" 28,126 62x16
+    label "Ready 3" 122,126 51x16
+    label "In Progress 8" 205,126 82x16
+    label "In Review 2" 28,148 71x16
+    label "Blocked 1" 131,148 62x16
+    label "Scheduled 2" 225,148 78x16
+    label "Phone Call 1" 28,170 79x16
+    label "On Site 1" 139,170 57x16
+    label "To Do 3" 228,170 48x16
+    button 12,198 336x28
+      label "Shoreline drift model" 37,198 211x28
+      img "Ravi Venn" 256,202 20x20
+      label "Jan 28" 284,198 56x28
+    button 12,226 336x28
+      label "Replay harness for logs" 37,226 211x28
+      img "Ravi Venn" 256,230 20x20
+      label "Feb 9" 284,226 56x28
+    button 12,254 336x28
+      label "Offline chart packs" 37,254 211x28
+      img "Ravi Venn" 256,258 20x20
+      label "Jan 30" 284,254 56x28
+    button 12,282 336x28
+      label "Survey plan for the spring campaign" 37,282 197x28
+      img "Ines Sato, Ravi Venn" 242,286 34x20
+      label "Jan 29" 284,282 56x28
+    button 12,310 336x28
+      label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 37,310 211x28
+      img "Ravi Venn" 256,314 20x20
+      label "Jan 22" 284,310 56x28
+    button 12,338 336x28
+      label "Mapping software" 37,338 211x28
+      img "Ravi Venn" 256,342 20x20
+      label "Mar 12" 284,338 56x28
+    button 12,366 336x28
+      label "Gridding with uncertainty" 55,366 179x28
+      img "Ravi Venn, Odalys Fenn" 242,370 34x20
+      label "Feb 11" 284,366 56x28
+    button 12,394 336x28
+      label "Outlier filter" 73,394 175x28
+      img "Ravi Venn" 256,398 20x20
+      label "Jan 18" 284,394 56x28
+    button 12,422 336x28
+      label "Public map tiles" 37,422 211x28
+      img "Ravi Venn" 256,426 20x20
+      label "Apr 30" 284,422 56x28
+    button 12,450 336x28
+      label "Shared time source for all sensors" 37,450 197x28
+      img "Ravi Venn, Pell Adeyinka" 242,454 34x20
+      label 284,450 56x28
+    button 12,478 336x28
+      label "Ingest" 37,478 211x28
+      img "Ravi Venn" 256,482 20x20
+      label "Feb 11" 284,478 56x28
+    button 12,506 336x28
+      label "Drop duplicate packets at the gateway" 55,506 193x28
+      img "Ravi Venn" 256,510 20x20
+      label "Jan 4" 284,506 56x28
+    button 12,534 336x28
+      label "Write down the packet format" 55,534 193x28
+      img "Ravi Venn" 256,538 20x20
+      label "Jan 18" 284,534 56x28
+    button 12,562 336x28
+      label "Alert when a boat stops reporting" 37,562 211x28
+      img "Ravi Venn" 256,566 20x20
+      label "Jan 21" 284,562 56x28
+    button 12,590 336x28
+      label "Keep raw packets for ninety days" 37,590 211x28
+      img "Ravi Venn" 256,594 20x20
+      label "Jan 26" 284,590 56x28
+    button 12,618 336x28
+      label "Answer the harbor office about data access" 37,618 211x28
+      img "Ravi Venn" 256,622 20x20
+      label "Jan 22" 284,618 56x28
+    button 12,646 336x28
+      label "Read the paper on tide prediction" 37,646 211x28
+      img "Ravi Venn" 256,650 20x20
+      label 284,646 56x28
+    button 12,674 336x28
+      label "Telemetry ready for the season" 37,674 211x28
+      img "Ravi Venn" 256,678 20x20
+      label "Feb 19" 284,674 56x28
+    button 12,702 336x28
+      label "Load test with twenty simulated boats" 37,702 197x28
+      img "Cosmo Janda, Ravi Venn" 242,706 34x20
+      label "Feb 10" 284,702 56x28
+    button 12,730 336x28
+      label "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 37,730 197x28
+      img "Mara Okafor, Ravi Venn" 242,734 34x20
+      label "Feb 17" 284,730 56x28
+    button 12,758 336x28
+      label "Yearly safety briefing for everybody on site" 37,758 183x28
+      img "Mara Okafor, Theo Brandt, Ines Sato, Ravi Venn, Odalys Fenn, Bram Quist, Yuna Halloran, Pell Adeyinka, Noor Castellane, Wilhelmina-Josephine van der Oosterlaken-Montgomery, ليلى المرساوي, 林小舟, Zephyrine, Lotte Weir, Cosmo Janda, Tamsin Groth, Idris Malvern, Åse Fjordholm, Dario Pellucci, Hanne Overbeck, Kofi Trelawny, Saoirse Dunmore, Milo Varga-Reyes, Priya Lindgren, Jonas Achterberg, Efua Winterbourne, Rafael Osei, Greta Nakamura, Tobiah Lune, Çağla Örs" 228,762 48x20
+      label "Jan 28" 284,758 56x28
+    button 12,786 336x28
+      label "Candidate A" 37,786 197x28
+      img "Theo Brandt, Ravi Venn" 242,790 34x20
+      label "Jan 20" 284,786 56x28
+    button 12,814 336x28
+      label "Candidate B" 37,814 211x28
+      img "Ravi Venn" 256,818 20x20
+      label "Jan 18" 284,814 56x28
+    button 12,842 336x28
+      label "Book the train to the coast" 37,842 211x28
+      img "Ravi Venn" 256,846 20x20
+      label "Jan 21" 284,842 56x28
+    button 12,870 336x28
+      label "Expenses for December" 37,870 211x28
+      img "Ravi Venn" 256,874 20x20
+      label "Jan 15" 284,870 56x28
+    button 12,898 336x28
+      label "New rain jacket" 37,898 211x28
+      img "Ravi Venn" 256,902 20x20
+      label 284,898 56x28
+    scrollbar 349,85 11x635
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back [disabled] 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "My Work" #page-title 123,0 58x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 233,10 28x26
+    togglebutton 233,10 28x26
+      img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  dialog 0,0 360x720
+    textbox "Title" #new-task-title 18,269 324x38
+      none "Order spare thrusters" 27,269 306x38
+    label "Start" 18,319 115x16
+    textbox "Start" #dates-start 18,338 115x34
+      none "none" 27,338 97x34
+        label "none" 27,338 97x34
+    label "Due" 139,319 115x16
+    textbox "Due" #dates-due 139,338 115x34
+      none "fri, +3d, 16" 148,338 97x34
+        label "fri, +3d, 16" 148,338 97x34
+    label "Takes" 260,319 82x16
+    textbox "Working time" #dates-duration 260,338 82x34
+      none "2d 4h" 269,338 64x34
+        label "2d 4h" 269,338 64x34
+    label "No dates" 18,378 324x16
+    checkbox #dates-weekends [disabled] 18,400 324x28
+      label "Works through weekends" 46,404 292x20
+    label "Folder" 18,440 104x26
+    button "Folder: Choose…" #new-task-folder [focused] 122,440 220x26
+      label "Choose…" 129,443 59x20
+    label "Assignees" 18,468 104x26
+    button "Assignees: Ravi Venn" #new-task-assignees 122,468 220x26
+      img "Ravi Venn" 129,471 20x20
+      label "Ravi Venn" 156,471 61x20
+    label "Status" 18,496 104x26
+    button "Status: Backlog" #new-task-status 122,496 220x26
+      label "Backlog" 145,499 50x20
+    label "Subtask of" 18,524 104x26
+    button "Subtask of: None" #new-task-parent 122,524 220x26
+      label "None" 129,527 33x20
+    textbox "Description" #new-task-description 19,563 322x76
+    label "Description: “- ” starts a list, “[] ” a checklist" 19,563 322x28
+    button 6,227 79x34
+      label "Cancel" 23,232 45x24
+    label "New task" 138,236 84x16
+    button #new-task-create 291,227 63x34
+      label "Create" 301,232 43x24
+    label "Choose a folder or a parent task for the new task." 18,656 324x16
+    checkbox #new-task-another 18,678 239x28
+      label "Create another" 46,682 207x20
+    label "Ctrl Enter" 265,684 77x16

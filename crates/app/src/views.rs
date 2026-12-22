@@ -20,3 +20,6 @@ pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
 pub fn detail(context: ViewContext) -> Rc<dyn DetailView> {
     ui_detail::new(context)
 }
+
+/// Asks for a new task.
+pub use ui_detail::new_task;
