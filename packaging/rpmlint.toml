@@ -1,0 +1,10 @@
+# Each filter needs a reason, so that it can be retired. The warning about the license stays until the
+# owner has chosen one.
+Filters = [
+  # git has the history.
+  "no-changelogname-tag",
+  # packaging/build.sh makes the sources; there is no place to download them from.
+  "invalid-url Source[01]:",
+  # `wrike-client --help` says everything there is to say.
+  "no-manual-page-for-binary wrike-client",
+]
