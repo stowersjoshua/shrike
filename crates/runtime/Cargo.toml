@@ -7,10 +7,27 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+api = { workspace = true, features = ["http"] }
+async-channel.workspace = true
+futures-util = { version = "0.3.34", default-features = false }
+jiff.workspace = true
 model.workspace = true
-api.workspace = true
+# Its default keeps the crypto in Rust, so nothing but D-Bus is needed on the computer.
+oo7.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 store.workspace = true
-sync.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+zbus = { version = "6.8", default-features = false, features = ["tokio"] }
+
+[dev-dependencies]
+model = { workspace = true, features = ["conformance"] }
+proptest.workspace = true
+sim = { workspace = true, features = ["http"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true
