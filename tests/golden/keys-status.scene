@@ -1,0 +1,10 @@
+# S opens the statuses next to the selected task. Typing finds one, Return sets it, the
+# picker closes, and the next key works at once.
+style dark
+open "Harbor Drone" table
+click "Shoreline drift model"
+key s
+type "block"
+key Return
+expect "Status set to Blocked"
+key s

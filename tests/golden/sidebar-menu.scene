@@ -1,0 +1,4 @@
+# A right click on a folder; the page behind it stays.
+open "Harbor Drone" table
+right-click "Estuary Mapper"
+expect "Copy link"

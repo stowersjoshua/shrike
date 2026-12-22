@@ -9,6 +9,8 @@ use ui_kit::{Command, CommandGroup};
 
 /// Action group of the application's own commands.
 pub const WINDOW: &str = "win";
+/// Action group of the commands that change the selected tasks, the same in every view.
+pub const TASK: &str = "task";
 /// Action group of the current view's commands.
 pub const VIEW: &str = "view";
 /// Action group of the detail pane's commands.

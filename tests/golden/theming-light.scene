@@ -1,0 +1,5 @@
+# The same file, used from the start, in the light style.
+start-theme matugen-moss.css
+open "Harbor Drone" gantt
+task "Shoreline drift model"
+expect-color accent 4b662c

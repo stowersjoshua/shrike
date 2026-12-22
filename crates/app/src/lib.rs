@@ -12,6 +12,7 @@ mod palette;
 mod placeholder;
 mod preferences;
 mod sidebar;
+mod task_edits;
 mod views;
 mod window;
 
@@ -88,6 +89,9 @@ pub(crate) fn apply_style(style: Style) {
 
 /// Loads styles and icons. Call it after `adw::init`, which an `adw::Application` does itself.
 pub fn init() {
+    if let Err(error) = gtk::gio::resources_register_include!("app.gresource") {
+        tracing::error!(%error, "the application icon is missing");
+    }
     ui_kit::init();
     ui_kit::add_style(include_str!("style.css"));
 }

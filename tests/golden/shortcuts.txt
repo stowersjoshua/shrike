@@ -300,7 +300,7 @@ window 0,0 1280x900
           label "Ctrl" 813,1318 35x28
           label "5" 854,1318 32x28
     label "Tasks" 382,1392 516x16
-    list 382,1423 516x219
+    list 382,1423 516x494
       listitem 382,1423 516x55
         label "New task" 394,1442 410x16
         label 813,1436 73x28
@@ -318,34 +318,54 @@ window 0,0 1280x900
           label "Ctrl" 767,1546 35x28
           label "Shift" 808,1546 40x28
           label "O" 854,1546 32x28
-      listitem 382,1588 516x54
+      listitem 382,1588 516x55
         label "Copy link" 394,1607 364x16
         label 767,1601 119x28
           label "Ctrl" 767,1601 35x28
           label "Shift" 808,1601 40x28
           label "C" 854,1601 32x28
-    label "View" 382,1675 516x16
-    list 382,1706 516x164
-      listitem 382,1706 516x55
-        label "Show or hide the sidebar" 394,1725 405x16
-        label 808,1719 78x28
-          label "Shift" 808,1719 40x28
-          label "F9" 854,1719 32x28
-      listitem 382,1761 516x55
-        label "Show or hide the detail pane" 394,1780 451x16
-        label 854,1774 32x28
-          label "F9" 854,1774 32x28
-      listitem 382,1816 516x54
-        label "Filter this view" 394,1835 410x16
-        label 813,1829 73x28
-          label "Ctrl" 813,1829 35x28
-          label "F" 854,1829 32x28
-    label "Timeline" 382,1903 516x16
-    list 382,1934 516x54
-      listitem 382,1934 516x54
-        label "Go to today" 394,1953 451x16
-        label 854,1947 32x28
-          label "T" 854,1947 32x28
+      listitem 382,1643 516x55
+        label "Set the status" 394,1662 451x16
+        label 854,1656 32x28
+          label "S" 854,1656 32x28
+      listitem 382,1698 516x55
+        label "Assign people" 394,1717 451x16
+        label 854,1711 32x28
+          label "A" 854,1711 32x28
+      listitem 382,1753 516x55
+        label "Set the due date" 394,1772 451x16
+        label 854,1766 32x28
+          label "D" 854,1766 32x28
+      listitem 382,1808 516x55
+        label "Set the importance" 394,1827 451x16
+        label 854,1821 32x28
+          label "P" 854,1821 32x28
+      listitem 382,1863 516x54
+        label "Change the location" 394,1882 451x16
+        label 854,1876 32x28
+          label "L" 854,1876 32x28
+    label "View" 382,1950 516x16
+    list 382,1981 516x164
+      listitem 382,1981 516x55
+        label "Show or hide the sidebar" 394,2000 405x16
+        label 808,1994 78x28
+          label "Shift" 808,1994 40x28
+          label "F9" 854,1994 32x28
+      listitem 382,2036 516x55
+        label "Show or hide the detail pane" 394,2055 451x16
+        label 854,2049 32x28
+          label "F9" 854,2049 32x28
+      listitem 382,2091 516x54
+        label "Filter this view" 394,2110 410x16
+        label 813,2104 73x28
+          label "Ctrl" 813,2104 35x28
+          label "F" 854,2104 32x28
+    label "Timeline" 382,2178 516x16
+    list 382,2209 516x54
+      listitem 382,2209 516x54
+        label "Go to today" 394,2228 451x16
+        label 854,2222 32x28
+          label "T" 854,2222 32x28
     scrollbar 929,91 11x764
     searchbox 440,51 400x34
       presentation "system-search-symbolic" 449,51 16x34

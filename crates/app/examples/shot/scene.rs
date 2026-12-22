@@ -8,6 +8,7 @@
 //! contrast high
 //! text-scale 1.5
 //! density comfortable
+//! start-theme FILE           # the user's theme file; FILE is in tests/golden/themes
 //!
 //! open "Harbor Drone" gantt  # a folder in a view, or: my-work, recent, pending
 //! task "Shoreline drift model"   # opens the detail pane
@@ -22,6 +23,10 @@
 //! type "text"
 //! key ctrl+k                 # GTK names: Return, Escape, Left, F9, space, comma
 //! wait 200                   # milliseconds; rarely needed, every step waits until all is drawn
+//! theme FILE                 # replaces the theme file while the window is open, by renaming
+//! theme-in-place FILE        # writes into the same file instead
+//! theme-none                 # deletes it
+//! expect-color accent ab12cd # what canvases draw with, at most a second after `theme`
 //! expect TARGET              # fails if it is not on screen
 //! expect-not TARGET
 //! ```
@@ -31,7 +36,7 @@
 //! window (`@120,40`). It means the middle, unless an offset from there follows after a space-free
 //! `+`: `bar:"Shoreline drift model"+64,0`, `gantt+-200,30`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 
@@ -42,6 +47,7 @@ pub struct Scene {
     pub high_contrast: bool,
     pub text_scale: f64,
     pub comfortable: bool,
+    pub theme: Option<PathBuf>,
     pub steps: Vec<Step>,
 }
 
@@ -58,6 +64,15 @@ pub enum Step {
     Key(String),
     Wait(u64),
     Expect(Target, bool),
+    Theme(ThemeChange),
+    ExpectColor(String, String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ThemeChange {
+    Rename(PathBuf),
+    InPlace(PathBuf),
+    Delete,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -115,15 +130,18 @@ impl Scene {
             high_contrast: false,
             text_scale: 1.0,
             comfortable: false,
+            theme: None,
             steps: Vec::new(),
         };
         for line in lines {
-            scene.add(line).with_context(|| format!("in scene {name}: {line}"))?;
+            scene
+                .add(line, &root.join("tests/golden/themes"))
+                .with_context(|| format!("in scene {name}: {line}"))?;
         }
         Ok(scene)
     }
 
-    fn add(&mut self, line: &str) -> Result<()> {
+    fn add(&mut self, line: &str, themes: &Path) -> Result<()> {
         let words = words(line)?;
         let Some((step, rest)) = words.split_first() else { return Ok(()) };
         let first = || rest.first().map(String::as_str).context("something is missing after this");
@@ -155,6 +173,17 @@ impl Scene {
             "density" => {
                 self.comfortable = first()? == "comfortable";
                 return Ok(());
+            }
+            "start-theme" => {
+                self.theme = Some(themes.join(first()?));
+                return Ok(());
+            }
+            "theme" => Step::Theme(ThemeChange::Rename(themes.join(first()?))),
+            "theme-in-place" => Step::Theme(ThemeChange::InPlace(themes.join(first()?))),
+            "theme-none" => Step::Theme(ThemeChange::Delete),
+            "expect-color" => {
+                let color = rest.get(1).context("which colour?")?;
+                Step::ExpectColor(first()?.to_owned(), format!("#{color}"))
             }
             "open" => Step::Open(first()?.to_owned(), rest.get(1).cloned()),
             "task" => Step::Task(first()?.to_owned()),

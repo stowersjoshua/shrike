@@ -1,0 +1,4 @@
+start-theme partial.css
+open "Harbor Drone" table
+expect-color accent a0005a
+expect-color view-bg ffffff

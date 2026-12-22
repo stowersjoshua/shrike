@@ -195,6 +195,12 @@ window 0,0 1280x900
           listitem 810,409 60x20
             label "Compact" 812,411 56x16
         presentation "pan-down-symbolic" 876,411 16x16
+    label "Theme file" 374,470 532x16
+    label "No theme file. The system's colours are used." 374,492 532x19
+    list 374,523 532x54
+      listitem 374,523 532x54
+        label "~/config/wrike-client/theme.css" 388,533 504x16
+        label "CSS with libadwaita's colour variables, for example made by matugen" 388,552 504x14
     tablist 514,273 251x34
       tab [focused checked] 514,273 124x34
         presentation "applications-graphics-symbolic" 526,282 16x16

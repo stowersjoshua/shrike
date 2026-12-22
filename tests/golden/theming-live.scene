@@ -1,0 +1,22 @@
+# The theme file appears, is replaced, written in place, broken, emptied and deleted while the
+# window is open. Canvases follow within a second each time, and nothing fails.
+style dark
+open "Harbor Drone" gantt
+task "Shoreline drift model"
+expect-color accent 3584e4
+theme matugen-plum.css
+expect-color accent e6b6f1
+theme matugen-moss.css
+expect-color accent b1d18a
+theme-in-place partial.css
+expect-color accent a0005a
+expect-color view-bg 1d1d20
+theme broken.css
+expect-color accent 00695c
+expect-color view-bg 1d1d20
+theme empty.css
+expect-color accent 3584e4
+theme-none
+expect-color accent 3584e4
+theme matugen-moss.css
+expect-color view-bg 12140e

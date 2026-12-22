@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Wrike Client
+GenericName=Project Management
+Comment=Work with Wrike tasks, boards and timelines (unofficial)
+Exec=wrike-client
+Icon=io.github.stowersjoshua.WrikeClient
+Terminal=false
+Categories=Office;ProjectManagement;GTK;GNOME;
+Keywords=wrike;tasks;projects;gantt;board;timeline;planning;
+StartupNotify=true

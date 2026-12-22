@@ -1,5 +1,7 @@
 //! The preferences dialog. Every change applies at once.
 
+use std::path::Path;
+
 use adw::prelude::*;
 use gtk::glib;
 use model::FolderId;
@@ -63,7 +65,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
             .description(glib::markup_escape_text(&state))
             .build();
         let row = adw::ActionRow::builder()
-            .title(glib::markup_escape_text(&theme.path().display().to_string()))
+            .title(glib::markup_escape_text(&short_path(theme.path())))
             .subtitle("CSS with libadwaita's colour variables, for example made by matugen")
             .title_selectable(true)
             .build();
@@ -71,6 +73,14 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
         page.add(&group);
     }
     page
+}
+
+/// "~/.config/…" instead of the whole path.
+fn short_path(path: &Path) -> String {
+    match path.strip_prefix(glib::home_dir()) {
+        Ok(rest) => format!("~/{}", rest.display()),
+        Err(_) => path.display().to_string(),
+    }
 }
 
 fn combo(title: &str, choices: &[&str], selected: u32) -> adw::ComboRow {

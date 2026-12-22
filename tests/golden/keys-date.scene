@@ -1,0 +1,6 @@
+# D sets the due date by typing.
+open "Harbor Drone" table
+click "Shoreline drift model"
+key d
+key ctrl+a
+type "+3d"
