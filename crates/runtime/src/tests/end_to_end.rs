@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use model::{Backend, Edit, SyncPhase, SyncState};
+use model::{Backend, Edit, Importance, SyncPhase, SyncState};
 use sim::{Fault, Rates};
 
 use super::{Bench, find, folder, new_task, submit, titles, until, wait};
@@ -61,6 +61,31 @@ fn cap_sync__offline_edits_wait_for_the_network() {
     let on_server = bench.sim().world().task(&bench.ids.buy_paint).unwrap();
     assert_eq!(on_server.title.as_deref(), Some("Buy blue paint"));
     until(&backend, "synced", || backend.sync_status().phase == SyncPhase::Idle);
+}
+
+#[test]
+fn cap_create_task__offline_a_new_task_and_its_edits_arrive_as_one() {
+    let mut bench = Bench::new();
+    let (_accounts, backend) = bench.synced();
+    let sim = bench.disconnect();
+    until(&backend, "offline", || backend.sync_status().phase == SyncPhase::Offline);
+
+    let boatyard = folder(&backend, "Boatyard");
+    submit(&backend, new_task(boatyard, "Mast"));
+    let task = find(&backend, "Mast").expect("it shows without a network");
+    submit(&backend, Edit::SetTitle(task, "New mast".into()));
+    submit(&backend, Edit::SetImportance(task, Importance::High));
+    assert_eq!(find(&backend, "New mast"), Some(task));
+
+    bench.reconnect(sim);
+    until(&backend, "sent", || backend.unsent() == 0);
+    let there = bench.sim().world().tasks();
+    let there: Vec<_> = there.iter().filter(|t| t.title.as_deref() == Some("New mast")).collect();
+    let [mast] = there[..] else { panic!("one task: {there:?}") };
+    assert_eq!(mast.importance, Some(api::wire::Importance::High));
+    let there = bench.sim().world().tasks();
+    assert!(there.iter().all(|t| t.title.as_deref() != Some("Mast")), "and no other");
+    assert_eq!(find(&backend, "New mast"), Some(task), "it is still the same one here");
 }
 
 #[test]
