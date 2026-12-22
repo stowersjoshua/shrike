@@ -1,0 +1,41 @@
+---
+source: crates/markup/tests/samples.rs
+---
+editable: true
+preview: Steps 1. Run make 2. Wait if a < b: stop()
+
+# source
+<strong>Steps</strong>
+<ol><li>Run <code>make</code>
+</li><li>Wait
+</li></ol><pre>if a &lt; b:
+    stop()
+</pre>
+
+# html
+<b>Steps</b><ol><li>Run <code>make</code></li><li>Wait</li></ol><pre>if a &lt; b:
+    stop()
+</pre>
+
+# text
+Steps
+1. Run make
+2. Wait
+if a < b:
+    stop()
+
+
+# lines
+Paragraph check=None "Steps"
+Item { depth: 0, ordered: true, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Run make"
+Item { depth: 0, ordered: true, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Wait"
+Code check=None "if a < b:"
+Code check=None "    stop()"
+Code check=None ""
+
+# styles
+"Steps" bold: true
+"make" code: true
+
+# pango
+<b>Steps</b>

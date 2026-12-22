@@ -1,0 +1,37 @@
+---
+source: crates/markup/tests/samples.rs
+---
+editable: true
+preview: Costs so far, not final Item Price Oak boards 120 € Sketch:…
+
+# source
+<p>Costs so far, <span style="background-color: #FFCC80;">not final</span></p><p>&nbsp;</p><table border="1"><tbody><tr><td><b>Item</b></td><td>Price</td></tr><tr><td>Oak<br />boards</td><td>120&nbsp;€</td></tr></tbody></table><p>Sketch:<br><img src="https://example.com/shed.png" alt="Front view" width="300"></p><br><img src="https://example.com/roof.png">
+
+# html
+<p>Costs so far, <span style="background-color: #FFCC80;">not final</span></p><p>&nbsp;</p><table border="1"><tr><td><b>Item</b></td><td>Price</td></tr><tr><td>Oak<br />boards</td><td>120&nbsp;€</td></tr></table><p>Sketch:<br /><img src="https://example.com/shed.png" alt="Front view" width="300" /></p><br /><img src="https://example.com/roof.png" />
+
+# text
+Costs so far, not final
+ 
+Item	Price
+Oak boards	120 €
+Sketch:
+Front view
+
+
+# lines
+Paragraph check=None "Costs so far, not final"
+Paragraph check=None "\u{a0}"
+Object(Table(Table { attrs: Attrs(Some([("border", "1")])), rows: [TableRow { attrs: Attrs(None), cells: [TableCell { header: false, attrs: Attrs(None), blocks: [Paragraph(Paragraph { check: None, element: None, content: [Inline { content: Text("Item"), style: Style { bold: true, italic: false, underline: false, strike: false, code: false, color: None, background: None, link: None } }] })] }, TableCell { header: false, attrs: Attrs(None), blocks: [Paragraph(Paragraph { check: None, element: None, content: [Inline { content: Text("Price"), style: Style { bold: false, italic: false, underline: false, strike: false, code: false, color: None, background: None, link: None } }] })] }] }, TableRow { attrs: Attrs(None), cells: [TableCell { header: false, attrs: Attrs(None), blocks: [Paragraph(Paragraph { check: None, element: None, content: [Inline { content: Text("Oak"), style: Style { bold: false, italic: false, underline: false, strike: false, code: false, color: None, background: None, link: None } }] }), Paragraph(Paragraph { check: None, element: None, content: [Inline { content: Text("boards"), style: Style { bold: false, italic: false, underline: false, strike: false, code: false, color: None, background: None, link: None } }] })] }, TableCell { header: false, attrs: Attrs(None), blocks: [Paragraph(Paragraph { check: None, element: None, content: [Inline { content: Text("120\u{a0}€"), style: Style { bold: false, italic: false, underline: false, strike: false, code: false, color: None, background: None, link: None } }] })] }] }] })) check=None "￼"
+Paragraph check=None "Sketch:\u{2028}￼"
+Paragraph check=None ""
+Paragraph check=None "￼"
+
+# styles
+"not final" background: Some(Color { red: 255, green: 204, blue: 128 })
+
+# pango
+Costs so far, <span foreground="#000000" background="#FFCC80">not final</span>
+ 
+Sketch:
+Front view

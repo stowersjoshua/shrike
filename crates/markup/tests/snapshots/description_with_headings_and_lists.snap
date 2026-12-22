@@ -1,0 +1,58 @@
+---
+source: crates/markup/tests/samples.rs
+---
+editable: true
+preview: Garden shed Build a dry place for the bikes. Materials •…
+
+# source
+<h2>Garden shed</h2>Build a <b>dry</b> place for the bikes.<br /><br /><h3>Materials</h3>
+<ul>
+<li>Timber, <i>treated</i></li>
+<li>Roof<ul>
+<li>Felt &amp; nails</li>
+<li><s>Slate</s> too heavy</li>
+</ul>
+</li>
+</ul>
+<ol><li>Dig</li><li>Pour<br />then wait</li></ol>See <a href="https://example.com/plan?a=1&amp;b=2" rel="nofollow">the plan</a>.
+
+# html
+<h2>Garden shed</h2>Build a <b>dry</b> place for the bikes.<br /><br /><h3>Materials</h3><ul><li>Timber, <i>treated</i></li><li>Roof<ul><li>Felt &amp; nails</li><li><s>Slate</s> too heavy</li></ul></li></ul><ol><li>Dig</li><li>Pour<br />then wait</li></ol>See <a href="https://example.com/plan?a=1&amp;b=2" rel="nofollow">the plan</a>.
+
+# text
+Garden shed
+Build a dry place for the bikes.
+
+Materials
+• Timber, treated
+• Roof
+  • Felt & nails
+  • Slate too heavy
+1. Dig
+2. Pour
+  then wait
+See the plan.
+
+# lines
+Heading { level: 2, attrs: Attrs(None) } check=None "Garden shed"
+Paragraph check=None "Build a dry place for the bikes."
+Paragraph check=None ""
+Heading { level: 3, attrs: Attrs(None) } check=None "Materials"
+Item { depth: 0, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Timber, treated"
+Item { depth: 0, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Roof"
+Item { depth: 1, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Felt & nails"
+Item { depth: 1, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Slate too heavy"
+Item { depth: 0, ordered: true, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Dig"
+Item { depth: 0, ordered: true, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Pour\u{2028}then wait"
+Paragraph check=None "See the plan."
+
+# styles
+"dry" bold: true
+"treated" italic: true
+"Slate" strike: true
+"the plan" link: Some(Link(("https://example.com/plan?a=1&b=2", Attrs(Some([("rel", "nofollow")])))))
+
+# pango
+Build a <b>dry</b> place for the bikes.
+
+See <a href="https://example.com/plan?a=1&amp;b=2">the plan</a>.

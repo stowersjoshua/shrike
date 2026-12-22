@@ -8,5 +8,10 @@ publish.workspace = true
 
 [dependencies]
 
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true
+roxmltree.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,29 @@
+---
+source: crates/markup/tests/samples.rs
+---
+editable: true
+preview: Is the timber here? @Alex Example it arrives Monday, see…
+
+# source
+<blockquote data-entrytype="comment" data-entryid="IEAEXMPLIM000001" data-user="KUAEXMP1">Is the timber here?</blockquote><a class="stream-user-id avatar" rel="KUAEXMP1">&#64;Alex Example</a> it arrives <b>Monday</b>, see <a href="mailto:yard@example.com">yard@example.com</a><br /><a class="stream-user-id avatar quasi-contact" rel="@followers">@followers</a> &lt;3 &amp; thanks 🌻
+
+# html
+<blockquote data-entrytype="comment" data-entryid="IEAEXMPLIM000001" data-user="KUAEXMP1">Is the timber here?</blockquote><a class="stream-user-id avatar" rel="KUAEXMP1">@Alex Example</a> it arrives <b>Monday</b>, see <a href="mailto:yard@example.com">yard&#64;example.com</a><br /><a class="stream-user-id avatar quasi-contact" rel="@followers">@followers</a> &lt;3 &amp; thanks 🌻
+
+# text
+Is the timber here?
+@Alex Example it arrives Monday, see yard@example.com
+@followers <3 & thanks 🌻
+
+# lines
+Quote { attrs: Attrs(Some([("data-entrytype", "comment"), ("data-entryid", "IEAEXMPLIM000001"), ("data-user", "KUAEXMP1")])) } check=None "Is the timber here?"
+Paragraph check=None "@Alex Example it arrives Monday, see yard@example.com"
+Paragraph check=None "@followers <3 & thanks 🌻"
+
+# styles
+"Monday" bold: true
+"yard@example.com" link: Some(Link(("mailto:yard@example.com", Attrs(None))))
+
+# pango
+<b>@Alex Example</b> it arrives <b>Monday</b>, see <a href="mailto:yard@example.com">yard@example.com</a>
+<b>@followers</b> &lt;3 &amp; thanks 🌻

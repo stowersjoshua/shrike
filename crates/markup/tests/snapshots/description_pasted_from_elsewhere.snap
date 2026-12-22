@@ -1,0 +1,32 @@
+---
+source: crates/markup/tests/samples.rs
+---
+editable: false
+preview: Pasted text One Small print • First • Badly nested
+
+# source
+<div class="note"><p>Pasted <font face="Arial">text</font></p><ul><li>One</li></ul></div>
+<p style="margin:0"><span style="font-size:11pt">Small print</span><o:p></o:p></p><ul><li>First</li><ul><li>Badly nested</li></ul></ul><!-- end -->
+
+# html
+<div class="note"><p>Pasted <font face="Arial">text</font></p><ul><li>One</li></ul></div><p style="margin:0"><span style="font-size:11pt">Small print</span><o:p></o:p></p><ul><li>First<ul><li>Badly nested</li></ul></li></ul><!-- end -->
+
+# text
+Pasted text
+One
+Small print
+• First
+  • Badly nested
+
+
+# lines
+Object(Opaque(Opaque { source: "<div class=\"note\"><p>Pasted <font face=\"Arial\">text</font></p><ul><li>One</li></ul></div>", text: "Pasted text\nOne", ends_links: true })) check=None "￼"
+Paragraph check=None "￼￼"
+Item { depth: 0, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "First"
+Item { depth: 1, ordered: false, list_attrs: Attrs(None), attrs: Attrs(None) } check=None "Badly nested"
+Paragraph check=None "￼"
+
+# styles
+
+# pango
+Small print
