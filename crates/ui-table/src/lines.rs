@@ -141,6 +141,12 @@ impl Lines {
         (0..line).rev().find(|above| self.row(*above).is_some_and(|row| row.depth == depth))
     }
 
+    /// The task that ends the section above a row to add one. Subtasks do not count.
+    pub fn last_above(&self, line: usize) -> Option<TaskId> {
+        let rows = (0..line).rev().map_while(|above| Some((self.task(above)?, self.row(above)?)));
+        rows.filter(|(_, row)| row.depth == 0).map(|(id, _)| id).next()
+    }
+
     pub fn key(&self, line: usize) -> Option<LineKey> {
         let section = || self.section_of(line).map(|section| section.label.key.clone());
         Some(match self.get(line)? {

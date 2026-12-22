@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, glib};
-use model::{Scope, TaskId, query};
+use model::{Property, Scope, TaskId, query};
 use ui_kit::{
     Command, Load, Position, TasksChange, View, ViewContext, ViewKind, add_way_out, chip_button,
     describe, empty_state, first_weekday, icon_button, pop_at,
@@ -318,8 +318,12 @@ impl Calendar {
         let started = std::time::Instant::now();
         let (now, catalog, tasks) = (data.clock().now(), data.catalog(), data.tasks());
         let settings = self.context.options.get();
-        let context =
-            query::Context { catalog: &catalog, today: now.date(), zone: now.time_zone() };
+        let context = query::Context {
+            catalog: &catalog,
+            today: now.date(),
+            zone: now.time_zone(),
+            first_weekday: first_weekday(),
+        };
         let plan = Plan::new(&tasks.tasks, &settings, self.days, &context);
         tracing::debug!(us = started.elapsed().as_micros(), tasks = tasks.tasks.len(), "planned");
         let hint = match (plan.entries.is_empty(), plan.undated.is_empty()) {
@@ -495,7 +499,7 @@ impl View for Handle {
         commands::all(&self.0)
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
+    fn anchor(&self, task: TaskId, _: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
         match self.0.canvas.anchor(task) {
             Some(at) => Some((self.0.canvas.clone().upcast(), at)),
             None => self.0.side.anchor(task),

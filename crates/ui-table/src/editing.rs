@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gtk::glib;
 use gtk::prelude::*;
 use model::query::Key;
-use model::{Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Task, TaskId};
+use model::{Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Side, Sort, Task, TaskId};
 use ui_kit::Draft;
 
 use crate::change::{self, Typed, new_task};
@@ -26,6 +26,8 @@ pub struct Editing {
     pub editor: Editor,
     /// Being stored. A second Enter must not store it twice.
     busy: Cell<bool>,
+    /// The task that was typed here last. The next one goes below it.
+    created: Cell<Option<TaskId>>,
 }
 
 #[derive(Clone, Debug)]
@@ -166,7 +168,8 @@ impl TableView {
             }
         });
         let is_new = matches!(what, What::NewTask(_));
-        let editing = Rc::new(Editing { key, column, what, editor, busy: Cell::new(false) });
+        let (busy, created) = (Cell::new(false), Cell::new(None));
+        let editing = Rc::new(Editing { key, column, what, editor, busy, created });
         self.editing.replace(Some(editing.clone()));
         self.grid.set_editor(Some((editing.editor.widget(), line, column)));
         self.grid.reveal(line);
@@ -259,7 +262,8 @@ impl TableView {
             self.finish(leave);
             return;
         };
-        self.submit_typed(editing, change.done, change.batch, move |this, _| this.finish(leave));
+        let then = move |this: &Rc<Self>, _: &Rc<Editing>| this.finish(leave);
+        self.submit_typed(editing, change.done, (change.batch, None), then);
     }
 
     fn finish(&self, leave: Leave) {
@@ -284,7 +288,8 @@ impl TableView {
         let task = new_task(&title, folder, group.as_ref(), today);
         let done = format!("Added “{title}”");
         let batch = EditBatch { label: done.clone(), edits: vec![Edit::CreateTask(task)] };
-        self.submit_typed(editing, done, batch, move |this, editing| {
+        let above = self.place_for_new(editing);
+        self.submit_typed(editing, done, (batch, above), move |this, editing| {
             // Ready for the next one.
             this.keep_draft(group.clone(), String::new());
             editing.editor.set_text("");
@@ -292,12 +297,25 @@ impl TableView {
         });
     }
 
-    /// Stores what was typed. The entry keeps it until it is safe on disk.
+    /// The task to put a new one below. Wrike puts new tasks first in the manual order, but it
+    /// should stay where it was typed.
+    fn place_for_new(&self, editing: &Editing) -> Option<TaskId> {
+        if self.cx.options.get().sort != Sort::Manual {
+            return None;
+        }
+        let lines = self.grid.lines();
+        // The one before may not be listed yet.
+        let unlisted = editing.created.get().filter(|id| lines.line_of(*id).is_none());
+        unlisted.or_else(|| lines.last_above(lines.find(&editing.key)?))
+    }
+
+    /// Stores what was typed. The entry keeps it until it is safe on disk. A new task goes below
+    /// `above`.
     fn submit_typed(
         &self,
         editing: &Rc<Editing>,
         done: String,
-        batch: EditBatch,
+        (batch, above): (EditBatch, Option<TaskId>),
         then: impl Fn(&Rc<Self>, &Rc<Editing>) + 'static,
     ) {
         editing.busy.set(true);
@@ -305,7 +323,16 @@ impl TableView {
         let (weak, editing) = (self.this.clone(), editing.clone());
         let edits = self.cx.edits.clone();
         glib::spawn_future_local(async move {
-            let stored = edits.submit_and_wait(done, batch).await;
+            let label = done.clone();
+            let place = move |created: &[TaskId]| {
+                let (task, anchor) = (*created.first()?, above?);
+                let edit = Edit::MoveNextTo { task, anchor, side: Side::Below };
+                Some(EditBatch::one(label, edit))
+            };
+            let stored = edits.submit_and_then(done, batch, place).await;
+            if let Some(id) = stored.as_ref().and_then(|created| created.first()) {
+                editing.created.set(Some(*id));
+            }
             editing.busy.set(false);
             editing.editor.set_busy(false);
             let Some(this) = weak.upgrade() else { return };

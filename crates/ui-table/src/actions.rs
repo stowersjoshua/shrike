@@ -425,20 +425,26 @@ impl TableView {
         }
     }
 
-    /// Where a picker for this task opens: at the cell of the cursor, or at the title.
-    pub fn anchor_of(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
+    /// Where a picker for this property opens: at its cell, or at the title if it has none.
+    pub fn anchor_of(
+        &self,
+        task: TaskId,
+        property: Property,
+    ) -> Option<(gtk::Widget, gdk::Rectangle)> {
         let lines = self.grid.lines();
         let line = if self.cursor_task() == Some(task) {
             self.cursor_line.get()
         } else {
             lines.line_of(task)?
         };
-        let column = self.column.get();
+        let layout = self.grid.layout();
+        let column = layout.places.iter().position(|place| place.property == property).unwrap_or(0);
         let area = self.grid.cell_area(line, Zone::Cell(column));
         let x = if column == 0 {
-            text_start(self.grid.row(line).as_ref(), &self.grid.layout()).x() as i32
+            text_start(self.grid.row(line).as_ref(), &layout).x() as i32
         } else {
-            area.x() + PAD
+            // At the edge if the column is scrolled out of view.
+            (area.x() + PAD).clamp(layout.pinned(), (self.grid.width() - 1).max(layout.pinned()))
         };
         Some((self.grid.clone().upcast(), gdk::Rectangle::new(x, area.y(), 1, area.height())))
     }

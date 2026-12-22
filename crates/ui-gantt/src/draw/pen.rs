@@ -201,13 +201,7 @@ impl Pen<'_> {
 
     /// Separators, and with `faint` the grid of the dates.
     pub fn separator(&self, faint: bool) -> RGBA {
-        let strength = match (self.palette.high_contrast, faint) {
-            (true, false) => 0.5,
-            (true, true) => 0.3,
-            (false, false) => return self.palette.line,
-            (false, true) => return alpha(self.palette.line, 0.75),
-        };
-        alpha(self.palette.fg, strength)
+        if faint { alpha(self.palette.line, 0.75) } else { self.palette.line }
     }
 
     /// A line of text. It is cut off with an ellipsis at `width`, unless that is not positive.

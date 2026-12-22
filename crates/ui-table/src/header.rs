@@ -12,7 +12,7 @@ use ui_kit::paint::{self, TextCache, TextStyle};
 use ui_kit::{Palette, describe};
 
 use crate::columns::Layout;
-use crate::row::{PAD, line_color};
+use crate::row::PAD;
 
 /// How close to an edge the pointer has to be to drag it.
 const EDGE: i32 = 4;
@@ -303,7 +303,7 @@ impl Header {
             }
             if imp.hover.get().is_some() || dragged.is_some() {
                 let edge = Rect::new((x + wide - 1) as f32, 7.0, 1.0, height - 15.0);
-                snapshot.append_color(&line_color(&palette), &edge);
+                snapshot.append_color(&palette.line, &edge);
             }
         };
         let pinned = layout.pinned() as f32;
@@ -318,11 +318,11 @@ impl Header {
             snapshot.append_color(&palette.accent, &line);
         }
         if imp.scroll.get() > 0 {
-            snapshot.append_color(&line_color(&palette), &Rect::new(pinned, 0.0, 1.0, height));
+            snapshot.append_color(&palette.line, &Rect::new(pinned, 0.0, 1.0, height));
         }
         snapshot.pop();
         draw(0);
-        snapshot.append_color(&line_color(&palette), &Rect::new(0.0, height - 1.0, width, 1.0));
+        snapshot.append_color(&palette.line, &Rect::new(0.0, height - 1.0, width, 1.0));
     }
 
     fn parts(&self) -> Vec<describe::Part> {

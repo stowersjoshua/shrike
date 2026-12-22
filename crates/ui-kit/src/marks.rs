@@ -34,10 +34,9 @@ mod imp {
     impl WidgetImpl for Avatars {
         fn measure(&self, orientation: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
             let size = paint::AVATAR as i32;
-            let shown = self.people.borrow().len().min(super::Avatars::MAX) as i32;
+            let shown = self.people.borrow().len().min(super::Avatars::MAX);
             let length = match orientation {
-                gtk::Orientation::Horizontal if shown == 0 => 0,
-                gtk::Orientation::Horizontal => size + (shown - 1) * super::Avatars::STEP as i32,
+                gtk::Orientation::Horizontal => paint::avatars_width(shown) as i32,
                 _ => size,
             };
             (length, length, -1, -1)
@@ -48,9 +47,8 @@ mod imp {
             let widget = self.obj();
             let y = ((widget.height() as f32 - paint::AVATAR) / 2.0).round();
             let context = widget.pango_context();
-            // Back to front, so that the first person is on top.
-            for (at, contact) in people.iter().take(super::Avatars::MAX).enumerate().rev() {
-                let at = (at as f32 * super::Avatars::STEP, y);
+            for (at, contact) in people.iter().take(super::Avatars::MAX).enumerate() {
+                let at = (at as f32 * paint::AVATAR_STEP, y);
                 paint::avatar(snapshot, &context, at, paint::AVATAR, contact);
             }
         }
@@ -93,7 +91,7 @@ mod imp {
 }
 
 glib::wrapper! {
-    /// One or more people as overlapping round avatars. Hidden while there is nobody.
+    /// One or more people as round avatars next to each other. Hidden while there is nobody.
     pub struct Avatars(ObjectSubclass<imp::Avatars>)
         @extends gtk::Widget,
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
@@ -102,7 +100,6 @@ glib::wrapper! {
 impl Avatars {
     /// More people than this are only named in the accessible label.
     pub const MAX: usize = 3;
-    const STEP: f32 = 14.0;
 
     pub fn new() -> Self {
         glib::Object::builder().property("valign", gtk::Align::Center).build()

@@ -847,7 +847,7 @@ impl Shell {
         });
         // The rectangle is taken now, and the picker hangs on the pages: a row can be rebuilt or
         // reused while its picker is open.
-        let at = view.anchor(near).and_then(|(widget, at)| {
+        let at = view.anchor(near, field.property()).and_then(|(widget, at)| {
             let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
             let corner = widget.compute_point(&self.pages, &corner)?;
             let (x, y) = (corner.x() as i32, corner.y() as i32);

@@ -252,7 +252,12 @@ impl TableView {
         let catalog = self.cx.data.catalog();
         let today = self.cx.data.clock().today();
         self.day.set(today);
-        let cx = query::Context { catalog: &catalog, today, zone: &self.zone };
+        let cx = query::Context {
+            catalog: &catalog,
+            today,
+            zone: &self.zone,
+            first_weekday: ui_kit::first_weekday(),
+        };
         let settings = self.settings.borrow();
         let folds = self.folds.borrow();
         if self.is_my_work() {
@@ -564,8 +569,12 @@ impl View for TableView {
         self.all_commands()
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
-        self.anchor_of(task)
+    fn anchor(
+        &self,
+        task: TaskId,
+        property: Property,
+    ) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
+        self.anchor_of(task, property)
     }
 
     fn position(&self) -> Position {

@@ -127,7 +127,7 @@ pub enum DateRange {
     /// Before today, and the task is still active.
     Overdue,
     Today,
-    /// Monday to Sunday.
+    /// The calendar week around today, from the first weekday of the user's region.
     ThisWeek,
     NextWeek,
     ThisMonth,

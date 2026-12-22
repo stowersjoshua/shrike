@@ -4,6 +4,7 @@
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
+use jiff::civil::Weekday;
 use model::{Link, LinkKind, Scope, Task, TaskId, TaskPatch, WorkCalendar};
 use timeline::{Command, Input, Interaction, Plan, critical_path, nudge};
 
@@ -83,7 +84,7 @@ fn targets_for_a_large_plan() {
             timeline::layout(rows, scale, screen.view, &metrics, None)
         });
         measure(&format!("date header ({name})"), ms(1), || {
-            timeline::header(scale, 1_600.0, &metrics)
+            timeline::header(scale, 1_600.0, &metrics, Weekday::Monday)
         });
     }
 

@@ -13,6 +13,8 @@ use crate::{Palette, color};
 
 /// Diameter of an avatar in a list row.
 pub const AVATAR: f32 = 20.0;
+/// From one avatar to the next. The gap keeps the initials of everybody readable.
+pub const AVATAR_STEP: f32 = AVATAR + 2.0;
 /// Side of a status swatch.
 pub const SWATCH: f32 = 9.0;
 
@@ -44,6 +46,11 @@ pub fn outline(snapshot: &gtk::Snapshot, rect: Rect, radius: f32, width: f32, co
 pub fn swatch(snapshot: &gtk::Snapshot, x: f32, y: f32, status: model::Color) {
     let rect = Rect::new(x, y, SWATCH, SWATCH);
     fill(snapshot, rect, 3.0, Palette::current().status(status));
+}
+
+/// How much room some avatars next to each other take.
+pub fn avatars_width(count: usize) -> f32 {
+    if count == 0 { 0.0 } else { AVATAR + (count - 1) as f32 * AVATAR_STEP }
 }
 
 /// A round avatar with initials, `size` pixels across.

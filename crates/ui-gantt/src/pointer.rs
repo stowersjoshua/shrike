@@ -202,8 +202,8 @@ impl Gantt {
         let row = chart.row(at)?;
         let Some(task) = chart.task_of(at) else {
             let (first, last) = chart.span_of(row)?;
-            let day = |date| ui_kit::format::short_date(date, chart.today);
-            return Some(format!("{}\n{} → {}", chart.title(row.item), day(first), day(last)));
+            let days = ui_kit::format::date_span(first, last, chart.today);
+            return Some(format!("{}\n{days}", chart.title(row.item)));
         };
         let mut lines = vec![task.title.clone()];
         lines.push(ui_kit::format::schedule(&task.schedule, chart.today));

@@ -358,8 +358,12 @@ impl Stage<'_> {
         let hit = self.hit(at);
         let mut link = PendingLink { end, line: [from, at], target: None, verdict: None };
         let other = match hit {
-            Hit::Handle { task, end, .. } | Hit::Edge { task, end, .. } => Some((task, end)),
-            Hit::Bar { item: crate::Item::Task(task), half, .. } => Some((task, half)),
+            // Only the dot beside a bar means its end. Anywhere on the bar means "this comes
+            // next", which is what nearly every link says.
+            Hit::Handle { task, end, .. } => Some((task, end)),
+            Hit::Edge { task, .. } | Hit::Bar { item: crate::Item::Task(task), .. } => {
+                Some((task, End::Start))
+            }
             // Explain why an unscheduled task cannot be linked, but let go quietly elsewhere.
             Hit::Row(row) => {
                 let task = self.rows.get(row).and_then(crate::Row::task);

@@ -7,6 +7,7 @@ use jiff::{Span, ToSpan};
 
 use crate::MINUTES_PER_DAY;
 use crate::calendar::{MAX_DURATION, add_days};
+use crate::query::week_start;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DateInputError {
@@ -56,13 +57,20 @@ const WEEKDAYS: [(&str, Weekday); 7] = [
 /// | `16` | the next 16th, today included |
 /// | `+3d`, `-1w`, `2m`, `in 2 weeks`, `+3` | that far from today |
 /// | `fri` | the next Friday after today |
-/// | `next fri`, `next week`, `next month` | in the next week or month, by default its first day |
+/// | `next fri` | the Friday of the next week |
+/// | `next week`, `next month` | the Monday of the next week, the first day of the next month |
 /// | `eom` | the last day of this month |
 /// | `4 jan`, `jan 4`, `4 jan 2028` | without a year the next one, today included |
 /// | `2027-01-04` | that date |
 ///
+/// Weeks begin on `first_weekday`. On a Sunday it decides whether tomorrow is in the next week.
+///
 /// Forms such as `1/4` are refused, because people read them in two ways.
-pub fn parse_date(text: &str, today: Date) -> Result<Date, DateInputError> {
+pub fn parse_date(text: &str, today: Date, first_weekday: Weekday) -> Result<Date, DateInputError> {
+    let in_next_week = |day: Weekday| {
+        let week = add_days(week_start(today, first_weekday), 7);
+        add_days(week, i64::from(first_weekday.until(day)))
+    };
     let text = text.to_lowercase().replace(',', " ");
     let words: Vec<&str> = text.split_whitespace().collect();
     let date = match words.as_slice() {
@@ -70,10 +78,9 @@ pub fn parse_date(text: &str, today: Date) -> Result<Date, DateInputError> {
         ["t"] => Some(today),
         ["y"] => Some(add_days(today, -1)),
         ["eom"] | ["end", "of", "month"] => Some(today.last_of_month()),
-        ["next", "week"] => Some(next_monday(today)),
+        ["next", "week"] => Some(in_next_week(Weekday::Monday)),
         ["next", "month"] => today.last_of_month().tomorrow().ok(),
-        ["next", day] => weekday(day)
-            .map(|day| add_days(next_monday(today), i64::from(day.to_monday_zero_offset()))),
+        ["next", day] => weekday(day).map(in_next_week),
         ["in", rest @ ..] => distance(&rest.concat(), false).and_then(|by| shift(today, by)),
         [word] => single_word(word, today),
         [a, b] => month_and_day(a, b, None, today).or_else(|| spaced_distance(a, b, today)),
@@ -185,10 +192,6 @@ fn weekday(text: &str) -> Option<Weekday> {
 
 fn is_short_for(text: &str, word: &str) -> bool {
     text.len() >= 3 && word.starts_with(text)
-}
-
-fn next_monday(today: Date) -> Date {
-    add_days(today, 7 - i64::from(today.weekday().to_monday_zero_offset()))
 }
 
 /// Working minutes from text such as `3`, `0.5d`, `4h`, `1d 4h`, `90m` or `2w`. A bare number

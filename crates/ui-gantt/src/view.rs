@@ -5,7 +5,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
-use model::{Scope, TaskId};
+use model::{Property, Scope, TaskId};
 use timeline::{Plan, Scale, Zoom};
 use ui_kit::{
     Command, Palette, Position, TasksChange, View, ViewContext, ViewKind, chip_button, chip_menu,
@@ -440,8 +440,8 @@ impl View for Gantt {
         self.commands.get().cloned().unwrap_or_default()
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
-        Some((self.canvas.clone().upcast(), self.place_of(task)?))
+    fn anchor(&self, task: TaskId, property: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
+        Some((self.canvas.clone().upcast(), self.place_of_value(task, property)?))
     }
 
     fn position(&self) -> Position {

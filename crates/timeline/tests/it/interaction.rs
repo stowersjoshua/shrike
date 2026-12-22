@@ -338,13 +338,23 @@ fn cap_gantt_edit__link_kind_follows_the_two_ends() {
     let cases = [
         (End::Finish, 2, first, LinkKind::FinishToStart),
         (End::Start, 2, first, LinkKind::StartToStart),
-        (End::Finish, 2, last, LinkKind::FinishToFinish),
-        (End::Start, 2, last, LinkKind::StartToFinish),
+        // The right half and the edge of the bar are still the bar, not its finish.
+        (End::Finish, 2, last, LinkKind::FinishToStart),
+        (End::Start, 2, last, LinkKind::StartToStart),
         // A milestone has only one end, wherever the pointer is.
         (End::Finish, 3, day(1, 29), LinkKind::FinishToFinish),
     ];
-    for (end, to, on, kind) in cases {
-        let target = screen.at(to, on);
+    let on_bars = cases.map(|(end, to, on, kind)| (end, to, screen.at(to, on), kind));
+    let bar = screen.scene.bars.iter().find(|b| b.task() == Some(TaskId(2))).unwrap();
+    let edge = Point { x: bar.rect.right() - 1.0, y: bar.rect.middle() };
+    let [start, finish] = bar.handles.map(Option::unwrap);
+    let on_ends = [
+        (End::Finish, 2, edge, LinkKind::FinishToStart),
+        (End::Finish, 2, start, LinkKind::FinishToStart),
+        (End::Finish, 2, finish, LinkKind::FinishToFinish),
+        (End::Start, 2, finish, LinkKind::StartToFinish),
+    ];
+    for (end, to, target, kind) in on_bars.into_iter().chain(on_ends) {
         let pointer = drag_link(&mut screen, 1, end, target);
         assert_eq!(pointer.interaction.cursor(), Cursor::Crosshair);
         let batch = pointer.release(&screen).edits.unwrap();

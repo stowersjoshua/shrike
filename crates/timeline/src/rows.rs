@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
-use jiff::civil::Date;
+use jiff::civil::{Date, Weekday};
 use jiff::tz::TimeZone;
 use model::query::{self, Matcher};
 use model::{
@@ -103,6 +103,8 @@ pub struct RowQuery<'a> {
     pub today: Date,
     /// Decides on which day something was created, updated or completed.
     pub zone: &'a TimeZone,
+    /// Where "this week" begins in the filter.
+    pub first_weekday: Weekday,
 }
 
 /// The part of the list that changed: `removed` rows at `at` were replaced by `inserted` new ones.
@@ -355,8 +357,12 @@ struct Tree {
 impl Tree {
     fn new(plan: &Plan, query: &RowQuery<'_>) -> Self {
         let tasks = plan.tasks();
-        let context =
-            query::Context { catalog: plan.catalog(), today: query.today, zone: query.zone };
+        let context = query::Context {
+            catalog: plan.catalog(),
+            today: query.today,
+            zone: query.zone,
+            first_weekday: query.first_weekday,
+        };
         let mut matcher = Matcher::new(&query.settings.filter, &context);
         let mut nodes: Vec<Node> = tasks
             .iter()

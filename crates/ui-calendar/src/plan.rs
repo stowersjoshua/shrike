@@ -141,8 +141,12 @@ mod tests {
 
     fn plan(data: &DataSet, tasks: &[Task]) -> Plan {
         let now = Clock::fixed().now();
-        let cx =
-            query::Context { catalog: &data.catalog, today: now.date(), zone: now.time_zone() };
+        let cx = query::Context {
+            catalog: &data.catalog,
+            today: now.date(),
+            zone: now.time_zone(),
+            first_weekday: Weekday::Sunday,
+        };
         Plan::new(tasks, &ViewSettings::default(), Days::starting_on(Weekday::Sunday), &cx)
     }
 

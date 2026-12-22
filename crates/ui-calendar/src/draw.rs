@@ -67,11 +67,6 @@ impl Brush<'_> {
         self.text.draw(to, text, (x as f32, y as f32), color).into()
     }
 
-    /// For numbers and closed tasks. High contrast means that these are easy to read as well.
-    fn quiet(&self) -> RGBA {
-        if self.palette.high_contrast { self.palette.fg } else { self.palette.dim }
-    }
-
     fn title_style(&self) -> TextStyle {
         if self.mode == Mode::Week { TextStyle::Body } else { TextStyle::Small }
     }
@@ -95,7 +90,7 @@ impl Brush<'_> {
                 let text = if rect.width < 64.0 { format!("+{count}") } else { more_text(count) };
                 let text = self.line(&text, rect.width - 2.0 * PADDING, TextStyle::Small);
                 let middle = rect.y + rect.height / 2.0;
-                self.put(to, &text, rect.x + 3.0 + PADDING, middle, self.quiet());
+                self.put(to, &text, rect.x + 3.0 + PADDING, middle, self.palette.dim);
             }
         }
     }
@@ -121,8 +116,7 @@ impl Brush<'_> {
             }
         }
         // A step in a stronger line separates two months.
-        let strong =
-            if palette.high_contrast { palette.fg } else { color::alpha(palette.fg, 0.32) };
+        let strong = palette.faint;
         let top = |from: usize, until: usize, color| {
             let (x, right) = (grid.column(from), grid.column(until));
             fill(x, 0.0, right - x, 1.0, color);
@@ -162,7 +156,7 @@ impl Brush<'_> {
             } else if is_first {
                 palette.fg
             } else {
-                self.quiet()
+                self.palette.dim
             };
             self.put(to, &text, x, middle, color);
         }
@@ -207,7 +201,7 @@ impl Brush<'_> {
         }
         let x = rect.x + PADDING / 2.0 + DIAMOND * 0.7;
         self.diamond(to, x, rect.y + rect.height / 2.0, status);
-        let text = if entry.is_closed { self.quiet() } else { self.palette.fg };
+        let text = if entry.is_closed { self.palette.dim } else { self.palette.fg };
         self.label(to, entry, rect, x + DIAMOND * 0.7 + 4.0, text);
     }
 

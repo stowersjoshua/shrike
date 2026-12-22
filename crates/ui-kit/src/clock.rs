@@ -42,6 +42,14 @@ impl Clock {
 /// The day that weeks begin on where the user lives: Sunday in the United States, Monday in most
 /// of Europe. The same as in the date picker, because GTK's calendar is what knows it.
 pub fn first_weekday() -> Weekday {
+    thread_local! {
+        // The region does not change while the application runs.
+        static FIRST: Weekday = read_first_weekday();
+    }
+    FIRST.with(|first| *first)
+}
+
+fn read_first_weekday() -> Weekday {
     let calendar = gtk::Calendar::new();
     // February 1, 2026 is a Sunday, so what comes before it in its row tells where the row begins.
     if let Ok(day) = glib::DateTime::from_utc(2026, 2, 1, 12, 0, 0.0) {

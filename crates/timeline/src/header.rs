@@ -1,6 +1,6 @@
 //! The two date bands above the timeline, the shading of days off and the today line.
 
-use jiff::civil::{Date, date};
+use jiff::civil::{Date, Weekday, date};
 use model::WorkCalendar;
 
 use crate::{Metrics, Scale, date_of, day_number};
@@ -59,12 +59,12 @@ impl Unit {
     }
 
     /// Start of the unit that contains `day`.
-    fn floor(self, day: i32) -> i32 {
+    fn floor(self, day: i32, first_weekday: Weekday) -> i32 {
         let d = date_of(day);
         let first = |year: i16, month: i8| day_number(date(year, month, 1));
         match self {
             Self::Day => day,
-            Self::Week => day - i32::from(d.weekday().to_monday_zero_offset()),
+            Self::Week => day - i32::from(first_weekday.until(d.weekday())),
             Self::Month => first(d.year(), d.month()),
             Self::Quarter => first(d.year(), (d.month() - 1) / 3 * 3 + 1),
             Self::Year => first(d.year(), 1),
@@ -73,7 +73,7 @@ impl Unit {
     }
 
     /// Start of the unit after the one that starts at `day`.
-    fn next(self, day: i32) -> i32 {
+    fn next(self, day: i32, first_weekday: Weekday) -> i32 {
         // A step that always lands in the following unit, whatever its length.
         let step = match self {
             Self::Day => 1,
@@ -83,7 +83,7 @@ impl Unit {
             Self::Year => 366,
             Self::Decade => 3_660,
         };
-        self.floor(day + step)
+        self.floor(day + step, first_weekday)
     }
 
     /// Formats from long to short, each with the letters its longest text needs.
@@ -101,7 +101,8 @@ impl Unit {
 }
 
 /// The bands for the visible days. The finest unit whose labels fit goes at the bottom.
-pub fn header(scale: Scale, width: f64, metrics: &Metrics) -> Header {
+/// Weeks begin on `first_weekday`.
+pub fn header(scale: Scale, width: f64, metrics: &Metrics, first_weekday: Weekday) -> Header {
     let room = |letters: f64| letters * metrics.letter_width + 2.0 * metrics.label_padding;
     let fits = |unit: &Unit| {
         let (days, letters) = unit.size();
@@ -116,9 +117,9 @@ pub fn header(scale: Scale, width: f64, metrics: &Metrics) -> Header {
         let shortest = unit.size().0 * scale.pixels_per_day();
         let format = unit.formats(top).iter().find(|(_, letters)| room(*letters) <= shortest);
         let mut cells = Vec::new();
-        let mut day = unit.floor(visible.start.floor() as i32);
+        let mut day = unit.floor(visible.start.floor() as i32, first_weekday);
         while f64::from(day) < visible.end {
-            let next = unit.next(day);
+            let next = unit.next(day, first_weekday);
             if next <= day {
                 break; // The end of the calendar.
             }

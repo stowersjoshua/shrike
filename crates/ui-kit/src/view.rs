@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
-use model::{Scope, TaskId, ViewSettings};
+use model::{Property, Scope, TaskId, ViewSettings};
 use serde::{Deserialize, Serialize};
 
 use crate::{Command, Edits, LiveData, Prefs, Selection, Signal, Subscription};
@@ -164,9 +164,10 @@ pub trait View {
         Vec::new()
     }
 
-    /// Where the task is on screen, so that a picker opened by a key appears next to it.
+    /// Where this property of the task is on screen, so that a picker opened by a key appears next
+    /// to what it changes. If the view does not show the property, the place of the task itself.
     /// The rectangle is in the coordinates of the widget.
-    fn anchor(&self, _: TaskId) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
+    fn anchor(&self, _: TaskId, _: Property) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
         None
     }
 

@@ -4,7 +4,7 @@ use gtk::gdk::RGBA;
 use gtk::graphene;
 use gtk::gsk;
 use gtk::prelude::*;
-use timeline::{BarKind, BarShape, Hit, LinkShape, Point, Preview, Rect, Role, Scene};
+use timeline::{BarKind, BarShape, End, Hit, LinkShape, Point, Preview, Rect, Role, Scene};
 use ui_kit::color;
 use ui_kit::paint::TextStyle;
 
@@ -29,7 +29,7 @@ pub fn draw(pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
             handles(pen, chart, &scene, left, top);
         }
         if let Some(preview) = preview {
-            linking(pen, preview, &scene, left, top);
+            linking(pen, chart, preview, &scene, left, top);
         }
         hint(pen, chart, marks, left);
     });
@@ -184,18 +184,26 @@ fn handles(pen: &Pen<'_>, chart: &Chart, scene: &Scene, left: f64, top: f64) {
     let Some(bar) = scene.bars.iter().find(|b| b.row == row && b.task().is_some()) else {
         return;
     };
-    let on_handle = |at: usize| matches!(hover, Hit::Handle { end, .. } if (end == timeline::End::Finish) == (at == 1));
-    for (at, dot) in bar.handles.iter().enumerate() {
-        if let Some(dot) = dot {
-            let color = if on_handle(at) { pen.palette.accent } else { pen.palette.dim };
-            handle(pen, *dot, chart.metrics.handle_radius, left, top, color);
-        }
-    }
+    let under_pointer = match hover {
+        Hit::Handle { end, .. } => Some(end),
+        _ => None,
+    };
+    dots(pen, chart, bar, under_pointer, left, top);
     if bar.kind == BarKind::Task && bar.rect.width > 24.0 {
         let (y, height) = (top + bar.rect.middle() - 4.0, 8.0);
         let grip = alpha(pen.palette.fg, 0.55);
         for x in [bar.rect.x + 3.0, bar.rect.right() - 5.0] {
             pen.rect(left + x, y, 2.0, height, grip);
+        }
+    }
+}
+
+/// Both ends of a bar that a link can have. The one in use has the accent color.
+fn dots(pen: &Pen<'_>, chart: &Chart, bar: &BarShape, in_use: Option<End>, left: f64, top: f64) {
+    for (dot, end) in bar.handles.into_iter().zip([End::Start, End::Finish]) {
+        if let Some(dot) = dot {
+            let color = if in_use == Some(end) { pen.palette.accent } else { pen.palette.dim };
+            handle(pen, dot, chart.metrics.handle_radius, left, top, color);
         }
     }
 }
@@ -209,15 +217,17 @@ fn handle(pen: &Pen<'_>, at: Point, radius: f64, left: f64, top: f64, color: RGB
 }
 
 /// The line from a handle to the pointer, and the bar it would reach.
-fn linking(pen: &Pen<'_>, preview: &Preview, scene: &Scene, left: f64, top: f64) {
+fn linking(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f64, top: f64) {
     let Some(link) = preview.link else { return };
     let color = match link.verdict {
         Some(Err(_)) => pen.palette.error,
         _ => pen.palette.accent,
     };
-    if let Some((task, _)) = link.target {
+    if let Some((task, end)) = link.target {
         for bar in scene.bars.iter().filter(|b| b.task() == Some(task)) {
             outline(pen, bar, left, top, color);
+            // So that another end than the start can be aimed at.
+            dots(pen, chart, bar, Some(end), left, top);
         }
     }
     let [from, to] = link.line;

@@ -84,7 +84,9 @@ impl When {
                 }
             }
             Ordering::Equal => Self::Today,
-            Ordering::Greater if due <= add_days(week_start(cx.today), 6) => Self::ThisWeek,
+            Ordering::Greater if due <= add_days(week_start(cx.today, cx.first_weekday), 6) => {
+                Self::ThisWeek
+            }
             Ordering::Greater => Self::Later,
         })
     }

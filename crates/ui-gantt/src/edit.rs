@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use gtk::glib;
-use model::{Edit, EditBatch, TaskId};
+use model::{Edit, EditBatch, Property, TaskId};
 use timeline::{Change, Command, Point, Preview, Rect, announce, dates, nudge, tooltip};
 use ui_kit::format::count;
 
 use crate::canvas::Layer;
+use crate::chart::Column;
 use crate::view::Gantt;
 
 /// A change by key is stored when no further key follows within this time, so that ten steps are
@@ -251,14 +252,18 @@ impl Gantt {
     /// Where a task is on the canvas: its bar if that is in view, or its row in the list.
     pub fn place_of(&self, task: TaskId) -> Option<gtk::gdk::Rectangle> {
         let chart = self.chart.borrow();
-        // The row that has the cursor, if the task is listed more than once.
-        let cursor = self.marks.borrow().cursor.and_then(|id| chart.rows.position(id));
-        let here = cursor.filter(|at| chart.row(*at).and_then(timeline::Row::task) == Some(task));
-        if let Some(place) = here.and_then(|row| self.place_of_row(row)) {
+        if let Some(place) = self.row_at_cursor(task).and_then(|row| self.place_of_row(row)) {
             return Some(place);
         }
         let bar = chart.bar_of(task).map(rectangle);
         bar.or_else(|| self.place_of_row(chart.rows.rows_of(task).next()?))
+    }
+
+    /// The row that has the cursor, if it is about this task, which may be listed more than once.
+    fn row_at_cursor(&self, task: TaskId) -> Option<usize> {
+        let chart = self.chart.borrow();
+        let cursor = self.marks.borrow().cursor.and_then(|id| chart.rows.position(id));
+        cursor.filter(|at| chart.row(*at).and_then(timeline::Row::task) == Some(task))
     }
 
     /// Where a row is on the canvas: its bar if that is in view, or its place in the list.
@@ -271,6 +276,27 @@ impl Gantt {
         let visible = y >= chart.frame.header && y < chart.frame.height;
         let width = chart.frame.title_width() - 24.0;
         visible.then(|| rectangle(Rect { x: 24.0, y, width, height }))
+    }
+
+    /// Where a value of a task is: its column in the list, or else the end of the bar that a date
+    /// is about, or the task itself.
+    pub fn place_of_value(&self, task: TaskId, property: Property) -> Option<gtk::gdk::Rectangle> {
+        let place = self.place_of(task)?;
+        let chart = self.chart.borrow();
+        let column = Column::showing(property).and_then(|wanted| {
+            chart.frame.columns.iter().find(|(column, ..)| *column == wanted).copied()
+        });
+        if let Some((_, x, width)) = column {
+            let row = self.row_at_cursor(task).or_else(|| chart.rows.rows_of(task).next())?;
+            let (y, height) = (chart.row_y(row), chart.metrics.row_height);
+            let visible = y >= chart.frame.header && y < chart.frame.height;
+            return visible.then(|| rectangle(Rect { x, y, width, height }));
+        }
+        if property == Property::Due && chart.bar_of(task).is_some() {
+            let end = place.x() + place.width() - 1;
+            return Some(gtk::gdk::Rectangle::new(end, place.y(), 1, place.height()));
+        }
+        Some(place)
     }
 
     // ---- Other edits ----

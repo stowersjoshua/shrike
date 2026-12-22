@@ -304,6 +304,35 @@ fn unchanged_text_does_not_undo_what_a_colleague_typed() {
 }
 
 #[test]
+fn a_new_task_stays_where_it_was_typed() {
+    in_compositor("a_new_task_stays_where_it_was_typed", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        stage.run("close-all");
+        let before = stage.rows();
+        stage.run("add-here");
+        let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+        for title in ["Order spare seals", "Call the yard"] {
+            entry.set_text(title);
+            entry.emit_activate();
+            settle();
+        }
+        let mut wanted = before.clone();
+        let end = wanted.len() - 1;
+        wanted.splice(end..end, ["Order spare seals".into(), "Call the yard".into()]);
+        assert_eq!(stage.rows(), wanted);
+        // Creating and placing is one step.
+        stage.cx.edits.undo();
+        settle();
+        wanted.remove(end + 1);
+        assert_eq!(stage.rows(), wanted);
+        stage.cx.edits.redo();
+        settle();
+        wanted.insert(end + 1, "Call the yard".into());
+        assert_eq!(stage.rows(), wanted);
+    });
+}
+
+#[test]
 fn a_refused_new_task_keeps_its_text() {
     in_compositor("a_refused_new_task_keeps_its_text", || {
         let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);

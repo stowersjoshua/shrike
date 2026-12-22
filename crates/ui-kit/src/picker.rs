@@ -10,7 +10,7 @@ use model::dates_input::{DateInputError, parse_date};
 use model::search::{self, Candidate};
 use model::{Catalog, ContactId, DateRange, FolderId, Importance, StatusId, WorkflowId};
 
-use crate::{Clock, Mark, Row, SearchList, chip_button, format, places};
+use crate::{Clock, Mark, Row, SearchList, chip_button, first_weekday, format, places};
 
 /// One thing to choose.
 #[derive(Clone, Debug, PartialEq)]
@@ -318,7 +318,7 @@ pub fn date_picker(
     entry.connect_changed({
         let show = show.clone();
         move |entry| {
-            show(parse_date(&entry.text(), today).map(Some));
+            show(parse_date(&entry.text(), today, first_weekday()).map(Some));
         }
     });
 
@@ -334,7 +334,7 @@ pub fn date_picker(
     };
     entry.connect_activate({
         let choose = choose.clone();
-        move |entry| match parse_date(&entry.text(), today) {
+        move |entry| match parse_date(&entry.text(), today, first_weekday()) {
             Ok(date) => choose(Some(date)),
             Err(DateInputError::Empty) if clear => choose(None),
             Err(_) => entry.add_css_class("error"),
@@ -353,7 +353,7 @@ pub fn date_picker(
         }
     });
     for (label, text) in [("Today", "t"), ("Tomorrow", "tom"), ("Next Monday", "mon")] {
-        let date = parse_date(text, today).ok();
+        let date = parse_date(text, today, first_weekday()).ok();
         let button = chip_button(label);
         let choose = choose.clone();
         button.connect_clicked(move |_| choose(date));
