@@ -20,6 +20,9 @@ const TO_REFETCH: &str =
 const LINKS_TO_FETCH: &str =
     "SELECT remote_id FROM link_base WHERE refetch = 1 AND +remote_id IS NOT NULL";
 
+/// Within how many seconds after a write a read may still show what was there before.
+const JUST_NOW: i64 = 60;
+
 impl View<'_> {
     /// The task that comes first in a link and the one that waits for it, as Wrike last told us.
     /// Also for a link that is gone or about to be removed. `None` if Wrike never told.
@@ -153,6 +156,21 @@ impl View<'_> {
                      seq DESC
                    LIMIT 1";
         Ok(value::<i64>(self.conn, sql, [task.0])?.map(EditId))
+    }
+
+    /// Whether the user's own last edit of the same thing took away what this one wants, only a
+    /// moment before. Then a read that shows it can be from before that edit arrived.
+    pub fn was_just_replaced(&self, intent: &Intent) -> Result<bool> {
+        let (kind, lid) = intent.entity.code();
+        let sql = "SELECT max(seq) FROM outbox
+                   WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq < ?4 AND state = 5";
+        let key = (kind, lid, intent.slot.key(), intent.id.0);
+        let Some(last) = value::<Option<i64>>(self.conn, sql, key)?.flatten() else {
+            return Ok(false);
+        };
+        let last = entry(self.conn, EditId(last))?;
+        let apart = intent.created.as_second() - last.created.as_second();
+        Ok(last.expected == intent.wanted && (0..=JUST_NOW).contains(&apart))
     }
 
     /// Tasks whose last answer could not be used.

@@ -5,7 +5,7 @@ use model::{
     Edit, EditId, FolderId, Importance, NewFolder, NewTask, Problem, Resolution, Schedule,
 };
 use serde_json::json;
-use store::{Confirmed, Intent, IntentState, StoreError, Trouble};
+use store::{Confirmed, Intent, IntentState, StoreError, Trouble, Value};
 
 use crate::support::{World, at, folder, folders, from};
 
@@ -189,6 +189,31 @@ fn cap_folders__rename_shows_both_names_if_a_colleague_was_faster() {
         w.resolve(rename, how).unwrap();
         assert_eq!(w.folder_title(shed).as_deref(), Some(title));
         assert_eq!(w.sendable().len(), left);
+        w.check();
+    }
+}
+
+/// The create arrived and its answer was lost. Before anybody knew, a colleague gave the folder
+/// another name, and so did the user, who never saw the one of the colleague.
+#[test]
+fn cap_folders__rename_of_a_folder_whose_create_was_lost_expects_the_name_that_was_sent() {
+    for (listed, is_again) in
+        [("Rigging", false), ("Rigging", true), ("Cabin", false), ("Cabin", true)]
+    {
+        let mut w = World::with_tasks(0);
+        let (made, _) = w.make("YARD", "Rigging");
+        let create = w.only();
+        w.send(create.id);
+        w.store.write(|tx| tx.mark_uncertain(&[create.id])).unwrap();
+        if is_again {
+            w.store.write(|tx| tx.requeue(&[create.id], None, true)).unwrap();
+        }
+        w.edit(Edit::RenameFolder(made, "Ropes".into()));
+        w.edit(Edit::RenameFolder(made, "Lines".into()));
+        w.list(&[with_mark(row("NEW1", listed, "YARD", 20), &create)]);
+        let rename = w.only();
+        assert_eq!(rename.edit, Edit::RenameFolder(made, "Lines".into()));
+        assert_eq!(rename.expected, Value::Text("Rigging".into()), "{listed} {is_again}");
         w.check();
     }
 }

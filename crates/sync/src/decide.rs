@@ -263,7 +263,10 @@ impl Judge<'_> {
     pub(crate) fn compare(&self, intent: &Intent) -> Result<Verdict> {
         let current = self.view.current_value(intent.id)?;
         if same_value(intent.slot, &current, &intent.wanted) {
-            return Ok(Verdict::Do(Outcome::Seen));
+            // Sending it once more does no harm, and leaving it out would lose it.
+            let is_first = intent.attempts == 0 && !self.push.refused.contains_key(&intent.id);
+            let is_doubtful = is_first && self.view.was_just_replaced(intent)?;
+            return Ok(if is_doubtful { Verdict::Send } else { Verdict::Do(Outcome::Seen) });
         }
         let moved = self.moved_to(intent);
         let is_expected = intent.slot == Slot::Place

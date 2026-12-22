@@ -12,7 +12,7 @@ use crate::intent::{
     Entity, Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state,
 };
 use crate::project::{GONE, IN_BIN, PRESENT};
-use crate::record::{column, run, value};
+use crate::record::{column, exists, run, value};
 use crate::tx::Tx;
 
 impl Tx<'_> {
@@ -166,7 +166,10 @@ impl Tx<'_> {
                 let last = late.iter().rfind(|e| e.slot == change.slot).unwrap_or(change);
                 if self.server_value(entry.entity, change.slot)? != self.wanted(last) {
                     self.requeue_entry(change)?;
-                    self.rebase(change, false)?;
+                    match self.title_sent(entry, &carried, change)? {
+                        Some(sent) => self.expect_from(change, change.id.0, &sent)?,
+                        None => self.rebase(change, false)?,
+                    }
                 }
             }
         }
@@ -177,6 +180,36 @@ impl Tx<'_> {
             self.now_seen(entry, &server)?;
         }
         self.rebase(entry, true)
+    }
+
+    /// The title that a create left with, if Wrike has one that came from somebody else. The user
+    /// has not seen that one, so what they typed since must not count as made on top of it.
+    fn title_sent(
+        &mut self,
+        create: &Entry,
+        carried: &[Entry],
+        change: &Entry,
+    ) -> Result<Option<Value>> {
+        let made = match &create.edit {
+            Edit::CreateTask(new) => &new.title,
+            Edit::CreateFolder(new) => &new.title,
+            _ => return Ok(None),
+        };
+        if change.slot != Slot::Title {
+            return Ok(None);
+        }
+        let made = Value::Text(made.clone());
+        let titles = || carried.iter().filter(|e| e.slot == Slot::Title);
+        let server = self.server_value(create.entity, Slot::Title)?;
+        let is_there = |sent: &Value| match (sent, &server) {
+            (Value::Text(sent), Value::Text(there)) => sent.trim() == there.trim(),
+            _ => false,
+        };
+        if is_there(&made) || titles().any(|e| is_there(&self.wanted(e))) {
+            return Ok(None);
+        }
+        let first = titles().rfind(|e| Some(e.id.0) <= create.sent_upto);
+        Ok(Some(first.map_or(made, |e| self.wanted(e))))
     }
 
     /// Later edits of the same slot were made on top of this one. Now that it is settled, they
@@ -321,6 +354,9 @@ impl Tx<'_> {
                     // another one once the task is back.
                     return self.requeue_entry(entry);
                 }
+                if entry.problem != Some(StoredProblem::Conflict) && self.is_out_of_sight(entry)? {
+                    return self.requeue_entry(entry);
+                }
                 let server = self.server_value(entry.entity, entry.slot)?;
                 self.set_expected(entry.id, &server)?;
                 if !entry.creates() && !matches!(server, Value::Link(None) | Value::Comment(None)) {
@@ -331,6 +367,18 @@ impl Tx<'_> {
                 self.requeue_entry(entry)
             }
         }
+    }
+
+    /// Whether an edit changes something that is deleted in Wrike. Then only a question about a
+    /// conflict shows what is there.
+    fn is_out_of_sight(&self, entry: &Entry) -> Result<bool> {
+        let (_, lid) = entry.entity.code();
+        let sql = match entry.entity {
+            Entity::Task(_) => "SELECT 1 FROM task_base WHERE lid = ?1 AND state IN (?2, ?3)",
+            Entity::Folder(_) => "SELECT 1 FROM folder WHERE lid = ?1 AND state IN (?2, ?3)",
+            _ => return Ok(false),
+        };
+        Ok(entry.slot != Slot::Exists && exists(self.conn, sql, [lid, IN_BIN, GONE])?)
     }
 
     /// Gives up the moves that a new folder was made for. If anything else is in it, the folder has

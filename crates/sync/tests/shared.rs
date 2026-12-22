@@ -414,6 +414,29 @@ fn dates_that_a_new_link_moves_are_not_lost_silently_when_reads_lag_behind() {
     assert_eq!(lost, [], "the dates are others and nobody was told");
 }
 
+/// The user gives a task another title and takes that back two seconds later. Reads still show the
+/// old title then, with the time of a change by a colleague in the same second as the first write.
+#[test]
+fn a_change_that_is_taken_back_at_once_is_not_lost_when_reads_lag_behind() {
+    let (mut run, ids) = at_rest();
+    let there = |run: &Run| run.sim.world().task(&ids.sand).unwrap().title.unwrap();
+    let (sand, before) = (run.id(&ids.sand), there(&run));
+    run.sim.quirks().read_delay = Duration::from_secs(2);
+    let colleague =
+        TaskChange { importance: Some(api::wire::Importance::High), ..TaskChange::default() };
+    run.sim
+        .outside()
+        .request(&Request::UpdateTask { id: ids.sand.clone(), change: colleague })
+        .unwrap();
+    let receipt = run.submit(Edit::SetTitle(sand, "Of the user".into()));
+    run.pass(2);
+    assert_eq!(there(&run), "Of the user");
+    run.undo(receipt.undo);
+    run.pass(60);
+    assert_eq!(there(&run), before);
+    assert_eq!(run.attention(), []);
+}
+
 /// Forty tasks in a row, each moved by itself while there was no network.
 #[test]
 fn many_moves_of_one_chain_need_few_requests() {

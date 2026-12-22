@@ -1209,6 +1209,29 @@ fn undoing_a_move_whose_neighbor_is_gone_still_moves_the_task_back() {
     w.check();
 }
 
+/// The user wants a refused edit anyway. If the task is in the recycle bin by then, nothing shows
+/// them that a colleague has changed the same thing, so that is still to be asked.
+#[test]
+fn an_answer_about_a_task_in_the_recycle_bin_does_not_approve_what_nobody_showed() {
+    for (is_in_bin, expected) in [(false, "Elm"), (true, "Task T1")] {
+        let mut w = World::with_tasks(1);
+        w.rename("T1", "Oak");
+        let id = w.only().id;
+        w.store.write(|tx| tx.set_aside(&[id], &Trouble::Rejected("No.".into()))).unwrap();
+        let mut newer = task("T1", 20);
+        newer.title = Some("Elm".into());
+        w.fetch(&newer);
+        if is_in_bin {
+            newer.scope = Some(api::wire::ItemScope::RbTask);
+            newer.updated_date = Some(at(30));
+            w.fetch(&newer);
+        }
+        w.store.write(|tx| tx.resolve(id, Resolution::UseMine)).unwrap();
+        assert_eq!(w.only().expected, Value::Text(expected.into()));
+        w.check();
+    }
+}
+
 #[test]
 fn undoing_an_edit_that_won_a_conflict_returns_to_what_wrike_had() {
     let mut w = World::with_tasks(1);
@@ -1248,6 +1271,26 @@ fn a_change_that_only_the_second_request_carried_is_not_lost_when_the_first_one_
     let shown = w.see(id).unwrap();
     assert_eq!((shown.title.as_str(), shown.importance), ("Plant oak", Importance::Low));
     assert_eq!(w.sendable().len(), 2);
+    w.check();
+}
+
+/// Like above, but a colleague gave the task another title before anybody here knew about it. The
+/// user has not seen that one, so it must not look as if they had.
+#[test]
+fn a_change_of_a_create_that_arrived_unnoticed_does_not_hide_the_title_of_a_colleague() {
+    let mut w = World::with_tasks(0);
+    let id = w.edit(Edit::CreateTask(new_task(&w, "Plant tree"))).created[0];
+    let create = w.only();
+    w.send(create.id);
+    w.store.write(|tx| tx.mark_uncertain(&[create.id])).unwrap();
+    w.store.write(|tx| tx.requeue(&[create.id], None, true)).unwrap();
+    w.edit(Edit::SetTitle(id, "Plant oak".into()));
+    let mut late = task("T9", 20);
+    late.title = Some("Plant elm".into());
+    late.metadata =
+        Some(vec![api::wire::Metadata { key: store::MARK_KEY.into(), value: Some(create.mark) }]);
+    w.fetch(&late);
+    assert_eq!(w.only().expected, Value::Text("Plant tree".into()));
     w.check();
 }
 
