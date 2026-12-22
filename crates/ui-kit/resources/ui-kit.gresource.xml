@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/github/stowersjoshua/WrikeClient">
+  <gresource prefix="/io/github/stowersjoshua/Shrike">
     <file preprocess="xml-stripblanks">icons/scalable/actions/command-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/my-work-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/pane-end-symbolic.svg</file>

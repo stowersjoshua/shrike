@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.stowersjoshua.WrikeClient</id>
+  <id>io.github.stowersjoshua.Shrike</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Wrike Client</name>
+  <name>Shrike</name>
   <summary>Work with your Wrike tasks without a browser</summary>
   <developer id="io.github.stowersjoshua">
     <name>Joshua Stowers</name>
@@ -18,15 +18,15 @@
       work offline. What you change shows immediately and is sent when there is a connection.
     </p>
   </description>
-  <launchable type="desktop-id">io.github.stowersjoshua.WrikeClient.desktop</launchable>
+  <launchable type="desktop-id">io.github.stowersjoshua.Shrike.desktop</launchable>
   <provides>
-    <binary>wrike-client</binary>
+    <binary>shrike</binary>
   </provides>
-  <url type="homepage">https://github.com/stowersjoshua/wrike-client</url>
-  <url type="bugtracker">https://github.com/stowersjoshua/wrike-client/issues</url>
+  <url type="homepage">https://github.com/stowersjoshua/shrike</url>
+  <url type="bugtracker">https://github.com/stowersjoshua/shrike/issues</url>
   <branding>
-    <color type="primary" scheme_preference="light">#9fd8e6</color>
-    <color type="primary" scheme_preference="dark">#0f3d4c</color>
+    <color type="primary" scheme_preference="light">#ffc98a</color>
+    <color type="primary" scheme_preference="dark">#7a3417</color>
   </branding>
   <requires>
     <display_length compare="ge">360</display_length>

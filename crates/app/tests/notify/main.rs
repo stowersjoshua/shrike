@@ -15,7 +15,7 @@ use gtk::glib;
 use model::TaskId;
 use service::{Asked, Bus, GnomeShell, Notifications, Shown};
 
-const ID: &str = "io.github.stowersjoshua.WrikeClient";
+const ID: &str = "io.github.stowersjoshua.Shrike";
 /// The program gathers news for two seconds.
 const A_WHILE: Duration = Duration::from_secs(4);
 
@@ -32,8 +32,8 @@ fn in_view(task: TaskId) -> String {
 fn start(home: &Home, bus: &Bus, news: &str, latency: &str) -> Result<Desktop, Failure> {
     let variables = [
         ("DBUS_SESSION_BUS_ADDRESS", bus.address.as_str()),
-        ("WRIKE_CLIENT_DEMO_NEWS", news),
-        ("WRIKE_CLIENT_DEMO_LATENCY", latency),
+        ("SHRIKE_DEMO_NEWS", news),
+        ("SHRIKE_DEMO_LATENCY", latency),
     ];
     let mut desktop = Desktop::start(home, &variables, &["--demo"])?;
     desktop.until("first frame")?;
@@ -50,7 +50,7 @@ fn cap_notifications__once_on_the_desktop_and_a_click_opens_the_task() -> Result
     let expected = Shown {
         number: 1,
         replaces: 0,
-        program: "Wrike Client".to_owned(),
+        program: "Shrike".to_owned(),
         // The name of the desktop file, which has the same icon.
         icon: Some(ID.to_owned()),
         desktop_file: Some(ID.to_owned()),

@@ -1,6 +1,6 @@
 window #trouble 0,0 560x760
   presentation "dialog-error-symbolic" 231,269 96x96
-  label "Wrike Client could not start" 26,389 507x25
+  label "Shrike could not start" 26,389 507x25
   label "The data on this computer could not be used: the database failed: database is locked" 26,426 507x42
   button [focused] 214,492 131x44
     label "Try again" 246,502 67x24

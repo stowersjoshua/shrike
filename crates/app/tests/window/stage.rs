@@ -23,7 +23,7 @@ use input::Input;
 pub type Failure = Box<dyn std::error::Error>;
 
 /// Tells the process that it runs inside the compositor, and where its files are.
-const INSIDE: &str = "WRIKE_CLIENT_WINDOW_TEST";
+const INSIDE: &str = "SHRIKE_WINDOW_TEST";
 const PASSED: &str = "passed in the window";
 
 /// What the desktop looks like before the window opens.

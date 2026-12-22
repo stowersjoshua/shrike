@@ -350,7 +350,7 @@ window 0,0 1280x900
     list 374,652 532x54
       listitem 374,652 532x54
         label "1 copy" 388,662 364x16
-        label "~/data/wrike-client/set-aside" 388,681 364x14
+        label "~/data/shrike/set-aside" 388,681 364x14
         button 758,662 134x34
           label "Open the folder" 775,667 100x24
     scrollbar 949,216 11x514

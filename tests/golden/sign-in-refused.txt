@@ -1,30 +1,30 @@
 window #sign-in 0,0 560x860
-  heading "Connect to Wrike" 59,148 441x33
-  label "Your tasks are kept on this computer, so everything opens at once and works offline." 59,187 441x42
-  label "1" 73,261 10x18
-  label "Open Wrike's page for access tokens." 93,261 393x18
-  button #open-wrike 93,285 224x34
-    label "Open Wrike in the browser" 110,290 190x24
-  label "2" 73,325 10x18
-  label "Create an app there, with any name, or open one that you have." 93,325 393x36
-  label "3" 73,367 10x18
-  label "Create a permanent access token in it, and copy it. Wrike shows it only once." 93,367 393x36
-  list 59,429 441x54
-    listitem #address 59,429 441x54
-      label "Address" 73,438 48x15
-      label "Address" 73,438 48x15
-      textbox "www.wrike.com" 73,431 373x50
-      presentation "adw-entry-edit-symbolic" 452,439 34x34
-  label "What your browser shows while Wrike is open, such as app-eu.wrike.com. You can paste a whole link." 59,483 441x53
-  list 59,536 441x54
-    listitem #token 59,536 441x54
-      label "Permanent access token" 73,545 143x15
-      label "Permanent access token" 73,545 143x15
-      textbox "••••••••••••••" [focused] 73,538 373x50
-      button 452,546 34x34
-        presentation "view-reveal-symbolic" 457,555 24x16
-  label "Wrike did not accept the token at www.wrike.com. Either the token is wrong or was revoked, or your account is on another server. Copy the token again, and compare the address with the one your browser shows when Wrike is open." 59,590 441x88
-  button #connect 217,690 125x44
-    label "Connect" 249,700 61x24
+  heading "Connect to Wrike" 59,233 441x33
+  label "Your tasks are kept on this computer, so everything opens at once and works offline." 59,272 441x42
+  label "1" 73,346 10x18
+  label "Open Wrike's page for access tokens." 93,346 393x18
+  button #open-wrike 93,370 224x34
+    label "Open Wrike in the browser" 110,375 190x24
+  label "2" 73,410 10x18
+  label "Create an app there, with any name, or open one that you have." 93,410 393x36
+  label "3" 73,452 10x18
+  label "Create a permanent access token in it, and copy it. Wrike shows it only once." 93,452 393x36
+  list 59,514 441x54
+    listitem #address 59,514 441x54
+      label "Address" 73,523 48x15
+      label "Address" 73,523 48x15
+      textbox "www.wrike.com" 73,516 373x50
+      presentation "adw-entry-edit-symbolic" 452,524 34x34
+  label "What your browser shows while Wrike is open, such as app-eu.wrike.com. You can paste a whole link." 59,568 441x53
+  list 59,621 441x54
+    listitem #token 59,621 441x54
+      label "Permanent access token" 73,630 143x15
+      label "Permanent access token" 73,630 143x15
+      textbox "••••••••••••••" [focused] 73,623 373x50
+      button 452,631 34x34
+        presentation "view-reveal-symbolic" 457,640 24x16
+  label "Wrike did not accept the token at www.wrike.com. Either the token is wrong or was revoked, or your account is on another server. Copy the token again, and compare the address with the one your browser shows when Wrike is open." 59,675 441x88
+  button #connect 217,775 125x44
+    label "Connect" 249,785 61x24
   button 520,6 34x34
     presentation "window-close-symbolic" 525,11 24x24

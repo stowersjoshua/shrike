@@ -14,7 +14,7 @@ use crate::tasks::{self, Task};
 /// How often to start over when main moves during the gate.
 const ATTEMPTS: usize = 3;
 /// The pre-push hook lets a push to main pass only with this variable.
-pub const PASS: (&str, &str) = ("WRIKE_CLIENT_LAND", "1");
+pub const PASS: (&str, &str) = ("SHRIKE_LAND", "1");
 
 struct Options {
     dry_run: bool,

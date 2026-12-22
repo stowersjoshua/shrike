@@ -14,16 +14,25 @@ thread_local! {
 }
 
 /// Applies while `content`, the window or the bin that it is for, is at most this wide.
-///
-/// Make all breakpoints with this. While the layout changes, libadwaita hides the content for a
+pub fn max_width(content: &impl IsA<gtk::Widget>, width: f64) -> adw::Breakpoint {
+    at_most(content, adw::BreakpointConditionLengthType::MaxWidth, width)
+}
+
+/// Applies while `content`, the window or the bin that it is for, is at most this high.
+pub fn max_height(content: &impl IsA<gtk::Widget>, height: f64) -> adw::Breakpoint {
+    at_most(content, adw::BreakpointConditionLengthType::MaxHeight, height)
+}
+
+/// Make all breakpoints with these. While the layout changes, libadwaita hides the content for a
 /// frame, and GTK hands the focus to the first button that it finds. This gives it back.
 #[expect(clippy::disallowed_methods, reason = "this is what others are to use")]
-pub fn max_width(content: &impl IsA<gtk::Widget>, width: f64) -> adw::Breakpoint {
-    let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        width,
-        adw::LengthUnit::Sp,
-    ));
+fn at_most(
+    content: &impl IsA<gtk::Widget>,
+    side: adw::BreakpointConditionLengthType,
+    length: f64,
+) -> adw::Breakpoint {
+    let condition = adw::BreakpointCondition::new_length(side, length, adw::LengthUnit::Sp);
+    let breakpoint = adw::Breakpoint::new(condition);
     let weak = content.as_ref().downgrade();
     let hold = move || {
         if let Some(content) = weak.upgrade() {

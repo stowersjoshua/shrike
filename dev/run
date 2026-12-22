@@ -7,7 +7,7 @@ set -euo pipefail
 fedora="${FEDORA:-45}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 repo="$(cd "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)" && pwd -P)"
-image="wrike-client-dev:${fedora}-$(sha256sum "$here/dev/Containerfile" | cut -c1-12)"
+image="shrike-dev:${fedora}-$(sha256sum "$here/dev/Containerfile" | cut -c1-12)"
 engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
 [[ "${1:-}" == --image ]] && { echo "$image"; exit; }
 has_image() { "$engine" image inspect "$image" >/dev/null 2>&1; }
@@ -16,13 +16,13 @@ if ! has_image; then
   echo "building $image (first use only)" >&2
   "$engine" build -q --build-arg "FEDORA=$fedora" -t "$image" -f "$here/dev/Containerfile" "$here/dev" >&2
 fi
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/wrike-client-dev/$fedora"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/shrike-dev/$fedora"
 mkdir -p "$cache/cargo" "$cache/sccache"
 # The virtual displays keep their pictures in shared memory. The usual 64 MB are not enough for many
 # tests at the same time, and the display then ends with a bus error.
 args=(run --rm --init --security-opt label=disable --network host --shm-size=2g
   -v "$here:$here" -v "$repo:$repo" -v "$cache:/cache" -w "$PWD"
-  -e WRIKE_CLIENT_DEV=1  # xtask reads this to know that it runs in the image
+  -e SHRIKE_DEV=1  # xtask reads this to know that it runs in the image
   # The linker is chosen here and not in .cargo/config.toml, because hosts may lack mold.
   -e "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=-C link-arg=-fuse-ld=mold"
   -e CARGO_HOME=/cache/cargo -e CARGO_TERM_COLOR=never -e HOME=/tmp -e "CARGO_TARGET_DIR=$here/target/fedora$fedora"

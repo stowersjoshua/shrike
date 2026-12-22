@@ -28,6 +28,6 @@ window #sign-in 0,0 560x760
     label "Connect" 249,675 61x24
   button 520,6 34x34
     presentation "window-close-symbolic" 525,11 24x24
-  label "Old data that could not be opened is still in ~/data/wrike-client/set-aside" 19,55 521x18
+  label "Old data that could not be opened is still in ~/data/shrike/set-aside" 40,55 479x18
   button 200,82 160x34
     label "Open the folder" 217,87 126x24

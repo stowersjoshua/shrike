@@ -1,8 +1,8 @@
-//! Packs the application icon, so that the program shows it without being installed.
+//! Packs the application icon and pictures, so that the program shows them without being installed.
 
 fn main() {
     glib_build_tools::compile_resources(
-        &["../../data/icons/hicolor"],
+        &["../../data/icons/hicolor", "pictures"],
         "app.gresource.xml",
         "app.gresource",
     );

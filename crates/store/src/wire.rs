@@ -14,7 +14,7 @@ use serde_json::{Map, Value as Json};
 use crate::error::Result;
 
 /// The metadata key under which a created task carries [`crate::Intent::mark`].
-pub const MARK_KEY: &str = "wrike-client-mark";
+pub const MARK_KEY: &str = "shrike-mark";
 
 type Object = Map<String, Json>;
 

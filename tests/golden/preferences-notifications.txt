@@ -328,7 +328,7 @@ window 0,0 1280x900
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
   dialog #preferences 0,0 1280x900
-    label "Shown on your desktop while Wrike Client is open." 374,240 532x19
+    label "Shown on your desktop while Shrike is open." 374,240 532x19
     list 374,271 532x109
       listitem 374,271 532x55
         label "Assignments" 388,281 452x16

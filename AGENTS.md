@@ -1,4 +1,4 @@
-# wrike-client
+# shrike
 
 A fast native Linux client for Wrike: Rust, GTK 4 and libadwaita, with a local SQLite cache.
 **Goal:** the owner never has to open Wrike's slow web app for daily work. Every view opens

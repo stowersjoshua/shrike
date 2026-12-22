@@ -49,7 +49,7 @@ fn pause() {
 }
 
 fn open(home: &Home, address: &str) -> Result<Desktop, Failure> {
-    let mut desktop = Desktop::start(home, &[("WRIKE_CLIENT_SIM", address)], &[])?;
+    let mut desktop = Desktop::start(home, &[("SHRIKE_SIM", address)], &[])?;
     desktop.until("first frame")?;
     Ok(desktop)
 }
@@ -76,7 +76,7 @@ fn count(dir: &Path) -> usize {
 #[test]
 fn cap_sign_in__sign_out_and_bad_token_in_the_real_program() -> Result<(), Failure> {
     let (home, wrike) = (Home::new("out")?, Wrike::start()?);
-    let data = home.data().join("wrike-client-sim");
+    let data = home.data().join("shrike-sim");
     let mut desktop = open(&home, &wrike.server.url())?;
     assert!(has_text(&data, "Robin Vale")?, "the account is there");
 
@@ -159,7 +159,7 @@ fn unreadable_data_is_kept_and_the_program_starts_again() -> Result<(), Failure>
     let (home, wrike) = (Home::new("broken")?, Wrike::start()?);
     let address = wrike.server.url();
     open(&home, &address)?.terminate()?;
-    let data = home.data().join("wrike-client-sim");
+    let data = home.data().join("shrike-sim");
     let aside = data.join("set-aside");
     // "Try again" has the focus. The ways out are below it, and ask once more. Signing out does so
     // with "Cancel" in focus.
@@ -171,7 +171,7 @@ fn unreadable_data_is_kept_and_the_program_starts_again() -> Result<(), Failure>
     .concat();
     for (way_out, before) in [(&start_again[..], 0), (&sign_out, 1)] {
         damage(&data)?;
-        let mut desktop = Desktop::start(&home, &[("WRIKE_CLIENT_SIM", &address)], &[])?;
+        let mut desktop = Desktop::start(&home, &[("SHRIKE_SIM", &address)], &[])?;
         desktop.until("could not start")?;
         desktop.until("first frame")?;
         assert_eq!(count(&aside), before, "nothing happens without being asked for");
@@ -192,7 +192,7 @@ fn a_second_program_does_not_touch_the_data_of_the_first() -> Result<(), Failure
     let (home, wrike) = (Home::new("twice")?, Wrike::start()?);
     let address = wrike.server.url();
     let mut first = open(&home, &address)?;
-    let mut second = Desktop::start(&home, &[("WRIKE_CLIENT_SIM", &address)], &[])?;
+    let mut second = Desktop::start(&home, &[("SHRIKE_SIM", &address)], &[])?;
     second.until("another process has the data")?;
     first.terminate()?;
     // "Try again" works as soon as the first one is gone.

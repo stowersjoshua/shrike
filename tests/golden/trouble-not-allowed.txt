@@ -1,7 +1,7 @@
 window #trouble 0,0 360x640
   presentation "dialog-error-symbolic" 132,164 96x96
   label "Your data cannot be opened" 12,284 336x25
-  label "This folder must be yours, and you must be allowed to change it:\n~/data/wrike-client\n\nCorrect that, and try again. Nothing was lost." 12,321 336x103
+  label "This folder must be yours, and you must be allowed to change it:\n~/data/shrike\n\nCorrect that, and try again. Nothing was lost." 12,321 336x103
   button [focused] 114,448 131x44
     label "Try again" 146,458 67x24
   button 114,504 131x18

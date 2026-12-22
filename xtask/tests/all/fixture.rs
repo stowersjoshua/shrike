@@ -93,8 +93,8 @@ impl Fixture {
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_SYSTEM", "/dev/null")
             // The tests act as the host, even when they run in the image.
-            .env_remove("WRIKE_CLIENT_DEV")
-            .env_remove("WRIKE_CLIENT_LAND");
+            .env_remove("SHRIKE_DEV")
+            .env_remove("SHRIKE_LAND");
         for variable in ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX"] {
             command.env_remove(variable);
         }

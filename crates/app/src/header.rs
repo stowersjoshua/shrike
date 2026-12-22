@@ -174,7 +174,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for FillLayout {
-        const NAME: &'static str = "WrikeClientFillLayout";
+        const NAME: &'static str = "ShrikeFillLayout";
         type Type = super::FillLayout;
         type ParentType = gtk::LayoutManager;
     }

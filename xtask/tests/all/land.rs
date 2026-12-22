@@ -274,7 +274,7 @@ fn refuses_what_it_cannot_land_safely() {
 fn does_not_run_in_the_container() {
     let f = Fixture::new();
     let xtask = env!("CARGO_BIN_EXE_xtask");
-    let ran = f.try_run(&f.path("work"), "env", &["WRIKE_CLIENT_DEV=1", xtask, "land"]);
+    let ran = f.try_run(&f.path("work"), "env", &["SHRIKE_DEV=1", xtask, "land"]);
     ran.fails_with("runs on the host");
 }
 

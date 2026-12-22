@@ -1,6 +1,6 @@
 window 0,0 560x760
   presentation "dialog-information-symbolic" 231,269 96x96
-  label "Wrike Client is already open" 26,389 507x25
+  label "Shrike is already open" 26,389 507x25
   label "Another window uses the data on this computer, perhaps in another session. Go on there, or close it and try again here." 26,426 507x42
   button [focused] 214,492 131x44
     label "Try again" 246,502 67x24

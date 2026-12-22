@@ -1,11 +1,19 @@
-# Wrike Client
+# Shrike
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.jpg">
+  <img alt="A small shrike on three bars of a timeline, and the name Shrike" src="docs/brand/banner-light.jpg">
+</picture>
 
 A fast, native Linux client for Wrike, with a local cache. It is unofficial: not made, supported or
 endorsed by Wrike.
 
+A shrike is a small, quick bird that pins what it catches to a thorn, to find it there later. This
+one does that with your tasks.
+
 ![A plan as a timeline, with the details of a task](docs/screenshots/gantt-dark.png)
 
-It cannot sign in yet. `wrike-client --demo` shows everything with invented data.
+It cannot sign in yet. `shrike --demo` shows everything with invented data.
 
 ## Install
 
@@ -14,7 +22,7 @@ podman or docker:
 
 ```sh
 packaging/build.sh 45                                       # 44, or nothing for both
-sudo dnf install ./target/packaging/45/wrike-client-0*.x86_64.rpm
+sudo dnf install ./target/packaging/45/shrike-0*.x86_64.rpm
 ```
 
 This builds the last commit in a clean container without a network, then installs and starts it in a
@@ -23,8 +31,8 @@ same on GitHub and attaches the packages to a private draft release.
 
 ## First start
 
-Open **Wrike Client** from the launcher, or run `wrike-client --demo`. The demo sends and saves nothing.
-If the window does not appear or looks broken, try `GSK_RENDERER=gl wrike-client`.
+Open **Shrike** from the launcher, or run `shrike --demo`. The demo sends and saves nothing.
+If the window does not appear or looks broken, try `GSK_RENDERER=gl shrike`.
 
 ## Colors from the wallpaper
 
@@ -33,11 +41,11 @@ The window follows the system's light or dark style and accent color. For a pale
 matugen once:
 
 ```sh
-cat /usr/share/wrike-client/matugen/config.toml >> ~/.config/matugen/config.toml
+cat /usr/share/shrike/matugen/config.toml >> ~/.config/matugen/config.toml
 ```
 
 Open windows change at once. Any other CSS file with libadwaita's color variables works too, as
-`~/.config/wrike-client/theme.css`; without it you get the system's colors again.
+`~/.config/shrike/theme.css`; without it you get the system's colors again.
 
 ## Shortcuts
 
@@ -56,19 +64,19 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 
 | | |
 |---|---|
-| `~/.config/wrike-client/` | `theme.css`, if you or matugen made one |
-| `~/.local/share/wrike-client/` | Tasks, edits that were not sent yet, and pictures you pasted |
-| `~/.cache/wrike-client/` | Downloaded files; they can be deleted at any time |
-| `~/.local/state/wrike-client/` | The log |
+| `~/.config/shrike/` | `theme.css`, if you or matugen made one |
+| `~/.local/share/shrike/` | Tasks, edits that were not sent yet, and pictures you pasted |
+| `~/.cache/shrike/` | Downloaded files; they can be deleted at any time |
+| `~/.local/state/shrike/` | The log |
 
 Other programs of your account can read these files, so encrypt the disk.
 
 ## Uninstall
 
 ```sh
-sudo dnf remove wrike-client
+sudo dnf remove shrike
 # Your data too, with edits that were not sent yet:
-rm -rf ~/.local/share/wrike-client ~/.config/wrike-client ~/.cache/wrike-client ~/.local/state/wrike-client
+rm -rf ~/.local/share/shrike ~/.config/shrike ~/.cache/shrike ~/.local/state/shrike
 ```
 
 ## Working on it

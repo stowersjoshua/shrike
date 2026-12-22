@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn cap_sign_in__sign_out_says_what_it_does_not_remove() {
-        let place = |name: &str| PathBuf::from("/data/wrike-client/set-aside").join(name);
+        let place = |name: &str| PathBuf::from("/data/shrike/set-aside").join(name);
         assert_eq!(Kept::new(&[]), None);
         let one = Kept::new(&[place("2026-05-12-1")]).map(|kept| kept.stays());
         let one = one.unwrap_or_default();
@@ -246,6 +246,6 @@ mod tests {
         let two = Kept::new(&[place("2026-05-12-1"), place("2026-05-13-1")]);
         let two = two.map(|kept| kept.stays()).unwrap_or_default();
         assert!(two.starts_with("2 copies of old data that could not be opened stay in "), "{two}");
-        assert!(two.contains("/data/wrike-client/set-aside. "), "{two}");
+        assert!(two.contains("/data/shrike/set-aside. "), "{two}");
     }
 }

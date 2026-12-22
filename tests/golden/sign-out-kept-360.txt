@@ -104,7 +104,7 @@ window 0,0 360x640
     list 12,639 336x54
       listitem 12,639 336x54
         label "1 copy" 26,649 168x16
-        label "~/data/wrike-client/set-aside" 26,668 168x14
+        label "~/data/shrike/set-aside" 26,668 168x14
         button 200,649 134x34
           label "Open the folder" 217,654 100x24
     scrollbar 349,126 11x468
@@ -127,7 +127,7 @@ window 0,0 360x640
   alertdialog #sign-out 0,0 360x640
     label "Sign out?" 54,152 252x22
     label "All data of this account is removed from this computer, with comments and descriptions that you have not finished. The token is removed from the keyring. Nothing changes in Wrike." 30,184 300x92
-    label "1 copy of old data that could not be opened stays in ~/data/wrike-client/set-aside. This can have private text, and edits that Wrike does not have. If you do not need it, delete it yourself." 54,294 252x92
+    label "1 copy of old data that could not be opened stays in ~/data/shrike/set-aside. This can have private text, and edits that Wrike does not have. If you do not need it, delete it yourself." 54,294 252x92
     button 113,398 134x34
       label "Open the folder" 130,403 100x24
     button 54,453 120x44

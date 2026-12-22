@@ -77,7 +77,7 @@ fn the_log_tells_what_happened_and_nothing_private() {
         .output()
         .unwrap();
     assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stdout));
-    let log = std::fs::read_to_string(dir.path().join("state/wrike-client.log")).unwrap();
+    let log = std::fs::read_to_string(dir.path().join("state/shrike.log")).unwrap();
     for expected in ["something is broken", "log.rs", "syncing failed", "request refused"] {
         assert!(log.contains(expected), "{expected:?} is missing in\n{log}");
     }

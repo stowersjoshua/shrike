@@ -1,5 +1,5 @@
 size 960x700
 open "Harbor Drone" table
 click menu
-click "About Wrike Client"
+click "About Shrike"
 wait 50

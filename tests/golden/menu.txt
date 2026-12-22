@@ -348,7 +348,7 @@ window 0,0 1440x900
           label "Keyboard shortcuts" 18,282 136x32
           presentation "Ctrl+?" 221,282 42x32
         menuitem 6,314 269x32
-          label "About Wrike Client" 18,314 130x32
+          label "About Shrike" 18,314 89x32
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
