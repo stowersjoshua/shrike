@@ -13,7 +13,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use api::Client;
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use model::{Edit, EditId, Scope, SyncPhase, TaskId};
 use store::{ChangeSet, IntentState, RequestNo, Store, StoreError};
 
@@ -33,11 +33,6 @@ const GLANCE: Duration = Duration::from_secs(60);
 /// How long to wait before starting again after a failure, and after more of them.
 const PAUSES: [Duration; 3] =
     [Duration::from_secs(5), Duration::from_secs(30), Duration::from_secs(300)];
-/// Tidying up can wait until the start is long over.
-const FIRST_TIDY: Duration = Duration::from_secs(600);
-const NEXT_TIDY: Duration = Duration::from_secs(24 * 3600);
-/// After this time an action can no longer be undone.
-pub(crate) const HISTORY: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// What one of the user's writes changed, and what is left to do once everybody knows.
 pub(crate) struct Done {
@@ -105,7 +100,6 @@ pub(crate) struct Writer {
     /// When to start again after a failure.
     restart_at: Option<Instant>,
     failures: usize,
-    tidy_at: Instant,
     gathered: Gathered,
     jumps: JumpWatch,
     /// For an engine that starts later.
@@ -144,7 +138,6 @@ impl Writer {
                 wake_at: None,
                 restart_at: None,
                 failures: 0,
-                tidy_at: Instant::now() + FIRST_TIDY,
                 gathered: Gathered::default(),
                 jumps: JumpWatch::new(),
                 viewing: (None, None),
@@ -226,12 +219,6 @@ impl Writer {
         if self.restart_at.is_some_and(|at| at <= Instant::now()) {
             self.restart()?;
         }
-        if self.tidy_at <= Instant::now() {
-            self.tidy_at = Instant::now() + NEXT_TIDY;
-            let store = self.store()?;
-            store.write(|tx| tx.prune_history(clock::now() - HISTORY))?;
-            store.maintain()?;
-        }
         Ok(())
     }
 
@@ -241,7 +228,7 @@ impl Writer {
         let wake = self.wake_at.map(|at| {
             now + Duration::try_from(at.duration_since(clock::now())).unwrap_or_default()
         });
-        let times = [wake, self.gathered.due(), self.restart_at, Some(self.tidy_at)];
+        let times = [wake, self.gathered.due(), self.restart_at];
         times.into_iter().flatten().fold(now + GLANCE, Instant::min)
     }
 

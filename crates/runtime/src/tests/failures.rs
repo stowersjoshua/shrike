@@ -10,15 +10,14 @@ use jiff::Timestamp;
 use model::{Backend, BackendError, Edit, EditBatch, Event, SyncPhase};
 use store::{Store, StoreError, Trouble};
 
-use super::standin::StandIn;
 use super::{Bench, eventually, find, is_failed, pause, ready, submit, until, wait};
 use crate::account::start_with;
-use crate::engine::{Engine, Input, Maker, Step};
+use crate::engine::{Engine, Input, Maker, Step, Syncing};
 use crate::writer::{Command, Connector};
 
 /// Fails on the first edits it hears about.
 struct Fragile {
-    engine: StandIn,
+    engine: Syncing,
     left: Arc<AtomicUsize>,
     panics: bool,
 }
@@ -49,7 +48,7 @@ fn a_failure_is_shown_and_overcome(panics: bool) {
     let for_engines = left.clone();
     let maker = move || {
         let left = for_engines.clone();
-        Maker::new(move || Fragile { engine: StandIn::new(), left: left.clone(), panics })
+        Maker::new(move || Fragile { engine: Syncing::new(), left: left.clone(), panics })
     };
     let (_accounts, backend) = ready(wait(start_with(bench.settings(), maker)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
@@ -91,7 +90,7 @@ fn a_failed_engine_starts_again_by_itself() {
     let left = Arc::new(AtomicUsize::new(1));
     let maker = move || {
         let left = left.clone();
-        Maker::new(move || Fragile { engine: StandIn::new(), left: left.clone(), panics: true })
+        Maker::new(move || Fragile { engine: Syncing::new(), left: left.clone(), panics: true })
     };
     let (_accounts, backend) = ready(wait(start_with(bench.settings(), maker)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
@@ -133,7 +132,7 @@ fn edits_of_the_last_moment_are_saved() {
 /// Puts an edit aside and breaks before it can say so. With a path, nobody can open the database
 /// there afterward.
 struct Forgetful {
-    engine: StandIn,
+    engine: Syncing,
     breaks: Arc<AtomicBool>,
     database: Arc<Mutex<Option<PathBuf>>>,
 }
@@ -166,7 +165,7 @@ fn a_failure_hides_no_change(breaks_disk: bool) {
     let maker = move || {
         let (breaks, database) = for_engines.clone();
         Maker::new(move || Forgetful {
-            engine: StandIn::new(),
+            engine: Syncing::new(),
             breaks: breaks.clone(),
             database: database.clone(),
         })
@@ -217,7 +216,7 @@ fn views_catch_up_when_the_disk_works_again() {
 
 /// Waits in the middle of the first edit that it hears about, and counts them.
 struct Slow {
-    engine: StandIn,
+    engine: Syncing,
     edits: Arc<AtomicUsize>,
     go_on: async_channel::Receiver<()>,
 }
@@ -248,7 +247,7 @@ fn nothing_more_is_sent_while_closing() {
     let maker = move || {
         let (edits, go_on) = (for_engines.clone(), waits.clone());
         Maker::new(move || Slow {
-            engine: StandIn::new(),
+            engine: Syncing::new(),
             edits: edits.clone(),
             go_on: go_on.clone(),
         })
@@ -302,7 +301,7 @@ fn a_failure_does_not_replace_a_deleted_database_by_an_empty_one() {
     let for_engines = left.clone();
     let maker = move || {
         let left = for_engines.clone();
-        Maker::new(move || Fragile { engine: StandIn::new(), left: left.clone(), panics: true })
+        Maker::new(move || Fragile { engine: Syncing::new(), left: left.clone(), panics: true })
     };
     let (_accounts, backend) = ready(wait(start_with(bench.settings(), maker)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());

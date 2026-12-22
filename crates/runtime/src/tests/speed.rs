@@ -9,13 +9,14 @@ use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use api::request::{ContactQuery, FolderQuery, FolderScope, SpaceQuery};
+use api::request::{
+    ContactQuery, FolderQuery, FolderScope, SpaceQuery, TaskListField, TaskQuery, TaskScope,
+};
 use api::{InstantRange, Reply, Request};
 use model::{Backend, Scope};
 use sim::Sim;
-use store::Store;
+use store::{RequestNo, Store, StoreError, Tx};
 
-use super::standin::{apply, list};
 use super::{folder, ready, wait};
 use crate::Settings;
 
@@ -23,6 +24,42 @@ const TASKS: usize = 20_000;
 const LIMIT: Duration = Duration::from_millis(50);
 /// Set for the process that is measured.
 const PLACE: &str = "RUNTIME_SPEED_TEST_DIR";
+
+/// Everything that the store wants to know about tasks.
+fn list() -> Request {
+    let query = TaskQuery {
+        sub_tasks: true,
+        page_size: Some(1000),
+        fields: vec![
+            TaskListField::AuthorIds,
+            TaskListField::ResponsibleIds,
+            TaskListField::FollowerIds,
+            TaskListField::ParentIds,
+            TaskListField::SuperTaskIds,
+            TaskListField::DependencyIds,
+            TaskListField::Description,
+            TaskListField::CustomFields,
+            TaskListField::Metadata,
+            TaskListField::AttachmentCount,
+            TaskListField::Recurrent,
+        ],
+        ..TaskQuery::default()
+    };
+    Request::ListTasks { scope: TaskScope::Account, query }
+}
+
+fn apply(tx: &mut Tx<'_>, reply: &Reply, no: RequestNo) -> Result<(), StoreError> {
+    match reply {
+        Reply::Account(account) => tx.apply_account(account),
+        Reply::Contacts(contacts) => tx.apply_contacts(contacts),
+        Reply::Workflows(workflows) => tx.apply_workflows(workflows),
+        Reply::CustomFields(fields) => tx.apply_fields(fields),
+        Reply::Spaces(spaces) => tx.apply_spaces(spaces),
+        Reply::Folders(page) => tx.apply_folders(&page.items, true),
+        Reply::Tasks(page) => page.items.iter().try_for_each(|t| tx.apply_task(t, no).map(drop)),
+        _ => Ok(()),
+    }
+}
 
 /// Fills a database as a first sync would.
 fn fill(store: &mut Store, sim: &mut Sim) {
@@ -37,7 +74,7 @@ fn fill(store: &mut Store, sim: &mut Sim) {
         Request::ListCustomFields { space: None },
         Request::ListSpaces(SpaceQuery::default()),
         Request::ListFolders { scope: FolderScope::Account, query },
-        list(None),
+        list(),
     ];
     while !requests.is_empty() {
         let mut request = requests.remove(0);

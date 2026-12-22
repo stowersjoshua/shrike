@@ -9,14 +9,13 @@ use model::{Backend, Edit};
 use sim::Fault;
 use store::{Store, StoreError};
 
-use super::standin::StandIn;
 use super::{Bench, find, is_failed, ready, submit, until, wait};
 use crate::account::start_with;
-use crate::engine::{Engine, Input, Maker, Step};
+use crate::engine::{Engine, Input, Maker, Step, Syncing};
 use crate::start_logging;
 
 /// Panics once, with something private in the text.
-struct Talkative(StandIn);
+struct Talkative(Syncing);
 
 static IS_BROKEN: AtomicBool = AtomicBool::new(true);
 
@@ -39,7 +38,7 @@ fn an_eventful_session() {
     let Some(dir) = std::env::var_os("RUNTIME_LOG_TEST_DIR") else { return };
     start_logging(&crate::Settings::in_dir(dir.as_ref())).unwrap();
     let bench = Bench::new();
-    let maker = || Maker::new(|| Talkative(StandIn::new()));
+    let maker = || Maker::new(|| Talkative(Syncing::new()));
     let (accounts, backend) = ready(wait(start_with(bench.settings(), maker)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
     let task = find(&backend, "Buy paint").unwrap();

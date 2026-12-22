@@ -14,7 +14,7 @@ use zbus::object_server::SignalEmitter;
 use zbus::wire::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 use zbus::{Connection, interface};
 
-use super::{Bench, ready, stand_in, until, wait};
+use super::{Bench, engine, ready, until, wait};
 use crate::account::start_with;
 use crate::settings::{Bus, Settings};
 
@@ -423,7 +423,7 @@ fn waking_up_gives_up_on_requests_that_cannot_be_answered() {
     let system = FakeSystem::start(&bus);
     let bench = Bench::new();
     let settings = bench.settings().with_buses(Bus::None, bus.bus());
-    let (_accounts, backend) = ready(wait(start_with(settings, stand_in)).unwrap());
+    let (_accounts, backend) = ready(wait(start_with(settings, engine)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
 
     // The answer to the next request takes much longer than this test may.
@@ -444,7 +444,7 @@ fn without_services_everything_else_works() {
     let bus = PrivateBus::new();
     let bench = Bench::new();
     let settings = bench.settings().with_buses(Bus::None, bus.bus());
-    let (_accounts, backend) = ready(wait(start_with(settings, stand_in)).unwrap());
+    let (_accounts, backend) = ready(wait(start_with(settings, engine)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
 }
 

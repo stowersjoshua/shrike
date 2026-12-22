@@ -46,6 +46,8 @@ mod timing;
 mod translate;
 mod walk;
 
+pub use timing::HISTORY;
+
 use std::collections::BTreeMap;
 
 use api::{NetError, Reply, Request};

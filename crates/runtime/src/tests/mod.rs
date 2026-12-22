@@ -14,7 +14,6 @@ mod load;
 mod log;
 mod news;
 mod speed;
-mod standin;
 mod stress;
 
 use std::path::PathBuf;
@@ -29,7 +28,6 @@ use tempfile::TempDir;
 use crate::account::start_with;
 use crate::engine::Maker;
 use crate::{Accounts, LocalBackend, Settings, Start};
-use standin::StandIn;
 
 /// Long, because other tests run at the same time. Nothing waits longer than it has to.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -69,8 +67,8 @@ fn until(backend: &LocalBackend, what: &str, is_true: impl Fn() -> bool) {
     }
 }
 
-fn stand_in() -> Maker {
-    Maker::new(StandIn::new)
+fn engine() -> Maker {
+    Maker::new(crate::engine::Syncing::new)
 }
 
 /// A simulator, and a directory for one application.
@@ -97,7 +95,7 @@ impl Bench {
     }
 
     fn start(&self) -> (Accounts, LocalBackend) {
-        ready(wait(start_with(self.settings(), stand_in)).unwrap())
+        ready(wait(start_with(self.settings(), engine)).unwrap())
     }
 
     /// Started, and with everything from the simulator.

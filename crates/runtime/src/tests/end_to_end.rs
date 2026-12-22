@@ -17,6 +17,7 @@ fn cap_sync__delta_first_sync_and_a_colleagues_edit_arrive() {
     assert!(!titles(&backend, folder(&backend, "Boatyard")).is_empty());
 
     bench.sim().outside().set_title(&bench.ids.sand, "Sand it twice").unwrap();
+    backend.sync_now();
     until(&backend, "the new title", || find(&backend, "Sand it twice") == Some(sand));
 }
 
@@ -24,8 +25,8 @@ fn cap_sync__delta_first_sync_and_a_colleagues_edit_arrive() {
 fn cap_offline_edits__no_duplicates_every_edit_reaches_wrike_once() {
     let bench = Bench::new();
     let (_accounts, backend) = bench.synced();
-    // Every third request goes wrong in some way, but none takes minutes.
-    let lost = 0.11;
+    // Many requests go wrong, but not so many that the pauses in between make this test long.
+    let lost = 0.05;
     let rates =
         Rates { request_lost: lost, answer_lost: lost, server_error: lost, ..Rates::default() };
     bench.sim().faults().rates(rates);
@@ -84,6 +85,23 @@ fn cap_offline_edits__restart_in_the_middle_of_a_request() {
     assert_eq!(count(), 1, "it was not created again");
     let set = wait(backend.tasks(model::Scope::Folder(boatyard))).unwrap();
     assert_eq!(set.tasks.iter().find(|task| task.id == mast).unwrap().sync, SyncState::Synced);
+}
+
+#[test]
+fn only_the_chosen_spaces_are_kept() {
+    let bench = Bench::new();
+    let (accounts, backend) = bench.synced();
+    let [boatyard, garden] = ["Boatyard", "Garden"].map(|title| folder(&backend, title));
+    assert!(!titles(&backend, garden).is_empty());
+    wait(backend.set_synced(vec![boatyard])).unwrap();
+    until(&backend, "the other one is gone", || titles(&backend, garden).is_empty());
+    wait(accounts.close()).unwrap();
+    drop((accounts, backend));
+
+    let (_accounts, backend) = bench.synced();
+    assert_eq!(backend.catalog().synced, [boatyard]);
+    wait(backend.set_synced(vec![boatyard, garden])).unwrap();
+    until(&backend, "it is back", || !titles(&backend, garden).is_empty());
 }
 
 #[test]

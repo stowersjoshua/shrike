@@ -10,7 +10,7 @@ use sim::Fault;
 
 use super::accounts::{Office, TOKEN};
 use super::{
-    Bench, PATIENCE, eventually, find, is_failed, pause, ready, stand_in, submit, until, wait,
+    Bench, PATIENCE, engine, eventually, find, is_failed, pause, ready, submit, until, wait,
 };
 use crate::account::start_with;
 use crate::settings::Bus;
@@ -86,6 +86,8 @@ fn a_download_does_not_go_on_after_signing_out() {
     until(&backend, "nothing else is asked", || {
         backend.sync_status().phase == SyncPhase::NeedsSignIn
     });
+    // Others may have left together with the one that was refused.
+    pause(200);
     let asked = bench.sim().requests();
     bench.sim().faults().next(Fault::Slow(Duration::from_millis(700)));
     let answer = backend.attachment_file(file);
@@ -122,10 +124,12 @@ fn a_late_answer_of_the_keyring_does_not_hide_that_syncing_works() {
     for late in [AccountError::KeyringLocked, AccountError::TokenMissing] {
         backend.command(Command::Unconnected(late));
         bench.sim().outside().set_title(&bench.ids.sand, "Sand it twice").unwrap();
+        backend.sync_now();
         until(&backend, "synced", || find(&backend, "Sand it twice").is_some());
         assert_eq!(is_failed(&backend), None);
         assert_ne!(backend.sync_status().phase, SyncPhase::NeedsSignIn);
         bench.sim().outside().set_title(&bench.ids.sand, "Sand it").unwrap();
+        backend.sync_now();
         until(&backend, "synced", || find(&backend, "Sand it").is_some());
     }
 }
@@ -151,7 +155,7 @@ fn of_many_starts_at_the_same_time_one_wins() {
     wait(accounts.close()).unwrap();
     drop((accounts, backend));
     for _ in 0..5 {
-        let starts: Vec<_> = (0..8).map(|_| start_with(bench.settings(), stand_in)).collect();
+        let starts: Vec<_> = (0..8).map(|_| start_with(bench.settings(), engine)).collect();
         let starts: Vec<_> = starts.into_iter().map(|start| wait(start).unwrap()).collect();
         let won: Vec<_> =
             starts.into_iter().filter(|start| !matches!(start, Start::AlreadyRunning)).collect();
@@ -172,7 +176,7 @@ fn the_process_that_signs_in_or_out() {
     let [bus, url] = ["BUS", "SERVER"].map(|name| std::env::var(name).unwrap());
     let settings =
         Settings::in_dir(dir.as_ref()).with_buses(Bus::At(bus), Bus::None).with_loopback();
-    let start = wait(start_with(settings, stand_in)).unwrap();
+    let start = wait(start_with(settings, engine)).unwrap();
     println!("\ngo");
     match start {
         Start::SignedOut(accounts) => drop(wait(accounts.connect(url, TOKEN.into())).unwrap()),

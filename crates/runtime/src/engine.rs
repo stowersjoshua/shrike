@@ -7,8 +7,9 @@ use std::fmt;
 
 use api::{NetError, Reply, Request};
 use jiff::Timestamp;
-use model::{Scope, SyncPhase, TaskId};
+use model::{Scope, SyncPhase, SyncStatus, TaskId};
 use store::{ChangeSet, RequestNo, Store, StoreError};
+use sync::Activity;
 
 /// Something that happened.
 #[derive(Debug)]
@@ -30,7 +31,6 @@ pub(crate) enum Input {
     /// It is back, or the clock was set. All requests that were on their way were answered with
     /// an error before this.
     Awake,
-    #[cfg_attr(not(test), expect(dead_code, reason = "the engine that reads it is not here yet"))]
     Answer(RequestNo, Box<Result<Reply, NetError>>),
 }
 
@@ -73,19 +73,87 @@ impl fmt::Debug for Maker {
     }
 }
 
-/// Stands where the engine of `sync` will be. Local data and edits work; nothing is sent.
-#[derive(Debug, Default)]
-pub(crate) struct Missing;
+/// Set to `true` together with a new choice of spaces, until the engine has acted on it. It may
+/// not be there when the user chooses.
+pub(crate) const SPACES_CHOSEN: &str = "runtime/spaces-chosen";
 
-impl Engine for Missing {
-    fn step(&mut self, _: &mut Store, _: Timestamp, _: Input) -> Result<Step, StoreError> {
-        let message = "This version cannot sync yet. Your edits are kept on this computer.";
-        Ok(Step {
-            send: Vec::new(),
-            changes: Vec::new(),
-            wake_at: None,
-            phase: SyncPhase::Failed { message: message.to_owned() },
-            last_success: None,
-        })
+/// The engine of `sync`.
+#[derive(Debug)]
+pub(crate) struct Syncing {
+    engine: Option<sync::Engine>,
+    status: SyncStatus,
+    is_viewed: bool,
+}
+
+impl Syncing {
+    pub(crate) fn new() -> Self {
+        let phase = SyncPhase::Syncing { done: 0, total: None };
+        Self {
+            engine: None,
+            status: SyncStatus { phase, last_success: None, pending: 0 },
+            is_viewed: false,
+        }
+    }
+
+    fn activity(&self) -> Activity {
+        if self.is_viewed { Activity::Active } else { Activity::Idle }
+    }
+}
+
+impl Engine for Syncing {
+    fn step(
+        &mut self,
+        store: &mut Store,
+        now: Timestamp,
+        input: Input,
+    ) -> Result<Step, StoreError> {
+        let mut inputs = Vec::new();
+        match input {
+            Input::Start | Input::Edited => {
+                if store.view().load_local(SPACES_CHOSEN)?.as_deref() == Some("true") {
+                    let chosen = store.view().catalog()?.synced.clone();
+                    inputs.push(sync::Input::SetSynced(chosen));
+                }
+                inputs.push(sync::Input::Tick);
+            }
+            Input::Wake => inputs.push(sync::Input::Tick),
+            Input::Viewing(scope, task) => {
+                self.is_viewed = scope.is_some() || task.is_some();
+                inputs.push(sync::Input::Activity(self.activity()));
+                inputs.push(sync::Input::Viewing { scope, task });
+            }
+            Input::SyncNow => inputs.push(sync::Input::SyncNow),
+            Input::Network(is_there) => inputs.push(sync::Input::Network(is_there)),
+            Input::Asleep => inputs.push(sync::Input::Activity(Activity::Suspended)),
+            Input::Awake => {
+                inputs.push(sync::Input::Activity(self.activity()));
+                // Whatever was learned about the network before the sleep is out of date.
+                inputs.push(sync::Input::Network(true));
+                inputs.push(sync::Input::SyncNow);
+            }
+            Input::Answer(no, result) => inputs.push(sync::Input::Reply(no, *result)),
+        }
+        let engine = match &mut self.engine {
+            Some(engine) => engine,
+            // The seed only spreads out retries.
+            empty => {
+                let seed = now.as_microsecond().unsigned_abs();
+                empty.insert(sync::Engine::new(store, sync::Options::new(seed), now)?)
+            }
+        };
+        let (mut send, mut changes, mut wake_at) = (Vec::new(), Vec::new(), None);
+        for input in inputs {
+            let is_choice = matches!(input, sync::Input::SetSynced(_));
+            let output = engine.step(store, input, now)?;
+            send.extend(output.start.into_iter().map(|start| (start.no, start.request)));
+            changes.push(output.changes);
+            wake_at = output.wake_at;
+            self.status = output.status.unwrap_or_else(|| self.status.clone());
+            if is_choice {
+                store.write(|tx| tx.save_local(SPACES_CHOSEN, "false"))?;
+            }
+        }
+        let SyncStatus { phase, last_success, .. } = self.status.clone();
+        Ok(Step { send, changes, wake_at, phase, last_success })
     }
 }

@@ -32,6 +32,7 @@ impl Bench {
     fn rounds(&self, backend: &LocalBackend) {
         for _ in 0..2 {
             let before = backend.sync_status().last_success;
+            backend.sync_now();
             eventually("another round", || backend.sync_status().last_success > before);
         }
     }
@@ -53,12 +54,12 @@ fn cap_notifications__once_from_wrike_to_the_backend() {
 
     bench.assign(&bench.ids.sand);
     bench.mention(&bench.ids.beans, "is it &lt;dry&gt;?");
+    backend.sync_now();
     let told = RefCell::new(Vec::new());
     until(&backend, "both arrived", || {
         told.borrow_mut().extend(take(&backend));
         told.borrow().len() >= 2
     });
-    // Every round reads all of it again.
     bench.rounds(&backend);
     told.borrow_mut().extend(take(&backend));
     let mut told = told.into_inner();

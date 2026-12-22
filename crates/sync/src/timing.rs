@@ -5,6 +5,9 @@ use store::Store;
 use crate::job::What;
 use crate::{Activity, Engine, HOUR, MINUTE, Ms, Result, SECOND};
 
+/// After this time an action can no longer be undone.
+pub const HISTORY: jiff::SignedDuration = jiff::SignedDuration::from_hours(30 * 24);
+
 impl Engine {
     /// The time between two checks.
     pub(crate) fn interval(&self, what: What) -> Ms {
@@ -85,9 +88,8 @@ impl Engine {
         if !self.marks.first.done || !self.is_due(What::Tidy) {
             return Ok(());
         }
-        let month = jiff::SignedDuration::from_hours(30 * 24);
         self.finish(What::Tidy);
-        if let Ok(before) = self.wall.checked_sub(month) {
+        if let Ok(before) = self.wall.checked_sub(HISTORY) {
             self.write(store, |_, tx| tx.prune_history(before))?;
         }
         store.maintain()
