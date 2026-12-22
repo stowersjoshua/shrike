@@ -71,7 +71,7 @@ fn edited(reaction: &Reaction) -> Vec<(i64, Date)> {
 }
 
 #[test]
-fn several_bars_move_by_the_same_working_days_as_one_change() {
+fn cap_gantt_edit__several_bars_move_by_the_same_working_days_as_one_change() {
     let mut screen = screen();
     select(&mut screen, &[1, 4, 6]);
     // From Monday to Saturday, which becomes the next Monday: five working days.
@@ -109,7 +109,7 @@ fn several_bars_move_by_the_same_working_days_as_one_change() {
 }
 
 #[test]
-fn several_move_by_key_as_by_pointer() {
+fn cap_gantt_edit__several_move_by_key_as_by_pointer() {
     let mut screen = screen();
     select(&mut screen, &[1, 4, 6]);
     let (interaction, _) = drag(&mut screen, 1, 2.0, false);
@@ -121,7 +121,7 @@ fn several_move_by_key_as_by_pointer() {
 }
 
 #[test]
-fn several_stay_when_an_unselected_bar_is_dragged() {
+fn cap_gantt_edit__several_stay_when_an_unselected_bar_is_dragged() {
     let mut screen = screen();
     select(&mut screen, &[1, 4, 6]);
     let (interaction, _) = drag(&mut screen, 3, 1.0, false);
@@ -129,7 +129,7 @@ fn several_stay_when_an_unselected_bar_is_dragged() {
 }
 
 #[test]
-fn several_ignores_what_has_no_dates_and_says_so() {
+fn cap_gantt_edit__several_ignores_what_has_no_dates_and_says_so() {
     let screen = screen();
     let moved = nudge_all(&screen.plan, TaskId(1), &ids(&[1, 5, 4, 99]), Command::Move(1)).unwrap();
     assert_eq!((moved.selected(), moved.without_dates), (2, 1));
@@ -139,7 +139,7 @@ fn several_ignores_what_has_no_dates_and_says_so() {
 }
 
 #[test]
-fn several_move_a_summary_task_without_its_subtasks() {
+fn cap_gantt_edit__several_move_a_summary_task_without_its_subtasks() {
     let screen = screen();
     // Wrike does not move subtasks with their parent either, unless they are selected too.
     let moved = nudge_all(&screen.plan, TaskId(6), &ids(&[6, 8]), Command::Move(1)).unwrap();
@@ -150,7 +150,7 @@ fn several_move_a_summary_task_without_its_subtasks() {
 }
 
 #[test]
-fn several_linked_tasks_get_the_dates_of_the_user() {
+fn cap_gantt_edit__several_linked_tasks_get_the_dates_of_the_user() {
     let mut screen = screen();
     // Survey and Print are selected, Report between them is not.
     select(&mut screen, &[1, 3]);
@@ -173,7 +173,7 @@ fn several_linked_tasks_get_the_dates_of_the_user() {
 }
 
 #[test]
-fn several_with_shift_take_each_chain_along_once() {
+fn cap_gantt_edit__several_with_shift_take_each_chain_along_once() {
     let mut screen = screen();
     select(&mut screen, &[1, 3, 4]);
     let (interaction, _) = drag(&mut screen, 1, 1.0, true);
@@ -193,7 +193,7 @@ fn several_with_shift_take_each_chain_along_once() {
 }
 
 #[test]
-fn several_in_closed_rows_move_and_are_counted() {
+fn cap_gantt_edit__several_in_closed_rows_move_and_are_counted() {
     let mut screen = screen();
     let moved = |screen: &Screen| {
         nudge_all(&screen.plan, TaskId(6), &ids(&[1, 6, 7]), Command::Move(1)).unwrap()

@@ -41,7 +41,7 @@ fn starts(stage: &Stage) -> [Option<jiff::civil::Date>; 3] {
 }
 
 #[test]
-fn several_bars_are_one_change_and_one_step_back() {
+fn cap_gantt_edit__several_bars_are_one_change_and_one_step_back() {
     on_stage(|| {
         let (stage, to) = dragging();
         let before = schedules(&stage);
@@ -63,7 +63,7 @@ fn several_bars_are_one_change_and_one_step_back() {
 }
 
 #[test]
-fn several_bars_move_by_key_and_escape_forgets_it() {
+fn cap_gantt_edit__several_bars_move_by_key_and_escape_forgets_it() {
     on_stage(|| {
         let stage = Stage::new();
         let before = schedules(&stage);
@@ -87,7 +87,7 @@ fn several_bars_move_by_key_and_escape_forgets_it() {
 }
 
 #[test]
-fn several_bars_follow_a_colleague_during_the_drag() {
+fn cap_gantt_edit__several_bars_follow_a_colleague_during_the_drag() {
     on_stage(|| {
         let (stage, to) = dragging();
         // One of them is moved by somebody else, and another one is deleted.
@@ -115,7 +115,7 @@ fn several_bars_follow_a_colleague_during_the_drag() {
 }
 
 #[test]
-fn several_bars_stay_together_when_wrike_refuses_one() {
+fn cap_gantt_edit__several_bars_stay_together_when_wrike_refuses_one() {
     on_stage(|| {
         let (stage, to) = dragging();
         stage.backend.refuse_when(|edit| match edit {
@@ -142,7 +142,7 @@ fn several_bars_stay_together_when_wrike_refuses_one() {
 }
 
 #[test]
-fn several_selected_stay_when_another_bar_is_dragged() {
+fn cap_gantt_edit__several_selected_stay_when_another_bar_is_dragged() {
     on_stage(|| {
         let stage = Stage::new();
         stage.gantt.context.selection.set(CHOSEN.to_vec(), Some(CHOSEN[0]));
