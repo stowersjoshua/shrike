@@ -2976,6 +2976,8 @@ dependencies = [
  "libadwaita",
  "model",
  "proptest",
+ "serde",
+ "serde_json",
  "tracing",
  "ui-kit",
 ]

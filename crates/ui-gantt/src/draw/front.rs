@@ -9,7 +9,7 @@ use ui_kit::color;
 use ui_kit::paint::TextStyle;
 
 use super::pen::{Pen, Shape, alpha};
-use super::{Marks, RADIUS, in_timeline, plan};
+use super::{Marks, RADIUS, in_timeline, near_view, plan};
 use crate::chart::Chart;
 
 pub fn draw(pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
@@ -23,7 +23,7 @@ pub fn draw(pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
             }
             _ => {}
         }
-        selection(pen, marks, &scene, left, top);
+        selection(pen, chart, marks, &scene, left, top);
         links(pen, chart, marks, &scene, left, top);
         if preview.is_none() {
             handles(pen, chart, &scene, left, top);
@@ -108,7 +108,7 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
         }
     }
     let dashed = |bar: &BarShape| {
-        let shape = area(pen, bar.rect, left, top).inset_r(-2.0, -2.0);
+        let shape = area(pen, near_view(chart, bar.rect), left, top).inset_r(-2.0, -2.0);
         pen.dashes(shape, RADIUS + 1.0, 1.5, pen.palette.fg);
     };
     for bar in &scene.bars {
@@ -131,7 +131,7 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
             None => {}
         }
         if role.is_some_and(|r| r != Role::Estimate) {
-            outline(pen, bar, left, top, pen.palette.accent);
+            outline(pen, chart, bar, left, top, pen.palette.accent);
         }
     }
     for link in scene.links.iter().filter(|l| l.conflict && preview.conflict(l.link).is_some()) {
@@ -139,7 +139,7 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
     }
 }
 
-fn outline(pen: &Pen<'_>, bar: &BarShape, left: f64, top: f64, color: RGBA) {
+fn outline(pen: &Pen<'_>, chart: &Chart, bar: &BarShape, left: f64, top: f64, color: RGBA) {
     if bar.kind == BarKind::Milestone {
         // A square ring around a diamond would look like another kind of thing.
         let area = area(pen, bar.rect, left, top);
@@ -152,14 +152,14 @@ fn outline(pen: &Pen<'_>, bar: &BarShape, left: f64, top: f64, color: RGBA) {
         build.close();
         pen.snapshot.append_stroke(&build.to_path(), &gsk::Stroke::new(1.5), &color);
     } else {
-        pen.ring(area(pen, bar.rect, left, top), 1.0, RADIUS, 1.5, color);
+        pen.ring(area(pen, near_view(chart, bar.rect), left, top), 1.0, RADIUS, 1.5, color);
     }
 }
 
-fn selection(pen: &Pen<'_>, marks: &Marks, scene: &Scene, left: f64, top: f64) {
+fn selection(pen: &Pen<'_>, chart: &Chart, marks: &Marks, scene: &Scene, left: f64, top: f64) {
     let bars = scene.bars.iter().filter(|b| !b.preview);
     for bar in bars.filter(|b| b.task().is_some_and(|t| marks.selected.contains(&t))) {
-        outline(pen, bar, left, top, pen.palette.fg);
+        outline(pen, chart, bar, left, top, pen.palette.fg);
     }
 }
 
@@ -227,7 +227,7 @@ fn linking(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left:
     };
     if let Some((task, end)) = link.target {
         for bar in scene.bars.iter().filter(|b| b.task() == Some(task)) {
-            outline(pen, bar, left, top, color);
+            outline(pen, chart, bar, left, top, color);
             // So that another end than the start can be aimed at.
             dots(pen, chart, bar, Some(end), left, top);
         }

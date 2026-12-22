@@ -1,5 +1,5 @@
 style dark
 open "Harbor Drone" gantt
 click row:"Shoreline drift model"
-key shift+d
+key shift+m
 expect chain-days

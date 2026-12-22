@@ -111,6 +111,11 @@ impl Stage {
     }
 
     pub fn with(backend: DemoBackend, folder: FolderId) -> Self {
+        Self::prepared(backend, folder, |_| {})
+    }
+
+    /// `prepare` is called when the view knows its folder, but has no tasks yet.
+    pub fn prepared(backend: DemoBackend, folder: FolderId, prepare: impl FnOnce(&Gantt)) -> Self {
         let clock = Clock::fixed(backend.clock().now());
         let data = LiveData::new(Arc::new(backend.clone()), clock);
         let overlay = adw::ToastOverlay::new();
@@ -128,6 +133,7 @@ impl Stage {
         window.present();
         data.set_scope(Scope::Folder(folder));
         gantt.set_scope(Scope::Folder(folder));
+        prepare(&gantt);
         gantt.set_visible(true);
         let this = Self { gantt, backend, window };
         this.until("the plan is on screen", |s| {
@@ -199,6 +205,20 @@ impl Stage {
 
     pub fn release(&self, (x, y): (f64, f64)) {
         self.gantt.released(x, y, gdk::ModifierType::empty());
+    }
+
+    /// Runs a command as an entry of a menu would.
+    pub fn run(&self, id: &str) {
+        let commands = self.gantt.commands();
+        let command = commands.iter().find(|command| command.id == id).expect("a command");
+        assert!(command.is_enabled(), "{id} is not possible");
+        command.run();
+    }
+
+    /// The popover that is open on the chart.
+    pub fn popover(&self) -> Option<gtk::Popover> {
+        let last = self.gantt.canvas.last_child().and_downcast::<gtk::Popover>();
+        last.filter(|popover| popover.is_visible())
     }
 
     pub fn key(&self, key: gdk::Key, state: gdk::ModifierType) -> bool {

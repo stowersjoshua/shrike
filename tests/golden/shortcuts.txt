@@ -726,7 +726,7 @@ window 0,0 1280x900
         label "Move with everything linked to it…" 394,4703 405x16
         label 808,4697 78x28
           label "Shift" 808,4697 40x28
-          label "D" 854,4697 32x28
+          label "M" 854,4697 32x28
       listitem 382,4739 516x55
         label "Link to a task that waits for this one…" 394,4758 451x16
         label 854,4752 32x28

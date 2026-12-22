@@ -73,42 +73,66 @@ window 0,0 1440x900
     link "Harbor trial dry run → Pilot readiness review" [FinishToStart] 1436,548 2x16
     link "Draft hazard log → Insurance certificate" [FinishToStart] 1324,618 2x30
     split "list" 686,129 4x771
-    menu 895,431 318x449
-      menuitem [focused selected] 924,458 260x32
-        label "Status…" 936,458 57x32
-        presentation "S" 1162,458 10x32
-      menuitem 924,490 260x32
-        label "Assignees…" 936,490 85x32
-        presentation "A" 1161,490 11x32
-      menuitem 924,522 260x32
-        label "Start date…" 936,522 81x32
-      menuitem 924,554 260x32
-        label "Due date…" 936,554 75x32
-        presentation "D" 1161,554 11x32
-      separator 924,592 260x1
-      menuitem 924,599 260x32
-        label "Link to a task that waits…" 936,599 175x32
-        presentation "R" 1162,599 10x32
-      menuitem 924,631 260x32
-        label "Link to a task before…" 936,631 153x32
-        presentation "Shift+R" 1121,631 51x32
-      menuitem 924,663 260x32
-        label "Change or remove a link…" 936,663 181x32
-        presentation "Ctrl+L" 1129,663 43x32
-      menuitem 924,695 260x32
-        label "Move with linked tasks…" 936,695 170x32
-        presentation "Shift+D" 1120,695 52x32
-      separator 924,733 260x1
-      menuitem 924,740 260x32
-        label "New subtask" 936,740 90x32
-        presentation "Shift+Ctrl+N" 1085,740 87x32
-      menuitem 924,772 260x32
-        label "Open in Wrike" 936,772 97x32
-        presentation "Shift+Ctrl+O" 1085,772 87x32
-      separator 924,810 260x1
-      menuitem 924,817 260x32
-        label "Move to the recycle bin" 936,817 162x32
-        presentation "Delete" 1127,817 45x32
+    menu 895,245 319x680
+      menuitem [focused selected] 924,272 261x32
+        label "Open" 936,272 38x32
+        presentation "Return" 1127,272 46x32
+      menuitem 924,304 261x32
+        label "Complete" 936,304 67x32
+        presentation "Ctrl+Return" 1092,304 81x32
+      separator 924,342 261x1
+      menuitem 924,349 261x32
+        label "Status…" 936,349 57x32
+        presentation "S" 1163,349 10x32
+      menuitem 924,381 261x32
+        label "Assignees…" 936,381 85x32
+        presentation "A" 1162,381 11x32
+      menuitem 924,413 261x32
+        label "Start date…" 936,413 81x32
+      menuitem 924,445 261x32
+        label "Due date…" 936,445 75x32
+        presentation "D" 1162,445 11x32
+      menuitem 924,477 261x32
+        label "Move the dates…" 936,477 120x32
+        presentation "Shift+D" 1121,477 52x32
+      menuitem 924,509 261x32
+        label "Importance…" 936,509 92x32
+        presentation "P" 1163,509 10x32
+      menuitem 924,541 261x32
+        label "Location…" 936,541 73x32
+        presentation "L" 1164,541 9x32
+      separator 924,579 261x1
+      menuitem 924,586 261x32
+        label "New subtask" 936,586 90x32
+        presentation "Shift+Ctrl+N" 1086,586 87x32
+      menuitem 924,618 261x32
+        label "Open in Wrike" 936,618 97x32
+        presentation "Shift+Ctrl+O" 1086,618 87x32
+      separator 924,656 261x1
+      menuitem 924,663 261x32
+        label "Copy" 936,663 37x32
+        presentation "Ctrl+C" 1127,663 46x32
+      menuitem 924,695 261x32
+        label "Copy as links" 936,695 93x32
+        presentation "Shift+Ctrl+L" 1089,695 84x32
+      separator 924,733 261x1
+      menuitem 924,740 261x32
+        label "Link to a task that waits…" 936,740 175x32
+        presentation "R" 1163,740 10x32
+      menuitem 924,772 261x32
+        label "Link to a task before…" 936,772 153x32
+        presentation "Shift+R" 1122,772 51x32
+      menuitem 924,804 261x32
+        label "Change or remove a link…" 936,804 181x32
+        presentation "Ctrl+L" 1130,804 43x32
+      menuitem 924,836 261x32
+        label "Move with linked tasks…" 936,836 170x32
+        presentation "Shift+M" 1118,836 55x32
+      separator 924,874 261x1
+      menuitem 924,881 261x32
+        label "Move to the recycle bin" 936,881 162x32
+        presentation "Delete" 1128,881 45x32
+      scrollbar 1180,266 11x634
   scrollbar 688,889 752x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

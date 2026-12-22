@@ -1,0 +1,19 @@
+# The keys for menus open it at the task of the keyboard, on the grid and in the list beside it,
+# and the keyboard is back there afterward.
+size 1200x800
+style dark
+open "Sensors backlog" calendar
+drag "Current meter on loan" day:2027-01-20
+click bar:"Current meter on loan"
+key Menu
+expect "Copy as links"
+key Escape
+expect-not "Copy as links"
+key ctrl+Right
+expect "Moved to Jan 21"
+key u
+key u
+key Down
+key Down
+key shift+F10
+expect "Copy as links"

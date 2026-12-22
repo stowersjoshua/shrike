@@ -1,5 +1,7 @@
 //! Follows the data: what a load, a colleague or a filter changes, and what to show instead.
 
+use std::time::Instant;
+
 use adw::prelude::*;
 use model::{TaskId, TaskPatch};
 use timeline::{Input, Plan, Scale};
@@ -61,11 +63,16 @@ impl Gantt {
     /// Lists the rows again.
     pub fn refresh(&self) {
         let Some(scope) = self.context.data.scope() else { return };
+        let start = Instant::now();
         let settings = self.context.options.get();
         let zone = self.context.data.clock().now().time_zone().clone();
         self.chart.borrow_mut().refresh(scope, &settings, &zone);
         self.renew_nudge();
         self.settle();
+        let chart = self.chart.borrow();
+        let (tasks, rows) = (chart.plan.tasks().len(), chart.rows.len());
+        tracing::debug!(us = start.elapsed().as_micros(), tasks, rows, "listed");
+        drop(chart);
         // What was below the pointer may be somewhere else now.
         self.act(Input::Refresh);
         self.hover_row();

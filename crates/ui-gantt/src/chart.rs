@@ -67,6 +67,8 @@ impl Column {
 const NARROW: f64 = 700.0;
 /// The list as wide as in the design, with all columns.
 const SPLIT: f64 = 452.0;
+/// The narrowest that the list can be made.
+const LEAST_SPLIT: f64 = 120.0;
 /// A title narrower than this says too little; a column gives way.
 const TITLE: f64 = 170.0;
 /// How far each level moves the title.
@@ -228,14 +230,15 @@ impl Chart {
     /// Makes the task list wider or narrower. The dates stay where they are on screen.
     pub fn set_split(&mut self, split: f64) {
         let old = self.frame.split;
-        let most = (self.frame.width * 0.75).max(120.0);
-        self.layout.split = Some(split.clamp(120.0, most));
+        let most = (self.frame.width * 0.75).max(LEAST_SPLIT);
+        self.layout.split = Some(split.clamp(LEAST_SPLIT, most));
         self.arrange();
         self.set_scale(self.scale.scroll_by(self.frame.split - old));
     }
 
     pub fn set_layout(&mut self, layout: Layout) {
-        self.layout = layout;
+        let split = layout.split.map(|split| split.max(LEAST_SPLIT));
+        self.layout = Layout { split, ..layout };
         self.update_critical();
         self.arrange();
     }
@@ -340,15 +343,18 @@ impl Chart {
     }
 
     /// Chooses the scroll range again: the plan and today with room on both sides to move things
-    /// to, and in any case what is on screen.
+    /// to, and in any case what is on screen. Nothing leads far beyond the dates that a task can
+    /// have, or somebody who keeps pushing at the edge would be lost in empty centuries.
     pub fn set_range(&mut self) -> Range<f64> {
         let width = self.frame.view().0;
-        let shown = self.scale.visible(width);
         let today = f64::from(day_number(self.today));
         let plan = self.days().unwrap_or(today..today + 1.0);
         let room = (width / self.scale.pixels_per_day() / 2.0).clamp(14.0, 366.0);
-        let from = (plan.start.min(today) - room).min(shown.start).floor();
-        let to = (plan.end.max(today + 1.0) + room).max(shown.end).ceil();
+        let (first, last) = (plan.start.min(today), plan.end.max(today + 1.0));
+        self.scale = self.scale.kept_near(first..last, room, width);
+        let shown = self.scale.visible(width);
+        let from = (first - room).min(shown.start).floor();
+        let to = (last + room).max(shown.end).ceil();
         self.origin = from;
         self.set_scale(self.scale);
         from..to
@@ -358,21 +364,9 @@ impl Chart {
         self.rows.days().map(|d| f64::from(d.start)..f64::from(d.end))
     }
 
-    /// Where the timeline starts when it is opened: at the beginning of the plan if that also
-    /// shows today, otherwise a while before today.
+    /// Where the timeline starts when it is opened.
     pub fn opening(&self) -> Scale {
-        let width = self.frame.view().0;
-        let per_day = self.scale.pixels_per_day();
-        let today = f64::from(day_number(self.today)) + 0.5;
-        let Some(plan) = self.days() else {
-            return Scale::new(per_day, today, width / 3.0);
-        };
-        let from_start = Scale::new(per_day, plan.start, 22.0);
-        let around_today = Scale::new(per_day, today, width / 3.0);
-        let shows_both = (0.0..width * 0.7).contains(&from_start.x_of(today));
-        let nothing_around_today =
-            around_today.x_of(plan.end) < 0.0 || around_today.x_of(plan.start) > width;
-        if shows_both || nothing_around_today { from_start } else { around_today }
+        self.scale.opening(self.days(), self.today, self.frame.view().0)
     }
 
     pub fn header(&self) -> Rc<Header> {

@@ -1,0 +1,22 @@
+# A saved view brings back weeks and the closed list, also when it is opened from the table.
+size 1200x800
+style light
+open "Sensors backlog" calendar
+key ctrl+5
+click "Week"
+key u
+expect-not calendar-undated
+click saved-views
+type "Weeks only"
+key Return
+wait 100
+click "Month"
+key u
+expect calendar-undated
+open "Sensors backlog" table
+click saved-views
+click "Weeks only"
+wait 100
+open "Sensors backlog" calendar
+expect-not calendar-undated
+click saved-views

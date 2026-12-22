@@ -7,6 +7,7 @@ use ui_kit::{Command, CommandGroup};
 
 use crate::canvas::Mode;
 use crate::input::Nudge;
+use crate::menu;
 use crate::view::Calendar;
 
 pub fn all(this: &Rc<Calendar>) -> Vec<Command> {
@@ -30,7 +31,7 @@ pub fn all(this: &Rc<Calendar>) -> Vec<Command> {
         let weak = Rc::downgrade(this);
         move || weak.upgrade().is_some_and(|this| !this.canvas.plan().undated.is_empty())
     };
-    vec![
+    let mut all = vec![
         command("go-to-today", "Go to today", Timeline, &["t"], |this| this.go_to_today()),
         command("calendar-back", "Go back a month or week", Timeline, &["Page_Up"], |this| {
             this.canvas.turn(-1);
@@ -131,5 +132,7 @@ pub fn all(this: &Rc<Calendar>) -> Vec<Command> {
             &["<Shift><Control>Right"],
             |this| this.canvas.nudge(Nudge::Due(1)),
         )),
-    ]
+    ];
+    all.extend(menu::commands(this));
+    all
 }

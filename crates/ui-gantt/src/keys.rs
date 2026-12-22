@@ -24,6 +24,8 @@ impl Gantt {
             move || weak.upgrade().is_some_and(|this| this.context.selection.cursor().is_some());
         let weak = self.this.clone();
         let can_move = move || weak.upgrade().is_some_and(|this| this.movers(Kind::Move).is_some());
+        let weak = self.this.clone();
+        let can_complete = move || weak.upgrade().is_some_and(|this| this.can_complete());
         let mut all = vec![
             Command::new("go-to-today", "Go to today", Timeline, self.call(Self::go_to_today))
                 .keys(&["t"]),
@@ -76,9 +78,9 @@ impl Gantt {
                 "move-chain",
                 "Move with everything linked to it…",
                 Timeline,
-                self.call(Self::ask_chain),
+                self.call(|this| this.ask_days(Kind::Chain)),
             )
-            .keys(&["<Shift>d"])
+            .keys(&["<Shift>m"])
             .also("chain dependents shift days")
             .when(can_move.clone()),
             Command::new(
@@ -174,6 +176,31 @@ impl Gantt {
             )
             .keys(&["<Control>less"])
             .also("split column"),
+            // From here on with the names and keys that they have in the table and on the board.
+            Command::new("open-task", "Open the task", Tasks, self.call(Self::open_task))
+                .keys(&["Return"])
+                .when(has_task.clone()),
+            Command::new("complete", "Complete", Tasks, self.call(Self::complete_tasks))
+                .keys(&["<Control>Return"])
+                .also("done finish check")
+                .when(can_complete),
+            Command::new(
+                "move-dates",
+                "Move the dates",
+                Tasks,
+                self.call(|this| this.ask_days(Kind::Move)),
+            )
+            .keys(&["<Shift>d"])
+            .also("shift reschedule postpone delay")
+            .when(can_move),
+            Command::new("copy-tasks", "Copy", Tasks, self.call(|this| this.copy(false)))
+                .keys(&["<Control>c"])
+                .also("clipboard text")
+                .when(has_task.clone()),
+            Command::new("copy-links", "Copy as links", Tasks, self.call(|this| this.copy(true)))
+                .keys(&["<Shift><Control>l"])
+                .also("clipboard url")
+                .when(has_task.clone()),
             Command::new("select-all", "Select all tasks", Tasks, self.call(Self::select_all))
                 .keys(&["<Control>a"]),
             Command::new(
@@ -183,7 +210,7 @@ impl Gantt {
                 self.call(Self::delete_tasks),
             )
             .keys(&["Delete"])
-            .also("remove trash")
+            .also("delete remove trash")
             .when(has_task),
         ]);
         all
@@ -339,6 +366,12 @@ impl Gantt {
             }
             Some(row) if row.expandable => self.go_to_row(at + 1, NONE),
             _ => {}
+        }
+    }
+
+    fn open_task(&self) {
+        if let Some(task) = self.context.selection.cursor() {
+            self.context.navigate.open_task(task);
         }
     }
 

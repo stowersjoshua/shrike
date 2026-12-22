@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use model::calendar::MAX_DURATION;
 use model::{Edit, EditBatch, Link, LinkId, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
-use crate::range::{Stop, inside};
+use crate::range::{LONGEST_DAYS, Limit, Stop, inside, passed};
 use crate::together::{Moved, RoomChange, move_all};
 use crate::work::{WorkLine, move_by, step};
 use crate::{Days, End, LinkRefusal, Plan, Point, Rows, date_of};
@@ -319,13 +319,25 @@ pub(crate) fn drag_by(
 /// Moves one edge of a bar to a working day, or as far as Wrike accepts.
 pub(crate) fn resize(plan: &Plan, task: TaskId, end: End, day: Date) -> Option<Preview> {
     let schedule = plan.task(task)?.schedule;
-    let Schedule::Planned { work_on_weekends, .. } = schedule else { return None };
+    let Schedule::Planned { start, due, work_on_weekends, .. } = schedule else { return None };
     let calendar = plan.calendar();
     let (day, limit) = inside(&calendar.days(work_on_weekends), day);
-    let (change, to) = match end {
-        End::Start => (Change::Start, calendar.resize_start(schedule, day)),
-        End::Finish => (Change::Due, calendar.resize_due(schedule, day)),
+    let (change, (to, longest)) = match end {
+        End::Start => {
+            let resized = |day| calendar.resize_start(schedule, day);
+            (Change::Start, not_too_long(plan, work_on_weekends, due.date(), day, resized))
+        }
+        End::Finish => {
+            let resized = |day| calendar.resize_due(schedule, day);
+            (Change::Due, not_too_long(plan, work_on_weekends, start.date(), day, resized))
+        }
     };
+    // The other edge is where Wrike accepts none, so no place of this one helps.
+    let (to, refused) = match passed(&to).filter(|_| to != schedule) {
+        Some(limit) => (schedule, Some(limit)),
+        None => (to, None),
+    };
+    let limit = refused.or(longest).or(limit);
     replace(plan, change, task, to, limit.map(|limit| Stop { limit, task }))
 }
 
@@ -334,8 +346,34 @@ pub(crate) fn schedule(plan: &Plan, task: TaskId, a: Date, b: Date) -> Option<Pr
     let calendar = plan.calendar();
     let days = calendar.days(false);
     let ((a, before), (b, after)) = (inside(&days, a), inside(&days, b));
-    let limit = after.or(before).map(|limit| Stop { limit, task });
-    replace(plan, Change::Schedule, task, calendar.plan(a, b, false), limit)
+    let (to, longest) = not_too_long(plan, false, a, b, |day| calendar.plan(a, day, false));
+    let limit = longest.or(after).or(before).map(|limit| Stop { limit, task });
+    replace(plan, Change::Schedule, task, to, limit)
+}
+
+/// The dates for `day`, or for the day closest to it at which the task is not longer than Wrike
+/// accepts. `fixed` is the day of the end that stays.
+fn not_too_long(
+    plan: &Plan,
+    weekends: bool,
+    fixed: Date,
+    day: Date,
+    dates: impl Fn(Date) -> Schedule,
+) -> (Schedule, Option<Limit>) {
+    let too_long = |to: &Schedule| passed(to) == Some(Limit::Longest);
+    let to = dates(day);
+    if !too_long(&to) {
+        return (to, None);
+    }
+    let away = if day < fixed { -1 } else { 1 };
+    // One day more than fits when both ends are whole days. Others can need all of it.
+    let mut day = step(plan.calendar(), weekends, fixed, away * LONGEST_DAYS);
+    let mut to = dates(day);
+    while too_long(&to) && day != fixed {
+        day = step(plan.calendar(), weekends, day, -away);
+        to = dates(day);
+    }
+    (to, Some(Limit::Longest))
 }
 
 /// Previews one task with new dates.

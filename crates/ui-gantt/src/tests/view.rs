@@ -264,3 +264,27 @@ fn the_hovered_row_is_the_one_below_the_pointer_after_a_change() {
         assert_eq!(hovered(), before);
     });
 }
+
+#[test]
+fn the_timeline_ends_soon_after_the_dates_of_wrike() {
+    on_stage(|| {
+        let stage = Stage::new();
+        let gantt = &stage.gantt;
+        let first_day = || gantt.chart.borrow().scale.day_at(0.0);
+        let range = || gantt.scroller.hadjustment().upper() / stage.day();
+        let accepted = timeline::accepted_days();
+        for days in [1e5, 1e9, -1e9] {
+            let scale = gantt.chart.borrow().scale.scroll_by(days * stage.day());
+            gantt.place(Some(scale));
+            stage.rest();
+            let shown = first_day();
+            assert!(shown > f64::from(accepted.start) - 800.0, "{shown}");
+            assert!(shown < f64::from(accepted.end) + 800.0, "{shown}");
+            assert!(range() < 60_000.0, "{} days to scroll through", range());
+        }
+        // Back in one step, however long somebody pushed.
+        let scale = gantt.chart.borrow().scale.scroll_by(1000.0 * stage.day());
+        gantt.place(Some(scale));
+        assert!(first_day() > f64::from(accepted.start));
+    });
+}

@@ -11,7 +11,7 @@ window 0,0 1440x900
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
-    togglebutton "Critical path" #gantt-critical [focused checked] 1082,53 109x24
+    togglebutton "Critical path" #gantt-critical [checked] 1082,53 109x24
       label "Critical path" 1092,54 69x22
       label "on" 1166,54 15x22
     button #gantt-zoom 1197,53 79x24
@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1404,53 24x24
       togglebutton 1404,53 24x24
         presentation "view-options-symbolic" 1409,53 14x24
-  application "Gantt chart" #gantt 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x815
     row "Airframe" [expanded] 236,129 452x28
     row "Machine prototype frame" 236,157 452x28
     row "Water-ingress test" 236,185 452x28
