@@ -4,10 +4,6 @@ use std::rc::Rc;
 
 use ui_kit::{DetailView, View, ViewContext, ViewKind};
 
-/// Every view is built now. This keeps the stand-in compiling until its file is deleted.
-#[expect(dead_code, reason = "crates/app/src/placeholder.rs can go in a change that owns it")]
-const STAND_IN: fn(ViewKind, ViewContext) -> Rc<dyn View> = crate::placeholder::view;
-
 /// Builds a view when it is first opened.
 pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
     match kind {

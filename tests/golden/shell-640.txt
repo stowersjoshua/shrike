@@ -11,87 +11,104 @@ window 0,0 640x800
       label "is not completed" 176,54 97x22
     button "Remove Status is not completed" 276,54 22x22
       presentation "window-close-symbolic" 278,59 14x12
-  generic #board [focused] 0,85 640x715
-    label "Board · 19 tasks, 1 hidden by the filter" 32,99 576x19
-    label "Backlog 5" 48,126 62x16
-    label "Ready 5" 142,126 51x16
-    label "In Progress 7" 225,126 82x16
-    label "In Review 1" 339,126 71x16
-    label "Blocked 1" 442,126 62x16
-    label "Done 1" 536,126 45x16
-    button 32,154 576x28
-      label "Airframe" 57,154 471x28
-      label "Feb 5" 544,154 56x28
-    button 32,182 576x28
-      label "Machine prototype frame" 75,182 433x28
-      img "Theo Brandt" 516,186 20x20
-      label "Jan 21" 544,182 56x28
-    button 32,210 576x28
-      label "Water-ingress test" 75,210 433x28
-      img "Theo Brandt" 516,214 20x20
-      label "Jan 28" 544,210 56x28
-    button 32,238 576x28
-      label "Seal supplier selected" 75,238 433x28
-      img "Mara Okafor" 516,242 20x20
-      label "Jan 29" 544,238 56x28
-    button 32,266 576x28
-      label "Navigation" 57,266 471x28
-      label "Feb 18" 544,266 56x28
-    button 32,294 576x28
-      label "Sonar driver port" 75,294 433x28
-      img "Ines Sato" 516,298 20x20
-      label "Jan 20" 544,294 56x28
-    button 32,322 576x28
-      label "Depth filter tuning" 93,322 415x28
-      img "Ines Sato" 516,326 20x20
-      label "Jan 20" 544,322 56x28
-    button 32,350 576x28
-      label "Shoreline drift model" 75,350 433x28
-      img "Ravi Venn" 516,354 20x20
-      label "Jan 28" 544,350 56x28
-    button 32,378 576x28
-      label "Replay harness for logs" 75,378 433x28
-      img "Ravi Venn" 516,382 20x20
-      label "Feb 9" 544,378 56x28
-    button 32,406 576x28
-      label "Harbor trial dry run" 75,406 433x28
-      img "Ines Sato" 516,410 20x20
-      label "Feb 18" 544,406 56x28
-    button 32,434 576x28
-      label "Operator console" 57,434 471x28
-      label "Feb 17" 544,434 56x28
-    button 32,462 576x28
-      label "Live track overlay" 75,462 433x28
-      img "Mara Okafor" 516,466 20x20
-      label "Jan 22" 544,462 56x28
-    button 32,490 576x28
-      label "Offline chart packs" 75,490 433x28
-      img "Ravi Venn" 516,494 20x20
-      label "Jan 30" 544,490 56x28
-    button 32,518 576x28
-      label "Alarm acknowledgement flow" 75,518 433x28
-      img "Mara Okafor" 516,522 20x20
-      label "Feb 7" 544,518 56x28
-    button 32,546 576x28
-      label "Accessibility pass" 75,546 433x28
-      img "Mara Okafor" 516,550 20x20
-      label "Feb 14" 544,546 56x28
-    button 32,574 576x28
-      label "Pilot readiness review" 57,574 451x28
-      img "Theo Brandt" 516,578 20x20
-      label "Feb 19" 544,574 56x28
-    button 32,602 576x28
-      label "Certification paperwork" 57,602 451x28
-      img "Theo Brandt" 516,606 20x20
-      label "Feb 17" 544,602 56x28
-    button 32,630 576x28
-      label "Draft hazard log" 75,630 433x28
-      img "Theo Brandt" 516,634 20x20
-      label "Feb 10" 544,630 56x28
-    button 32,658 576x28
-      label "Insurance certificate" 75,658 433x28
-      img "Theo Brandt" 516,662 20x20
-      label "Feb 17" 544,658 56x28
+    button "Group by status" 433,54 112x22
+      label "Group by" 442,54 53x22
+      label "status" 500,54 36x22
+    button "Lanes off" 553,54 74x22
+      label "Lanes" 562,54 34x22
+      label "off" 601,54 17x22
+  listbox "Board" #board [focused] 0,85 640x715
+    group "Backlog, 5 tasks" 12,95 273x691
+      label "Backlog" 46,103 51x26
+      label "5" 104,103 8x26
+      button "Collapse Backlog" 231,104 24x24
+        presentation "pan-start-symbolic" 231,109 24x14
+      button "New task in Backlog" 255,104 24x24
+        presentation "list-add-symbolic" 255,109 24x14
+      option "Harbor trial dry run, due Feb 18, assigned to Ines Sato, subtask of Navigation" 20,135 257x60
+        card "Harbor trial dry run" [cursor] 20,135 257x60
+      option "Accessibility pass, due Feb 14, assigned to Mara Okafor, subtask of Operator console" 20,202 257x60
+        card "Accessibility pass" 20,202 257x60
+      option "Certification paperwork, due Feb 17, high importance, assigned to Theo Brandt, 0 of 2 subtasks done" 20,269 257x60
+        card "Certification paperwork" 20,269 257x60
+      option "Draft hazard log, due Feb 10, assigned to Theo Brandt, subtask of Certification paperwork" 20,336 257x60
+        card "Draft hazard log" 20,336 257x60
+      option "Insurance certificate, due Feb 17, assigned to Theo Brandt, subtask of Certification paperwork" 20,403 257x60
+        card "Insurance certificate" 20,403 257x60
+    group "Ready, 5 tasks" 295,95 273x691
+      label "Ready" 329,103 40x26
+      label "5" 376,103 8x26
+      button "Collapse Ready" 514,104 24x24
+        presentation "pan-start-symbolic" 514,109 24x14
+      button "New task in Ready" 538,104 24x24
+        presentation "list-add-symbolic" 538,109 24x14
+      option "Water-ingress test, due Jan 28, assigned to Theo Brandt, subtask of Airframe" 303,135 257x60
+        card "Water-ingress test" 303,135 257x60
+      option "Seal supplier selected, due Jan 29, assigned to Mara Okafor, subtask of Airframe" 303,202 257x60
+        card "Seal supplier selected" 303,202 257x60
+      option "Replay harness for logs, due Feb 9, assigned to Ravi Venn, subtask of Navigation" 303,269 257x60
+        card "Replay harness for logs" 303,269 257x60
+      option "Alarm acknowledgement flow, due Feb 7, assigned to Mara Okafor, subtask of Operator console" 303,336 257x60
+        card "Alarm acknowledgement flow" 303,336 257x60
+      option "Pilot readiness review, due Feb 19, assigned to Theo Brandt" 303,403 257x60
+        card "Pilot readiness review" 303,403 257x60
+    group "In Progress, 7 tasks" 578,95 273x691
+      label "In Progress" 612,103 72x26
+      label "7" 691,103 8x26
+      button "Collapse In Progress" 797,104 24x24
+        presentation "pan-start-symbolic" 797,109 24x14
+      button "New task in In Progress" 821,104 24x24
+        presentation "list-add-symbolic" 821,109 24x14
+      option "Airframe, due Feb 5, 1 of 4 subtasks done" 586,135 257x60
+        card "Airframe" 586,135 257x60
+      option "Machine prototype frame, due Jan 21, high importance, assigned to Theo Brandt, subtask of Airframe" 586,202 257x60
+        card "Machine prototype frame" 586,202 257x60
+      option "Navigation, due Feb 18, 0 of 4 subtasks done" 586,269 257x60
+        card "Navigation" 586,269 257x60
+      option "Sonar driver port, due Jan 20, assigned to Ines Sato, subtask of Navigation, 0 of 1 subtask done" 586,336 257x60
+        card "Sonar driver port" 586,336 257x60
+      option "Depth filter tuning, due Jan 20, high importance, assigned to Ines Sato, subtask of Sonar driver port" 586,403 257x60
+        card "Depth filter tuning" 586,403 257x60
+      option "Operator console, due Feb 17, 0 of 4 subtasks done" 586,470 257x60
+        card "Operator console" 586,470 257x60
+      option "Live track overlay, due Jan 22, high importance, assigned to Mara Okafor, subtask of Operator console" 586,537 257x60
+        card "Live track overlay" 586,537 257x60
+    group "In Review, 1 task" 861,95 273x691
+      label "In Review" 895,103 61x26
+      label "1" 963,103 8x26
+      button "Collapse In Review" 1080,104 24x24
+        presentation "pan-start-symbolic" 1080,109 24x14
+      button "New task in In Review" 1104,104 24x24
+        presentation "list-add-symbolic" 1104,109 24x14
+    group "Blocked, 1 task" 1144,95 273x691
+      label "Blocked" 1178,103 51x26
+      label "1" 1236,103 8x26
+      button "Collapse Blocked" 1363,104 24x24
+        presentation "pan-start-symbolic" 1363,109 24x14
+      button "New task in Blocked" 1387,104 24x24
+        presentation "list-add-symbolic" 1387,109 24x14
+    group "Done, 0 tasks" 1427,95 273x691
+      label "Done" 1461,103 34x26
+      label "0" 1502,103 8x26
+      button "Collapse Done" 1646,104 24x24
+        presentation "pan-start-symbolic" 1646,109 24x14
+      button "New task in Done" 1670,104 24x24
+        presentation "list-add-symbolic" 1670,109 24x14
+    group "On Hold, 0 tasks" 1710,95 273x691
+      label "On Hold" 1744,103 52x26
+      label "0" 1803,103 8x26
+      button "Collapse On Hold" 1929,104 24x24
+        presentation "pan-start-symbolic" 1929,109 24x14
+      button "New task in On Hold" 1953,104 24x24
+        presentation "list-add-symbolic" 1953,109 24x14
+    group "Canceled, 0 tasks" 1993,95 273x691
+      label "Canceled" 2027,103 60x26
+      label "0" 2094,103 8x26
+      button "Collapse Canceled" 2212,104 24x24
+        presentation "pan-start-symbolic" 2212,109 24x14
+      button "New task in Canceled" 2236,104 24x24
+        presentation "list-add-symbolic" 2236,109 24x14
+    scrollbar 0,776 640x24
   button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26

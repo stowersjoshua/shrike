@@ -11,247 +11,156 @@ window 0,0 1440x900
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
-  generic #board [focused] 236,85 1204x815
-    label "Board · 57 tasks, 7 hidden by the filter" 437,-651 802x19
-    label "Backlog 28" 453,-624 71x16
-    label "Ready 10" 556,-624 60x16
-    label "In Progress 13" 648,-624 91x16
-    label "In Review 4" 771,-624 71x16
-    label "Blocked 1" 874,-624 62x16
-    label "Done 6" 968,-624 45x16
-    label "On Hold 1" 1045,-624 63x16
-    label "Canceled 1" 1140,-624 71x16
-    button 437,-596 802x28
-      label "Survey planning" 462,-596 677x28
-      img "Ines Sato" 1147,-592 20x20
-      label "Feb 5" 1175,-596 56x28
-    button 437,-568 802x28
-      label "Survey plan for the spring campaign" 480,-568 645x28
-      img "Ines Sato, Ravi Venn" 1133,-564 34x20
-      label "Jan 29" 1175,-568 56x28
-    button 437,-540 802x28
-      label "Agree survey lines with the river authority" 480,-540 659x28
-      img "Ines Sato" 1147,-536 20x20
-      label "Jan 19" 1175,-540 56x28
-    button 437,-512 802x28
-      label "Permit for the nature reserve" 480,-512 659x28
-      img "Noor Castellane" 1147,-508 20x20
-      label "Jan 29" 1175,-512 56x28
-    button 437,-484 802x28
-      label "Bird nesting statement" 498,-484 641x28
-      img "Noor Castellane" 1147,-480 20x20
-      label "Jan 22" 1175,-484 56x28
-    button 437,-456 802x28
-      label "Survey plan approved" 480,-456 659x28
-      img "Ines Sato" 1147,-452 20x20
-      label "Feb 5" 1175,-456 56x28
-    button 437,-428 802x28
-      label "Hull refit" 462,-428 677x28
-      img "Theo Brandt" 1147,-424 20x20
-      label "Feb 12" 1175,-428 56x28
-    button 437,-400 802x28
-      label "Replace the thruster seals" 480,-400 645x28
-      img "Bram Quist, Theo Brandt" 1133,-396 34x20
-      label "Jan 21" 1175,-400 56x28
-    button 437,-372 802x28
-      label "Anode replacement" 480,-372 659x28
-      img "Bram Quist" 1147,-368 20x20
-      label "Jan 26" 1175,-372 56x28
-    button 437,-344 802x28
-      label "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 480,-344 659x28
-      img "Wilhelmina-Josephine van der Oosterlaken-Montgomery" 1147,-340 20x20
-      label "Jan 27" 1175,-344 56x28
-    button 437,-316 802x28
-      label "Paint and cure" 480,-316 659x28
-      img "Theo Brandt" 1147,-312 20x20
-      label "Feb 10" 1175,-316 56x28
-    button 437,-288 802x28
-      label "Primer coat" 498,-288 641x28
-      img "Theo Brandt" 1147,-284 20x20
-      label "Jan 29" 1175,-288 56x28
-    button 437,-260 802x28
-      label "Top coat" 498,-260 641x28
-      img "Theo Brandt" 1147,-256 20x20
-      label "Feb 8" 1175,-260 56x28
-    button 437,-232 802x28
-      label "Back in the water" 480,-232 659x28
-      img "Theo Brandt" 1147,-228 20x20
-      label "Feb 12" 1175,-232 56x28
-    button 437,-204 802x28
-      label "Sonar stack" 462,-204 677x28
-      img "Yuna Halloran" 1147,-200 20x20
-      label "Mar 8" 1175,-204 56x28
-    button 437,-176 802x28
-      label "Mount for the second transducer" 480,-176 659x28
-      img "Pell Adeyinka" 1147,-172 20x20
-      label "Jan 21" 1175,-176 56x28
-    button 437,-148 802x28
-      label "Cable run through the deck gland" 480,-148 659x28
-      img "Pell Adeyinka" 1147,-144 20x20
-      label "Jan 25" 1175,-148 56x28
-    button 437,-120 802x28
-      label "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 480,-120 659x28
-      img "Yuna Halloran" 1147,-116 20x20
-      label "Jan 20" 1175,-120 56x28
-    button 437,-92 802x28
-      label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 480,-92 659x28
-      img "Ravi Venn" 1147,-88 20x20
-      label "Jan 22" 1175,-92 56x28
-    button 437,-64 802x28
-      label "Drift logger battery swap" 480,-64 659x28
-      img "Pell Adeyinka" 1147,-60 20x20
-      label "Jan 26" 1175,-64 56x28
-    button 437,-36 802x28
-      label "Shared calibration target" 480,-36 659x28
-      img "Cosmo Janda" 1147,-32 20x20
-      label "Jan 22" 1175,-36 56x28
-    button 437,-8 802x28
-      label "Patch test over the old ferry berth" 480,-8 645x28
-      img "Yuna Halloran, Ines Sato" 1133,-4 34x20
-      label "Feb 18" 1175,-8 56x28
-    button 437,20 802x28
-      label "Roll" 498,20 641x28
-      img "Yuna Halloran" 1147,24 20x20
-      label "Feb 15" 1175,20 56x28
-    button 437,48 802x28
-      label "Pitch and yaw" 498,48 641x28
-      img "Yuna Halloran" 1147,52 20x20
-      label "Feb 17" 1175,48 56x28
-    button 437,76 802x28
-      label "Sound velocity profiles" 480,76 659x28
-      img "Odalys Fenn" 1147,80 20x20
-      label "Jan 22" 1175,76 56x28
-    button 437,104 802x28
-      label "Decide between one and two transducers" 480,104 659x28
-      img "Yuna Halloran" 1147,108 20x20
-      label "Jan 20" 1175,104 56x28
-    button 437,132 802x28
-      label "Release sonar firmware to the boat" 480,132 659x28
-      img "Yuna Halloran" 1147,136 20x20
-      label "Feb 11" 1175,132 56x28
-    button 437,160 802x28
-      label "Mapping software" 462,160 677x28
-      img "Ravi Venn" 1147,164 20x20
-      label "Mar 12" 1175,160 56x28
-    button 437,188 802x28
-      label "Shared calibration target" 480,188 659x28
-      img "Cosmo Janda" 1147,192 20x20
-      label "Jan 22" 1175,188 56x28
-    button 437,216 802x28
-      label "Gridding with uncertainty" 480,216 645x28
-      img "Ravi Venn, Odalys Fenn" 1133,220 34x20
-      label "Feb 11" 1175,216 56x28
-    button 437,244 802x28
-      label "Outlier filter" 498,244 641x28
-      img "Ravi Venn" 1147,248 20x20
-      label "Jan 18" 1175,244 56x28
-    button 437,272 802x28
-      label "Edge blending between lines" 498,272 641x28
-      img "Odalys Fenn" 1147,276 20x20
-      label "Jan 29" 1175,272 56x28
-    button 437,300 802x28
-      label "Compare with last year's grid" 498,300 641x28
-      img "Odalys Fenn" 1147,304 20x20
-      label "Feb 9" 1175,300 56x28
-    button 437,328 802x28
-      label "Contour export" 480,328 659x28
-      img "ليلى المرساوي" 1147,332 20x20
-      label "Feb 18" 1175,328 56x28
-    button 437,356 802x28
-      label "Chart symbols for wrecks" 480,356 659x28
-      img "林小舟" 1147,360 20x20
-      label "Feb 18" 1175,356 56x28
-    button 437,384 802x28
-      label "Color ramp that stays readable in sunlight" 480,384 659x28
-      img "Zephyrine" 1147,388 20x20
-      label "Jan 22" 1175,384 56x28
-    button 437,412 802x28
-      label "Field season" 462,412 677x28
-      img "Ines Sato" 1147,416 20x20
-      label "Apr 9" 1175,412 56x28
-    button 437,440 802x28
-      label "Load the van" 480,440 659x28
-      img "Boat crew" 1147,444 20x20
-      label "Feb 22" 1175,440 56x28
-    button 437,468 802x28
-      label "Weekend survey at spring tide" 480,468 645x28
-      img "Ines Sato, Drone pilots" 1133,472 34x20
-      label "Mar 2" 1175,468 56x28
-    button 437,496 802x28
-      label "Lines 1 to 12, upstream" 480,496 645x28
-      img "Ines Sato, Theo Brandt" 1133,500 34x20
-      label "Mar 10" 1175,496 56x28
-    button 437,524 802x28
-      label "Lines 13 to 20, river mouth" 480,524 645x28
-      img "Ines Sato, Theo Brandt" 1133,528 34x20
-      label "Mar 19" 1175,524 56x28
-    button 437,552 802x28
-      label "Repeat lines with poor overlap" 480,552 659x28
-      img "Ines Sato" 1147,556 20x20
-      label "Mar 25" 1175,552 56x28
-    button 437,580 802x28
-      label "Recover the tide gauge" 480,580 659x28
-      img "Bram Quist" 1147,584 20x20
-      label "Apr 6" 1175,580 56x28
-    button 437,608 802x28
-      label "Weekly battery check" 480,608 659x28
-      img "Pell Adeyinka" 1147,612 20x20
-      label "Jan 18" 1175,608 56x28
-    button 437,636 802x28
-      label "Spare propeller on board" 480,636 659x28
-      img "Theo Brandt" 1147,640 20x20
-      label 1175,636 56x28
-    button 437,664 802x28
-      label "Data products" 462,664 677x28
-      img "Odalys Fenn" 1147,668 20x20
-      label "May 13" 1175,664 56x28
-    button 437,692 802x28
-      label "Depth grid, first draft" 480,692 659x28
-      img "Odalys Fenn" 1147,696 20x20
-      label "Mar 25" 1175,692 56x28
-    button 437,720 802x28
-      label "Depth grid, final" 480,720 659x28
-      img "Odalys Fenn" 1147,724 20x20
-      label "Apr 14" 1175,720 56x28
-    button 437,748 802x28
-      label "Report for the river authority" 480,748 659x28
-      img "Ines Sato" 1147,752 20x20
-      label "Apr 30" 1175,748 56x28
-    button 437,776 802x28
-      label "Figures" 498,776 641x28
-      img "Odalys Fenn" 1147,780 20x20
-      label "Apr 16" 1175,776 56x28
-    button 437,804 802x28
-      label "Method chapter" 498,804 641x28
-      img "Ines Sato" 1147,808 20x20
-      label "Apr 23" 1175,804 56x28
-    button 437,832 802x28
-      label "Public map tiles" 480,832 659x28
-      img "Ravi Venn" 1147,836 20x20
-      label "Apr 30" 1175,832 56x28
-    button 437,860 802x28
-      label "Archive the raw data" 480,860 679x28
-      label "May 13" 1175,860 56x28
-    button 437,888 802x28
-      label "Season review" 462,888 677x28
-      img "Ines Sato" 1147,892 20x20
-      label "May 7" 1175,888 56x28
-    button 437,916 802x28
-      label "Side-scan trial" 462,916 677x28
-      img "Yuna Halloran" 1147,920 20x20
-      label "Feb 8" 1175,916 56x28
-    button 437,944 802x28
-      label "Keep the tide gauge running" 462,944 649x28
-      img "Bram Quist" 1119,948 20x20
-      label "Jan 19, 2028" 1147,944 84x28
-    button 437,972 802x28
-      label "Borrow the shore station" 462,972 697x28
-      label 1175,972 56x28
-    button 437,1000 802x28
-      label "Handover to operations" 462,1000 663x28
-      img "Mara Okafor, Noor Castellane" 1133,1004 34x20
-      label "May 14" 1175,1000 56x28
-    scrollbar 1429,85 11x815
+    button "Group by status" 1233,54 112x22
+      label "Group by" 1242,54 53x22
+      label "status" 1300,54 36x22
+    button "Lanes off" 1353,54 74x22
+      label "Lanes" 1362,54 34x22
+      label "off" 1401,54 17x22
+  listbox "Board" #board [focused] 236,85 1204x815
+    group "Backlog, 28 tasks" 248,95 273x791
+      label "Backlog" 282,103 51x26
+      label "28" 340,103 16x26
+      button "Collapse Backlog" 467,104 24x24
+        presentation "pan-start-symbolic" 467,109 24x14
+      button "New task in Backlog" 491,104 24x24
+        presentation "list-add-symbolic" 491,109 24x14
+      option "Paint and cure, due Feb 10, assigned to Theo Brandt, subtask of Hull refit, 0 of 2 subtasks done" 256,135 257x60
+        card "Paint and cure" [cursor] 256,135 257x60
+      option "Primer coat, due Jan 29, assigned to Theo Brandt, subtask of Paint and cure" 256,202 257x60
+        card "Primer coat" 256,202 257x60
+      option "Top coat, due Feb 8, assigned to Theo Brandt, subtask of Paint and cure" 256,269 257x60
+        card "Top coat" 256,269 257x60
+      option "Back in the water, due Feb 12, high importance, assigned to Theo Brandt, subtask of Hull refit" 256,336 257x60
+        card "Back in the water" 256,336 257x60
+      option "Patch test over the old ferry berth, due Feb 18, assigned to Yuna Halloran, Ines Sato, subtask of Sonar stack, 0 of 2 subtasks done" 256,403 257x60
+        card "Patch test over the old ferry berth" 256,403 257x60
+      option "Roll, due Feb 15, assigned to Yuna Halloran, subtask of Patch test over the old ferry berth" 256,470 257x60
+        card "Roll" 256,470 257x60
+      option "Pitch and yaw, due Feb 17, assigned to Yuna Halloran, subtask of Patch test over the old ferry berth" 256,537 257x60
+        card "Pitch and yaw" 256,537 257x60
+      option "Compare with last year's grid, due Feb 9, assigned to Odalys Fenn, subtask of Gridding with uncertainty" 256,604 257x60
+        card "Compare with last year's grid" 256,604 257x60
+      option "Chart symbols for wrecks, due Feb 18, low importance, assigned to 林小舟, subtask of Mapping software" 256,671 257x60
+        card "Chart symbols for wrecks" 256,671 257x60
+      option "Field season, due Apr 9, assigned to Ines Sato, 0 of 8 subtasks done" 256,738 257x60
+        card "Field season" 256,738 257x60
+      option "Load the van, due Feb 22, assigned to Boat crew, subtask of Field season" 256,805 257x60
+        card "Load the van" 256,805 257x60
+      option "Weekend survey at spring tide, due Mar 2, assigned to Ines Sato, Drone pilots, subtask of Field season" 256,872 257x60
+        card "Weekend survey at spring tide" 256,872 257x60
+      option "Lines 1 to 12, upstream, due Mar 10, assigned to Ines Sato, Theo Brandt, subtask of Field season" 256,939 257x60
+        card "Lines 1 to 12, upstream" 256,939 257x60
+      option "Lines 13 to 20, river mouth, due Mar 19, high importance, assigned to Ines Sato, Theo Brandt, subtask of Field season" 256,1006 257x60
+        card "Lines 13 to 20, river mouth" 256,1006 257x60
+      scrollbar 510,135 11x751
+    group "Ready, 10 tasks" 531,95 273x791
+      label "Ready" 565,103 40x26
+      label "10" 612,103 16x26
+      button "Collapse Ready" 750,104 24x24
+        presentation "pan-start-symbolic" 750,109 24x14
+      button "New task in Ready" 774,104 24x24
+        presentation "list-add-symbolic" 774,109 24x14
+      option "Survey plan approved, due Feb 5, assigned to Ines Sato, subtask of Survey planning" 539,135 257x60
+        card "Survey plan approved" 539,135 257x60
+      option "Anode replacement, due Jan 26, assigned to Bram Quist, subtask of Hull refit" 539,202 257x60
+        card "Anode replacement" 539,202 257x60
+      option "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again, due Jan 27, assigned to Wilhelmina-Josephine van der Oosterlaken-Montgomery, subtask of Hull refit" 539,269 257x92
+        card "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 539,269 257x92
+      option "Cable run through the deck gland, due Jan 25, assigned to Pell Adeyinka, subtask of Sonar stack" 539,368 257x60
+        card "Cable run through the deck gland" 539,368 257x60
+      option "Fix <b>\"depth & speed\"</b> labels when units = 'ft', due Jan 22, low importance, assigned to Ravi Venn, subtask of Sonar stack" 539,435 257x76
+        card "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 539,435 257x76
+      option "Drift logger battery swap, due Jan 26, assigned to Pell Adeyinka, subtask of Sonar stack, 1 of 1 subtask done" 539,518 257x60
+        card "Drift logger battery swap" 539,518 257x60
+      option "Release sonar firmware to the boat, due Feb 11, assigned to Yuna Halloran, subtask of Sonar stack" 539,585 257x60
+        card "Release sonar firmware to the boat" 539,585 257x60
+      option "Edge blending between lines, due Jan 29, assigned to Odalys Fenn, subtask of Gridding with uncertainty" 539,652 257x60
+        card "Edge blending between lines" 539,652 257x60
+      option "Contour export, due Feb 18, assigned to ليلى المرساوي, subtask of Mapping software" 539,719 257x60
+        card "Contour export" 539,719 257x60
+      option "Weekly battery check, due Today, assigned to Pell Adeyinka, subtask of Field season" 539,786 257x60
+        card "Weekly battery check" 539,786 257x60
+    group "In Progress, 13 tasks" 814,95 273x791
+      label "In Progress" 848,103 72x26
+      label "13" 927,103 16x26
+      button "Collapse In Progress" 1033,104 24x24
+        presentation "pan-start-symbolic" 1033,109 24x14
+      button "New task in In Progress" 1057,104 24x24
+        presentation "list-add-symbolic" 1057,109 24x14
+      option "Survey planning, due Feb 5, assigned to Ines Sato, 1 of 5 subtasks done" 822,10 257x60
+        card "Survey planning" 822,10 257x60
+      option "Survey plan for the spring campaign, due Jan 29, high importance, assigned to Ines Sato, Ravi Venn, subtask of Survey planning" 822,77 257x60
+        card "Survey plan for the spring campaign" 822,77 257x60
+      option "Bird nesting statement, due Jan 22, assigned to Noor Castellane, subtask of Permit for the nature reserve" 822,144 257x60
+        card "Bird nesting statement" 822,144 257x60
+      option "Hull refit, due Feb 12, assigned to Theo Brandt, 2 of 7 subtasks done" 822,211 257x60
+        card "Hull refit" 822,211 257x60
+      option "Replace the thruster seals, due Jan 21, high importance, assigned to Bram Quist, Theo Brandt, subtask of Hull refit" 822,278 257x60
+        card "Replace the thruster seals" 822,278 257x60
+      option "Sonar stack, due Mar 8, assigned to Yuna Halloran, 0 of 10 subtasks done" 822,345 257x60
+        card "Sonar stack" 822,345 257x60
+      option "Mount for the second transducer, due Jan 21, assigned to Pell Adeyinka, subtask of Sonar stack" 822,412 257x60
+        card "Mount for the second transducer" 822,412 257x60
+      option "Shared calibration target, due Jan 22, assigned to Cosmo Janda, subtask of Sonar stack" 822,479 257x60
+        card "Shared calibration target" 822,479 257x60
+      option "Sound velocity profiles, due Jan 22, assigned to Odalys Fenn, subtask of Sonar stack" 822,546 257x60
+        card "Sound velocity profiles" 822,546 257x60
+      option "Mapping software, due Mar 12, assigned to Ravi Venn, 1 of 6 subtasks done" 822,613 257x60
+        card "Mapping software" 822,613 257x60
+      option "Gridding with uncertainty, due Feb 11, assigned to Ravi Venn, Odalys Fenn, subtask of Mapping software, 0 of 3 subtasks done" 822,680 257x60
+        card "Gridding with uncertainty" 822,680 257x60
+      option "Outlier filter, due Today, assigned to Ravi Venn, subtask of Gridding with uncertainty" 822,747 257x60
+        card "Outlier filter" 822,747 257x60
+      option "Keep the tide gauge running, due Jan 19, 2028, assigned to Bram Quist" 822,814 257x60
+        card "Keep the tide gauge running" 822,814 257x60
+      scrollbar 1076,135 11x751
+    group "In Review, 4 tasks" 1097,95 273x791
+      label "In Review" 1131,103 61x26
+      label "4" 1199,103 8x26
+      button "Collapse In Review" 1316,104 24x24
+        presentation "pan-start-symbolic" 1316,109 24x14
+      button "New task in In Review" 1340,104 24x24
+        presentation "list-add-symbolic" 1340,109 24x14
+      option "Agree survey lines with the river authority, due Tomorrow, assigned to Ines Sato, subtask of Survey planning" 1105,135 257x76
+        card "Agree survey lines with the river authority" 1105,135 257x76
+      option "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin, due Jan 20, assigned to Yuna Halloran, subtask of Sonar stack" 1105,218 257x92
+        card "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 1105,218 257x92
+      option "Decide between one and two transducers, due Jan 20, assigned to Yuna Halloran, subtask of Sonar stack, 11 comments" 1105,317 257x76
+        card "Decide between one and two transducers" 1105,317 257x76
+      option "Color ramp that stays readable in sunlight, due Jan 22, assigned to Zephyrine, subtask of Mapping software" 1105,400 257x76
+        card "Color ramp that stays readable in sunlight" 1105,400 257x76
+    group "Blocked, 1 task" 1380,95 273x791
+      label "Blocked" 1414,103 51x26
+      label "1" 1472,103 8x26
+      button "Collapse Blocked" 1599,104 24x24
+        presentation "pan-start-symbolic" 1599,109 24x14
+      button "New task in Blocked" 1623,104 24x24
+        presentation "list-add-symbolic" 1623,109 24x14
+      option "Permit for the nature reserve, due Jan 29, assigned to Noor Castellane, subtask of Survey planning, 1 of 2 subtasks done" 1388,135 257x60
+        card "Permit for the nature reserve" 1388,135 257x60
+    group "Done, 0 tasks" 1663,95 273x791
+      label "Done" 1697,103 34x26
+      label "0" 1738,103 8x26
+      button "Collapse Done" 1882,104 24x24
+        presentation "pan-start-symbolic" 1882,109 24x14
+      button "New task in Done" 1906,104 24x24
+        presentation "list-add-symbolic" 1906,109 24x14
+    group "On Hold, 1 task" 1946,95 273x791
+      label "On Hold" 1980,103 52x26
+      label "1" 2039,103 8x26
+      button "Collapse On Hold" 2165,104 24x24
+        presentation "pan-start-symbolic" 2165,109 24x14
+      button "New task in On Hold" 2189,104 24x24
+        presentation "list-add-symbolic" 2189,109 24x14
+    group "Canceled, 0 tasks" 2229,95 273x791
+      label "Canceled" 2263,103 60x26
+      label "0" 2330,103 8x26
+      button "Collapse Canceled" 2448,104 24x24
+        presentation "pan-start-symbolic" 2448,109 24x14
+      button "New task in Canceled" 2472,104 24x24
+        presentation "list-add-symbolic" 2472,109 24x14
+    scrollbar 236,889 1204x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward 275,10 28x26

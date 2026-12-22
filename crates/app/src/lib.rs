@@ -8,7 +8,6 @@ mod history;
 mod local;
 mod pages;
 mod palette;
-mod placeholder;
 mod preferences;
 mod sidebar;
 mod task_edits;
