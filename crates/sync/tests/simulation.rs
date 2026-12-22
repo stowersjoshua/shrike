@@ -61,6 +61,16 @@ impl Scenario {
         Self { run, rng, typed: Typed::default() }
     }
 
+    /// Like `play`, but the clock of the computer is wrong now and then.
+    fn play_with_jumps(&mut self, most: i64) {
+        for _ in 0..4 {
+            self.play();
+            let minutes = [0, 1, -1, 5, -5, 90, -90, most, -most][self.rng.below(9)];
+            self.run.set_clock(SignedDuration::from_mins(minutes));
+        }
+        self.run.set_clock(SignedDuration::ZERO);
+    }
+
     fn play(&mut self) {
         let trouble = [0.0, 0.02, 0.1, 0.25][self.rng.below(4)];
         self.run.sim.faults().rates(Rates::evenly(trouble));
@@ -290,6 +300,26 @@ impl Scenario {
         self.run.settle();
     }
 
+    /// Lets everything come to rest without a user who asks for a full check or signs in again
+    /// although nobody asked them to.
+    fn settle_quietly(&mut self) {
+        self.run.offline = false;
+        self.run.sim.faults().stop();
+        if self.run.status().phase == model::SyncPhase::NeedsSignIn {
+            self.run.step(Input::SignedIn);
+        }
+        for _ in 0..4 {
+            self.run.pass(3 * 3600);
+            if self.run.status().phase == model::SyncPhase::NeedsSignIn {
+                self.run.step(Input::SignedIn);
+            }
+            while let Some(item) = self.run.attention().first() {
+                self.run.resolve(item.id, Resolution::Discard);
+            }
+        }
+        self.run.pass(3 * 3600);
+    }
+
     fn check(&mut self) {
         self.run.check();
         self.run.check_budget();
@@ -398,6 +428,67 @@ fn is_title(text: &str) -> bool {
     text.starts_with("User's note")
 }
 
+/// Like the test above, but nobody presses "Sync now" at the end.
+#[test]
+#[ignore = "takes minutes"]
+fn review_converges_without_help() {
+    converges(100_000, Scenario::play);
+}
+
+#[test]
+#[ignore = "takes minutes"]
+fn review_converges_although_the_clock_jumps() {
+    converges(200_000, |scenario| scenario.play_with_jumps(2000));
+}
+
+/// The same with an error of the clock that is shorter than the time to come to rest.
+#[test]
+#[ignore = "takes minutes"]
+fn review_converges_although_the_clock_jumps_a_little() {
+    converges(200_000, |scenario| scenario.play_with_jumps(120));
+}
+
+fn converges(from: u64, play: fn(&mut Scenario)) {
+    let wanted = std::env::var("PROPTEST_CASES").ok().and_then(|text| text.parse().ok());
+    let next = AtomicUsize::new(0);
+    let failed = Mutex::new(Vec::new());
+    let count = wanted.unwrap_or(200_usize);
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                loop {
+                    let seed = from + next.fetch_add(1, Ordering::Relaxed) as u64;
+                    if seed >= from + count as u64 {
+                        break;
+                    }
+                    let run = || {
+                        let mut scenario = Scenario::new(seed);
+                        play(&mut scenario);
+                        scenario.settle_quietly();
+                        let differences = scenario.run.differences();
+                        if differences.is_empty() {
+                            scenario.check();
+                        }
+                        differences
+                    };
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+                        Ok(differences) if differences.is_empty() => {}
+                        Ok(differences) => {
+                            failed
+                                .lock()
+                                .unwrap()
+                                .push(format!("{seed}: {}", differences.join("\n")));
+                        }
+                        Err(_) => failed.lock().unwrap().push(format!("{seed}: panic")),
+                    }
+                }
+            });
+        }
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "{} of {count}:\n{}", failed.len(), failed.join("\n"));
+}
+
 fn simulate(seed: u64) {
     let mut scenario = Scenario::new(seed);
     scenario.play();
@@ -477,4 +568,24 @@ fn the_same_seed_gives_the_same_run() {
         assert!(difference.is_none(), "{difference:#?}");
         assert_eq!(first.len(), second.len());
     }
+}
+
+/// Seed 200094 of the test above: a clock that jumps forward makes a task twice.
+#[test]
+fn review_no_task_is_made_twice_although_the_clock_jumps() {
+    let mut scenario = Scenario::new(200_094);
+    scenario.play_with_jumps(120);
+    scenario.settle_quietly();
+    for effect in scenario.run.sim.log().effects() {
+        if effect.what == What::Created && effect.by_client && effect.entity == Entity::Task {
+            println!("{} {:?} {:?}", effect.at, effect.id, effect.changes.first());
+        }
+    }
+    for sent in scenario.run.sent.iter().filter(|sent| common::is_create(&sent.request)) {
+        println!("{} life {} {:.140?}", sent.at, sent.life, sent.request);
+    }
+    for (at, ahead) in &scenario.run.clock {
+        println!("{at} the clock is ahead by {ahead:?}");
+    }
+    scenario.check_created();
 }

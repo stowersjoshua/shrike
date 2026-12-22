@@ -51,7 +51,19 @@ struct Delivery {
     result: Result<Reply, NetError>,
 }
 
+/// Makes certain requests fail or answer slowly, again and again.
+pub type Disturb = Box<dyn Fn(&Request) -> Option<sim::Fault>>;
+/// Changes an answer on its way.
+pub type Rewrite = Box<dyn Fn(&Request, Reply) -> Reply>;
+
 pub struct Run {
+    pub disturb: Option<Disturb>,
+    pub rewrite: Option<Rewrite>,
+    /// The longest time that one step took, and all of them together.
+    pub longest: Duration,
+    /// Steps of more than 50 ms.
+    pub slow: Vec<(Duration, String)>,
+    pub busy: Duration,
     pub sim: Sim,
     dir: TempDir,
     store: Option<Store>,
@@ -66,12 +78,19 @@ pub struct Run {
     pub status: Option<SyncStatus>,
     /// How far the clock of this computer is ahead of Wrike's.
     pub clock_ahead: SignedDuration,
+    /// When it was set, and how far ahead it was from then on.
+    pub clock: Vec<(Timestamp, SignedDuration)>,
     steps: usize,
 }
 
 impl Run {
     pub fn new(sim: Sim, options: Options) -> Self {
         let mut run = Self {
+            disturb: None,
+            rewrite: None,
+            longest: Duration::ZERO,
+            slow: Vec::new(),
+            busy: Duration::ZERO,
             sim,
             dir: temporary_directory(),
             store: None,
@@ -84,6 +103,7 @@ impl Run {
             offline: false,
             status: None,
             clock_ahead: SignedDuration::ZERO,
+            clock: Vec::new(),
             steps: 0,
         };
         run.start();
@@ -102,6 +122,22 @@ impl Run {
 
     pub fn now(&self) -> Timestamp {
         self.sim.now().checked_add(self.clock_ahead).unwrap()
+    }
+
+    /// Sets the clock of this computer, as the user or a time server would. The runtime notices,
+    /// gives up what is on its way.
+    pub fn set_clock(&mut self, ahead: SignedDuration) {
+        self.clock_ahead = ahead;
+        self.clock.push((self.sim.now(), ahead));
+        for delivery in std::mem::take(&mut self.on_their_way) {
+            let lost = Err(NetError::Ambiguous { reason: "the computer slept".into() });
+            self.step(Input::Reply(delivery.no, lost));
+        }
+        self.step(Input::Tick);
+    }
+
+    pub fn dir(&self) -> &std::path::Path {
+        self.dir.path()
     }
 
     fn start(&mut self) {
@@ -133,7 +169,15 @@ impl Run {
         assert!(self.steps < 200_000, "the engine never rests");
         let now = self.now();
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
+        let started = std::time::Instant::now();
+        let kind = format!("{input:.90?}");
         let output = engine.step(store, input, now).unwrap();
+        let took = started.elapsed();
+        if took > Duration::from_millis(50) {
+            self.slow.push((took, kind));
+        }
+        self.longest = self.longest.max(took);
+        self.busy += took;
         assert!(output.wake_at.is_none_or(|at| at > now), "wakes at once");
         self.wake = output.wake_at;
         if output.status.is_some() {
@@ -151,7 +195,13 @@ impl Run {
         let (result, took) = if self.offline {
             (Err(NetError::NotSent { reason: "no network".into() }), Duration::from_millis(5))
         } else {
-            let answer = self.sim.exchange(&request, &mut Attached);
+            if let Some(fault) = self.disturb.as_ref().and_then(|disturb| disturb(&request)) {
+                self.sim.faults().next(fault);
+            }
+            let mut answer = self.sim.exchange(&request, &mut Attached);
+            if let Some(rewrite) = &self.rewrite {
+                answer.result = answer.result.map(|reply| rewrite(&request, reply));
+            }
             (answer.result, answer.took.max(Duration::from_millis(1)))
         };
         self.on_their_way.push(Delivery { at: at.checked_add(took).unwrap(), no, result });
@@ -277,7 +327,7 @@ impl Run {
         assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 
-    fn differences(&self) -> Vec<String> {
+    pub fn differences(&self) -> Vec<String> {
         let mut differences = Vec::new();
         for intent in self.edits() {
             if intent.state.is_live() {
