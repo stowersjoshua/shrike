@@ -169,8 +169,9 @@ impl Job {
         arguments
     }
 
-    /// Runs this program again inside its own compositor and waits for the picture.
-    pub fn run(&self) -> Result<()> {
+    /// Runs this program again inside its own compositor and waits for the picture. Returns what
+    /// GTK complained about.
+    pub fn run(&self) -> Result<Vec<String>> {
         if let Some(folder) = self.out.parent() {
             std::fs::create_dir_all(folder)?;
         }
@@ -229,7 +230,9 @@ impl Job {
         if !log.is_empty() {
             say(&format!("{}: {}", self.name, log.join("\n")));
         }
-        Ok(())
+        // GTK writes these itself, past the handler for messages that `inside` sets.
+        let complaint = |l: &&&str| l.contains("-WARNING **") || l.contains("-CRITICAL **");
+        Ok(log.iter().filter(complaint).map(|l| (*l).to_owned()).collect())
     }
 }
 
