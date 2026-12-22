@@ -194,3 +194,18 @@ fn cap_adaptive__widths_1280() {
 fn cap_adaptive__widths_2560() {
     at("widths::cap_adaptive__widths_2560", (2560, 1440));
 }
+
+#[test]
+fn cap_adaptive__widths_360_large_text() {
+    with_text("widths::cap_adaptive__widths_360_large_text", (360, 640), 1.5);
+}
+
+#[test]
+fn cap_adaptive__widths_700_large_text() {
+    with_text("widths::cap_adaptive__widths_700_large_text", (700, 800), 1.5);
+}
+
+#[test]
+fn cap_adaptive__widths_1280_large_text() {
+    with_text("widths::cap_adaptive__widths_1280_large_text", (1280, 800), 1.5);
+}
