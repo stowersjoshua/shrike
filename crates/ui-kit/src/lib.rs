@@ -8,6 +8,8 @@
 //! |---|---|
 //! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | The menu on a task, and giving the focus back after it | [`task_menu`], [`focus_after`] |
+//! | Complete, delete, move or copy tasks | [`change`], [`copy`] |
 //! | A layout for narrow windows | [`max_width`], which keeps the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
@@ -23,10 +25,12 @@
 
 mod adapt;
 mod announce;
+pub mod change;
 mod chip;
 mod clock;
 pub mod color;
 mod command;
+pub mod copy;
 pub mod describe;
 mod edits;
 mod field_form;
@@ -47,6 +51,7 @@ mod search_list;
 mod selection;
 mod signal;
 mod states;
+mod task_menu;
 mod theme;
 mod toast;
 mod view;
@@ -71,6 +76,7 @@ pub use search_list::*;
 pub use selection::*;
 pub use signal::*;
 pub use states::*;
+pub use task_menu::*;
 pub use theme::{ThemeFile, add_style, theme_path};
 pub use toast::*;
 pub use view::*;

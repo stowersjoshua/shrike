@@ -5,37 +5,11 @@ use model::dates_input::{format_duration, parse_duration};
 use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::query::{Key, When};
 use model::{
-    Catalog, ContactId, Edit, EditBatch, Field, FieldId, FieldKind, FieldValue, FolderId,
-    Importance, MINUTES_PER_DAY, NewTask, Property, Schedule, StatusGroup, StatusId, Task, TaskId,
+    Catalog, ContactId, Edit, Field, FieldId, FieldKind, FieldValue, FolderId, Importance,
+    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task, TaskId,
 };
+use ui_kit::change::{Change, schedules};
 use ui_kit::{format, importance_text};
-
-/// A batch and what to say when it is stored.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Change {
-    pub done: String,
-    pub batch: EditBatch,
-}
-
-impl Change {
-    /// `None` if there is nothing to change, so that no empty step gets into the undo history.
-    fn new(what: &str, tasks: usize, edits: Vec<Edit>) -> Option<Self> {
-        if edits.is_empty() {
-            return None;
-        }
-        let done = match tasks {
-            1 => what.to_owned(),
-            many => format!("{what} for {many} tasks"),
-        };
-        Some(Self { batch: EditBatch { label: done.clone(), edits }, done })
-    }
-
-    /// One edit per task that `edit` has something to change on.
-    fn each(what: &str, tasks: &[Task], edit: impl Fn(&Task) -> Option<Edit>) -> Option<Self> {
-        let edits: Vec<_> = tasks.iter().filter_map(edit).collect();
-        Self::new(what, edits.len(), edits)
-    }
-}
 
 /// Tasks of another workflow do not have the status and stay as they are.
 pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change> {
@@ -44,23 +18,6 @@ pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change>
     Change::each(&format!("Status set to {name}"), tasks, |task| {
         let fits = task.status != to && workflow(task.status) == workflow(to);
         fits.then_some(Edit::SetStatus(task.id, to))
-    })
-}
-
-/// Marks tasks as done, each with the first completed status of its own workflow.
-pub fn complete(tasks: &[Task], catalog: &Catalog) -> Option<Change> {
-    let what = match tasks {
-        [task] => format!("Completed “{}”", task.title),
-        _ => "Completed".to_owned(),
-    };
-    Change::each(&what, tasks, |task| {
-        let workflow = catalog.statuses.get(&task.status)?.workflow;
-        let statuses = &catalog.workflows.get(&workflow)?.statuses;
-        let done = statuses
-            .iter()
-            .filter_map(|id| catalog.statuses.get(id))
-            .find(|status| status.group == StatusGroup::Completed && !status.hidden)?;
-        (task.status != done.id).then_some(Edit::SetStatus(task.id, done.id))
     })
 }
 
@@ -136,33 +93,6 @@ pub fn date(
     })
 }
 
-/// Moves tasks by working days, keeping their durations. Tasks without dates stay as they are.
-pub fn shift(tasks: &[Task], days: i64, catalog: &Catalog) -> Option<Change> {
-    let count = format::count(usize::try_from(days.unsigned_abs()).unwrap_or(0), "working day");
-    let direction = if days < 0 { "earlier" } else { "later" };
-    schedules(&format!("Moved {count} {direction}"), tasks, |schedule| {
-        catalog.calendar.move_by(schedule, days)
-    })
-}
-
-fn schedules(what: &str, tasks: &[Task], to: impl Fn(Schedule) -> Schedule) -> Option<Change> {
-    Change::each(what, tasks, |task| {
-        let new = to(task.schedule);
-        (new != task.schedule).then_some(Edit::SetSchedule(task.id, new))
-    })
-}
-
-/// Working days to move by, from text such as `3`, `-2d` or `1w`.
-pub fn parse_shift(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let (sign, rest) = match text.strip_prefix(['-', '−']) {
-        Some(rest) => (-1, rest),
-        None => (1, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let minutes = parse_duration(rest)?;
-    (minutes % MINUTES_PER_DAY == 0 && minutes > 0).then_some(sign * minutes / MINUTES_PER_DAY)
-}
-
 /// A value in a format that is not understood is shown, but never written over.
 pub fn is_unknown(task: &Task, field: FieldId) -> bool {
     matches!(task.fields.get(&field), Some(FieldValue::Raw(_)))
@@ -234,16 +164,6 @@ impl Values {
             Self::People(ids) => Some(FieldValue::Contacts(ids)),
         }
     }
-}
-
-pub fn delete(tasks: &[Task]) -> Option<Change> {
-    let what = match tasks {
-        [task] => format!("Moved “{}” to the recycle bin", task.title),
-        many => format!("Moved {} tasks to the recycle bin", many.len()),
-    };
-    let edits: Vec<_> = tasks.iter().map(|task| Edit::DeleteTask(task.id)).collect();
-    // The number is in the sentence already.
-    Change::new(&what, 1, edits)
 }
 
 /// What is typed into a cell.

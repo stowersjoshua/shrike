@@ -10,6 +10,7 @@ use model::{
     Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Scope, Side, Sort, Task, TaskId,
 };
 use ui_kit::Draft;
+use ui_kit::change::submit;
 
 use crate::change::{self, Typed, new_task};
 use crate::cursor::Move;
@@ -102,7 +103,7 @@ impl TableView {
         let is_on = |task: &Task| task.fields.get(&field.id) == Some(&FieldValue::Checkbox(true));
         let on = !tasks.iter().find(|task| task.id == id).is_some_and(is_on);
         let to = Some(FieldValue::Checkbox(on));
-        pick::submit(&self.cx.edits, change::field(&tasks, field, &to));
+        submit(&self.cx.edits, change::field(&tasks, field, &to));
     }
 
     fn start_typing(&self, line: usize, column: usize, id: TaskId, typed: Typed) {
@@ -209,7 +210,7 @@ impl TableView {
                 let task = editing.task.borrow().clone();
                 let change = task.map(|t| typed.change(&text, &t, &self.cx.data.catalog()));
                 match change {
-                    Some(Ok(change)) => pick::submit(&self.cx.edits, change),
+                    Some(Ok(change)) => submit(&self.cx.edits, change),
                     Some(Err(problem)) => {
                         editing.editor.complain(&problem);
                         editing.editor.focus(false);

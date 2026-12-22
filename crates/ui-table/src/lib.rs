@@ -5,7 +5,6 @@ mod bar;
 mod change;
 mod columns;
 mod content;
-mod copy;
 mod cursor;
 mod editing;
 mod editor;
