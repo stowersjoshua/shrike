@@ -306,10 +306,16 @@ impl Scenario {
         true
     }
 
-    /// Nothing that the user made exists twice, and nothing that counts as sent is missing.
+    /// Nothing that the user made ever exists twice, and nothing that counts as sent is missing.
     fn check_created(&self) {
-        let mut created: BTreeMap<String, usize> = BTreeMap::new();
+        let mut created: BTreeMap<String, BTreeSet<&Id>> = BTreeMap::new();
         for effect in self.run.sim.log().effects() {
+            if effect.what == What::Erased && effect.entity == Entity::Task {
+                // No trace of it is left. If the answer to its create was lost as well, nobody can
+                // tell that it ever arrived, and the user's task has to be made again. A task in
+                // the recycle bin still counts, because it can be found there.
+                created.values_mut().for_each(|copies| _ = copies.remove(&effect.id));
+            }
             if effect.what != What::Created || !effect.by_client {
                 continue;
             }
@@ -321,11 +327,10 @@ impl Scenario {
             };
             let value = effect.changes.iter().find(|change| change.field == field);
             let text = value.unwrap().to.as_str().unwrap().to_owned();
-            *created.entry(text).or_default() += 1;
-        }
-        for (text, count) in &created {
-            let allowed = 1 + usize::from(self.typed.repeated.contains(text));
-            assert!(*count <= allowed, "{text:?} exists {count} times");
+            let allowed = 1 + usize::from(self.typed.repeated.contains(&text));
+            let copies = created.entry(text.clone()).or_default();
+            copies.insert(&effect.id);
+            assert!(copies.len() <= allowed, "{text:?} exists {} times", copies.len());
         }
         for intent in self.run.edits() {
             let text = match &intent.edit {
@@ -430,6 +435,12 @@ fn cap_offline_edits__converges_under_random_faults() {
 #[test]
 fn regression_a_create_is_always_settled() {
     simulate_all(&[50336, 51685]);
+}
+
+/// Here the new task was erased before the application knew that it had arrived.
+#[test]
+fn regression_a_create_is_repeated_only_if_nothing_is_left_of_it() {
+    simulate_all(&[5080]);
 }
 
 #[test]

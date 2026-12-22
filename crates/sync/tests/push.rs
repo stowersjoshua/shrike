@@ -479,6 +479,30 @@ fn the_search_for_a_new_task_ends_after_a_long_break() {
     }
 }
 
+/// The answer to the create is lost, and somebody removes the task before we look for it.
+#[test]
+fn a_new_task_is_made_again_only_if_nothing_is_left_of_it() {
+    for erased in [false, true] {
+        let (mut run, ids) = Run::small();
+        run.sim.faults().next_write(Fault::AnswerLost);
+        let edit = new_task(&run, "Sew a sail", &ids.dinghy);
+        run.submit(edit);
+        run.offline = true;
+        let first = run.sim.log().created(Entity::Task)[0].clone();
+        if erased {
+            run.sim.outside().erase_task(&first).unwrap();
+        } else {
+            run.sim.outside().delete_task(&first).unwrap();
+        }
+        run.pass(60);
+        run.settle();
+        run.check();
+        assert_eq!(run.sim.log().created(Entity::Task).len(), 1 + usize::from(erased));
+        let is_there = |task: &api::wire::Task| task.title.as_deref() == Some("Sew a sail");
+        assert_eq!(run.sim.world().tasks().iter().filter(|task| is_there(task)).count(), 1);
+    }
+}
+
 /// Wrike does not say what became of the subtasks of a deleted task.
 #[test]
 fn subtasks_are_right_after_other_edits_and_a_deletion() {
