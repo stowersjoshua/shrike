@@ -70,6 +70,51 @@ fn cap_saved_views__persist_the_look_of_the_gantt() {
     });
 }
 
+#[test]
+fn cap_filter_search__filter_opens_collapsed_rows_that_hold_a_match() {
+    on_stage(|| {
+        let stage = Stage::new();
+        let gantt = &stage.gantt;
+        let titles = || {
+            let chart = gantt.chart.borrow();
+            let rows = chart.rows.as_slice().iter().filter_map(|row| row.task());
+            rows.map(|id| chart.plan.task(id).unwrap().title.clone()).collect::<Vec<_>>()
+        };
+        let search = |text: &str| {
+            gantt.context.options.update(|settings| settings.filter.text = text.to_owned());
+            stage.rest();
+        };
+        gantt.fold_all(true);
+        stage.rest();
+        let (collapsed, unfiltered) = (titles(), stored(&gantt.arrangement().unwrap()));
+        let wanted = "Depth filter tuning".to_owned();
+        assert!(!collapsed.contains(&wanted));
+        search("depth filter");
+        assert!(titles().contains(&wanted), "{:?}", titles());
+        assert_eq!(gantt.arrangement().unwrap(), unfiltered, "a filter is no other look");
+
+        // A saved view keeps what was closed meanwhile.
+        gantt.fold(0, true);
+        stage.rest();
+        let (closed, saved) = (titles(), stored(&gantt.arrangement().unwrap()));
+        assert!(!closed.contains(&wanted) && saved != unfiltered);
+        let filtered = gantt.context.options.get();
+        search("");
+        assert_eq!((titles(), gantt.arrangement().unwrap()), (collapsed, unfiltered));
+        gantt.fold_all(false);
+        stage.rest();
+        // The arrangement comes first, and the filter after it.
+        gantt.arrange(&saved);
+        stage.rest();
+        assert_eq!(gantt.arrangement().unwrap(), saved);
+        gantt.context.options.set(filtered);
+        stage.rest();
+        assert_eq!((titles(), gantt.arrangement().unwrap()), (closed, saved));
+        search("depth");
+        assert!(titles().contains(&wanted), "{:?}", titles());
+    });
+}
+
 fn menu_state(stage: &Stage, action: &str) -> Option<glib::Variant> {
     stage.gantt.actions.action_state(action)
 }

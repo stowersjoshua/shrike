@@ -44,7 +44,7 @@ pub use moves::{Change, Command, PendingLink, Preview, Role, TaskChange, nudge, 
 pub use plan::Plan;
 pub use range::{Stop, accepted_days};
 pub use route::{End, Port, Route, route};
-pub use rows::{Collapsed, Item, Line, Row, RowId, RowQuery, Rows, Span, Splice};
+pub use rows::{Collapsed, Folds, Item, Line, Row, RowId, RowQuery, Rows, Span, Splice};
 pub use rules::{LinkRefusal, check_link, link_kind};
 pub use scale::{Scale, Zoom};
 pub use together::RoomChange;
