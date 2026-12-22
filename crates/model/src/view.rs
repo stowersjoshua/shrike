@@ -1,5 +1,7 @@
 //! What views ask for, and how they filter, sort and group it.
 
+use std::collections::{HashMap, HashSet};
+
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +41,34 @@ pub struct TaskPatch {
     pub links: Vec<Link>,
 }
 
+impl TaskSet {
+    /// Brings the set up to date. Ask for one patch at a time, or an older answer that arrives
+    /// late can bring back an older state of a task.
+    pub fn apply(&mut self, patch: TaskPatch) {
+        let absent: HashSet<TaskId> = patch.absent.into_iter().collect();
+        let mut present: HashMap<TaskId, Task> =
+            patch.present.into_iter().map(|task| (task.id, task)).collect();
+
+        self.links.retain(|link| {
+            [link.predecessor, link.successor]
+                .iter()
+                .all(|end| !absent.contains(end) && !present.contains_key(end))
+        });
+        self.links.extend(patch.links);
+
+        self.tasks.retain(|task| !absent.contains(&task.id));
+        for task in &mut self.tasks {
+            if let Some(new) = present.remove(&task.id) {
+                *task = new;
+            }
+        }
+        let mut added: Vec<Task> = present.into_values().collect();
+        added.sort_by_key(|task| task.id);
+        self.tasks.extend(added);
+        self.generation = self.generation.max(patch.generation);
+    }
+}
+
 /// A property of a task that can be a column, a sort key, a group or a filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Property {
@@ -60,7 +90,7 @@ pub enum Property {
 /// Conditions that must all hold. No conditions means everything matches.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Filter {
-    /// Case-insensitive; every word must occur in the title.
+    /// Every word must occur in the title. Case and accents do not matter.
     pub text: String,
     pub conditions: Vec<Condition>,
 }
@@ -94,8 +124,10 @@ pub enum Test {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DateRange {
     Between(Option<Date>, Option<Date>),
+    /// Before today, and the task is still active.
     Overdue,
     Today,
+    /// Monday to Sunday.
     ThisWeek,
     NextWeek,
     ThisMonth,
@@ -121,7 +153,27 @@ pub struct ViewSettings {
     pub group: Option<Property>,
     /// Visible columns in order, with their width in pixels.
     pub columns: Vec<(Property, u16)>,
+    /// If false, completed and cancelled tasks are hidden.
     pub show_completed: bool,
+}
+
+impl Default for ViewSettings {
+    fn default() -> Self {
+        Self {
+            filter: Filter::default(),
+            sort: Sort::Manual,
+            group: None,
+            columns: vec![
+                (Property::Title, 380),
+                (Property::Status, 130),
+                (Property::Assignees, 150),
+                (Property::Start, 90),
+                (Property::Due, 90),
+                (Property::Importance, 100),
+            ],
+            show_completed: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

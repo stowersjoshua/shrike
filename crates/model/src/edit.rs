@@ -71,6 +71,38 @@ pub enum Edit {
     },
 }
 
+impl Edit {
+    /// The task whose own row the edit changes. `None` for a new task, for links, which touch
+    /// two tasks, and for edits that name only a comment.
+    pub fn task(&self) -> Option<TaskId> {
+        match self {
+            Self::DeleteTask(task)
+            | Self::RestoreTask(task)
+            | Self::SetTitle(task, _)
+            | Self::SetStatus(task, _)
+            | Self::SetImportance(task, _)
+            | Self::SetSchedule(task, _)
+            | Self::SetField(task, _, _)
+            | Self::SetDescription(task, _)
+            | Self::AddAssignee(task, _)
+            | Self::RemoveAssignee(task, _)
+            | Self::AddFolder(task, _)
+            | Self::RemoveFolder(task, _)
+            | Self::AddParent(task, _)
+            | Self::RemoveParent(task, _)
+            | Self::MoveNextTo { task, .. }
+            | Self::AddComment { task, .. }
+            | Self::AddAttachment { task, .. } => Some(*task),
+            Self::CreateTask(_)
+            | Self::AddLink { .. }
+            | Self::ChangeLink { .. }
+            | Self::RemoveLink(_)
+            | Self::ChangeComment { .. }
+            | Self::DeleteComment(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Side {
     Above,
