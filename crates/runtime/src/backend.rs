@@ -19,7 +19,7 @@ use tokio::task::AbortHandle;
 
 use crate::carrier::Carrier;
 use crate::disk::Lock;
-use crate::engine::{Input, Maker};
+use crate::engine::{Input, Maker, SPACES_CHOSEN};
 use crate::files::{Downloads, Form, Kept};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
@@ -377,7 +377,12 @@ impl Backend for LocalBackend {
     }
 
     fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()> {
-        self.write(move |store| store.write(|tx| tx.set_synced(&spaces)))
+        self.write(move |store| {
+            store.write(|tx| {
+                tx.save_local(SPACES_CHOSEN, "true")?;
+                tx.set_synced(&spaces)
+            })
+        })
     }
 
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {

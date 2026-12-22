@@ -18,7 +18,8 @@ impl View<'_> {
     /// only once, which takes ten times as long.
     pub fn folder_counts(&self) -> Result<FolderCounts> {
         // Folders are numbered from 1 without large gaps, so their numbers can be places in lists.
-        let size: Option<i64> = value(self.conn, "SELECT max(lid) + 1 FROM folder", [])?;
+        let size: Option<i64> =
+            value(self.conn, "SELECT coalesce(max(lid), 0) + 1 FROM folder", [])?;
         let mut above: Vec<Vec<usize>> = vec![Vec::new(); size.map_or(0, place)];
         let closure = "SELECT ancestor, descendant FROM folder_closure";
         let mut closure = self.conn.prepare_cached(closure)?;

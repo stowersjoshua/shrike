@@ -18,7 +18,7 @@ use crate::disk;
 use crate::working::Working;
 
 /// A pasted file that no edit names is deleted after this time. Until then, undoing and redoing
-/// can still bring its edit back, so this is longer than [`crate::writer::HISTORY`].
+/// can still bring its edit back, so this is longer than [`sync::HISTORY`].
 const FORGOTTEN: Duration = Duration::from_secs(31 * 24 * 3600);
 /// Somebody who got the path of a file opens it within this time.
 const HANDED_OUT: Duration = Duration::from_secs(5 * 60);
@@ -386,7 +386,7 @@ mod tests {
 
     #[test]
     fn a_kept_file_stays_as_long_as_undoing_can_bring_its_edit_back() {
-        let history = crate::writer::HISTORY.unsigned_abs();
+        let history = sync::HISTORY.unsigned_abs();
         assert!(FORGOTTEN > history, "{FORGOTTEN:?} is less than {history:?}");
     }
 

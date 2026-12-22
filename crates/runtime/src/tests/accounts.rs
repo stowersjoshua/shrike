@@ -13,7 +13,8 @@ use tempfile::TempDir;
 
 use super::buses::{FakeKeyring, PrivateBus, with_keyring};
 use super::{
-    Bench, PATIENCE, eventually, find, is_failed, pause, ready, stand_in, submit, until, wait,
+    Bench, PATIENCE, engine, eventually, find, folder, is_failed, pause, ready, submit, titles,
+    until, wait,
 };
 use crate::account::start_with;
 use crate::settings::Bus;
@@ -44,7 +45,7 @@ impl Office {
     }
 
     pub fn start(&self) -> Start {
-        wait(start_with(self.settings(), stand_in)).unwrap()
+        wait(start_with(self.settings(), engine)).unwrap()
     }
 
     pub fn signed_out(&self) -> Accounts {
@@ -167,6 +168,9 @@ fn cap_sign_in__keyring_missing_or_locked_is_explained() {
     until(&backend, "the missing keyring is reported", || is_told("No keyring is running"));
     let task = find(&backend, "Buy paint").expect("the data is there without the keyring");
     submit(&backend, Edit::SetTitle(task, "Buy tar".into()));
+    let [boatyard, garden] = ["Boatyard", "Garden"].map(|title| folder(&backend, title));
+    assert!(!titles(&backend, garden).is_empty());
+    wait(backend.set_synced(vec![boatyard])).unwrap();
     let error = office.connect(&accounts, TOKEN).unwrap_err();
     assert_eq!(error, AccountError::NoKeyring);
     assert!(error.to_string().contains("Start one"), "{error}");
@@ -177,13 +181,16 @@ fn cap_sign_in__keyring_missing_or_locked_is_explained() {
     until(&backend, "it has no token", || backend.sync_status().phase == SyncPhase::NeedsSignIn);
     office.connect(&accounts, TOKEN).unwrap();
     until(&backend, "sent", || backend.unsent() == 0);
+    // Chosen while nothing could be synced.
+    until(&backend, "the other space is gone", || titles(&backend, garden).is_empty());
+    assert_eq!(backend.catalog().synced, [boatyard]);
 }
 
 /// An account whose keyring has little time to answer.
 fn hasty(office: &Office) -> (Accounts, LocalBackend) {
     let settings =
         office.settings().with_patience(Duration::from_millis(300), Duration::from_millis(20));
-    ready(wait(start_with(settings, stand_in)).unwrap())
+    ready(wait(start_with(settings, engine)).unwrap())
 }
 
 fn signed_in_before(office: &Office) {
@@ -231,7 +238,7 @@ fn a_keyring_never_shows_its_prompt_again_by_itself() {
 fn without_any_bus_there_is_no_keyring() {
     let office = Office::new();
     let settings = office.settings().with_buses(Bus::None, Bus::None);
-    let Start::SignedOut(accounts) = wait(start_with(settings, stand_in)).unwrap() else {
+    let Start::SignedOut(accounts) = wait(start_with(settings, engine)).unwrap() else {
         panic!("nobody has signed in")
     };
     assert_eq!(office.connect(&accounts, TOKEN).unwrap_err(), AccountError::NoKeyring);
@@ -338,11 +345,11 @@ fn a_token_of_somebody_else_does_not_touch_the_data() {
 fn a_second_start_is_told_apart() {
     let bench = Bench::new();
     let (accounts, backend) = bench.start();
-    let second = wait(start_with(bench.settings(), stand_in)).unwrap();
+    let second = wait(start_with(bench.settings(), engine)).unwrap();
     assert!(matches!(second, Start::AlreadyRunning), "{second:?}");
     wait(accounts.close()).unwrap();
     drop((accounts, backend));
-    ready(wait(start_with(bench.settings(), stand_in)).unwrap());
+    ready(wait(start_with(bench.settings(), engine)).unwrap());
 }
 
 #[test]

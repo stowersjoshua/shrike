@@ -4,29 +4,23 @@
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jiff::Timestamp;
 use model::{Backend, Edit};
 use sim::Fault;
 use store::{Store, StoreError};
+use sync::Moment;
 
-use super::standin::StandIn;
 use super::{Bench, find, is_failed, ready, submit, until, wait};
 use crate::account::start_with;
-use crate::engine::{Engine, Input, Maker, Step};
+use crate::engine::{Engine, Input, Maker, Step, Syncing};
 use crate::start_logging;
 
 /// Panics once, with something private in the text.
-struct Talkative(StandIn);
+struct Talkative(Syncing);
 
 static IS_BROKEN: AtomicBool = AtomicBool::new(true);
 
 impl Engine for Talkative {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         let breaks = matches!(input, Input::Edited) && IS_BROKEN.swap(false, Ordering::Relaxed);
         assert!(!breaks, "cannot handle the task Launch the dinghy");
         self.0.step(store, now, input)
@@ -39,7 +33,7 @@ fn an_eventful_session() {
     let Some(dir) = std::env::var_os("RUNTIME_LOG_TEST_DIR") else { return };
     start_logging(&crate::Settings::in_dir(dir.as_ref())).unwrap();
     let bench = Bench::new();
-    let maker = || Maker::new(|| Talkative(StandIn::new()));
+    let maker = || Maker::new(|| Talkative(Syncing::new()));
     let (accounts, backend) = ready(wait(start_with(bench.settings(), maker)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
     let task = find(&backend, "Buy paint").unwrap();

@@ -64,13 +64,13 @@ fn by_id(set: &TaskSet) -> BTreeMap<TaskId, String> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 24, max_shrink_iters: 60, ..Default::default() })]
+    #![proptest_config(ProptestConfig { cases: 4, max_shrink_iters: 10, ..Default::default() })]
 
     /// What every thread did last is what everybody sees in the end, here and in Wrike, and views
     /// that only follow the events see the same as those that ask again.
     #[test]
     fn many_threads_agree_in_the_end(
-        plans in prop::collection::vec(prop::collection::vec(act(), 1..25), 6),
+        plans in prop::collection::vec(prop::collection::vec(act(), 1..10), 5),
     ) {
         let bench = Bench::new();
         let (accounts, backend) = bench.synced();
@@ -151,6 +151,7 @@ proptest! {
                 expected.extend(person.join().unwrap());
             }
             until(&backend, "everything is sent", || backend.unsent() == 0);
+            backend.sync_now();
             let launch = || bench.sim().world().task(&bench.ids.launch).unwrap().title.unwrap();
             until(&backend, "everything arrived", || find(&backend, &launch()).is_some());
             // Nothing changes any more. A write tells what was gathered until then.

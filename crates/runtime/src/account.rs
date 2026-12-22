@@ -83,7 +83,7 @@ impl fmt::Debug for Accounts {
 ///
 /// Await the answer on the GTK main context, as with a [`model::Reply`].
 pub fn start(settings: Settings) -> Later<Start> {
-    start_with(settings, || Maker::new(crate::engine::Missing::default))
+    start_with(settings, || Maker::new(crate::engine::Syncing::new))
 }
 
 pub(crate) fn start_with(

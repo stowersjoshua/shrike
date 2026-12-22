@@ -1,12 +1,24 @@
 //! The only place where the application reads the clock.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use jiff::{SignedDuration, Timestamp};
+use rustix::time::{ClockId, clock_gettime};
+use sync::Moment;
 
 #[expect(clippy::disallowed_methods, reason = "everything else gets the time from here")]
 pub(crate) fn now() -> Timestamp {
     Timestamp::now()
+}
+
+/// For the engine, which waits by a clock that nobody can set and that goes on during sleep.
+pub(crate) fn moment() -> Moment {
+    let steady = clock_gettime(ClockId::Boottime);
+    let steady = Duration::new(
+        u64::try_from(steady.tv_sec).unwrap_or_default(),
+        u32::try_from(steady.tv_nsec).unwrap_or_default(),
+    );
+    Moment { wall: now(), steady }
 }
 
 /// A difference that no ordinary correction of the clock makes.
@@ -41,7 +53,15 @@ impl JumpWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+
+    #[test]
+    fn the_steady_time_goes_on() {
+        let first = moment();
+        std::thread::park_timeout(Duration::from_millis(3));
+        let second = moment();
+        let passed = second.steady - first.steady;
+        assert!(passed > Duration::ZERO && passed < Duration::from_secs(60), "{passed:?}");
+    }
 
     #[test]
     fn only_a_jump_is_reported() {

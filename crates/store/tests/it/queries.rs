@@ -23,6 +23,13 @@ fn with_titles(list: &[&str]) -> World {
 }
 
 #[test]
+fn an_empty_store_has_no_open_tasks_to_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = store::Store::open(&dir.path().join("account")).unwrap();
+    assert_eq!(store.view().folder_counts().unwrap().len(), 0);
+}
+
+#[test]
 fn cap_filter_search__search_finds_words_from_descriptions_and_comments() {
     let mut w = World::with_tasks(3);
     w.fetch(&wire::Task {

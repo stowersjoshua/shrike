@@ -208,7 +208,6 @@ fn create_task(desktop: &mut Desktop, title: &str) -> Result<(), Failure> {
 }
 
 #[test]
-#[ignore = "needs the sync engine, which is not on main yet"]
 fn cap_offline_edits__restart_in_the_real_program() -> Result<(), Failure> {
     let (home, wrike) = (Home::new("sync")?, Wrike::start()?);
     let address = wrike.server.url();
@@ -235,7 +234,6 @@ fn cap_offline_edits__restart_in_the_real_program() -> Result<(), Failure> {
 }
 
 #[test]
-#[ignore = "needs the sync engine, which is not on main yet"]
 fn cap_sign_in__bad_token_is_replaced_and_edits_are_kept() -> Result<(), Failure> {
     let (home, wrike) = (Home::new("expired")?, Wrike::start()?);
     let port = wrike.server.address().port();
@@ -255,7 +253,6 @@ fn cap_sign_in__bad_token_is_replaced_and_edits_are_kept() -> Result<(), Failure
 }
 
 #[test]
-#[ignore = "needs the sync engine, which is not on main yet"]
 fn cap_offline_edits__conflict_is_decided_on_the_page_of_pending_edits() -> Result<(), Failure> {
     let (home, wrike) = (Home::new("conflict")?, Wrike::start()?);
     let mut desktop = open(&home, &wrike.server.url())?;

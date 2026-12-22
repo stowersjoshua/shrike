@@ -9,8 +9,7 @@ use model::{Backend, BackendError, Edit, EditBatch, Scope, SyncPhase};
 
 use super::accounts::{Office, TOKEN};
 use super::{
-    Bench, eventually, find, folder, is_failed, new_task, pause, ready, stand_in, submit, until,
-    wait,
+    Bench, engine, eventually, find, folder, is_failed, new_task, pause, ready, submit, until, wait,
 };
 use crate::account::start_with;
 use crate::{AccountError, LocalBackend, Settings, Start};
@@ -30,7 +29,7 @@ fn the_process_that_is_killed() {
     let Some(dir) = std::env::var_os(DIR) else { return };
     let server = std::env::var("SERVER").unwrap();
     let settings = Settings::in_dir(dir.as_ref()).with_simulator(&server, "sim-token").unwrap();
-    let (_accounts, backend) = ready(wait(start_with(settings, stand_in)).unwrap());
+    let (_accounts, backend) = ready(wait(start_with(settings, engine)).unwrap());
     let boatyard = folder(&backend, "Boatyard");
     let round = std::env::var("ROUND").unwrap();
     for number in 0..=u32::MAX {
@@ -89,7 +88,7 @@ fn the_process_with_a_full_disk() {
     let dir: &Path = dir.as_ref();
     let server = std::env::var("SERVER").unwrap();
     let settings = || Settings::in_dir(dir).with_simulator(&server, "sim-token").unwrap();
-    let (accounts, backend) = ready(wait(start_with(settings(), stand_in)).unwrap());
+    let (accounts, backend) = ready(wait(start_with(settings(), engine)).unwrap());
     until(&backend, "synced", || backend.sync_status().last_success.is_some());
     let boatyard = folder(&backend, "Boatyard");
     let create = |title: &str| {
@@ -124,7 +123,7 @@ fn the_process_with_a_full_disk() {
     wait(accounts.close()).unwrap();
     drop((accounts, backend));
 
-    let (accounts, backend) = ready(wait(start_with(settings(), stand_in)).unwrap());
+    let (accounts, backend) = ready(wait(start_with(settings(), engine)).unwrap());
     for title in &saved {
         assert!(find(&backend, title).is_some(), "{title} is lost");
     }
@@ -136,11 +135,11 @@ fn the_process_with_a_full_disk() {
     for size in [4096, 1] {
         while ballast.write_all(&vec![1; size]).is_ok() {}
     }
-    let error = wait(start_with(settings(), stand_in)).unwrap_err();
+    let error = wait(start_with(settings(), engine)).unwrap_err();
     assert!(matches!(error, AccountError::DiskFull(_)), "{error:?}");
     fs::remove_file(dir.join("ballast")).unwrap();
     drop(ballast);
-    ready(wait(start_with(settings(), stand_in)).unwrap());
+    ready(wait(start_with(settings(), engine)).unwrap());
     println!("\nfine: {} saved", saved.len());
 }
 
@@ -208,7 +207,7 @@ fn an_edit_in_a_deleted_database_is_not_called_saved() {
 
         if names.len() == whole.len() {
             // Nothing is made up in its place before the user has heard of it.
-            let error = wait(start_with(bench.settings(), stand_in)).unwrap_err();
+            let error = wait(start_with(bench.settings(), engine)).unwrap_err();
             assert_eq!(error, AccountError::Missing);
             wait(crate::set_aside(bench.settings())).unwrap();
         }
@@ -227,7 +226,7 @@ fn trying_again_at_once_after_a_failed_start_is_possible() {
     fs::write(bench.data().join("wrike.sqlite"), "not a database, but long enough to be one")
         .unwrap();
     for _ in 0..200 {
-        match wait(start_with(bench.settings(), stand_in)) {
+        match wait(start_with(bench.settings(), engine)) {
             Err(_) => {}
             Ok(Start::AlreadyRunning) => panic!("it is only the last attempt that still ends"),
             Ok(other) => panic!("{other:?}"),
@@ -249,24 +248,17 @@ fn damaged(office: &Office) -> PathBuf {
     let database = office.account_dir().join("wrike.sqlite");
     fs::write(&database, "not a database, but long enough to be taken for one, and damaged")
         .unwrap();
-    let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
+    let error = wait(start_with(office.settings(), engine)).unwrap_err();
     assert!(matches!(error, AccountError::Damaged(_)), "{error:?}");
     database
 }
 
 fn notes_of(backend: &LocalBackend) -> (model::TaskId, model::AttachmentId) {
-    let boatyard = folder(backend, "Boatyard");
-    for (task, _) in super::titles(backend, boatyard) {
-        backend.set_viewing(None, Some(task));
-        let files = || wait(backend.detail(task)).unwrap().attachments;
-        for _ in 0..20 {
-            if let Some(file) = files().first() {
-                return (task, file.id);
-            }
-            pause(10);
-        }
-    }
-    panic!("no task has a file");
+    let task = find(backend, "Sand the hull").unwrap();
+    backend.set_viewing(None, Some(task));
+    let files = || wait(backend.detail(task)).unwrap().attachments;
+    until(backend, "the file is known", || !files().is_empty());
+    (task, files()[0].id)
 }
 
 fn assert_kept(office: &Office, database: &Path, place: &Path) {
@@ -327,7 +319,7 @@ fn an_account_that_nobody_can_read_is_set_aside_and_its_token_removed() {
     let office = Office::new();
     let database = damaged(&office);
     fs::write(database.with_file_name("account.json"), "{").unwrap();
-    let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
+    let error = wait(start_with(office.settings(), engine)).unwrap_err();
     assert!(matches!(error, AccountError::Damaged(_)), "{error:?}");
     let place = wait(crate::set_aside(office.settings())).unwrap();
     assert_kept(&office, &database, &place);
@@ -352,7 +344,7 @@ fn data_that_is_cut_off_or_newer_can_be_set_aside() {
     let (half, page) = (whole.len() / 2, whole.len() - 4096);
     for (number, content) in [newer, cut(50), cut(4096), cut(half), cut(page)].iter().enumerate() {
         fs::write(&database, content).unwrap();
-        let error = wait(start_with(bench.settings(), stand_in)).unwrap_err();
+        let error = wait(start_with(bench.settings(), engine)).unwrap_err();
         match number {
             0 => assert!(matches!(error, AccountError::Newer(_)), "{error:?}"),
             _ => assert!(matches!(error, AccountError::Damaged(_)), "{number}: {error:?}"),
@@ -391,7 +383,7 @@ fn a_database_that_is_gone_is_not_replaced_without_a_word() {
         set(&database, left);
         set(&log, left_log);
         for _ in 0..2 {
-            let error = wait(start_with(office.settings(), stand_in)).unwrap_err();
+            let error = wait(start_with(office.settings(), engine)).unwrap_err();
             assert_eq!(error, AccountError::Missing);
             assert_eq!(fs::read(&database).ok().as_deref(), left, "nothing has been made");
             assert_eq!(fs::read(&log).ok().as_deref(), left_log, "nothing has been deleted");
