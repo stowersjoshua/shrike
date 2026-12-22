@@ -93,6 +93,36 @@ impl Catalog {
         titles.join(" / ")
     }
 
+    /// Adds a new folder, or one that comes back. It goes behind the other children of its parents.
+    pub fn put_folder(&mut self, folder: Folder) {
+        for parent in &folder.parents {
+            if let Some(parent) = self.folders.get_mut(parent)
+                && !parent.children.contains(&folder.id)
+            {
+                parent.children.push(folder.id);
+            }
+        }
+        self.folders.insert(folder.id, folder);
+    }
+
+    /// Returns whether that is a new name.
+    pub fn rename_folder(&mut self, id: FolderId, title: &str) -> bool {
+        let Some(folder) = self.folders.get_mut(&id) else { return false };
+        let is_new = folder.title != title.trim();
+        title.trim().clone_into(&mut folder.title);
+        is_new
+    }
+
+    /// Takes out a folder in which nothing is, and returns it for
+    /// [`put_folder`](Self::put_folder).
+    pub fn remove_folder(&mut self, id: FolderId) -> Option<Folder> {
+        let folder = self.folders.remove(&id)?;
+        for other in self.folders.values_mut() {
+            other.children.retain(|child| *child != id);
+        }
+        Some(folder)
+    }
+
     /// Breadth first, safe against cycles.
     fn walk(&self, from: FolderId, next: impl Fn(&Folder) -> &Vec<FolderId>) -> Vec<FolderId> {
         let mut seen = HashSet::from([from]);

@@ -101,6 +101,11 @@ pub fn problem_card(data: &LiveData, item: &AttentionItem) -> gtk::Widget {
             lines.extend(written.map(|text| format!("You wrote: {text}")));
             ("Not saved in Wrike", lines, None, "Discard my edit")
         }
+        Problem::FolderGone { title } => {
+            let mut lines = vec![format!("The folder “{title}” was deleted in Wrike.")];
+            lines.extend(written.map(|text| format!("You wrote: {text}")));
+            ("Not saved in Wrike", lines, None, "Discard my edit")
+        }
         Problem::MaybeSent => {
             let (title, risk, again, not) = doubt(&item.edit);
             let mut lines: Vec<_> = written.map(|text| format!("“{text}”")).into_iter().collect();
@@ -257,7 +262,11 @@ fn place_of(edit: &Edit) -> Place {
         Edit::CreateTask(_)
         | Edit::DeleteTask(_)
         | Edit::RestoreTask(_)
-        | Edit::MoveNextTo { .. } => Place::Top,
+        | Edit::MoveNextTo { .. }
+        | Edit::CreateFolder(_)
+        | Edit::RenameFolder(..)
+        | Edit::DeleteFolder(_)
+        | Edit::RestoreFolder(_) => Place::Top,
     }
 }
 

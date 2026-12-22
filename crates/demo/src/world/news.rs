@@ -8,7 +8,7 @@ use crate::plan::Op;
 impl World {
     /// Whether something that is about to happen to Wrike's state is news for the user.
     pub(super) fn notice(&mut self, who: ContactId, op: &Op) {
-        let Some(me) = self.catalog.me.filter(|me| *me != who) else { return };
+        let Some(me) = self.base.catalog.me.filter(|me| *me != who) else { return };
         let news = match op {
             Op::Task(Edit::AddAssignee(task, person)) if *person == me => {
                 let old = self.base.task(*task);
@@ -18,7 +18,7 @@ impl World {
                 Some((record.task.id, None))
             }
             Op::PutComment { task, comment } if !comment.edited => {
-                let key = self.catalog.contacts.get(&me).map(|contact| &contact.mention_key);
+                let key = self.base.catalog.contacts.get(&me).map(|contact| &contact.mention_key);
                 let is_named =
                     key.is_some_and(|key| comment.markup.contains(&format!("rel=\"{key}\"")));
                 is_named.then_some((*task, Some(comment.id)))
@@ -31,7 +31,7 @@ impl World {
     /// See [`model::Backend::take_news`].
     pub(crate) fn take_news(&mut self) -> Vec<News> {
         let exists = self.view.reachable();
-        let me = self.catalog.me;
+        let me = self.base.catalog.me;
         let told = std::mem::take(&mut self.news).into_iter().filter_map(|(id, comment)| {
             let record = self.view.records.get(&id).filter(|_| exists.contains(&id))?;
             let what = match comment {

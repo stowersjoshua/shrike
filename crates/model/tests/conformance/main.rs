@@ -1,7 +1,9 @@
 //! Runs the conformance suite against a small backend, and against broken versions of it to see
 //! that the suite notices.
 
+mod answers;
 #[expect(dead_code, reason = "uses only a part of the shared test data")]
+#[path = "../common/mod.rs"]
 mod common;
 
 use std::collections::{BTreeMap, HashMap};
@@ -11,13 +13,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
-use model::query::Context;
 use model::replay::{self, Effect};
 use model::{
-    Attachment, AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment,
-    CommentId, Edit, EditBatch, EditId, Event, FolderCounts, FolderId, FolderKind, Link, LinkId,
-    News, NewsKind, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SearchTarget,
-    StatusGroup, SyncPhase, SyncState, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet,
+    Attachment, AttachmentId, Backend, BackendError, Catalog, Changes, Comment, CommentId, Edit,
+    Event, FolderId, FolderKind, Link, LinkId, Reply, Scope, StatusGroup, SyncState, Task, TaskId,
     UndoToken,
 };
 
@@ -40,6 +39,10 @@ enum Fault {
     KeepsOneFileOfEachName,
     TrustsFileNames,
     TellsWhatTheUserDid,
+    LosesFullFolders,
+    HidesNewsOfFolders,
+    NamesNoFolders,
+    StoresStandIns,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,6 +67,9 @@ impl Item {
 #[derive(Clone, Debug, Default)]
 struct State {
     generation: u64,
+    catalog: Arc<Catalog>,
+    /// Deleted folders.
+    bin: BTreeMap<FolderId, model::Folder>,
     items: BTreeMap<TaskId, Item>,
     links: Vec<Link>,
     next_id: i64,
@@ -71,7 +77,6 @@ struct State {
 
 #[derive(Debug, Default)]
 struct Inner {
-    catalog: Arc<Catalog>,
     state: State,
     /// The state before and after each batch.
     batches: Vec<(State, State)>,
@@ -128,8 +133,9 @@ fn backend(fault: Fault) -> Arc<dyn Backend> {
     catalog.fields.insert(field.id, field);
     let items =
         common::tasks(60, 7).into_iter().map(|task| (task.id, Item::new(task, String::new())));
-    let state = State { items: items.collect(), next_id: 1_000, ..State::default() };
-    let inner = Inner { catalog: Arc::new(catalog), state, ..Inner::default() };
+    let catalog = Arc::new(catalog);
+    let state = State { catalog, items: items.collect(), next_id: 1_000, ..State::default() };
+    let inner = Inner { state, ..Inner::default() };
     Arc::new(MemoryBackend { fault, dir: Folder::new(), inner: Mutex::new(inner) })
 }
 
@@ -152,6 +158,7 @@ impl MemoryBackend {
         tasks.retain(|id| {
             old.items.get(id) != new.items.get(id) || links_of(&old, *id) != links_of(&new, *id)
         });
+        let is_new = *old.catalog != *new.catalog && self.fault != Fault::HidesNewsOfFolders;
         inner.batches.push((old, new));
         let changes = Changes { generation: inner.state.generation, tasks, reset: false };
         let count = match self.fault {
@@ -161,6 +168,9 @@ impl MemoryBackend {
         };
         inner.subscribers.retain(|s| !s.is_closed());
         for subscriber in inner.subscribers.iter().take(count) {
+            if is_new {
+                let _ = subscriber.try_send(Event::CatalogChanged);
+            }
             let _ = subscriber.try_send(Event::Changed(changes.clone()));
         }
         UndoToken(i64::try_from(inner.batches.len()).unwrap_or(0) - 1)
@@ -170,7 +180,7 @@ impl MemoryBackend {
         let Some(item) = inner.state.items.get(&id).filter(|item| !item.deleted) else {
             return false;
         };
-        let catalog = &inner.catalog;
+        let catalog = &inner.state.catalog;
         match scope {
             Scope::MyWork => {
                 catalog.me.is_some_and(|me| item.task.assignees.contains(&me))
@@ -203,12 +213,80 @@ impl MemoryBackend {
         }
     }
 
-    fn apply(
+    /// Refuses what the folders do not allow.
+    fn check_folder(&self, state: &State, edit: &Edit) -> Result<(), BackendError> {
+        let inside = |item: &&Item| {
+            !item.deleted && edit.folder().is_some_and(|id| item.task.folders.contains(&id))
+        };
+        let tasks = state.items.values().filter(inside).count();
+        match replay::check_folder(&state.catalog, edit, tasks) {
+            Err(BackendError::Invalid(why)) if why.contains(" still has ") => {
+                if self.fault == Fault::LosesFullFolders {
+                    Ok(())
+                } else {
+                    Err(BackendError::Invalid(why))
+                }
+            }
+            _ if self.fault == Fault::AcceptsEverything => Ok(()),
+            other => other,
+        }
+    }
+
+    fn apply_to_folders(
         &self,
         state: &mut State,
-        catalog: &Catalog,
         edit: &Edit,
-    ) -> Result<Option<TaskId>, BackendError> {
+        fresh: FolderId,
+    ) -> Result<(), BackendError> {
+        self.check_folder(state, edit)?;
+        let catalog = Arc::make_mut(&mut state.catalog);
+        match edit {
+            Edit::CreateFolder(new) => catalog.put_folder(replay::create_folder(fresh, new)),
+            Edit::RenameFolder(id, title) => _ = catalog.rename_folder(*id, title),
+            Edit::DeleteFolder(id) => {
+                let old = catalog.remove_folder(*id);
+                state.bin.extend(old.map(|old| (old.id, old)));
+            }
+            Edit::RestoreFolder(id) => {
+                catalog.put_folder(state.bin.remove(id).ok_or(BackendError::NotFound)?);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Puts back the folders that a batch changed.
+    fn put_folders_back(
+        &self,
+        now: &mut State,
+        before: &State,
+        after: &State,
+    ) -> Result<(), BackendError> {
+        let (old, new) = (&before.catalog.folders, &after.catalog.folders);
+        let mut ids: Vec<FolderId> = old.keys().chain(new.keys()).copied().collect();
+        ids.sort_unstable();
+        ids.dedup();
+        // What is in another folder has a higher id, because it was made later.
+        for id in ids.iter().rev().filter(|id| !old.contains_key(id)) {
+            self.apply_to_folders(now, &Edit::DeleteFolder(*id), *id)?;
+        }
+        let catalog = Arc::make_mut(&mut now.catalog);
+        for id in ids {
+            match (old.get(&id), new.get(&id)) {
+                (Some(old), None) => {
+                    catalog.put_folder(model::Folder { children: Vec::new(), ..old.clone() });
+                }
+                (Some(old), Some(new)) if old.title != new.title => {
+                    catalog.rename_folder(id, &old.title);
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn apply(&self, state: &mut State, edit: &Edit) -> Result<Option<TaskId>, BackendError> {
+        let catalog = &*Arc::clone(&state.catalog);
         if self.fault != Fault::AcceptsEverything {
             replay::check(edit)?;
         }
@@ -236,6 +314,12 @@ impl MemoryBackend {
         };
         let cx = replay::Context { catalog, at, rank: rank.as_deref() };
         match edit {
+            Edit::CreateFolder(_)
+            | Edit::RenameFolder(..)
+            | Edit::DeleteFolder(_)
+            | Edit::RestoreFolder(_) => {
+                self.apply_to_folders(state, edit, FolderId(fresh))?;
+            }
             Edit::CreateTask(new) => {
                 let parent = new.parent.and_then(|id| state.items.get(&id)).map(|i| &i.task);
                 let task = replay::create(TaskId(fresh), new, parent, &cx);
@@ -315,260 +399,6 @@ fn put_back<T: PartialEq + Clone>(now: &mut T, before: &T, after: &T) {
     }
 }
 
-impl Backend for MemoryBackend {
-    fn catalog(&self) -> Arc<Catalog> {
-        self.lock().catalog.clone()
-    }
-
-    fn tasks(&self, scope: Scope) -> Reply<TaskSet> {
-        let inner = self.lock();
-        let ids = inner.state.items.keys().copied();
-        let tasks: Vec<Task> = ids
-            .filter(|id| self.in_scope(&inner, scope, *id))
-            .map(|id| inner.state.items[&id].row())
-            .collect();
-        let has = |id| tasks.iter().any(|t| t.id == id);
-        let live = |id| inner.state.items.get(&id).is_some_and(|i| !i.deleted);
-        let links = inner.state.links.iter().copied();
-        let links = links
-            .filter(|l| live(l.predecessor) && live(l.successor))
-            .filter(|l| has(l.predecessor) || has(l.successor))
-            .collect();
-        reply(Ok(TaskSet { generation: inner.state.generation, tasks, links }))
-    }
-
-    fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
-        let inner = self.lock();
-        let (present, mut absent): (Vec<TaskId>, Vec<TaskId>) =
-            ids.iter().partition(|id| self.in_scope(&inner, scope, **id));
-        let present = present.iter().map(|id| inner.state.items[id].row()).collect();
-        if self.fault == Fault::ForgetsAbsentTasks {
-            absent.clear();
-        }
-        let live = |id| inner.state.items.get(&id).is_some_and(|i| !i.deleted);
-        let links = inner.state.links.iter().copied();
-        let links = links
-            .filter(|l| live(l.predecessor) && live(l.successor))
-            .filter(|l| ids.contains(&l.predecessor) || ids.contains(&l.successor))
-            .filter(|l| {
-                self.in_scope(&inner, scope, l.predecessor)
-                    || self.in_scope(&inner, scope, l.successor)
-            })
-            .collect();
-        reply(Ok(TaskPatch { generation: inner.state.generation, present, absent, links }))
-    }
-
-    fn folder_counts(&self) -> Reply<FolderCounts> {
-        let inner = self.lock();
-        let mut counts = FolderCounts::new();
-        for id in inner.catalog.folders.keys() {
-            let open = inner.state.items.values().filter(|item| {
-                inner.catalog.status_group(item.task.status).is_open()
-                    && self.in_scope(&inner, Scope::Folder(*id), item.task.id)
-            });
-            let count = open.map(|item| match self.fault {
-                Fault::CountsEveryPlace => item.task.folders.len() + item.task.parents.len(),
-                _ => 1,
-            });
-            counts.insert(*id, count.sum::<usize>() as u32);
-        }
-        counts.retain(|_, count| *count > 0);
-        reply(Ok(counts))
-    }
-
-    fn detail(&self, id: TaskId) -> Reply<TaskDetail> {
-        let inner = self.lock();
-        let Some(item) = inner.state.items.get(&id).cloned() else {
-            return reply(Err(BackendError::NotFound));
-        };
-        let live = inner.state.items.values().filter(|i| !i.deleted).map(Item::row);
-        let find = |id| live.clone().find(|t| t.id == id);
-        let links = inner.state.links.iter().filter_map(|l| {
-            let other = match id {
-                _ if l.predecessor == id => l.successor,
-                _ if l.successor == id => l.predecessor,
-                _ => return None,
-            };
-            Some((*l, find(other)?))
-        });
-        let task = item.row();
-        let mut comments = item.comments;
-        if self.fault == Fault::ReversesComments {
-            comments.reverse();
-        }
-        reply(Ok(TaskDetail {
-            description: item.description,
-            subtasks: live.clone().filter(|t| t.parents.contains(&id)).collect(),
-            parents: item.task.parents.iter().filter_map(|id| find(*id)).collect(),
-            links: links.collect(),
-            followers: Vec::new(),
-            comments,
-            attachments: item.files.iter().map(|(id, path)| attachment(*id, path)).collect(),
-            approvals: Vec::new(),
-            complete: true,
-            task,
-        }))
-    }
-
-    fn search(&self, query: SearchQuery) -> Reply<Vec<SearchHit>> {
-        let inner = self.lock();
-        let cx = Context { catalog: &inner.catalog, ..common::context(&inner.catalog) };
-        let filter = model::Filter { text: query.text, ..model::Filter::default() };
-        let mut matcher = model::query::Matcher::new(&filter, &cx);
-        let limit = if self.fault == Fault::IgnoresTheLimit { usize::MAX } else { query.limit };
-        let live = inner.state.items.values().filter(|i| !i.deleted).map(|i| &i.task);
-        let hits = live.filter(|task| matcher.matches(task)).take(limit).map(|task| SearchHit {
-            target: SearchTarget::Task(task.id),
-            title: task.title.clone(),
-            location: String::new(),
-            excerpt: None,
-        });
-        reply(Ok(hits.collect()))
-    }
-
-    fn submit(&self, batch: EditBatch) -> Reply<Receipt> {
-        let mut inner = self.lock();
-        let inner = &mut *inner;
-        let old = inner.state.clone();
-        let mut created = Vec::new();
-        for edit in &batch.edits {
-            match self.apply(&mut inner.state, &inner.catalog, edit) {
-                Ok(id) => created.extend(id),
-                Err(error) => {
-                    if self.fault != Fault::KeepsPartOfARefusedBatch {
-                        inner.state = old;
-                    }
-                    return reply(Err(error));
-                }
-            }
-        }
-        let undo = self.publish(inner, old);
-        reply(Ok(Receipt { undo, created }))
-    }
-
-    fn undo(&self, token: UndoToken) -> Reply<Receipt> {
-        let mut inner = self.lock();
-        let inner = &mut *inner;
-        let batch = usize::try_from(token.0).ok().and_then(|i| inner.batches.get(i)).cloned();
-        let Some((before, after)) = batch else {
-            return reply(Err(BackendError::NotFound));
-        };
-        let old = inner.state.clone();
-        if self.fault == Fault::UndoesEverythingSince {
-            inner.state = State { next_id: old.next_id, ..before };
-            let undo = self.publish(inner, old);
-            return reply(Ok(Receipt { undo, created: Vec::new() }));
-        }
-        let mut ids: Vec<TaskId> = after.items.keys().copied().collect();
-        ids.extend(before.items.keys());
-        if self.fault == Fault::UndoesOneEditOnly {
-            ids.retain(|id| before.items.get(id) != after.items.get(id));
-            ids.truncate(1);
-        }
-        for id in ids {
-            let items = &mut inner.state.items;
-            match (before.items.get(&id), after.items.get(&id)) {
-                (None, _) => _ = items.remove(&id),
-                (Some(back), None) => _ = items.insert(id, back.clone()),
-                (Some(b), Some(a)) => {
-                    let Some(now) = items.get_mut(&id) else { continue };
-                    put_back(&mut now.deleted, &b.deleted, &a.deleted);
-                    put_back(&mut now.description, &b.description, &a.description);
-                    put_back(&mut now.comments, &b.comments, &a.comments);
-                    let (now, b, a) = (&mut now.task, &b.task, &a.task);
-                    put_back(&mut now.title, &b.title, &a.title);
-                    put_back(&mut now.status, &b.status, &a.status);
-                    put_back(&mut now.completed, &b.completed, &a.completed);
-                    put_back(&mut now.schedule, &b.schedule, &a.schedule);
-                    put_back(&mut now.importance, &b.importance, &a.importance);
-                    put_back(&mut now.rank, &b.rank, &a.rank);
-                    put_back(&mut now.fields, &b.fields, &a.fields);
-                    put_back(&mut now.assignees, &b.assignees, &a.assignees);
-                    put_back(&mut now.folders, &b.folders, &a.folders);
-                    put_back(&mut now.parents, &b.parents, &a.parents);
-                }
-            }
-        }
-        put_back(&mut inner.state.links, &before.links, &after.links);
-        let undo = self.publish(inner, old);
-        reply(Ok(Receipt { undo, created: Vec::new() }))
-    }
-
-    fn attention(&self) -> Reply<Vec<AttentionItem>> {
-        reply(Ok(Vec::new()))
-    }
-
-    fn resolve(&self, _: EditId, _: Resolution) -> Reply<()> {
-        reply(Err(BackendError::NotFound))
-    }
-
-    fn take_news(&self) -> Reply<Vec<News>> {
-        let inner = self.lock();
-        let mine =
-            |item: &&Item| inner.catalog.me.is_some_and(|me| item.task.assignees.contains(&me));
-        let told = inner.state.items.values().filter(mine).map(|item| News {
-            task: item.task.id,
-            task_title: item.task.title.clone(),
-            what: NewsKind::Assigned,
-        });
-        // Nobody else does anything here.
-        let is_wrong = self.fault == Fault::TellsWhatTheUserDid;
-        reply(Ok(told.filter(|_| is_wrong).collect()))
-    }
-
-    fn set_viewing(&self, _: Option<Scope>, _: Option<TaskId>) {}
-
-    fn sync_now(&self) {}
-
-    fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()> {
-        let mut inner = self.lock();
-        let catalog = Catalog { synced: spaces, ..(*inner.catalog).clone() };
-        inner.catalog = Arc::new(catalog);
-        reply(Ok(()))
-    }
-
-    fn attachment_file(&self, id: AttachmentId) -> Reply<PathBuf> {
-        let inner = self.lock();
-        let mut files = inner.state.items.values().flat_map(|item| &item.files);
-        let found = files.find(|file| file.0 == id).map(|file| file.1.clone());
-        reply(found.ok_or(BackendError::NotFound))
-    }
-
-    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
-        let mut inner = self.lock();
-        inner.kept += 1;
-        // So deep that a name with `..` still ends up in our own folder.
-        let place = self.dir.0.join("a/b/c");
-        let path = match self.fault {
-            Fault::KeepsOneFileOfEachName => place.join(model::safe_file_name(&name)),
-            Fault::TrustsFileNames => place.join(name.trim_start_matches('/')),
-            _ => place.join(inner.kept.to_string()).join(model::safe_file_name(&name)),
-        };
-        let written = std::fs::create_dir_all(path.parent().unwrap_or(&place))
-            .and_then(|()| std::fs::write(&path, bytes));
-        reply(written.map(|()| path).map_err(|error| BackendError::Storage(error.to_string())))
-    }
-
-    fn load_local(&self, key: String) -> Reply<Option<String>> {
-        reply(Ok(self.lock().local.get(&key).cloned()))
-    }
-
-    fn save_local(&self, key: String, value: String) -> Reply<()> {
-        self.lock().local.insert(key, value);
-        reply(Ok(()))
-    }
-
-    fn sync_status(&self) -> SyncStatus {
-        SyncStatus { phase: SyncPhase::Idle, last_success: None, pending: 0 }
-    }
-
-    fn subscribe(&self) -> async_channel::Receiver<Event> {
-        let (sender, receiver) = async_channel::unbounded();
-        self.lock().subscribers.push(sender);
-        receiver
-    }
-}
-
 mod correct {
     model::conformance_tests!(|| super::backend(super::Fault::None));
     model::conformance_file_tests!(|| super::backend(super::Fault::None));
@@ -579,7 +409,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 16] = [
+    let caught: [(Fault, Check); 22] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -596,6 +426,12 @@ fn every_fault_is_noticed() {
         (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),
         (Fault::TrustsFileNames, suite::kept_files_have_safe_names),
         (Fault::TellsWhatTheUserDid, suite::what_the_user_does_is_no_news),
+        (Fault::LosesFullFolders, suite::folders_with_something_in_them_stay),
+        (Fault::LosesFullFolders, suite::undoing_a_new_folder_needs_it_to_be_empty),
+        (Fault::HidesNewsOfFolders, suite::folder_edits_show_in_the_catalog_at_once),
+        (Fault::NamesNoFolders, suite::new_folders_can_be_used_at_once),
+        (Fault::StoresStandIns, suite::a_batch_can_use_the_folders_it_makes),
+        (Fault::AcceptsEverything, suite::senseless_folder_edits_are_refused),
     ];
     std::thread::scope(|scope| {
         let runs = caught.map(|(fault, check)| (fault, scope.spawn(move || check(backend(fault)))));

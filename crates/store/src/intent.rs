@@ -324,11 +324,15 @@ pub(crate) fn creates(edit: &Edit) -> bool {
 /// The slot an edit sets and the value it wants there. `rank` is for moves only.
 pub(crate) fn target(edit: &Edit, rank: Option<&str>) -> (Slot, Value) {
     match edit {
-        Edit::CreateTask(_) | Edit::RestoreTask(_) | Edit::AddAttachment { .. } => {
-            (Slot::Exists, Value::Exists(true))
+        Edit::CreateTask(_)
+        | Edit::RestoreTask(_)
+        | Edit::AddAttachment { .. }
+        | Edit::CreateFolder(_)
+        | Edit::RestoreFolder(_) => (Slot::Exists, Value::Exists(true)),
+        Edit::DeleteTask(_) | Edit::DeleteFolder(_) => (Slot::Exists, Value::Exists(false)),
+        Edit::SetTitle(_, title) | Edit::RenameFolder(_, title) => {
+            (Slot::Title, Value::Text(title.clone()))
         }
-        Edit::DeleteTask(_) => (Slot::Exists, Value::Exists(false)),
-        Edit::SetTitle(_, title) => (Slot::Title, Value::Text(title.clone())),
         Edit::SetStatus(_, status) => (Slot::Status, Value::Status(*status)),
         Edit::SetImportance(_, importance) => (Slot::Importance, Value::Importance(*importance)),
         Edit::SetSchedule(_, schedule) => (Slot::Schedule, Value::Schedule(*schedule)),

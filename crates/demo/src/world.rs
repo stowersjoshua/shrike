@@ -6,6 +6,8 @@
 
 mod news;
 mod resolve;
+mod send;
+mod undo;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fmt;
@@ -15,13 +17,12 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use model::{
     Attachment, AttachmentId, AttentionItem, BackendError, Catalog, CommentId, ContactId, Edit,
-    EditBatch, EditId, Link, LinkId, Problem, Receipt, Resolution, Scope, SyncState, Task,
+    EditBatch, EditId, FolderId, Link, LinkId, Problem, Receipt, Scope, SyncState, Task,
     TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use crate::check;
 use crate::dataset::DataSet;
-use crate::describe::describe;
 use crate::plan::{Op, Plan};
 use resolve::resolve;
 
@@ -29,11 +30,12 @@ use resolve::resolve;
 pub(crate) type Rule = Box<dyn Fn(&Edit) -> Option<String> + Send + Sync>;
 
 pub(crate) struct World {
-    pub(crate) catalog: Arc<Catalog>,
     base: Plan,
     view: Plan,
     journal: BTreeMap<EditId, Entry>,
     history: HashMap<UndoToken, Vec<Step>>,
+    /// The number of the last user action.
+    batch: u64,
     pub(crate) generation: u64,
     next_id: i64,
     pub(crate) refuse_next: VecDeque<String>,
@@ -46,6 +48,8 @@ pub(crate) struct World {
 /// One edit in the journal.
 #[derive(Clone, Debug)]
 struct Entry {
+    /// The user action it belongs to.
+    batch: u64,
     op: Op,
     /// Takes the edit back. For a value it is also what the user saw when editing: if Wrike has
     /// something else by the time the edit is sent, that is a conflict.
@@ -93,7 +97,7 @@ pub(crate) type Touched = BTreeSet<TaskId>;
 
 impl World {
     pub(crate) fn new(data: DataSet, now: Timestamp) -> Self {
-        let mut base = Plan::default();
+        let mut base = Plan { catalog: Arc::new(data.catalog), ..Plan::default() };
         let mut largest = 1_000_000;
         for record in data.records {
             largest = largest.max(record.task.id.0);
@@ -101,11 +105,11 @@ impl World {
         }
         base.links.extend(data.links.into_iter().map(|link| (link.id, link)));
         let mut world = Self {
-            catalog: Arc::new(data.catalog),
             view: base.clone(),
             base,
             journal: BTreeMap::new(),
             history: HashMap::new(),
+            batch: 0,
             generation: 1,
             // Above every id in the data set, so that new items never collide with old ones.
             next_id: largest + 1,
@@ -114,11 +118,13 @@ impl World {
             news: Vec::new(),
         };
         for seed in data.seeds {
-            let me = world.catalog.me;
+            let me = world.catalog().me;
             let Ok(op) = world.resolve(&seed.edit, me, now) else { continue };
             let Some(inverse) = world.view.inverse(&op) else { continue };
             let state = seed.problem.map_or(State::Held, State::Parked);
-            let id = world.add(Entry { op, inverse, edit: seed.edit, at: now, state });
+            world.batch += 1;
+            let batch = world.batch;
+            let id = world.add(Entry { batch, op, inverse, edit: seed.edit, at: now, state });
             let touched = world.touched([id]);
             world.replay(&touched);
         }
@@ -138,13 +144,24 @@ impl World {
 
     // Reading.
 
+    pub(crate) fn catalog(&self) -> &Arc<Catalog> {
+        &self.view.catalog
+    }
+
+    /// Changes the choice of spaces, which is nothing that Wrike has to hear about.
+    pub(crate) fn set_synced(&mut self, spaces: &[FolderId]) {
+        for plan in [&mut self.base, &mut self.view] {
+            Arc::make_mut(&mut plan.catalog).synced = spaces.to_vec();
+        }
+    }
+
     pub(crate) fn pending(&self) -> usize {
         self.journal.values().filter(|entry| entry.live()).count()
     }
 
     pub(crate) fn tasks(&self, scope: Scope) -> Result<TaskSet, BackendError> {
         self.check_scope(scope)?;
-        let ids = self.view.scope(&self.catalog, scope);
+        let ids = self.view.scope(scope);
         Ok(TaskSet {
             generation: self.generation,
             tasks: ids.iter().filter_map(|id| self.view.task(*id)).cloned().collect(),
@@ -154,7 +171,7 @@ impl World {
 
     pub(crate) fn patch(&self, scope: Scope, ids: &[TaskId]) -> Result<TaskPatch, BackendError> {
         self.check_scope(scope)?;
-        let inside = self.view.scope(&self.catalog, scope);
+        let inside = self.view.scope(scope);
         let asked: BTreeSet<TaskId> = ids.iter().copied().collect();
         let (present, absent): (Vec<TaskId>, Vec<TaskId>) =
             asked.iter().partition(|id| inside.contains(id));
@@ -171,9 +188,7 @@ impl World {
 
     fn check_scope(&self, scope: Scope) -> Result<(), BackendError> {
         match scope {
-            Scope::Folder(folder) if !self.catalog.folders.contains_key(&folder) => {
-                Err(BackendError::NotFound)
-            }
+            Scope::Folder(folder) if !self.view.has_folder(folder) => Err(BackendError::NotFound),
             _ => Ok(()),
         }
     }
@@ -220,7 +235,10 @@ impl World {
         let item = |(id, entry): (&EditId, &Entry)| {
             let State::Parked(problem) = &entry.state else { return None };
             let task = self.task_of(&entry.op);
-            let title = task.and_then(|task| self.view.task(task)).map(|task| task.title.clone());
+            let title = match entry.op.folder() {
+                Some(folder) => self.folder_title(folder),
+                None => task.and_then(|task| self.view.task(task)).map(|task| task.title.clone()),
+            };
             Some(AttentionItem {
                 id: *id,
                 task,
@@ -230,6 +248,15 @@ impl World {
             })
         };
         self.journal.iter().filter_map(item).collect()
+    }
+
+    /// The title of a folder, also of one that was deleted.
+    fn folder_title(&self, id: FolderId) -> Option<String> {
+        let known = |plan: &Plan| {
+            let folder = plan.catalog.folders.get(&id).or_else(|| plan.bin.get(&id));
+            folder.map(|folder| folder.title.clone())
+        };
+        known(&self.view).or_else(|| known(&self.base))
     }
 
     pub(crate) fn attachment(&self, id: AttachmentId) -> Option<&Attachment> {
@@ -266,16 +293,13 @@ impl World {
         batch: &EditBatch,
         now: Timestamp,
     ) -> Result<(Receipt, Touched), BackendError> {
+        self.batch += 1;
         let mut ids = Vec::new();
-        let mut created = Vec::new();
+        let (mut created, mut folders) = (Vec::new(), Vec::new());
         let mut touched = Touched::new();
         for edit in &batch.edits {
-            let accepted = self.resolve(edit, self.catalog.me, now).and_then(|op| {
-                check::edit(&self.catalog, &self.view, edit)?;
-                Ok(op)
-            });
-            let op = match accepted {
-                Ok(op) => op,
+            let (edit, op) = match self.accept(edit, &folders, now) {
+                Ok(accepted) => accepted,
                 Err(error) => {
                     for id in &ids {
                         self.journal.remove(id);
@@ -286,10 +310,13 @@ impl World {
             };
             // An edit that changes nothing is accepted and forgotten.
             let Some(inverse) = self.view.inverse(&op) else { continue };
-            if let Op::Create(record) = &op {
-                created.push(record.task.id);
+            match (&op, &edit) {
+                (Op::Create(record), _) => created.push(record.task.id),
+                (Op::PutFolder(folder), Edit::CreateFolder(_)) => folders.push(folder.id),
+                _ => {}
             }
-            let entry = Entry { op, inverse, edit: edit.clone(), at: now, state: State::Waiting };
+            let (batch, state) = (self.batch, State::Waiting);
+            let entry = Entry { batch, op, inverse, edit, at: now, state };
             let id = self.add(entry);
             ids.push(id);
             let more = self.touched([id]);
@@ -298,182 +325,27 @@ impl World {
             touched.extend(more);
         }
         let undo = self.remember(ids.into_iter().map(Step::Entry).collect());
-        Ok((Receipt { undo, created }, touched))
+        Ok((Receipt { undo, created, folders }, touched))
+    }
+
+    /// The edit with real ids, and what happens. `folders` are those that the batch made so far.
+    fn accept(
+        &mut self,
+        edit: &Edit,
+        folders: &[FolderId],
+        now: Timestamp,
+    ) -> Result<(Edit, Op), BackendError> {
+        let mut edit = edit.clone();
+        edit.fill_in_folder(folders)?;
+        let op = self.resolve(&edit, self.catalog().me, now)?;
+        check::edit(&self.view, &edit)?;
+        Ok((edit, op))
     }
 
     fn remember(&mut self, steps: Vec<Step>) -> UndoToken {
         let token = UndoToken(self.id());
         self.history.insert(token, steps);
         token
-    }
-
-    /// Each token works once; its receipt carries the token for the way back.
-    pub(crate) fn undo(
-        &mut self,
-        token: UndoToken,
-        now: Timestamp,
-    ) -> Result<(Receipt, Touched), BackendError> {
-        let steps = self.history.remove(&token).ok_or(BackendError::NotFound)?;
-        let mut touched = Touched::new();
-        let mut back = Vec::new();
-        for step in steps.into_iter().rev() {
-            match step {
-                Step::Entry(id) => {
-                    let Some(entry) = self.journal.get(&id).cloned() else { continue };
-                    touched.extend(self.touched([id]));
-                    match entry.state {
-                        State::Dropped => {}
-                        State::Confirmed => {
-                            let edit = entry.inverse.as_edit(&entry.edit);
-                            let (op, inverse) = (entry.inverse, entry.op);
-                            let state = State::Waiting;
-                            let id = self.add(Entry { op, inverse, edit, at: now, state });
-                            touched.extend(self.touched([id]));
-                            back.push(Step::Entry(id));
-                        }
-                        State::Waiting | State::Held | State::Parked(_) => {
-                            self.drop_entry(id);
-                            back.push(Step::Redo(id));
-                        }
-                    }
-                }
-                Step::Redo(id) => {
-                    let Some(Entry { op, edit, .. }) = self.journal.get(&id).cloned() else {
-                        continue;
-                    };
-                    self.replay(&touched);
-                    let Some(inverse) = self.view.inverse(&op) else { continue };
-                    let id = self.add(Entry { op, inverse, edit, at: now, state: State::Waiting });
-                    touched.extend(self.touched([id]));
-                    back.push(Step::Entry(id));
-                }
-            }
-        }
-        self.replay(&touched);
-        let undo = self.remember(back);
-        Ok((Receipt { undo, created: Vec::new() }, touched))
-    }
-
-    /// Takes an unsent or failed edit out of the journal.
-    fn drop_entry(&mut self, id: EditId) {
-        self.settle(id, State::Dropped);
-        // Without the task there is nothing left that later edits could change.
-        if let Some(Entry { op: Op::Create(record), .. }) = self.journal.get(&id) {
-            let task = record.task.id;
-            for entry in self.journal.values_mut() {
-                if (entry.live() || entry.parked()) && entry.op.task() == Some(task) {
-                    entry.state = State::Dropped;
-                }
-            }
-        }
-    }
-
-    /// Ends the life of a waiting edit that will not reach Wrike for now. The next edit of the
-    /// same value was made on top of it and must now expect what this one expected.
-    fn settle(&mut self, id: EditId, state: State) {
-        let Some(entry) = self.journal.get_mut(&id) else { return };
-        let was_live = entry.live();
-        entry.state = state;
-        let (slot, inverse) = (entry.op.slot(), entry.inverse.clone());
-        if !was_live || slot.is_none() {
-            return;
-        }
-        let later = self.journal.range_mut(id..).skip(1);
-        let next = later.map(|(_, entry)| entry).find(|e| e.live() && e.op.slot() == slot);
-        if let Some(next) = next {
-            next.inverse = inverse;
-        }
-    }
-
-    /// Lets the pretended server answer the waiting edits, oldest first.
-    pub(crate) fn send(&mut self, now: Timestamp, held_too: bool) -> Touched {
-        let due: Vec<EditId> = self
-            .journal
-            .iter()
-            .filter(|(_, e)| e.state == State::Waiting || (held_too && e.state == State::Held))
-            .map(|(id, _)| *id)
-            .collect();
-        let touched = self.touched(due.iter().copied());
-        for id in due {
-            self.send_one(id, now);
-        }
-        self.replay(&touched);
-        touched
-    }
-
-    fn send_one(&mut self, id: EditId, now: Timestamp) {
-        let Some(entry) = self.journal.get(&id).cloned() else { return };
-        if !entry.live() {
-            return;
-        }
-        let refusal = self
-            .refuse_next
-            .pop_front()
-            .or_else(|| self.rule.as_ref().and_then(|rule| rule(&entry.edit)));
-        if let Some(message) = refusal {
-            return self.settle(id, State::Parked(Problem::Rejected { message }));
-        }
-        let gone = |task: TaskId| self.base.records.get(&task).is_none_or(|record| record.deleted);
-        let brings_back = matches!(entry.op, Op::Create(_) | Op::Task(Edit::RestoreTask(_)));
-        if !brings_back && entry.op.task().is_some_and(gone) {
-            return self.settle(id, State::Parked(Problem::TaskGone));
-        }
-        // What Wrike has now, in the form of the edit that would set it.
-        let theirs = self.base.inverse(&entry.op);
-        if let Some(theirs) =
-            theirs.filter(|theirs| entry.op.slot().is_some() && !same_value(theirs, &entry.inverse))
-        {
-            let problem = Problem::Conflict {
-                mine: describe(&self.catalog, &entry.op),
-                theirs: describe(&self.catalog, &theirs),
-            };
-            return self.settle(id, State::Parked(problem));
-        }
-        self.confirm(id, &entry.op, now);
-    }
-
-    fn confirm(&mut self, id: EditId, op: &Op, now: Timestamp) {
-        self.base.apply(&self.catalog, op, now, SyncState::Synced);
-        if let Op::Create(record) = op
-            && let Some(record) = self.base.records.get_mut(&record.task.id)
-        {
-            record.task.permalink = Some(crate::builder::permalink(record.task.id.0));
-        }
-        if let Some(entry) = self.journal.get_mut(&id) {
-            entry.state = State::Confirmed;
-        }
-    }
-
-    pub(crate) fn resolve_problem(
-        &mut self,
-        id: EditId,
-        how: Resolution,
-        now: Timestamp,
-    ) -> Result<Touched, BackendError> {
-        let entry = self.journal.get(&id).filter(|entry| entry.parked()).cloned();
-        let entry = entry.ok_or(BackendError::NotFound)?;
-        let mut touched = self.touched([id]);
-        match how {
-            Resolution::Discard => self.drop_entry(id),
-            Resolution::UseMine => {
-                if let Some(task) =
-                    entry.op.task().filter(|_| entry.state == State::Parked(Problem::TaskGone))
-                {
-                    let restore = Op::Task(Edit::RestoreTask(task));
-                    self.base.apply(&self.catalog, &restore, now, SyncState::Synced);
-                    self.replay(&touched);
-                }
-                // The user has seen Wrike's value now, so it is no longer a surprise.
-                let inverse = self.base.inverse(&entry.op);
-                if let Some(entry) = self.journal.get_mut(&id) {
-                    entry.state = if inverse.is_some() { State::Waiting } else { State::Confirmed };
-                    entry.inverse = inverse.unwrap_or_else(|| entry.inverse.clone());
-                }
-            }
-        }
-        touched.extend(self.touched([id]));
-        self.replay(&touched);
-        Ok(touched)
     }
 
     /// Changes what Wrike has, as if somebody else had done it there.
@@ -484,18 +356,16 @@ impl World {
         now: Timestamp,
     ) -> Result<(Vec<TaskId>, Touched), BackendError> {
         // Colleagues act on Wrike's state, not on what the user sees before sending.
-        let op = resolve(&self.catalog, &self.base, &mut self.next_id, edit, Some(who), now)?;
-        check::edit(&self.catalog, &self.base, edit)?;
+        let op = resolve(&self.base, &mut self.next_id, edit, Some(who), now)?;
+        check::edit(&self.base, edit)?;
         let mut touched = self.touched_by([&op]);
         self.notice(who, &op);
-        self.base.apply(&self.catalog, &op, now, SyncState::Synced);
-        let mut created = Vec::new();
-        if let Op::Create(record) = &op {
-            created.push(record.task.id);
-            if let Some(record) = self.base.records.get_mut(&record.task.id) {
-                record.task.permalink = Some(crate::builder::permalink(record.task.id.0));
-            }
-        }
+        self.base.apply(&op, now, SyncState::Synced);
+        self.give_link(&op);
+        let created = match &op {
+            Op::Create(record) => vec![record.task.id],
+            _ => Vec::new(),
+        };
         self.replay(&touched);
         touched.extend(self.touched_by([&op]));
         Ok((created, touched))
@@ -507,7 +377,7 @@ impl World {
         who: Option<ContactId>,
         now: Timestamp,
     ) -> Result<Op, BackendError> {
-        resolve(&self.catalog, &self.view, &mut self.next_id, edit, who, now)
+        resolve(&self.view, &mut self.next_id, edit, who, now)
     }
 
     // Replaying.
@@ -553,7 +423,7 @@ impl World {
         touched
     }
 
-    /// Rebuilds the view of some tasks, and all links, from the base and the journal.
+    /// Rebuilds the view of some tasks, and all links and folders, from the base and the journal.
     fn replay(&mut self, touched: &Touched) {
         for id in touched {
             match self.base.records.get(id) {
@@ -562,6 +432,10 @@ impl World {
             };
         }
         self.view.links.clone_from(&self.base.links);
+        let shown = std::mem::replace(&mut self.view.catalog, Arc::clone(&self.base.catalog));
+        self.view.bin.clone_from(&self.base.bin);
+        // Tasks that could not go to their new folder and therefore stay in the old one.
+        let mut stay = BTreeSet::new();
         let mut states: HashMap<TaskId, SyncState> = HashMap::new();
         for entry in self.journal.values() {
             let task = match &entry.op {
@@ -577,9 +451,18 @@ impl World {
                 }
             }
             let wanted = entry.op.task().is_none_or(|task| touched.contains(&task));
-            if entry.visible() && wanted {
-                self.view.apply(&self.catalog, &entry.op, entry.at, mark);
+            if entry.parked() {
+                stay.extend(entry.op.moves_in().map(|task| (entry.batch, task)));
             }
+            let stays =
+                entry.op.moves_out().is_some_and(|task| stay.contains(&(entry.batch, task)));
+            if entry.visible() && wanted && !stays {
+                self.view.apply(&entry.op, entry.at, mark);
+            }
+        }
+        // The same content must be the same snapshot, so that only changes are announced.
+        if *self.view.catalog == *shown {
+            self.view.catalog = shown;
         }
         for id in touched {
             if let Some(record) = self.view.records.get_mut(id) {
@@ -596,15 +479,5 @@ impl fmt::Debug for World {
             .field("tasks", &self.view.records.len())
             .field("journal", &self.journal.len())
             .finish_non_exhaustive()
-    }
-}
-
-/// Compares what two operations would set, whichever way they are written.
-fn same_value(a: &Op, b: &Op) -> bool {
-    match (a, b) {
-        (Op::PutComment { comment: a, .. }, Op::PutComment { comment: b, .. }) => {
-            a.markup == b.markup
-        }
-        _ => a == b,
     }
 }

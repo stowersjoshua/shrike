@@ -50,12 +50,17 @@ pub trait Backend: Send + Sync {
 
     /// Stores the edits and shows them in every view. Sending happens later.
     /// Either all edits are accepted or none. An edit that [`crate::replay::check`] refuses gives
-    /// [`BackendError::Invalid`], and one of an unknown task [`BackendError::NotFound`].
+    /// [`BackendError::Invalid`], and one of an unknown task [`BackendError::NotFound`]. The same
+    /// goes for folders and [`crate::replay::check_folder`]. An edit can name a folder that an
+    /// earlier one of the batch creates; see [`Edit::fill_in_folder`](crate::Edit::fill_in_folder).
     fn submit(&self, batch: EditBatch) -> Reply<Receipt>;
 
     /// Reverts a batch: unsent edits are dropped, sent ones are reversed with new edits.
     /// Edits made after the batch stay.
-    /// The returned receipt undoes the undo.
+    /// The returned receipt undoes the undo. Tasks and folders that come back have their old ids.
+    ///
+    /// Taking back a new folder deletes it, so that is refused with [`BackendError::Invalid`] while
+    /// something else is in it. Then nothing of the batch is reverted, and the token stays good.
     fn undo(&self, token: UndoToken) -> Reply<Receipt>;
 
     /// Edits that failed or conflict, oldest first.
@@ -123,6 +128,8 @@ pub trait Backend: Send + Sync {
 pub enum Event {
     /// Local data changed, by the user or by a sync.
     Changed(Changes),
+    /// Reference data changed, by a sync or by an edit of a folder. If tasks changed with it, this
+    /// comes first, so that nobody meets a task in a folder they do not know.
     CatalogChanged,
     Sync(SyncStatus),
     /// The number of entries in [`Backend::attention`] changed.
@@ -199,6 +206,12 @@ pub enum BackendError {
     #[error("local storage failed: {0}")]
     Storage(String),
 }
+
+/// What a backend that cannot change folders yet answers to such edits, as
+/// [`BackendError::Invalid`]. The checks in `model::conformance` skip folders for such a backend.
+/// Once the store can do it, delete this: the compiler then names everything that goes with it.
+pub const NO_FOLDER_EDITS_YET: &str =
+    "Folders cannot be changed here yet. Create, rename or delete them in Wrike.";
 
 /// What is left of a name when it can only be a file in the folder it is put in. For
 /// [`Backend::keep_file`], and for files that others have named.

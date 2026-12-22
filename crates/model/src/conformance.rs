@@ -36,15 +36,21 @@ use crate::{
 };
 
 mod counts;
+mod detail;
 mod files;
+mod folders;
 mod local;
 mod news;
 mod order;
+mod undo;
 pub use counts::*;
+pub use detail::*;
 pub use files::*;
+pub use folders::*;
 pub use local::*;
 pub use news::*;
 pub use order::*;
+pub use undo::*;
 
 /// Makes one test per check. Takes an expression that is called without arguments and returns an
 /// `Arc` of a new backend.
@@ -73,6 +79,25 @@ macro_rules! conformance_tests {
             synced_spaces_can_be_chosen,
             what_the_user_does_is_no_news,
         }
+        $crate::conformance_tests! { @folders $make;
+            new_folders_can_be_used_at_once,
+            a_batch_can_use_the_folders_it_makes,
+            folder_edits_show_in_the_catalog_at_once,
+            folders_with_something_in_them_stay,
+            undoing_a_new_folder_needs_it_to_be_empty,
+            senseless_folder_edits_are_refused,
+        }
+    };
+    (@folders $make:expr; $($check:ident,)*) => {
+        $(
+            #[test]
+            fn $check() {
+                let backend = ($make)();
+                // Delete this line, and with it `refuses_folders`, once the store can do it.
+                if $crate::conformance::refuses_folders(&*backend) { return }
+                $crate::conformance::$check(backend);
+            }
+        )*
     };
     (@each $make:expr; $($check:ident,)*) => {
         $(
@@ -321,104 +346,6 @@ pub fn my_work_holds_active_tasks_of_the_user(backend: Arc<dyn Backend>) {
     for task in probe.tasks(Scope::MyWork).tasks {
         assert!(task.assignees.contains(&me), "{} is not the user's", task.title);
         assert_eq!(catalog.status_group(task.status), StatusGroup::Active, "{}", task.title);
-    }
-}
-
-pub fn links_are_in_sets_and_details(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let a = probe.create(probe.planned("A"));
-    // In another folder, because a set has all links with at least one end in it.
-    let b = probe.create(NewTask { folder: Some(probe.other), ..probe.planned("B") });
-    probe.submit(vec![finish_to_start(a, b)]);
-
-    let link_in = |folder| -> Option<Link> {
-        let links = probe.tasks(Scope::Folder(folder)).links;
-        links.into_iter().find(|l| (l.predecessor, l.successor) == (a, b))
-    };
-    let Some(link) = link_in(probe.folder) else { panic!("no link where the predecessor is") };
-    assert_eq!((link.kind, link.lag), (LinkKind::FinishToStart, 0));
-    assert_eq!(link_in(probe.other), Some(link), "where the successor is");
-    for (task, other) in [(a, b), (b, a)] {
-        let links = probe.detail(task).links;
-        let ends: Vec<_> = links.iter().map(|(link, task)| (*link, task.id)).collect();
-        assert_eq!(ends, [(link, other)], "the detail has the link and the other task");
-    }
-
-    let change = Edit::ChangeLink { link: link.id, kind: LinkKind::StartToStart, lag: 960 };
-    probe.submit(vec![change]);
-    let changed = Link { kind: LinkKind::StartToStart, lag: 960, ..link };
-    assert_eq!(link_in(probe.folder), Some(changed));
-    probe.submit(vec![Edit::RemoveLink(link.id)]);
-    assert_eq!(link_in(probe.folder), None);
-    assert!(probe.detail(b).links.is_empty());
-}
-
-pub fn comments_are_in_the_detail(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let id = probe.create(probe.new_task("Task"));
-    let add = |markup: &str, reply_to| {
-        probe.submit(vec![Edit::AddComment { task: id, markup: markup.to_owned(), reply_to }]);
-    };
-    let texts =
-        || -> Vec<String> { probe.detail(id).comments.into_iter().map(|c| c.markup).collect() };
-    add("First", None);
-    let [first] = &probe.detail(id).comments[..] else { panic!("one comment was added") };
-    assert_eq!(first.author, probe.me());
-    let first = first.id;
-    add("Second", Some(first));
-    assert_eq!(texts(), ["First", "Second"], "oldest first");
-    assert_eq!(probe.task(id).comment_count, 2, "the row of the task has the number");
-    assert_eq!(probe.detail(id).comments[1].reply_to, Some(first));
-
-    probe.submit(vec![Edit::ChangeComment { comment: first, markup: "Changed".to_owned() }]);
-    assert_eq!(texts(), ["Changed", "Second"]);
-    let second = probe.detail(id).comments[1].id;
-    probe.submit(vec![Edit::DeleteComment(second)]);
-    assert_eq!(texts(), ["Changed"]);
-    assert_eq!(probe.task(id).comment_count, 1);
-}
-
-pub fn undo_reverts_a_whole_batch(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let a = probe.create(probe.planned("A"));
-    let b = probe.create(probe.planned("B"));
-    let before = [probe.task(a), probe.task(b)];
-    let receipt = probe.submit(vec![
-        Edit::SetTitle(a, "New".to_owned()),
-        Edit::SetTitle(a, "Newer".to_owned()),
-        Edit::SetStatus(b, probe.done),
-        Edit::SetSchedule(b, Schedule::UNSCHEDULED),
-        Edit::DeleteTask(a),
-        Edit::CreateTask(probe.new_task("C")),
-    ]);
-    ok(wait(probe.backend.undo(receipt.undo)), "undo");
-    for before in before {
-        assert_eq!(comparable(&probe.task(before.id)), comparable(&before));
-    }
-    let set = probe.tasks(Scope::Folder(probe.folder));
-    assert!(!has(&set, receipt.created[0]), "a task created by the batch is still there");
-}
-
-pub fn undo_keeps_later_edits(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let id = probe.create(probe.new_task("Before"));
-    let receipt = probe.submit(vec![Edit::SetTitle(id, "After".to_owned())]);
-    probe.submit(vec![Edit::SetImportance(id, Importance::High)]);
-    let later = probe.create(probe.new_task("Later"));
-    ok(wait(probe.backend.undo(receipt.undo)), "undo");
-    let task = probe.task(id);
-    assert_eq!(task.title, "Before");
-    assert_eq!(task.importance, Importance::High, "a later edit of another field is lost");
-    assert_eq!(probe.task(later).title, "Later", "a later task is lost");
-}
-
-pub fn undoing_an_undo_brings_the_edit_back(backend: Arc<dyn Backend>) {
-    let probe = Probe::new(backend);
-    let id = probe.create(probe.new_task("Before"));
-    let mut receipt = probe.submit(vec![Edit::SetTitle(id, "After".to_owned())]);
-    for expected in ["Before", "After", "Before"] {
-        receipt = ok(wait(probe.backend.undo(receipt.undo)), "undo");
-        assert_eq!(probe.task(id).title, expected);
     }
 }
 

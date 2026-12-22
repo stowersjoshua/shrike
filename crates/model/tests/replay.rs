@@ -12,7 +12,7 @@ use model::limits::{self, LONGEST, LONGEST_DAYS, Limit};
 use model::replay::{self, Context, Effect, Inverse};
 use model::{
     BackendError, Catalog, ContactId, Edit, FieldValue, FolderId, Importance, Link, LinkId,
-    LinkKind, NewTask, Schedule, Side, SyncState, TaskId, WorkCalendar,
+    LinkKind, NewFolder, NewTask, Schedule, Side, SyncState, TaskId, WorkCalendar,
 };
 use proptest::prelude::*;
 
@@ -268,5 +268,71 @@ proptest! {
             order.insert(if above { at } else { at + 1 }, new);
             prop_assert!(order.is_sorted_by(|a, b| a > b), "{:?}", order);
         }
+    }
+}
+
+#[test]
+fn a_folder_is_put_into_every_place_it_has_and_taken_out_of_all() {
+    let mut catalog = catalog();
+    let new = NewFolder { title: " Night dives ".to_owned(), parent: FolderId(2) };
+    let mut folder = replay::create_folder(FolderId(9), &new);
+    folder.parents.push(FolderId(3));
+    let before = catalog.clone();
+    catalog.put_folder(folder.clone());
+    catalog.put_folder(folder.clone());
+    assert_eq!(catalog.folders[&FolderId(2)].children, [FolderId(3), FolderId(9)], "once");
+    assert!(catalog.folders[&FolderId(3)].children.contains(&FolderId(9)));
+    assert_eq!(catalog.workflow_of(FolderId(9)), catalog.workflow_of(FolderId(2)));
+
+    assert!(!catalog.rename_folder(FolderId(9), "Night dives "), "the same name");
+    assert!(!catalog.rename_folder(FolderId(8), "Unknown"));
+    assert_eq!(catalog.remove_folder(FolderId(9)), Some(folder));
+    assert_eq!(catalog, before);
+    assert_eq!(catalog.remove_folder(FolderId(9)), None);
+}
+
+#[test]
+fn cap_folders__empty_only_names_everything_that_is_in_the_folder() {
+    let mut catalog = catalog();
+    let new = NewFolder { title: "Lab".to_owned(), parent: FolderId(1) };
+    catalog.put_folder(replay::create_folder(FolderId(9), &new));
+    let delete = Edit::DeleteFolder(FolderId(9));
+    assert_eq!(replay::check_folder(&catalog, &delete, 0), Ok(()));
+    let mut why = |tasks, folder: Option<i64>| {
+        if let Some(id) = folder {
+            let new = NewFolder { title: "In it".to_owned(), parent: FolderId(9) };
+            catalog.put_folder(replay::create_folder(FolderId(id), &new));
+        }
+        replay::check_folder(&catalog, &delete, tasks).map_err(|error| error.to_string())
+    };
+    let refused = |contents: &str| Err(format!("“Lab” still has {contents} first."));
+    assert_eq!(why(1, None), refused("1 task in it. Move or delete it"));
+    assert_eq!(why(3, None), refused("3 tasks in it. Move or delete them"));
+    assert_eq!(why(0, Some(10)), refused("1 folder in it. Move or delete it"));
+    assert_eq!(why(1, Some(11)), refused("2 folders and 1 task in it. Move or delete them"));
+}
+
+#[test]
+fn stand_ins_for_new_folders_are_replaced_in_every_edit() {
+    let made = [FolderId(70), FolderId(71)];
+    let second = FolderId::in_batch(1);
+    let edits = |folder| {
+        [
+            Edit::CreateTask(NewTask { folder: Some(folder), ..new_task() }),
+            Edit::AddFolder(TaskId(1), folder),
+            Edit::RemoveFolder(TaskId(1), folder),
+            Edit::CreateFolder(NewFolder { title: "In it".to_owned(), parent: folder }),
+            Edit::RenameFolder(folder, "Name".to_owned()),
+            Edit::DeleteFolder(folder),
+            Edit::RestoreFolder(folder),
+        ]
+    };
+    for (mut edit, expected) in edits(second).into_iter().zip(edits(FolderId(71))) {
+        assert_eq!(edit.clone().fill_in_folder(&made[..1]), Err(BackendError::NotFound));
+        assert_eq!(edit.fill_in_folder(&made), Ok(()));
+        assert_eq!(edit, expected);
+        // Real ids stay as they are.
+        assert_eq!(edit.fill_in_folder(&[]), Ok(()));
+        assert_eq!(edit, expected);
     }
 }

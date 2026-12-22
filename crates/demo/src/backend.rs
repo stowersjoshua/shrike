@@ -69,6 +69,7 @@ struct Shared {
     last_success: Timestamp,
     /// What subscribers were last told, to report only changes.
     told: (usize, usize),
+    told_catalog: Arc<Catalog>,
     subscribers: Vec<Sender<Event>>,
     viewing: (Option<Scope>, Option<TaskId>),
     local: HashMap<String, String>,
@@ -106,11 +107,13 @@ impl DemoBackend {
         let last_success = data.last_sync;
         let world = World::new(data, clock.now().timestamp());
         let told = (world.pending(), world.attention().len());
+        let told_catalog = Arc::clone(world.catalog());
         let state = Mutex::new(Shared {
             world,
             phase: SyncPhase::Idle,
             last_success,
             told,
+            told_catalog,
             subscribers: Vec::new(),
             viewing: (None, None),
             local: HashMap::new(),
@@ -286,6 +289,10 @@ impl Shared {
 
     /// Announces new content, then new counts, in one go so that events keep their order.
     fn changed(&mut self, touched: Touched) {
+        if !Arc::ptr_eq(self.world.catalog(), &self.told_catalog) {
+            self.told_catalog = Arc::clone(self.world.catalog());
+            self.tell(&Event::CatalogChanged);
+        }
         if !touched.is_empty() {
             self.world.generation += 1;
             let generation = self.world.generation;
@@ -311,7 +318,7 @@ impl Shared {
 
 impl Backend for DemoBackend {
     fn catalog(&self) -> Arc<Catalog> {
-        Arc::clone(&self.0.lock().world.catalog)
+        Arc::clone(self.0.lock().world.catalog())
     }
 
     fn tasks(&self, scope: Scope) -> Reply<TaskSet> {
@@ -323,10 +330,7 @@ impl Backend for DemoBackend {
     }
 
     fn folder_counts(&self) -> Reply<FolderCounts> {
-        self.reply(|inner| {
-            let state = inner.lock();
-            Ok(state.world.view().folder_counts(&state.world.catalog))
-        })
+        self.reply(|inner| Ok(inner.lock().world.view().folder_counts()))
     }
 
     fn detail(&self, task: TaskId) -> Reply<TaskDetail> {
@@ -396,12 +400,11 @@ impl Backend for DemoBackend {
     fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()> {
         self.reply(move |inner| {
             let mut state = inner.lock();
-            if spaces.iter().any(|space| !state.world.catalog.spaces.contains(space)) {
+            if spaces.iter().any(|space| !state.world.catalog().spaces.contains(space)) {
                 return Err(BackendError::NotFound);
             }
-            let catalog = Catalog { synced: spaces, ..(*state.world.catalog).clone() };
-            state.world.catalog = Arc::new(catalog);
-            state.tell(&Event::CatalogChanged);
+            state.world.set_synced(&spaces);
+            state.changed(Touched::new());
             Ok(())
         })
     }

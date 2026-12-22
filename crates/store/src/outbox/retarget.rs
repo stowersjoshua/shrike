@@ -42,7 +42,11 @@ pub(crate) fn retarget(edit: &mut Edit, from: Entity, to: Entity) {
                 Edit::ChangeLink { .. }
                 | Edit::RemoveLink(_)
                 | Edit::ChangeComment { .. }
-                | Edit::DeleteComment(_) => {}
+                | Edit::DeleteComment(_)
+                | Edit::CreateFolder(_)
+                | Edit::RenameFolder(..)
+                | Edit::DeleteFolder(_)
+                | Edit::RestoreFolder(_) => {}
             }
         }
         (Entity::Link(from), Entity::Link(to)) => {
