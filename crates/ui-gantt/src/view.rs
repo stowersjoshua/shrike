@@ -376,7 +376,7 @@ impl Gantt {
 
     /// Tells a screen reader.
     pub fn say(&self, text: &str) {
-        self.canvas.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
+        ui_kit::announce(&self.canvas, text);
     }
 }
 

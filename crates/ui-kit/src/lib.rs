@@ -11,12 +11,14 @@
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`Notice`] |
+//! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | Dates and durations as text | [`format`] |
 //! | Rules of your own | [`add_style`] |
 //!
 //! Give widgets that a test clicks a name with `set_widget_name`; scenes find them by it.
 
+mod announce;
 mod chip;
 mod clock;
 pub mod color;
@@ -41,6 +43,7 @@ mod theme;
 mod toast;
 mod view;
 
+pub use announce::announce;
 pub use chip::*;
 pub use clock::*;
 pub use command::*;

@@ -167,6 +167,6 @@ impl Canvas {
             On::Day if count == 0 => format!("{date}, no tasks"),
             On::Day => format!("{date}, {}", format::count(count, "task")),
         };
-        self.announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
+        ui_kit::announce(self, &text);
     }
 }

@@ -190,9 +190,7 @@ impl Trouble {
         let text = text.unwrap_or_default();
         if self.0.text() != text {
             self.0.set_text(text);
-            if !text.is_empty() {
-                self.0.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
-            }
+            ui_kit::announce(&self.0, text);
         }
         self.0.set_visible(!text.is_empty());
     }
