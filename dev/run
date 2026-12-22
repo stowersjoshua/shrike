@@ -18,7 +18,9 @@ if ! has_image; then
 fi
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/wrike-client-dev/$fedora"
 mkdir -p "$cache/cargo" "$cache/sccache"
-args=(run --rm --init --security-opt label=disable --network host
+# The virtual displays keep their pictures in shared memory. The usual 64 MB are not enough for many
+# tests at the same time, and the display then ends with a bus error.
+args=(run --rm --init --security-opt label=disable --network host --shm-size=2g
   -v "$here:$here" -v "$repo:$repo" -v "$cache:/cache" -w "$PWD"
   -e WRIKE_CLIENT_DEV=1  # xtask reads this to know that it runs in the image
   # The linker is chosen here and not in .cargo/config.toml, because hosts may lack mold.
