@@ -52,6 +52,10 @@ impl Item {
     fn new(task: Task, description: String) -> Self {
         Self { task, description, comments: Vec::new(), files: Vec::new(), deleted: false }
     }
+
+    fn row(&self) -> Task {
+        Task { comment_count: self.comments.len() as u32, ..self.task.clone() }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -313,7 +317,7 @@ impl Backend for MemoryBackend {
         let ids = inner.state.items.keys().copied();
         let tasks: Vec<Task> = ids
             .filter(|id| self.in_scope(&inner, scope, *id))
-            .map(|id| inner.state.items[&id].task.clone())
+            .map(|id| inner.state.items[&id].row())
             .collect();
         let has = |id| tasks.iter().any(|t| t.id == id);
         let live = |id| inner.state.items.get(&id).is_some_and(|i| !i.deleted);
@@ -329,7 +333,7 @@ impl Backend for MemoryBackend {
         let inner = self.lock();
         let (present, mut absent): (Vec<TaskId>, Vec<TaskId>) =
             ids.iter().partition(|id| self.in_scope(&inner, scope, **id));
-        let present = present.iter().map(|id| inner.state.items[id].task.clone()).collect();
+        let present = present.iter().map(|id| inner.state.items[id].row()).collect();
         if self.fault == Fault::ForgetsAbsentTasks {
             absent.clear();
         }
@@ -369,8 +373,8 @@ impl Backend for MemoryBackend {
         let Some(item) = inner.state.items.get(&id).cloned() else {
             return reply(Err(BackendError::NotFound));
         };
-        let live = inner.state.items.values().filter(|i| !i.deleted).map(|i| &i.task);
-        let find = |id| live.clone().find(|t| t.id == id).cloned();
+        let live = inner.state.items.values().filter(|i| !i.deleted).map(Item::row);
+        let find = |id| live.clone().find(|t| t.id == id);
         let links = inner.state.links.iter().filter_map(|l| {
             let other = match id {
                 _ if l.predecessor == id => l.successor,
@@ -379,13 +383,14 @@ impl Backend for MemoryBackend {
             };
             Some((*l, find(other)?))
         });
+        let task = item.row();
         let mut comments = item.comments;
         if self.fault == Fault::ReversesComments {
             comments.reverse();
         }
         reply(Ok(TaskDetail {
             description: item.description,
-            subtasks: live.clone().filter(|t| t.parents.contains(&id)).cloned().collect(),
+            subtasks: live.clone().filter(|t| t.parents.contains(&id)).collect(),
             parents: item.task.parents.iter().filter_map(|id| find(*id)).collect(),
             links: links.collect(),
             followers: Vec::new(),
@@ -393,7 +398,7 @@ impl Backend for MemoryBackend {
             attachments: item.files.iter().map(|(id, path)| attachment(*id, path)).collect(),
             approvals: Vec::new(),
             complete: true,
-            task: item.task,
+            task,
         }))
     }
 

@@ -295,7 +295,7 @@ fn comments_that_are_no_longer_listed_are_gone() {
     assert_eq!(changes.tasks.tasks, [id]);
     let shown = detail(&w);
     assert!(shown.complete);
-    assert_eq!(shown.comments.len(), 2);
+    assert_eq!((shown.comments.len(), shown.task.comment_count), (2, 2));
     assert_eq!(shown.comments[1].reply_to, Some(shown.comments[0].id));
     let kept = shown.comments[0].id;
 
@@ -304,7 +304,7 @@ fn comments_that_are_no_longer_listed_are_gone() {
     let asked = w.store.next_request();
     w.store.write(|tx| tx.apply_task_comments(id, &all, asked)).unwrap();
     let shown = detail(&w);
-    assert_eq!(shown.comments.len(), 1);
+    assert_eq!((shown.comments.len(), shown.task.comment_count), (1, 1));
     let first = &shown.comments[0];
     assert_eq!((first.id, first.markup.as_str(), first.edited), (kept, "First, changed", true));
     w.check();

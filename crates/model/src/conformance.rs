@@ -361,6 +361,7 @@ pub fn comments_are_in_the_detail(backend: Arc<dyn Backend>) {
     let first = first.id;
     add("Second", Some(first));
     assert_eq!(texts(), ["First", "Second"], "oldest first");
+    assert_eq!(probe.task(id).comment_count, 2, "the row of the task has the number");
     assert_eq!(probe.detail(id).comments[1].reply_to, Some(first));
 
     probe.submit(vec![Edit::ChangeComment { comment: first, markup: "Changed".to_owned() }]);
@@ -368,6 +369,7 @@ pub fn comments_are_in_the_detail(backend: Arc<dyn Backend>) {
     let second = probe.detail(id).comments[1].id;
     probe.submit(vec![Edit::DeleteComment(second)]);
     assert_eq!(texts(), ["Changed"]);
+    assert_eq!(probe.task(id).comment_count, 1);
 }
 
 pub fn undo_reverts_a_whole_batch(backend: Arc<dyn Backend>) {

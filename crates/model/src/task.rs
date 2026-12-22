@@ -35,6 +35,10 @@ pub struct Task {
     pub fields: BTreeMap<FieldId, FieldValue>,
     pub item_type: Option<ItemTypeId>,
     pub attachment_count: u32,
+    /// Comments that are known here, unsent ones included, so without waiting for anything. Wrike
+    /// does not tell the number. Until the comments of the task were loaded once, only recent
+    /// ones may be known, and then this is a lower limit; see [`TaskDetail::complete`].
+    pub comment_count: u32,
     pub recurring: bool,
     /// The item's page in Wrike. Absent until the server has created the task.
     pub permalink: Option<String>,

@@ -113,6 +113,7 @@ pub fn create(id: TaskId, new: &NewTask, parent: Option<&Task>, cx: &Context) ->
         fields: Default::default(),
         item_type: None,
         attachment_count: 0,
+        comment_count: 0,
         recurring: false,
         permalink: None,
         sync: SyncState::Pending,

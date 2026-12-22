@@ -668,6 +668,8 @@ impl Run {
             let shown = view.task(id).unwrap();
             if let (Some(expected), Some(shown)) = (&mut expected, &shown) {
                 expected.sync = shown.sync;
+                // An edit does not say it for the row, but the comments themselves are there.
+                expected.comment_count = view.detail(id).unwrap().unwrap().comments.len() as u32;
                 if shown.permalink.is_none() {
                     expected.status = shown.status;
                 }

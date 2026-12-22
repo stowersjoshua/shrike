@@ -64,6 +64,7 @@ pub fn task(id: i64, title: &str, schedule: Schedule) -> Task {
         fields: BTreeMap::new(),
         item_type: None,
         attachment_count: 0,
+        comment_count: 0,
         recurring: false,
         permalink: None,
         sync: SyncState::Synced,

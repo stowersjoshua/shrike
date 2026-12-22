@@ -17,8 +17,8 @@ use rusqlite::{Connection, ToSql};
 use crate::error::{Result, StoreError};
 use crate::intent::{Entity, Entry, Intent, IntentState, Value, entries, entry, folded, target};
 use crate::record::{
-    self, LINK_COLUMNS, TASK_COLUMNS, collect, column, exists, group_code, read_link, read_task,
-    run, value,
+    self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, column, exists, group_code, read_link,
+    read_task, run, value,
 };
 use crate::tx::{Cache, Counts, Tx};
 use crate::wire as convert;
@@ -528,7 +528,10 @@ impl View<'_> {
     pub fn server_task(&self, id: TaskId) -> Result<Option<Task>> {
         let mut cache = self.lookups()?;
         let base = Tx::new(self.conn, &mut cache, 0).base_record(id.0)?;
-        Ok(base.filter(|(_, visible)| *visible).map(|(record, _)| record.task))
+        let Some((Record { mut task, .. }, true)) = base else { return Ok(None) };
+        let sql = "SELECT count(*) FROM comment_base WHERE task = ?1 AND state = 1";
+        task.comment_count = value(self.conn, sql, [id.0])?.unwrap_or(0);
+        Ok(Some(task))
     }
 
     /// Tasks whose last answer could not be used.

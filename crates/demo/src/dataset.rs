@@ -73,6 +73,11 @@ impl Record {
         }
     }
 
+    /// Call after adding or removing comments.
+    pub(crate) fn count_comments(&mut self) {
+        self.task.comment_count = u32::try_from(self.comments.len()).unwrap_or(u32::MAX);
+    }
+
     pub(crate) fn detail(&self) -> TaskDetail {
         TaskDetail {
             task: self.task.clone(),

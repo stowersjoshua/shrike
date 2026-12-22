@@ -304,9 +304,11 @@ impl Plan {
                 record.comments.retain(|other| other.id != comment.id);
                 record.comments.push(Comment { sync: mark, ..comment.clone() });
                 record.comments.sort_by_key(|comment| (comment.created, comment.id));
+                record.count_comments();
             }
             Op::DropComment { comment, .. } => {
                 record.comments.retain(|other| other.id != *comment);
+                record.count_comments();
             }
             Op::PutAttachment { attachment, .. } => {
                 record.attachments.push(Attachment { sync: mark, ..attachment.clone() });

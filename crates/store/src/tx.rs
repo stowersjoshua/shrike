@@ -233,14 +233,15 @@ impl<'a> Tx<'a> {
 
     /// Recomputes every effective row that this write has touched so far.
     pub(crate) fn settle(&mut self) -> Result<()> {
+        // Before the tasks, which count them.
+        while let Some(id) = self.work.comments.pop_first() {
+            self.project_comment(id)?;
+        }
         while let Some(id) = self.work.tasks.pop_first() {
             self.project_task(id)?;
         }
         while let Some(id) = self.work.links.pop_first() {
             self.project_link(id)?;
-        }
-        while let Some(id) = self.work.comments.pop_first() {
-            self.project_comment(id)?;
         }
         while let Some(id) = self.work.attachments.pop_first() {
             self.project_attachment(id)?;

@@ -9,7 +9,8 @@ CREATE TABLE task(
   assignees TEXT NOT NULL, folders TEXT NOT NULL, parents TEXT NOT NULL,
   rank TEXT NOT NULL, author INTEGER,
   created INTEGER NOT NULL, updated INTEGER NOT NULL, completed INTEGER,
-  fields TEXT, item_type INTEGER, attachment_count INTEGER NOT NULL, recurring INTEGER NOT NULL,
+  fields TEXT, item_type INTEGER, attachment_count INTEGER NOT NULL,
+  comment_count INTEGER NOT NULL, recurring INTEGER NOT NULL,
   permalink TEXT, sync INTEGER NOT NULL) STRICT;
 CREATE INDEX task_rank ON task(rank);
 -- Lets the open tasks be counted without reading the wide rows.

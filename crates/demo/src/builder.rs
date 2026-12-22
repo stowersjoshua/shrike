@@ -180,6 +180,7 @@ impl Builder {
             fields: BTreeMap::new(),
             item_type: None,
             attachment_count: 0,
+            comment_count: 0,
             recurring: false,
             permalink: Some(permalink(id.0)),
             sync: SyncState::Synced,
@@ -309,6 +310,7 @@ impl Builder {
                 record.task.attachment_count = u32::try_from(record.attachments.len()).unwrap_or(0);
             }
             record.comments.sort_by_key(|comment| comment.created);
+            record.count_comments();
         }
         DataSet { catalog: self.catalog, records, links: self.links, seeds: self.seeds, last_sync }
     }
