@@ -3,7 +3,8 @@
 
 use std::time::Duration;
 
-use model::{Backend, Edit, Importance, SyncPhase, SyncState};
+use api::wire::ItemScope;
+use model::{Backend, Edit, EditBatch, FolderId, Importance, NewFolder, SyncPhase, SyncState};
 use sim::{Fault, Rates};
 
 use super::{Bench, find, folder, new_task, submit, titles, until, wait};
@@ -86,6 +87,42 @@ fn cap_create_task__offline_a_new_task_and_its_edits_arrive_as_one() {
     let there = bench.sim().world().tasks();
     assert!(there.iter().all(|t| t.title.as_deref() != Some("Mast")), "and no other");
     assert_eq!(find(&backend, "New mast"), Some(task), "it is still the same one here");
+}
+
+/// Every answer to the first write is lost, so each folder has to be found again by its mark.
+#[test]
+fn cap_folders__once_new_renamed_and_deleted_folders_arrive() {
+    let bench = Bench::new();
+    let (_accounts, backend) = bench.synced();
+    let new = |title: &str, parent| Edit::CreateFolder(NewFolder { title: title.into(), parent });
+    let there = |title: &str| {
+        let folders = bench.sim().world().folders();
+        folders.into_iter().filter(|row| row.title.as_deref() == Some(title)).collect::<Vec<_>>()
+    };
+    bench.sim().faults().next_write(Fault::AnswerLost);
+    let boatyard = folder(&backend, "Boatyard");
+    let edits = vec![
+        new("Rigging", boatyard),
+        new("Sails", FolderId::in_batch(0)),
+        new_task(FolderId::in_batch(1), "Sew the jib"),
+    ];
+    let batch = EditBatch { label: "New folders".into(), edits };
+    let made = wait(backend.submit(batch)).unwrap().folders;
+    until(&backend, "all sent", || backend.unsent() == 0);
+    let [rigging] = there("Rigging").try_into().unwrap();
+    let [sails] = there("Sails").try_into().unwrap();
+    assert_eq!(sails.parent_ids, Some(vec![rigging.id]));
+
+    submit(&backend, Edit::RenameFolder(made[0], "Ropes".into()));
+    submit(&backend, new("Spare", boatyard));
+    let spare = folder(&backend, "Spare");
+    until(&backend, "renamed", || backend.unsent() == 0);
+    assert_eq!((there("Ropes").len(), there("Rigging").len()), (1, 0));
+
+    submit(&backend, Edit::DeleteFolder(spare));
+    until(&backend, "deleted", || backend.unsent() == 0);
+    let [spare] = there("Spare").try_into().unwrap();
+    assert_eq!(spare.scope, Some(ItemScope::RbFolder));
 }
 
 #[test]
