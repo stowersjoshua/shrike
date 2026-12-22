@@ -37,3 +37,9 @@ id = "keyboard"
 given = "a focused bar"
 when = "Ctrl+Right is pressed"
 then = "it moves one working day"
+
+[[criteria]]
+id = "several"
+given = "several selected bars"
+when = "one of them is dragged, or Ctrl+Right is pressed"
+then = "all of them move by the same number of working days, as one step to undo"
