@@ -1,0 +1,2 @@
+/* Only the accent: everything else keeps the system's look. */
+:root { --accent-bg-color: #a0005a; }

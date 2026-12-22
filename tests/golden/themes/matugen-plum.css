@@ -1,0 +1,80 @@
+/* Wrike Client colours, made by matugen from the wallpaper.
+
+   Both styles are written, so switching between light and dark needs no new run of matugen.
+   Everything that is missing here keeps the system's look; delete what you do not want.
+   Status colours come from Wrike. The application only adjusts how light they are. */
+
+:root {
+  --accent-bg-color: #775083;
+  --accent-fg-color: #ffffff;
+  --accent-color: #775083;
+
+  --window-bg-color: #fff7fb;
+  --window-fg-color: #1f1a1f;
+  --view-bg-color: #ffffff;
+  --view-fg-color: #1f1a1f;
+  --headerbar-bg-color: #fff7fb;
+  --headerbar-fg-color: #1f1a1f;
+  --headerbar-backdrop-color: #fff7fb;
+  --sidebar-bg-color: #f5ebf2;
+  --sidebar-fg-color: #1f1a1f;
+  --sidebar-backdrop-color: #fbf1f8;
+  --secondary-sidebar-bg-color: #fbf1f8;
+  --secondary-sidebar-fg-color: #1f1a1f;
+  --secondary-sidebar-backdrop-color: #fff7fb;
+  --card-bg-color: #ffffff;
+  --card-fg-color: #1f1a1f;
+  --popover-bg-color: #ffffff;
+  --popover-fg-color: #1f1a1f;
+  --dialog-bg-color: #fbf1f8;
+  --dialog-fg-color: #1f1a1f;
+
+  --error-bg-color: #ba1a1a;
+  --error-fg-color: #ffffff;
+  --error-color: #ba1a1a;
+  --destructive-bg-color: #ba1a1a;
+  --destructive-fg-color: #ffffff;
+  --destructive-color: #ba1a1a;
+
+  /* The line for today, and the critical path. */
+  --today-color: #82524f;
+  --critical-color: #ba1a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-bg-color: #e6b6f1;
+    --accent-fg-color: #452152;
+    --accent-color: #e6b6f1;
+
+    --window-bg-color: #161217;
+    --window-fg-color: #eae0e7;
+    --view-bg-color: #161217;
+    --view-fg-color: #eae0e7;
+    --headerbar-bg-color: #231e23;
+    --headerbar-fg-color: #eae0e7;
+    --headerbar-backdrop-color: #1f1a1f;
+    --sidebar-bg-color: #231e23;
+    --sidebar-fg-color: #eae0e7;
+    --sidebar-backdrop-color: #1f1a1f;
+    --secondary-sidebar-bg-color: #1f1a1f;
+    --secondary-sidebar-fg-color: #eae0e7;
+    --secondary-sidebar-backdrop-color: #161217;
+    --card-bg-color: #2d282e;
+    --card-fg-color: #eae0e7;
+    --popover-bg-color: #2d282e;
+    --popover-fg-color: #eae0e7;
+    --dialog-bg-color: #2d282e;
+    --dialog-fg-color: #eae0e7;
+
+    --error-bg-color: #93000a;
+    --error-fg-color: #ffdad6;
+    --error-color: #ffb4ab;
+    --destructive-bg-color: #93000a;
+    --destructive-fg-color: #ffdad6;
+    --destructive-color: #ffb4ab;
+
+    --today-color: #f5b7b3;
+    --critical-color: #ffb4ab;
+  }
+}

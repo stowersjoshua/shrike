@@ -4,18 +4,18 @@ use std::cell::{Cell, RefCell};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use anyhow::{Context, Result, bail};
 use app::{Options, Page, Window};
 use demo::DemoBackend;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use model::Backend;
-use ui_kit::{Clock, Density, Preferences, Style, ViewKind};
+use ui_kit::{Clock, Density, Palette, Preferences, Style, ViewKind};
 
 use crate::input::{Input, LEFT, RIGHT};
-use crate::scene::{Scene, Step};
+use crate::scene::{Scene, Step, ThemeChange};
 use crate::{Job, tree};
 
 pub fn run(job: &Job) -> Result<()> {
@@ -59,11 +59,29 @@ pub fn run(job: &Job) -> Result<()> {
     outcome.unwrap_or_else(|| bail!("the application ended too early"))
 }
 
+fn change_theme(change: &ThemeChange) -> Result<()> {
+    let path = ui_kit::theme_path();
+    let folder = path.parent().context("no folder for the theme")?;
+    std::fs::create_dir_all(folder)?;
+    match change {
+        ThemeChange::Rename(from) => {
+            let new = folder.join("theme.css.new");
+            std::fs::copy(from, &new).with_context(|| format!("no {}", from.display()))?;
+            std::fs::rename(new, path)?;
+        }
+        ThemeChange::InPlace(from) => std::fs::write(path, std::fs::read(from)?)?,
+        ThemeChange::Delete => std::fs::remove_file(path)?,
+    }
+    Ok(())
+}
+
 struct Player {
     input: Input,
     window: Window,
     backend: Arc<dyn Backend>,
     frames: Rc<Cell<u64>>,
+    /// When the theme file was last changed.
+    themed: Instant,
 }
 
 async fn play(
@@ -83,10 +101,15 @@ async fn play(
     let demo = DemoBackend::new();
     let clock = Clock::fixed(demo.clock().now());
     let backend: Arc<dyn Backend> = Arc::new(demo);
+    // The scene has a home of its own, so this is not the user's file.
+    let theme = ui_kit::theme_path();
+    if let Some(file) = job.theme.as_ref().or(scene.theme.as_ref()) {
+        change_theme(&ThemeChange::Rename(file.clone()))?;
+    }
     let options = Options {
         backend: backend.clone(),
         clock,
-        theme: job.theme.clone(),
+        theme: Some(theme),
         preferences: Some(Preferences {
             style: if scene.dark { Style::Dark } else { Style::Light },
             density: if scene.comfortable { Density::Comfortable } else { Density::Compact },
@@ -104,7 +127,7 @@ async fn play(
         }
     });
     window.window().present();
-    let mut player = Player { input, window, backend, frames };
+    let mut player = Player { input, window, backend, frames, themed: Instant::now() };
     player.settle().await;
     for step in &scene.steps {
         player.step(step).await.with_context(|| format!("step {step:?}"))?;
@@ -189,6 +212,11 @@ impl Player {
                 }
             }
             Step::Key(key) => self.input.key(key)?,
+            Step::Theme(change) => {
+                self.themed = Instant::now();
+                change_theme(change)?;
+            }
+            Step::ExpectColor(name, wanted) => self.expect_color(name, wanted).await?,
             Step::Wait(ms) => glib::timeout_future(Duration::from_millis(*ms)).await,
             Step::Expect(target, wanted) => match (tree::find(&self.root(), target), wanted) {
                 (Err(error), true) => return Err(error),
@@ -198,6 +226,31 @@ impl Player {
         }
         self.settle().await;
         Ok(())
+    }
+
+    /// Reads the colour the way canvases do. The limit is the one the capability promises.
+    async fn expect_color(&self, name: &str, wanted: &str) -> Result<()> {
+        let wanted = gdk::RGBA::parse(wanted).context("not a colour")?;
+        loop {
+            let palette = Palette::current();
+            let now = match name {
+                "accent" => palette.accent,
+                "window-bg" => palette.window_bg,
+                "view-bg" => palette.view_bg,
+                "sidebar-bg" => palette.sidebar_bg,
+                "fg" => palette.fg,
+                "today" => palette.today,
+                "critical" => palette.critical,
+                _ => bail!("{name} is not a colour that can be tested"),
+            };
+            if now.to_str() == wanted.to_str() {
+                return Ok(());
+            }
+            if self.themed.elapsed() > Duration::from_secs(1) {
+                bail!("{name} is still {} after a second", now.to_str());
+            }
+            glib::timeout_future(Duration::from_millis(10)).await;
+        }
     }
 
     fn open(&self, place: &str, view: Option<&str>) -> Result<()> {

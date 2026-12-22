@@ -57,6 +57,7 @@ dependencies = [
  "anyhow",
  "async-channel",
  "demo",
+ "glib-build-tools",
  "gtk4",
  "jiff",
  "libadwaita",

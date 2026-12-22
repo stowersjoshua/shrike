@@ -1,0 +1,4 @@
+start-theme broken.css
+open "Harbor Drone" table
+expect-color accent 00695c
+expect-color view-bg ffffff

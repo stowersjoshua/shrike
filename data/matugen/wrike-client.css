@@ -1,0 +1,80 @@
+/* Wrike Client colours, made by matugen from the wallpaper.
+
+   Both styles are written, so switching between light and dark needs no new run of matugen.
+   Everything that is missing here keeps the system's look; delete what you do not want.
+   Status colours come from Wrike. The application only adjusts how light they are. */
+
+:root {
+  --accent-bg-color: {{colors.primary.light.hex}};
+  --accent-fg-color: {{colors.on_primary.light.hex}};
+  --accent-color: {{colors.primary.light.hex}};
+
+  --window-bg-color: {{colors.surface.light.hex}};
+  --window-fg-color: {{colors.on_surface.light.hex}};
+  --view-bg-color: {{colors.surface_container_lowest.light.hex}};
+  --view-fg-color: {{colors.on_surface.light.hex}};
+  --headerbar-bg-color: {{colors.surface.light.hex}};
+  --headerbar-fg-color: {{colors.on_surface.light.hex}};
+  --headerbar-backdrop-color: {{colors.surface.light.hex}};
+  --sidebar-bg-color: {{colors.surface_container.light.hex}};
+  --sidebar-fg-color: {{colors.on_surface.light.hex}};
+  --sidebar-backdrop-color: {{colors.surface_container_low.light.hex}};
+  --secondary-sidebar-bg-color: {{colors.surface_container_low.light.hex}};
+  --secondary-sidebar-fg-color: {{colors.on_surface.light.hex}};
+  --secondary-sidebar-backdrop-color: {{colors.surface.light.hex}};
+  --card-bg-color: {{colors.surface_container_lowest.light.hex}};
+  --card-fg-color: {{colors.on_surface.light.hex}};
+  --popover-bg-color: {{colors.surface_container_lowest.light.hex}};
+  --popover-fg-color: {{colors.on_surface.light.hex}};
+  --dialog-bg-color: {{colors.surface_container_low.light.hex}};
+  --dialog-fg-color: {{colors.on_surface.light.hex}};
+
+  --error-bg-color: {{colors.error.light.hex}};
+  --error-fg-color: {{colors.on_error.light.hex}};
+  --error-color: {{colors.error.light.hex}};
+  --destructive-bg-color: {{colors.error.light.hex}};
+  --destructive-fg-color: {{colors.on_error.light.hex}};
+  --destructive-color: {{colors.error.light.hex}};
+
+  /* The line for today, and the critical path. */
+  --today-color: {{colors.tertiary.light.hex}};
+  --critical-color: {{colors.error.light.hex}};
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent-bg-color: {{colors.primary.dark.hex}};
+    --accent-fg-color: {{colors.on_primary.dark.hex}};
+    --accent-color: {{colors.primary.dark.hex}};
+
+    --window-bg-color: {{colors.surface.dark.hex}};
+    --window-fg-color: {{colors.on_surface.dark.hex}};
+    --view-bg-color: {{colors.surface.dark.hex}};
+    --view-fg-color: {{colors.on_surface.dark.hex}};
+    --headerbar-bg-color: {{colors.surface_container.dark.hex}};
+    --headerbar-fg-color: {{colors.on_surface.dark.hex}};
+    --headerbar-backdrop-color: {{colors.surface_container_low.dark.hex}};
+    --sidebar-bg-color: {{colors.surface_container.dark.hex}};
+    --sidebar-fg-color: {{colors.on_surface.dark.hex}};
+    --sidebar-backdrop-color: {{colors.surface_container_low.dark.hex}};
+    --secondary-sidebar-bg-color: {{colors.surface_container_low.dark.hex}};
+    --secondary-sidebar-fg-color: {{colors.on_surface.dark.hex}};
+    --secondary-sidebar-backdrop-color: {{colors.surface.dark.hex}};
+    --card-bg-color: {{colors.surface_container_high.dark.hex}};
+    --card-fg-color: {{colors.on_surface.dark.hex}};
+    --popover-bg-color: {{colors.surface_container_high.dark.hex}};
+    --popover-fg-color: {{colors.on_surface.dark.hex}};
+    --dialog-bg-color: {{colors.surface_container_high.dark.hex}};
+    --dialog-fg-color: {{colors.on_surface.dark.hex}};
+
+    --error-bg-color: {{colors.error_container.dark.hex}};
+    --error-fg-color: {{colors.on_error_container.dark.hex}};
+    --error-color: {{colors.error.dark.hex}};
+    --destructive-bg-color: {{colors.error_container.dark.hex}};
+    --destructive-fg-color: {{colors.on_error_container.dark.hex}};
+    --destructive-color: {{colors.error.dark.hex}};
+
+    --today-color: {{colors.tertiary.dark.hex}};
+    --critical-color: {{colors.error.dark.hex}};
+  }
+}

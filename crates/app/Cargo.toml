@@ -37,6 +37,9 @@ ui-gantt.workspace = true
 ui-detail.workspace = true
 ui-calendar.workspace = true
 
+[build-dependencies]
+glib-build-tools.workspace = true
+
 # Only for the screenshot tool, which is an example so that none of this ends up in the program.
 [dev-dependencies]
 anyhow.workspace = true
