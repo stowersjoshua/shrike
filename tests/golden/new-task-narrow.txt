@@ -6,126 +6,75 @@ window 0,0 360x720
       button "Filter" 55,54 63x22
         img "list-add-symbolic" 64,54 11x22
         label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 150x22
+    button "Status is not completed" 126,54 127x22
       label "Status" 135,54 36x22
-      label "is not completed" 176,54 97x22
-    button "Remove Status is not completed" 276,54 22x22
-      presentation "window-close-symbolic" 278,59 14x12
+      label "is not completed" 176,54 74x22
+    button "Remove Status is not completed" 253,54 22x22
+      presentation "window-close-symbolic" 255,59 14x12
+    label "26 active" 282,46 66x38
   generic #my-work 0,85 360x635
-    label "My Work · 26 tasks" 12,99 336x19
-    label "Backlog 5" 28,126 62x16
-    label "Ready 3" 122,126 51x16
-    label "In Progress 8" 205,126 82x16
-    label "In Review 2" 28,148 71x16
-    label "Blocked 1" 131,148 62x16
-    label "Scheduled 2" 225,148 78x16
-    label "Phone Call 1" 28,170 79x16
-    label "On Site 1" 139,170 57x16
-    label "To Do 3" 228,170 48x16
-    button 12,198 336x28
-      label "Shoreline drift model" 37,198 211x28
-      img "Ravi Venn" 256,202 20x20
-      label "Jan 28" 284,198 56x28
-    button 12,226 336x28
-      label "Replay harness for logs" 37,226 211x28
-      img "Ravi Venn" 256,230 20x20
-      label "Feb 9" 284,226 56x28
-    button 12,254 336x28
-      label "Offline chart packs" 37,254 211x28
-      img "Ravi Venn" 256,258 20x20
-      label "Jan 30" 284,254 56x28
-    button 12,282 336x28
-      label "Survey plan for the spring campaign" 37,282 197x28
-      img "Ines Sato, Ravi Venn" 242,286 34x20
-      label "Jan 29" 284,282 56x28
-    button 12,310 336x28
-      label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 37,310 211x28
-      img "Ravi Venn" 256,314 20x20
-      label "Jan 22" 284,310 56x28
-    button 12,338 336x28
-      label "Mapping software" 37,338 211x28
-      img "Ravi Venn" 256,342 20x20
-      label "Mar 12" 284,338 56x28
-    button 12,366 336x28
-      label "Gridding with uncertainty" 55,366 179x28
-      img "Ravi Venn, Odalys Fenn" 242,370 34x20
-      label "Feb 11" 284,366 56x28
-    button 12,394 336x28
-      label "Outlier filter" 73,394 175x28
-      img "Ravi Venn" 256,398 20x20
-      label "Jan 18" 284,394 56x28
-    button 12,422 336x28
-      label "Public map tiles" 37,422 211x28
-      img "Ravi Venn" 256,426 20x20
-      label "Apr 30" 284,422 56x28
-    button 12,450 336x28
-      label "Shared time source for all sensors" 37,450 197x28
-      img "Ravi Venn, Pell Adeyinka" 242,454 34x20
-      label 284,450 56x28
-    button 12,478 336x28
-      label "Ingest" 37,478 211x28
-      img "Ravi Venn" 256,482 20x20
-      label "Feb 11" 284,478 56x28
-    button 12,506 336x28
-      label "Drop duplicate packets at the gateway" 55,506 193x28
-      img "Ravi Venn" 256,510 20x20
-      label "Jan 4" 284,506 56x28
-    button 12,534 336x28
-      label "Write down the packet format" 55,534 193x28
-      img "Ravi Venn" 256,538 20x20
-      label "Jan 18" 284,534 56x28
-    button 12,562 336x28
-      label "Alert when a boat stops reporting" 37,562 211x28
-      img "Ravi Venn" 256,566 20x20
-      label "Jan 21" 284,562 56x28
-    button 12,590 336x28
-      label "Keep raw packets for ninety days" 37,590 211x28
-      img "Ravi Venn" 256,594 20x20
-      label "Jan 26" 284,590 56x28
-    button 12,618 336x28
-      label "Answer the harbor office about data access" 37,618 211x28
-      img "Ravi Venn" 256,622 20x20
-      label "Jan 22" 284,618 56x28
-    button 12,646 336x28
-      label "Read the paper on tide prediction" 37,646 211x28
-      img "Ravi Venn" 256,650 20x20
-      label 284,646 56x28
-    button 12,674 336x28
-      label "Telemetry ready for the season" 37,674 211x28
-      img "Ravi Venn" 256,678 20x20
-      label "Feb 19" 284,674 56x28
-    button 12,702 336x28
-      label "Load test with twenty simulated boats" 37,702 197x28
-      img "Cosmo Janda, Ravi Venn" 242,706 34x20
-      label "Feb 10" 284,702 56x28
-    button 12,730 336x28
-      label "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 37,730 197x28
-      img "Mara Okafor, Ravi Venn" 242,734 34x20
-      label "Feb 17" 284,730 56x28
-    button 12,758 336x28
-      label "Yearly safety briefing for everybody on site" 37,758 183x28
-      img "Mara Okafor, Theo Brandt, Ines Sato, Ravi Venn, Odalys Fenn, Bram Quist, Yuna Halloran, Pell Adeyinka, Noor Castellane, Wilhelmina-Josephine van der Oosterlaken-Montgomery, ليلى المرساوي, 林小舟, Zephyrine, Lotte Weir, Cosmo Janda, Tamsin Groth, Idris Malvern, Åse Fjordholm, Dario Pellucci, Hanne Overbeck, Kofi Trelawny, Saoirse Dunmore, Milo Varga-Reyes, Priya Lindgren, Jonas Achterberg, Efua Winterbourne, Rafael Osei, Greta Nakamura, Tobiah Lune, Çağla Örs" 228,762 48x20
-      label "Jan 28" 284,758 56x28
-    button 12,786 336x28
-      label "Candidate A" 37,786 197x28
-      img "Theo Brandt, Ravi Venn" 242,790 34x20
-      label "Jan 20" 284,786 56x28
-    button 12,814 336x28
-      label "Candidate B" 37,814 211x28
-      img "Ravi Venn" 256,818 20x20
-      label "Jan 18" 284,814 56x28
-    button 12,842 336x28
-      label "Book the train to the coast" 37,842 211x28
-      img "Ravi Venn" 256,846 20x20
-      label "Jan 21" 284,842 56x28
-    button 12,870 336x28
-      label "Expenses for December" 37,870 211x28
-      img "Ravi Venn" 256,874 20x20
-      label "Jan 15" 284,870 56x28
-    button 12,898 336x28
-      label "New rain jacket" 37,898 211x28
-      img "Ravi Venn" 256,902 20x20
-      label 284,898 56x28
+    treegrid "My Work" #table 0,85 360x635
+      row "Overdue, 2" 0,85 360x42
+      row "Drop duplicate packets at the gateway" 0,127 360x32
+        box "Drop duplicate packets at the gateway" 12,127 30x32
+        title "Drop duplicate packets at the gateway" 42,127 202x32
+        due "Drop duplicate packets at the gateway" [Jan 4] 244,127 104x32
+      row "Expenses for December" 0,159 360x32
+        box "Expenses for December" 12,159 30x32
+        title "Expenses for December" 42,159 202x32
+        due "Expenses for December" [Jan 15] 244,159 104x32
+      row "Today, 3" 0,191 360x42
+      row "Outlier filter" 0,233 360x32
+        box "Outlier filter" 12,233 30x32
+        title "Outlier filter" 42,233 202x32
+        due "Outlier filter" [Jan 18] 244,233 104x32
+      row "Write down the packet format" 0,265 360x32
+        box "Write down the packet format" 12,265 30x32
+        title "Write down the packet format" 42,265 202x32
+        due "Write down the packet format" [Jan 18] 244,265 104x32
+      row "Candidate B" 0,297 360x32
+        box "Candidate B" 12,297 30x32
+        title "Candidate B" 42,297 202x32
+        due "Candidate B" [Jan 18] 244,297 104x32
+      row "Add a task" 0,329 360x32
+      row "This week, 5" 0,361 360x42
+      row "Candidate A" 0,403 360x32
+        box "Candidate A" 12,403 30x32
+        title "Candidate A" 42,403 202x32
+        due "Candidate A" [Jan 20] 244,403 104x32
+      row "Alert when a boat stops reporting" 0,435 360x32
+        box "Alert when a boat stops reporting" 12,435 30x32
+        title "Alert when a boat stops reporting" [needs attention] 42,435 202x32
+        due "Alert when a boat stops reporting" [Jan 21] 244,435 104x32
+      row "Book the train to the coast" 0,467 360x32
+        box "Book the train to the coast" 12,467 30x32
+        title "Book the train to the coast" 42,467 202x32
+        due "Book the train to the coast" [Jan 21] 244,467 104x32
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 0,499 360x32
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 12,499 30x32
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 42,499 202x32
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 244,499 104x32
+      row "Answer the harbor office about data access" 0,531 360x32
+        box "Answer the harbor office about data access" 12,531 30x32
+        title "Answer the harbor office about data access" [needs attention] 42,531 202x32
+        due "Answer the harbor office about data access" [Jan 22] 244,531 104x32
+      row "Later, 13" 0,563 360x42
+      row "Keep raw packets for ninety days" 0,605 360x32
+        box "Keep raw packets for ninety days" 12,605 30x32
+        title "Keep raw packets for ninety days" [needs attention] 42,605 202x32
+        due "Keep raw packets for ninety days" [Jan 26] 244,605 104x32
+      row "Shoreline drift model" 0,637 360x32
+        box "Shoreline drift model" 12,637 30x32
+        title "Shoreline drift model" 42,637 202x32
+        due "Shoreline drift model" [Jan 28] 244,637 104x32
+      row "Yearly safety briefing for everybody on site" 0,669 360x32
+        box "Yearly safety briefing for everybody on site" 12,669 30x32
+        title "Yearly safety briefing for everybody on site" 42,669 202x32
+        due "Yearly safety briefing for everybody on site" [Jan 28] 244,669 104x32
+      row "Survey plan for the spring campaign" 0,701 360x32
+        box "Survey plan for the spring campaign" 12,701 30x32
+        title "Survey plan for the spring campaign" 42,701 202x32
+        due "Survey plan for the spring campaign" [Jan 29] 244,701 104x32
     scrollbar 349,85 11x635
   button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16

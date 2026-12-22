@@ -11,48 +11,117 @@ window 0,0 1440x900
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
-  generic #table [focused] 236,85 832x815
-    label "Table · 9 tasks" 309,99 686x19
-    label "Backlog 4" 325,126 62x16
-    label "Ready 1" 419,126 51x16
-    label "In Review 1" 502,126 71x16
-    label "Triage (old) 1" 605,126 84x16
-    label "Waiting on Somebody Outside the Company 1" 325,148 284x16
-    button 309,176 686x28
-      label "Shoreline drift model" 334,176 561x28
-      img "Ravi Venn" 903,180 20x20
-      label "Jan 28" 931,176 56x28
-    button 309,204 686x28
-      label "Salt-proof connector for all sensors" 334,204 561x28
-      img "Pell Adeyinka" 903,208 20x20
-      label "Feb 5" 931,204 56x28
-    button 309,232 686x28
-      label "Find out why the leak sensor hates Mondays" 334,232 581x28
-      label 931,232 56x28
-    button 309,260 686x28
-      label "Cheaper temperature probe" 334,260 561x28
-      img "Odalys Fenn" 903,264 20x20
-      label 931,260 56x28
-    button 309,288 686x28
-      label "Turbidity sensor from the old rover" 334,288 561x28
-      img "Gideon Sparrow" 903,292 20x20
-      label 931,288 56x28
-    button 309,316 686x28
-      label "Calibration certificate for the depth sensor" 334,316 561x28
-      img "Lotte Weir" 903,320 20x20
-      label "Jan 29" 931,316 56x28
-    button 309,344 686x28
-      label "Current meter on loan" 317,344 578x28
-      img "Yuna Halloran" 903,348 20x20
-      label 931,344 56x28
-    button [selected] 309,372 686x28
-      label "Shared time source for all sensors" 334,372 547x28
-      img "Ravi Venn, Pell Adeyinka" 889,376 34x20
-      label 931,372 56x28
-    button 309,400 686x28
-      label "Hydrophone, just for fun" 334,400 561x28
-      img "Zephyrine" 903,404 20x20
-      label 931,400 56x28
+    generic #group-by 810,53 108x24
+      button "Group by none" 811,54 106x22
+        label "Group by" 820,54 53x22
+        label "none" 878,54 30x22
+    button #columns 924,53 71x24
+      label "Columns" 934,54 51x22
+    button #saved-views 1001,53 55x24
+      label "Views" 1011,54 35x22
+  generic #table 236,85 832x815
+    treegrid "Table" #table [focused] 236,85 832x815
+      row "Shoreline drift model" 236,115 832x28
+        box "Shoreline drift model" 236,115 30x28
+        title "Shoreline drift model" 266,115 260x28
+        status "Shoreline drift model" [In Review] 526,115 130x28
+        assignee "Shoreline drift model" [Ravi Venn] 656,115 150x28
+        start "Shoreline drift model" [Jan 14] 806,115 104x28
+        due "Shoreline drift model" [Jan 28] 910,115 104x28
+        days "Shoreline drift model" [11] 1014,115 70x28
+        importance "Shoreline drift model" [Normal] 1084,115 100x28
+        field "Shoreline drift model / Subsystem" [Sensors] 1184,115 110x28
+      row "Salt-proof connector for all sensors" 236,143 832x28
+        box "Salt-proof connector for all sensors" 236,143 30x28
+        title "Salt-proof connector for all sensors" 266,143 260x28
+        status "Salt-proof connector for all sensors" [Ready] 526,143 130x28
+        assignee "Salt-proof connector for all sensors" [Pell Adeyinka] 656,143 150x28
+        start "Salt-proof connector for all sensors" [Jan 27] 806,143 104x28
+        due "Salt-proof connector for all sensors" [Feb 5] 910,143 104x28
+        days "Salt-proof connector for all sensors" [8] 1014,143 70x28
+        importance "Salt-proof connector for all sensors" [Normal] 1084,143 100x28
+        field "Salt-proof connector for all sensors / Subsystem" 1184,143 110x28
+      row "Find out why the leak sensor hates Mondays" 236,171 832x28
+        box "Find out why the leak sensor hates Mondays" 236,171 30x28
+        title "Find out why the leak sensor hates Mondays" 266,171 260x28
+        status "Find out why the leak sensor hates Mondays" [Backlog] 526,171 130x28
+        assignee "Find out why the leak sensor hates Mondays" 656,171 150x28
+        start "Find out why the leak sensor hates Mondays" 806,171 104x28
+        due "Find out why the leak sensor hates Mondays" 910,171 104x28
+        days "Find out why the leak sensor hates Mondays" 1014,171 70x28
+        importance "Find out why the leak sensor hates Mondays" [Normal] 1084,171 100x28
+        field "Find out why the leak sensor hates Mondays / Subsystem" 1184,171 110x28
+      row "Cheaper temperature probe" 236,199 832x28
+        box "Cheaper temperature probe" 236,199 30x28
+        title "Cheaper temperature probe" 266,199 260x28
+        status "Cheaper temperature probe" [Backlog] 526,199 130x28
+        assignee "Cheaper temperature probe" [Odalys Fenn] 656,199 150x28
+        start "Cheaper temperature probe" 806,199 104x28
+        due "Cheaper temperature probe" 910,199 104x28
+        days "Cheaper temperature probe" [3.5] 1014,199 70x28
+        importance "Cheaper temperature probe" [Normal] 1084,199 100x28
+        field "Cheaper temperature probe / Subsystem" 1184,199 110x28
+      row "Turbidity sensor from the old rover" 236,227 832x28
+        box "Turbidity sensor from the old rover" 236,227 30x28
+        title "Turbidity sensor from the old rover" 266,227 260x28
+        status "Turbidity sensor from the old rover" [Triage (old)] 526,227 130x28
+        assignee "Turbidity sensor from the old rover" [Gideon Sparrow] 656,227 150x28
+        start "Turbidity sensor from the old rover" 806,227 104x28
+        due "Turbidity sensor from the old rover" 910,227 104x28
+        days "Turbidity sensor from the old rover" 1014,227 70x28
+        importance "Turbidity sensor from the old rover" [Normal] 1084,227 100x28
+        field "Turbidity sensor from the old rover / Subsystem" 1184,227 110x28
+      row "Calibration certificate for the depth sensor" 236,255 832x28
+        box "Calibration certificate for the depth sensor" 236,255 30x28
+        title "Calibration certificate for the depth sensor" 266,255 260x28
+        status "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company] 526,255 130x28
+        assignee "Calibration certificate for the depth sensor" [Lotte Weir] 656,255 150x28
+        start "Calibration certificate for the depth sensor" [Jan 11] 806,255 104x28
+        due "Calibration certificate for the depth sensor" [Jan 29] 910,255 104x28
+        days "Calibration certificate for the depth sensor" [15] 1014,255 70x28
+        importance "Calibration certificate for the depth sensor" [Normal] 1084,255 100x28
+        field "Calibration certificate for the depth sensor / Subsystem" 1184,255 110x28
+      row "Current meter on loan" 236,283 832x28
+        box "Current meter on loan" 236,283 30x28
+        title "Current meter on loan" 266,283 260x28
+        status "Current meter on loan" [Unknown status] 526,283 130x28
+        assignee "Current meter on loan" [Yuna Halloran] 656,283 150x28
+        start "Current meter on loan" 806,283 104x28
+        due "Current meter on loan" 910,283 104x28
+        days "Current meter on loan" 1014,283 70x28
+        importance "Current meter on loan" [Normal] 1084,283 100x28
+        field "Current meter on loan / Subsystem" 1184,283 110x28
+      row "Shared time source for all sensors" 236,311 832x28
+        box "Shared time source for all sensors" [selected] 236,311 30x28
+        title "Shared time source for all sensors" 266,311 260x28
+        status "Shared time source for all sensors" [Backlog] 526,311 130x28
+        assignee "Shared time source for all sensors" [Ravi Venn, Pell Adeyinka] 656,311 150x28
+        start "Shared time source for all sensors" 806,311 104x28
+        due "Shared time source for all sensors" 910,311 104x28
+        days "Shared time source for all sensors" 1014,311 70x28
+        importance "Shared time source for all sensors" [Normal] 1084,311 100x28
+        field "Shared time source for all sensors / Subsystem" 1184,311 110x28
+      row "Hydrophone, just for fun" 236,339 832x28
+        box "Hydrophone, just for fun" 236,339 30x28
+        title "Hydrophone, just for fun" 266,339 260x28
+        status "Hydrophone, just for fun" [Backlog] 526,339 130x28
+        assignee "Hydrophone, just for fun" [Zephyrine] 656,339 150x28
+        start "Hydrophone, just for fun" 806,339 104x28
+        due "Hydrophone, just for fun" 910,339 104x28
+        days "Hydrophone, just for fun" 1014,339 70x28
+        importance "Hydrophone, just for fun" [Normal] 1084,339 100x28
+        field "Hydrophone, just for fun / Subsystem" 1184,339 110x28
+      row "Add a task" 236,367 832x28
+      row "Columns" #table-header 236,85 832x30
+        column "Title" 266,85 260x30
+        column "Status" 526,85 130x30
+        column "Assignee" 656,85 150x30
+        column "Start" 806,85 104x30
+        column "Due" 910,85 104x30
+        column "Days" 1014,85 70x30
+        column "Importance" 1084,85 100x30
+        column "Subsystem" 1184,85 110x30
+    scrollbar 236,889 832x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

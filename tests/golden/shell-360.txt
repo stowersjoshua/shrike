@@ -6,95 +6,56 @@ window 0,0 360x640
       button "Filter" 55,54 63x22
         img "list-add-symbolic" 64,54 11x22
         label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 138x22
+    button "Status is not completed" 126,54 65x22
       label "Status" 135,54 36x22
-      label "is not completed" 176,54 85x22
-    button "Remove Status is not completed" 264,54 22x22
-      presentation "window-close-symbolic" 266,59 14x12
-    button 293,53 55x24
-      label "Today" 303,54 35x22
-  generic #gantt [focused] 0,85 360x509
-    label "Gantt · 19 tasks, 1 hidden by the filter" 12,99 336x19
-    label "Backlog 5" 28,126 62x16
-    label "Ready 5" 122,126 51x16
-    label "In Progress 7" 205,126 82x16
-    label "In Review 1" 28,148 71x16
-    label "Blocked 1" 131,148 62x16
-    label "Done 1" 225,148 45x16
-    button 12,176 336x28
-      label "Airframe" 37,176 231x28
-      label "Feb 5" 284,176 56x28
-    button 12,204 336x28
-      label "Machine prototype frame" 55,204 193x28
-      img "Theo Brandt" 256,208 20x20
-      label "Jan 21" 284,204 56x28
-    button 12,232 336x28
-      label "Water-ingress test" 55,232 193x28
-      img "Theo Brandt" 256,236 20x20
-      label "Jan 28" 284,232 56x28
-    button 12,260 336x28
-      label "Seal supplier selected" 55,260 193x28
-      img "Mara Okafor" 256,264 20x20
-      label "Jan 29" 284,260 56x28
-    button 12,288 336x28
-      label "Navigation" 37,288 231x28
-      label "Feb 18" 284,288 56x28
-    button 12,316 336x28
-      label "Sonar driver port" 55,316 193x28
-      img "Ines Sato" 256,320 20x20
-      label "Jan 20" 284,316 56x28
-    button 12,344 336x28
-      label "Depth filter tuning" 73,344 175x28
-      img "Ines Sato" 256,348 20x20
-      label "Jan 20" 284,344 56x28
-    button 12,372 336x28
-      label "Shoreline drift model" 55,372 193x28
-      img "Ravi Venn" 256,376 20x20
-      label "Jan 28" 284,372 56x28
-    button 12,400 336x28
-      label "Replay harness for logs" 55,400 193x28
-      img "Ravi Venn" 256,404 20x20
-      label "Feb 9" 284,400 56x28
-    button 12,428 336x28
-      label "Harbor trial dry run" 55,428 193x28
-      img "Ines Sato" 256,432 20x20
-      label "Feb 18" 284,428 56x28
-    button 12,456 336x28
-      label "Operator console" 37,456 231x28
-      label "Feb 17" 284,456 56x28
-    button 12,484 336x28
-      label "Live track overlay" 55,484 193x28
-      img "Mara Okafor" 256,488 20x20
-      label "Jan 22" 284,484 56x28
-    button 12,512 336x28
-      label "Offline chart packs" 55,512 193x28
-      img "Ravi Venn" 256,516 20x20
-      label "Jan 30" 284,512 56x28
-    button 12,540 336x28
-      label "Alarm acknowledgement flow" 55,540 193x28
-      img "Mara Okafor" 256,544 20x20
-      label "Feb 7" 284,540 56x28
-    button 12,568 336x28
-      label "Accessibility pass" 55,568 193x28
-      img "Mara Okafor" 256,572 20x20
-      label "Feb 14" 284,568 56x28
-    button 12,596 336x28
-      label "Pilot readiness review" 37,596 211x28
-      img "Theo Brandt" 256,600 20x20
-      label "Feb 19" 284,596 56x28
-    button 12,624 336x28
-      label "Certification paperwork" 37,624 211x28
-      img "Theo Brandt" 256,628 20x20
-      label "Feb 17" 284,624 56x28
-    button 12,652 336x28
-      label "Draft hazard log" 55,652 193x28
-      img "Theo Brandt" 256,656 20x20
-      label "Feb 10" 284,652 56x28
-    button 12,680 336x28
-      label "Insurance certificate" 55,680 193x28
-      img "Theo Brandt" 256,684 20x20
-      label "Feb 17" 284,680 56x28
-    scrollbar 349,85 11x509
+      label "is not completed" 176,54 12x22
+    button "Remove Status is not completed" 191,54 22x22
+      presentation "window-close-symbolic" 193,59 14x12
+    togglebutton "Critical path" #gantt-critical 61,53 111x24
+      label "Critical path" 71,54 69x22
+      label "off" 145,54 17x22
+    button #gantt-zoom 178,53 79x24
+      togglebutton 178,53 79x24
+        label "Weeks" 188,54 39x22
+    button #gantt-today 263,53 55x24
+      label "Today" 273,54 35x22
+    button "View options" 324,53 24x24
+      togglebutton 324,53 24x24
+        presentation "view-options-symbolic" 329,53 14x24
+  application "Gantt chart" #gantt [focused] 0,85 360x509
+    row "Airframe" [expanded] 0,129 151x28
+    row "Machine prototype frame" 0,157 151x28
+    row "Water-ingress test" 0,185 151x28
+    row "Seal supplier selected" 0,213 151x28
+    row "Navigation" [expanded] 0,241 151x28
+    row "Sonar driver port" [expanded] 0,269 151x28
+    row "Depth filter tuning" 0,297 151x28
+    row "Shoreline drift model" 0,325 151x28
+    row "Replay harness for logs" 0,353 151x28
+    row "Harbor trial dry run" 0,381 151x28
+    row "Operator console" [expanded] 0,409 151x28
+    row "Live track overlay" 0,437 151x28
+    row "Offline chart packs" 0,465 151x28
+    row "Alarm acknowledgement flow" 0,493 151x28
+    row "Accessibility pass" 0,521 151x28
+    row "Pilot readiness review" 0,549 151x28
+    row "Certification paperwork" [expanded] 0,577 151x17
+    bar "Airframe" [Jan 4 → Feb 5] 151,135 209x16
+    bar "Machine prototype frame" [Jan 11 → Jan 21] 151,163 126x16
+    bar "Water-ingress test" [Jan 25 → Jan 28] 325,191 35x16
+    bar "Navigation" [Jan 7 → Feb 18] 151,247 209x16
+    bar "Sonar driver port" [Jan 7 → Jan 20] 151,275 110x16
+    bar "Depth filter tuning" [Jan 13 → Jan 20] 151,303 110x16
+    bar "Shoreline drift model" [Jan 14 → Jan 28] 151,331 209x16
+    bar "Operator console" [Jan 11 → Feb 17] 151,415 209x16
+    bar "Live track overlay" [Jan 11 → Jan 22] 151,443 142x16
+    bar "Offline chart packs" [Jan 18 → Jan 30] 213,471 147x16
+    link "Machine prototype frame → Water-ingress test" [FinishToStart] 283,198 37x2
+    link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 151,324 118x2
+    link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 299,506 61x2
+    split "list" 149,129 4x465
+  scrollbar 151,583 209x11
+  scrollbar 349,129 11x465
   button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26

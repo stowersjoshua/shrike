@@ -13,21 +13,47 @@ window 0,0 1440x900
       label "is not completed" 584,54 97x22
     button "Remove Status is not completed" 684,54 22x22
       presentation "window-close-symbolic" 686,59 14x12
+    generic #group-by 1182,53 108x24
+      button "Group by none" 1183,54 106x22
+        label "Group by" 1192,54 53x22
+        label "none" 1250,54 30x22
+    button #columns 1296,53 71x24
+      label "Columns" 1306,54 51x22
+    button #saved-views 1373,53 55x24
+      label "Views" 1383,54 35x22
   generic #table 236,85 1204x815
-    label "Table · 1 task, 19 hidden by the filter" 437,99 802x19
-    label "Backlog 5" 453,126 62x16
-    label "Ready 5" 547,126 51x16
-    label "In Progress 7" 630,126 82x16
-    label "In Review 1" 744,126 71x16
-    label "Blocked 1" 847,126 62x16
-    label "Done 1" 941,126 45x16
-    button 437,154 802x28
-      label "Navigation" 462,154 697x28
-      label "Feb 18" 1175,154 56x28
-    button 437,182 802x28
-      label "Shoreline drift model" 480,182 659x28
-      img "Ravi Venn" 1147,186 20x20
-      label "Jan 28" 1175,182 56x28
+    treegrid "Table" #table 236,85 1204x815
+      row "Navigation" 236,115 1204x28
+        box "Navigation" 236,115 30x28
+        arrow "Navigation" [open] 266,115 16x28
+        title "Navigation" 266,115 380x28
+        status "Navigation" [In Progress] 646,115 130x28
+        assignee "Navigation" 776,115 150x28
+        start "Navigation" [Jan 7] 926,115 104x28
+        due "Navigation" [Feb 18] 1030,115 104x28
+        days "Navigation" [31] 1134,115 70x28
+        importance "Navigation" [Normal] 1204,115 100x28
+        field "Navigation / Subsystem" [Sensors] 1304,115 110x28
+      row "Shoreline drift model" 236,143 1204x28
+        box "Shoreline drift model" 236,143 30x28
+        title "Shoreline drift model" 266,143 380x28
+        status "Shoreline drift model" [In Review] 646,143 130x28
+        assignee "Shoreline drift model" [Ravi Venn] 776,143 150x28
+        start "Shoreline drift model" [Jan 14] 926,143 104x28
+        due "Shoreline drift model" [Jan 28] 1030,143 104x28
+        days "Shoreline drift model" [11] 1134,143 70x28
+        importance "Shoreline drift model" [Normal] 1204,143 100x28
+        field "Shoreline drift model / Subsystem" [Sensors] 1304,143 110x28
+      row "Add a task" 236,171 1204x28
+      row "Columns" #table-header 236,85 1204x30
+        column "Title" 266,85 380x30
+        column "Status" 646,85 130x30
+        column "Assignee" 776,85 150x30
+        column "Start" 926,85 104x30
+        column "Due" 1030,85 104x30
+        column "Days" 1134,85 70x30
+        column "Importance" 1204,85 100x30
+        column "Subsystem" 1304,85 110x30
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

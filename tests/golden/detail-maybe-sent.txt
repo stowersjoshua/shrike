@@ -11,54 +11,128 @@ window 0,0 1180x1200
       label "is not completed" 412,54 97x22
     button "Remove Status is not completed" 512,54 22x22
       presentation "window-close-symbolic" 514,59 14x12
+    generic #group-by 922,53 108x24
+      button "Group by none" 923,54 106x22
+        label "Group by" 932,54 53x22
+        label "none" 990,54 30x22
+    button #columns 1036,53 71x24
+      label "Columns" 1046,54 51x22
+    button #saved-views 1113,53 55x24
+      label "Views" 1123,54 35x22
   generic #table 236,85 944x1115
-    label "Table · 10 tasks, 2 hidden by the filter" 341,99 733x19
-    label "Backlog 3" 357,126 62x16
-    label "Ready 2" 451,126 51x16
-    label "In Progress 4" 534,126 82x16
-    label "In Review 1" 648,126 71x16
-    label "Done 1" 751,126 45x16
-    label "Canceled 1" 828,126 71x16
-    button 341,154 733x28
-      label "Ingest" 366,154 608x28
-      img "Ravi Venn" 982,158 20x20
-      label "Feb 11" 1010,154 56x28
-    button 341,182 733x28
-      label "Drop duplicate packets at the gateway" 384,182 590x28
-      img "Ravi Venn" 982,186 20x20
-      label "Jan 4" 1010,182 56x28
-    button 341,210 733x28
-      label "Write down the packet format" 384,210 590x28
-      img "Ravi Venn" 982,214 20x20
-      label "Jan 18" 1010,210 56x28
-    button 341,238 733x28
-      label "Compress positions before upload" 384,238 590x28
-      img "Cosmo Janda" 982,242 20x20
-      label "Jan 28" 1010,238 56x28
-    button 341,266 733x28
-      label "Alert when a boat stops reporting" 366,266 608x28
-      img "Ravi Venn" 982,270 20x20
-      label "Jan 21" 1010,266 56x28
-    button 341,294 733x28
-      label "Keep raw packets for ninety days" 366,294 608x28
-      img "Ravi Venn" 982,298 20x20
-      label "Jan 26" 1010,294 56x28
-    button [selected] 341,322 733x28
-      label "Answer the harbor office about data access" 366,322 608x28
-      img "Ravi Venn" 982,326 20x20
-      label "Jan 22" 1010,322 56x28
-    button 341,350 733x28
-      label "Read the paper on tide prediction" 366,350 608x28
-      img "Ravi Venn" 982,354 20x20
-      label 1010,350 56x28
-    button 341,378 733x28
-      label "Telemetry ready for the season" 366,378 608x28
-      img "Ravi Venn" 982,382 20x20
-      label "Feb 19" 1010,378 56x28
-    button 341,406 733x28
-      label "Load test with twenty simulated boats" 366,406 594x28
-      img "Cosmo Janda, Ravi Venn" 968,410 34x20
-      label "Feb 10" 1010,406 56x28
+    treegrid "Table" #table 236,85 944x1115
+      row "Ingest" 236,115 944x28
+        box "Ingest" 236,115 30x28
+        arrow "Ingest" [open] 266,115 16x28
+        title "Ingest" 266,115 260x28
+        status "Ingest" [In Progress] 526,115 130x28
+        assignee "Ingest" [Ravi Venn] 656,115 150x28
+        start "Ingest" [Dec 29, 2026] 806,115 104x28
+        due "Ingest" [Feb 11] 910,115 104x28
+        days "Ingest" [32] 1014,115 70x28
+        importance "Ingest" [Normal] 1084,115 100x28
+        field "Ingest / Platforms" 1184,115 140x28
+      row "Drop duplicate packets at the gateway" 236,143 944x28
+        box "Drop duplicate packets at the gateway" 236,143 30x28
+        title "Drop duplicate packets at the gateway" 266,143 260x28
+        status "Drop duplicate packets at the gateway" [In Progress] 526,143 130x28
+        assignee "Drop duplicate packets at the gateway" [Ravi Venn] 656,143 150x28
+        start "Drop duplicate packets at the gateway" [Dec 30, 2026] 806,143 104x28
+        due "Drop duplicate packets at the gateway" [Jan 4] 910,143 104x28
+        days "Drop duplicate packets at the gateway" [3] 1014,143 70x28
+        importance "Drop duplicate packets at the gateway" [Normal] 1084,143 100x28
+        field "Drop duplicate packets at the gateway / Platforms" 1184,143 140x28
+      row "Write down the packet format" 236,171 944x28
+        box "Write down the packet format" 236,171 30x28
+        title "Write down the packet format" 266,171 260x28
+        status "Write down the packet format" [In Review] 526,171 130x28
+        assignee "Write down the packet format" [Ravi Venn] 656,171 150x28
+        start "Write down the packet format" [Jan 13] 806,171 104x28
+        due "Write down the packet format" [Jan 18] 910,171 104x28
+        days "Write down the packet format" [4] 1014,171 70x28
+        importance "Write down the packet format" [Normal] 1084,171 100x28
+        field "Write down the packet format / Platforms" 1184,171 140x28
+      row "Compress positions before upload" 236,199 944x28
+        box "Compress positions before upload" 236,199 30x28
+        title "Compress positions before upload" 266,199 260x28
+        status "Compress positions before upload" [Ready] 526,199 130x28
+        assignee "Compress positions before upload" [Cosmo Janda] 656,199 150x28
+        start "Compress positions before upload" [Jan 21] 806,199 104x28
+        due "Compress positions before upload" [Jan 28] 910,199 104x28
+        days "Compress positions before upload" [6] 1014,199 70x28
+        importance "Compress positions before upload" [Normal] 1084,199 100x28
+        field "Compress positions before upload / Platforms" 1184,199 140x28
+      row "Alert when a boat stops reporting" 236,227 944x28
+        box "Alert when a boat stops reporting" 236,227 30x28
+        title "Alert when a boat stops reporting" [needs attention] 266,227 260x28
+        status "Alert when a boat stops reporting" [In Progress] 526,227 130x28
+        assignee "Alert when a boat stops reporting" [Ravi Venn] 656,227 150x28
+        start "Alert when a boat stops reporting" [Jan 14] 806,227 104x28
+        due "Alert when a boat stops reporting" [Jan 21] 910,227 104x28
+        days "Alert when a boat stops reporting" [6] 1014,227 70x28
+        importance "Alert when a boat stops reporting" [Normal] 1084,227 100x28
+        field "Alert when a boat stops reporting / Platforms" 1184,227 140x28
+      row "Keep raw packets for ninety days" 236,255 944x28
+        box "Keep raw packets for ninety days" 236,255 30x28
+        title "Keep raw packets for ninety days" [needs attention] 266,255 260x28
+        status "Keep raw packets for ninety days" [Ready] 526,255 130x28
+        assignee "Keep raw packets for ninety days" [Ravi Venn] 656,255 150x28
+        start "Keep raw packets for ninety days" [Jan 19] 806,255 104x28
+        due "Keep raw packets for ninety days" [Jan 26] 910,255 104x28
+        days "Keep raw packets for ninety days" [6] 1014,255 70x28
+        importance "Keep raw packets for ninety days" [Normal] 1084,255 100x28
+        field "Keep raw packets for ninety days / Platforms" 1184,255 140x28
+      row "Answer the harbor office about data access" 236,283 944x28
+        box "Answer the harbor office about data access" [selected] 236,283 30x28
+        title "Answer the harbor office about data access" [needs attention] 266,283 260x28
+        status "Answer the harbor office about data access" [In Progress] 526,283 130x28
+        assignee "Answer the harbor office about data access" [Ravi Venn] 656,283 150x28
+        start "Answer the harbor office about data access" [Jan 18] 806,283 104x28
+        due "Answer the harbor office about data access" [Jan 22] 910,283 104x28
+        days "Answer the harbor office about data access" [5] 1014,283 70x28
+        importance "Answer the harbor office about data access" [Normal] 1084,283 100x28
+        field "Answer the harbor office about data access / Platforms" 1184,283 140x28
+      row "Read the paper on tide prediction" 236,311 944x28
+        box "Read the paper on tide prediction" 236,311 30x28
+        title "Read the paper on tide prediction" 266,311 260x28
+        status "Read the paper on tide prediction" [Backlog] 526,311 130x28
+        assignee "Read the paper on tide prediction" [Ravi Venn] 656,311 150x28
+        start "Read the paper on tide prediction" 806,311 104x28
+        due "Read the paper on tide prediction" 910,311 104x28
+        days "Read the paper on tide prediction" 1014,311 70x28
+        importance "Read the paper on tide prediction" [Normal] 1084,311 100x28
+        field "Read the paper on tide prediction / Platforms" 1184,311 140x28
+      row "Telemetry ready for the season" 236,339 944x28
+        box "Telemetry ready for the season" 236,339 30x28
+        title "Telemetry ready for the season" 266,339 260x28
+        status "Telemetry ready for the season" [Backlog] 526,339 130x28
+        assignee "Telemetry ready for the season" [Ravi Venn] 656,339 150x28
+        start "Telemetry ready for the season" 806,339 104x28
+        due "Telemetry ready for the season" [Feb 19] 910,339 104x28
+        days "Telemetry ready for the season" [Milestone] 1014,339 70x28
+        importance "Telemetry ready for the season" [Normal] 1084,339 100x28
+        field "Telemetry ready for the season / Platforms" 1184,339 140x28
+      row "Load test with twenty simulated boats" 236,367 944x28
+        box "Load test with twenty simulated boats" 236,367 30x28
+        title "Load test with twenty simulated boats" 266,367 260x28
+        status "Load test with twenty simulated boats" [Backlog] 526,367 130x28
+        assignee "Load test with twenty simulated boats" [Cosmo Janda, Ravi Venn] 656,367 150x28
+        start "Load test with twenty simulated boats" [Feb 5] 806,367 104x28
+        due "Load test with twenty simulated boats" [Feb 10] 910,367 104x28
+        days "Load test with twenty simulated boats" [4] 1014,367 70x28
+        importance "Load test with twenty simulated boats" [Normal] 1084,367 100x28
+        field "Load test with twenty simulated boats / Platforms" 1184,367 140x28
+      row "Add a task" 236,395 944x28
+      row "Columns" #table-header 236,85 944x30
+        column "Title" 266,85 260x30
+        column "Status" 526,85 130x30
+        column "Assignee" 656,85 150x30
+        column "Start" 806,85 104x30
+        column "Due" 910,85 104x30
+        column "Days" 1014,85 70x30
+        column "Importance" 1084,85 100x30
+        column "Platforms" 1184,85 140x30
+    scrollbar 236,1189 944x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

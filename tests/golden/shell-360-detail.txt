@@ -6,95 +6,56 @@ window 0,0 360x640
       button "Filter" 55,54 63x22
         img "list-add-symbolic" 64,54 11x22
         label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 138x22
+    button "Status is not completed" 126,54 65x22
       label "Status" 135,54 36x22
-      label "is not completed" 176,54 85x22
-    button "Remove Status is not completed" 264,54 22x22
-      presentation "window-close-symbolic" 266,59 14x12
-    button 293,53 55x24
-      label "Today" 303,54 35x22
-  generic #gantt 0,85 360x509
-    label "Gantt · 19 tasks, 1 hidden by the filter" 12,99 336x19
-    label "Backlog 5" 28,126 62x16
-    label "Ready 5" 122,126 51x16
-    label "In Progress 7" 205,126 82x16
-    label "In Review 1" 28,148 71x16
-    label "Blocked 1" 131,148 62x16
-    label "Done 1" 225,148 45x16
-    button 12,176 336x28
-      label "Airframe" 37,176 231x28
-      label "Feb 5" 284,176 56x28
-    button 12,204 336x28
-      label "Machine prototype frame" 55,204 193x28
-      img "Theo Brandt" 256,208 20x20
-      label "Jan 21" 284,204 56x28
-    button 12,232 336x28
-      label "Water-ingress test" 55,232 193x28
-      img "Theo Brandt" 256,236 20x20
-      label "Jan 28" 284,232 56x28
-    button 12,260 336x28
-      label "Seal supplier selected" 55,260 193x28
-      img "Mara Okafor" 256,264 20x20
-      label "Jan 29" 284,260 56x28
-    button 12,288 336x28
-      label "Navigation" 37,288 231x28
-      label "Feb 18" 284,288 56x28
-    button 12,316 336x28
-      label "Sonar driver port" 55,316 193x28
-      img "Ines Sato" 256,320 20x20
-      label "Jan 20" 284,316 56x28
-    button 12,344 336x28
-      label "Depth filter tuning" 73,344 175x28
-      img "Ines Sato" 256,348 20x20
-      label "Jan 20" 284,344 56x28
-    button [selected] 12,372 336x28
-      label "Shoreline drift model" 55,372 193x28
-      img "Ravi Venn" 256,376 20x20
-      label "Jan 28" 284,372 56x28
-    button 12,400 336x28
-      label "Replay harness for logs" 55,400 193x28
-      img "Ravi Venn" 256,404 20x20
-      label "Feb 9" 284,400 56x28
-    button 12,428 336x28
-      label "Harbor trial dry run" 55,428 193x28
-      img "Ines Sato" 256,432 20x20
-      label "Feb 18" 284,428 56x28
-    button 12,456 336x28
-      label "Operator console" 37,456 231x28
-      label "Feb 17" 284,456 56x28
-    button 12,484 336x28
-      label "Live track overlay" 55,484 193x28
-      img "Mara Okafor" 256,488 20x20
-      label "Jan 22" 284,484 56x28
-    button 12,512 336x28
-      label "Offline chart packs" 55,512 193x28
-      img "Ravi Venn" 256,516 20x20
-      label "Jan 30" 284,512 56x28
-    button 12,540 336x28
-      label "Alarm acknowledgement flow" 55,540 193x28
-      img "Mara Okafor" 256,544 20x20
-      label "Feb 7" 284,540 56x28
-    button 12,568 336x28
-      label "Accessibility pass" 55,568 193x28
-      img "Mara Okafor" 256,572 20x20
-      label "Feb 14" 284,568 56x28
-    button 12,596 336x28
-      label "Pilot readiness review" 37,596 211x28
-      img "Theo Brandt" 256,600 20x20
-      label "Feb 19" 284,596 56x28
-    button 12,624 336x28
-      label "Certification paperwork" 37,624 211x28
-      img "Theo Brandt" 256,628 20x20
-      label "Feb 17" 284,624 56x28
-    button 12,652 336x28
-      label "Draft hazard log" 55,652 193x28
-      img "Theo Brandt" 256,656 20x20
-      label "Feb 10" 284,652 56x28
-    button 12,680 336x28
-      label "Insurance certificate" 55,680 193x28
-      img "Theo Brandt" 256,684 20x20
-      label "Feb 17" 284,680 56x28
-    scrollbar 349,85 11x509
+      label "is not completed" 176,54 12x22
+    button "Remove Status is not completed" 191,54 22x22
+      presentation "window-close-symbolic" 193,59 14x12
+    togglebutton "Critical path" #gantt-critical 61,53 111x24
+      label "Critical path" 71,54 69x22
+      label "off" 145,54 17x22
+    button #gantt-zoom 178,53 79x24
+      togglebutton 178,53 79x24
+        label "Weeks" 188,54 39x22
+    button #gantt-today 263,53 55x24
+      label "Today" 273,54 35x22
+    button "View options" 324,53 24x24
+      togglebutton 324,53 24x24
+        presentation "view-options-symbolic" 329,53 14x24
+  application "Gantt chart" #gantt 0,85 360x509
+    row "Airframe" [expanded] 0,129 151x28
+    row "Machine prototype frame" 0,157 151x28
+    row "Water-ingress test" 0,185 151x28
+    row "Seal supplier selected" 0,213 151x28
+    row "Navigation" [expanded] 0,241 151x28
+    row "Sonar driver port" [expanded] 0,269 151x28
+    row "Depth filter tuning" 0,297 151x28
+    row "Shoreline drift model" [selected, cursor] 0,325 151x28
+    row "Replay harness for logs" 0,353 151x28
+    row "Harbor trial dry run" 0,381 151x28
+    row "Operator console" [expanded] 0,409 151x28
+    row "Live track overlay" 0,437 151x28
+    row "Offline chart packs" 0,465 151x28
+    row "Alarm acknowledgement flow" 0,493 151x28
+    row "Accessibility pass" 0,521 151x28
+    row "Pilot readiness review" 0,549 151x28
+    row "Certification paperwork" [expanded] 0,577 151x17
+    bar "Airframe" [Jan 4 → Feb 5] 151,135 209x16
+    bar "Machine prototype frame" [Jan 11 → Jan 21] 151,163 152x16
+    bar "Water-ingress test" [Jan 25 → Jan 28] 351,191 9x16
+    bar "Navigation" [Jan 7 → Feb 18] 151,247 209x16
+    bar "Sonar driver port" [Jan 7 → Jan 20] 151,275 136x16
+    bar "Depth filter tuning" [Jan 13 → Jan 20] 159,303 128x16
+    bar "Shoreline drift model" [Jan 14 → Jan 28] 175,331 185x16
+    bar "Operator console" [Jan 11 → Feb 17] 151,415 209x16
+    bar "Live track overlay" [Jan 11 → Jan 22] 151,443 168x16
+    bar "Offline chart packs" [Jan 18 → Jan 30] 239,471 121x16
+    link "Machine prototype frame → Water-ingress test" [FinishToStart] 309,198 37x2
+    link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 165,324 131x2
+    link "Live track overlay → Alarm acknowledgement flow" [FinishToStart] 325,450 2x58
+    split "list" 149,129 4x465
+  scrollbar 151,583 209x11
+  scrollbar 349,129 11x465
   button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
@@ -123,13 +84,122 @@ window 0,0 360x640
       presentation "view-calendar-symbolic" 296,601 16x16
       label "Calendar" 277,617 55x20
   group #detail 0,0 360x640
-    label "Shoreline drift model" 17,60 327x22
-    label "In Review" 33,86 59x16
-    label "Jan 14 → Jan 28 · 11 days" 17,106 327x16
-    label "0 subtasks" 17,126 327x16
-    label "3 comments" 17,146 327x16
-    label "Linked to Sonar driver port" 17,166 327x16
-    label "Linked to Replay harness for logs" 17,186 327x16
+    generic #detail-pane 1,46 359x594
+      textbox "Title" #detail-title 11,60 335x28
+      label "Status" 17,88 104x26
+      button "Status: In Review" #detail-status 121,88 219x26
+        label "In Review" 144,91 59x20
+      label "Assignees" 17,116 104x26
+      button "Assignees: Ravi Venn" #detail-assignees 121,116 219x26
+        img "Ravi Venn" 128,119 20x20
+        label "Ravi Venn" 155,119 61x20
+      label "Dates" 17,144 104x26
+      button "Dates: Jan 14 → Jan 28 · 11 days" #detail-dates 121,144 219x26
+        label "Jan 14 → Jan 28 · 11 days" 128,147 166x20
+      label "Importance" 17,172 104x26
+      button "Importance: Normal" #detail-importance 121,172 219x26
+        label "Normal" 128,175 46x20
+      label "Folders" 17,200 104x26
+      group #detail-folders 121,200 219x58
+        button "Harbor Drone" 129,204 91x22
+          label "Harbor Drone" 138,204 79x22
+        button "Remove  Harbor Drone" 220,204 22x22
+          presentation "window-close-symbolic" 222,209 14x12
+        button "Sensors backlog" 129,232 110x22
+          label "Sensors backlog" 138,232 98x22
+        button "Remove  Sensors backlog" 239,232 22x22
+          presentation "window-close-symbolic" 241,237 14x12
+        button "Add to a folder" #detail-add-folder 266,232 22x22
+          presentation "list-add-symbolic" 266,236 22x14
+      label "Subtask of" 17,260 104x26
+      group #detail-parents 121,260 219x30
+        button "Navigation" 129,264 75x22
+          label "Navigation" 138,264 63x22
+        button "Remove  Navigation" 204,264 22x22
+          presentation "window-close-symbolic" 206,269 14x12
+        button "Add a parent task" #detail-add-parent 231,264 22x22
+          presentation "list-add-symbolic" 231,268 22x14
+      label "Subsystem" 17,290 104x26
+      button "Subsystem: Sensors" #field-1 121,290 219x26
+        label "Sensors" 144,293 51x20
+      button #detail-more-fields 9,318 107x28
+        label "Another field…" 17,321 91x22
+      generic #detail-description 17,360 323x159
+        heading "Description" 17,371 74x26
+        label 97,371 211x26
+        button "Edit the description" #detail-edit-description 314,371 26x26
+          presentation "document-edit-symbolic" 314,377 26x14
+        label "Fit drift coefficients from the three autumn surveys, then compare against the tide-gauge baseline.\n" 17,399 323x48
+        list 17,447 323x72
+          listitem 17,447 323x24
+            checkbox "Import survey logs" [checked] 17,447 20x24
+            label "Import survey logs" 43,447 297x24
+          listitem 17,471 323x24
+            checkbox "Fit coefficients" [checked] 17,471 20x24
+            label "Fit coefficients" 43,471 297x24
+          listitem 17,495 323x24
+            checkbox "Compare with tide gauges" 17,495 20x24
+            label "Compare with tide gauges" 43,495 297x24
+      generic #detail-subtasks 17,533 323x73
+        heading "Subtasks" 17,544 60x26
+        label 83,544 225x26
+        button "New subtask with details" #detail-new-subtask 314,544 26x26
+          presentation "document-new-symbolic" 314,550 26x14
+        textbox "Add a subtask" #detail-add-subtask 17,576 323x30
+          none "Add a subtask" 27,577 303x28
+            label "Add a subtask" 27,577 303x28
+      generic #detail-links 17,620 323x107
+        heading "Dependencies" 17,631 92x26
+        label 115,631 193x26
+        button "Link to another task" #detail-add-link 314,631 26x26
+          presentation "list-add-symbolic" 314,637 26x14
+        label "← after" 17,659 64x34
+        button "Sonar driver port" 98,659 176x34
+          label "Sonar driver port" 104,660 164x32
+        button "Kind of link to Sonar driver port: FS" 278,659 36x34
+          label "FS" 288,664 16x24
+        button "Remove the link to Sonar driver port" 318,665 22x22
+          presentation "window-close-symbolic" 318,668 22x16
+        label "→ before" 17,693 64x34
+        button "Replay harness for logs" 98,693 176x34
+          label "Replay harness for logs" 104,694 164x32
+        button "Kind of link to Replay harness for logs: FS" 278,693 36x34
+          label "FS" 288,698 16x24
+        button "Remove the link to Replay harness for logs" 318,699 22x22
+          presentation "window-close-symbolic" 318,702 22x16
+      generic #detail-attachments 17,741 323x55
+        heading "Attachments" 17,752 83x26
+        label 106,752 202x26
+        button "Attach files" #detail-attach 314,752 26x26
+          presentation "list-add-symbolic" 314,758 26x14
+        label "Drop files here or paste a picture" 17,780 323x16
+      generic #detail-comments 17,810 323x334
+        heading "Comments" 17,821 70x26
+        label "3" 93,821 247x26
+        img "Mara Okafor" 17,851 20x20
+        label "Mara Okafor" 44,849 80x24
+        label "3 days ago" 131,849 209x24
+        label "The pilots want this before the dry run, so please keep the first version simple." 17,876 323x32
+        img "Ravi Venn" 39,918 20x20
+        label "Ravi Venn" 66,916 64x24
+        label "2 days ago" 137,916 172x24
+        button "Delete this comment" 316,916 24x24
+          presentation "user-trash-symbolic" 316,921 24x14
+        label "Two coefficients per survey, nothing clever. Draft is up for review." 39,943 301x32
+        button #reply-1 10,983 46x22
+          label "Reply" 17,984 32x20
+        img "Ines Sato" 17,1021 20x20
+        label "Ines Sato" 44,1019 60x24
+        label "18 h ago" 111,1019 229x24
+        label "Residuals look good below 2 m. @Ravi Venn can you check the harbor mouth?" 17,1046 323x32
+        button #reply-3 10,1086 46x22
+          label "Reply" 17,1087 32x20
+        textbox "Write a comment…" #detail-comment 18,1115 321x28
+        label "Write a comment…" 18,1115 321x28
+      label "Created 32 days ago by Ravi Venn\nUpdated 8 days ago\nFollowed by Ravi Venn, Ines Sato, Mara Okafor" 17,1162 323x58
+      button 9,1220 103x28
+        label "Open in Wrike" 17,1223 87x22
+      scrollbar 336,46 24x594
     label "Harbor Drone / Navigation" 12,0 162x46
     button "Open in Wrike" [focused] 231,8 36x30
       presentation "adw-external-link-symbolic" 241,15 16x16

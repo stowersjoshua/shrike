@@ -1,0 +1,5 @@
+# The picture of the mockup: the plan with a selected task beside its details.
+style dark
+open "Harbor Drone" gantt
+task "Shoreline drift model"
+expect bar:"Shoreline drift model"

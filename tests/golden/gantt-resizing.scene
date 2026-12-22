@@ -1,0 +1,5 @@
+# The start is pulled before the end of the task that this one waits for.
+style dark
+open "Harbor Drone" gantt
+press bar:"Water-ingress test"+-30,0
+move bar:"Water-ingress test"+-110,0

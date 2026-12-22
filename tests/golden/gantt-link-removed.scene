@@ -1,0 +1,6 @@
+style light
+open "Harbor Drone" gantt
+expect link:"Shoreline drift model → Replay harness for logs"
+click link:"Shoreline drift model → Replay harness for logs"
+click remove-link
+expect-not link:"Shoreline drift model → Replay harness for logs"

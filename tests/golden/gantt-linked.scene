@@ -1,0 +1,6 @@
+style dark
+open "Harbor Drone" gantt
+hover bar:"Water-ingress test"
+drag handle:finish bar:"Draft hazard log"+-40,0
+hover gantt+0,300
+expect link:"Water-ingress test → Draft hazard log"

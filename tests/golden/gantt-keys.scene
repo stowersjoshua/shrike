@@ -1,0 +1,8 @@
+# Two days later and one day longer, without the pointer.
+style light
+open "Harbor Drone" gantt
+click row:"Replay harness for logs"
+key ctrl+Right
+key ctrl+Right
+key ctrl+shift+Right
+wait 700

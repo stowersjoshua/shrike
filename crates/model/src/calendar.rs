@@ -5,7 +5,9 @@
 //!
 //! A working day runs from [`DAY_START`] to [`DAY_END`], as Wrike fills in when a date comes
 //! without a time. A day off is never the result of moving or resizing: like Wrike, dates snap
-//! forward to the next working day.
+//! forward to the next working day. Only a drag knows a direction, see [`WorkCalendar::snap`].
+
+use std::cmp::Ordering;
 
 use jiff::civil::{Date, DateTime, Time};
 use jiff::{SignedDuration, ToSpan};
@@ -74,6 +76,18 @@ impl WorkCalendar {
                 };
                 Schedule::Planned { start: new_start, due, duration, work_on_weekends }
             }
+        }
+    }
+
+    /// The working day where something dragged from one day to another comes to rest. A day off
+    /// snaps in the direction of the drag: otherwise a task that starts on Monday could not be
+    /// dragged one or two days back.
+    pub fn snap(&self, schedule: &Schedule, from: Date, to: Date) -> Date {
+        let days = self.days(weekends(schedule));
+        match to.cmp(&from) {
+            Ordering::Less => days.on_or_before(to),
+            Ordering::Equal => to,
+            Ordering::Greater => days.on_or_after(to),
         }
     }
 
