@@ -1,0 +1,8 @@
+# In the middle of a drag: the cards make room where it would be dropped.
+size 1440x900
+style dark
+open "Harbor Drone" board
+press card:"Harbor trial dry run"
+move card:"Replay harness for logs"
+expect dragged:"Harbor trial dry run"
+expect drop:2

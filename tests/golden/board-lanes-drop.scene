@@ -1,0 +1,10 @@
+size 1440x900
+style light
+open "Harbor Drone" board
+click "Lanes off"
+type "assignee"
+key Return
+click "Collapse Ravi Venn, 3 tasks"
+drag card:"Harbor trial dry run" card:"Seal supplier selected"+0,20
+expect "Mara Okafor"
+expect "Moved to Ready"

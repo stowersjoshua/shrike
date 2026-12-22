@@ -1,0 +1,6 @@
+# Overdue dates, failed changes, cards without details, and a status that is no longer in use.
+size 1440x900
+style dark
+open "Platform" board
+expect "Triage (old), 1 task"
+expect card:"Turbidity sensor from the old rover"

@@ -1,0 +1,10 @@
+# Three selected cards from three columns move together.
+size 1440x900
+style light
+open "Harbor Drone" board
+click card:"Accessibility pass"
+ctrl-click card:"Seal supplier selected"
+ctrl-click card:"Navigation"
+press card:"Navigation"
+move card:"Shoreline drift model"+0,20
+expect dragged:"Navigation"

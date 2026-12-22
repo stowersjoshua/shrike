@@ -1,0 +1,5 @@
+# The columns of the workflow are there before the first task.
+size 1440x900
+style dark
+open "Autumn surveys" board
+expect "Backlog, 0 tasks"

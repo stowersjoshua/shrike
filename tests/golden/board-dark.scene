@@ -1,0 +1,6 @@
+# The board as it opens. The cursor is on the first card.
+size 1440x900
+style dark
+open "Harbor Drone" board
+expect "Backlog, 5 tasks"
+expect "In Review, 1 task"

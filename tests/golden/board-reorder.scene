@@ -1,0 +1,7 @@
+# Within a column the shared order changes.
+size 1440x900
+style dark
+open "Harbor Drone" board
+drag card:"Harbor trial dry run" card:"Draft hazard log"+0,20
+expect "Backlog, 5 tasks"
+expect "Moved within Backlog"

@@ -4,13 +4,11 @@ use std::rc::Rc;
 
 use ui_kit::{DetailView, View, ViewContext, ViewKind};
 
-use crate::placeholder;
-
 /// Builds a view when it is first opened.
 pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
     match kind {
         ViewKind::MyWork | ViewKind::Table => ui_table::new(kind, context),
-        ViewKind::Board => placeholder::view(kind, context),
+        ViewKind::Board => ui_board::new(context),
         ViewKind::Gantt => ui_gantt::new(context),
         ViewKind::Calendar => ui_calendar::new(context),
     }

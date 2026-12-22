@@ -53,17 +53,6 @@ button.search label { font-weight: normal; }
 .attention > button.flat:hover { text-decoration: underline; }
 .new-task { padding: 6px 18px 18px; }
 
-/* Placeholders */
-.placeholder { padding: 14px 12px; }
-.placeholder .summary { margin: 8px 0 12px; }
-button.task-row {
-  min-height: var(--row-height);
-  padding: 0 8px;
-  border-radius: 7px;
-  font-weight: normal;
-}
-button.task-row:selected { background: var(--selected-color); color: inherit; }
-
 @media (prefers-contrast: more) {
   .navigation-list .heading-row, .navigation-list .hint-row, .navigation-list .count { opacity: 0.9; }
   .dim-icon { opacity: 0.9; }

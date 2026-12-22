@@ -1,0 +1,9 @@
+# The + of a column makes a task that already has its status. The cursor goes there.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click "New task in In Review"
+type "Ask for a quote"
+key ctrl+Return
+expect "In Review, 2 tasks"
+expect card:"Ask for a quote"
