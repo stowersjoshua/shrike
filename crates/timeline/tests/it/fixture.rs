@@ -147,6 +147,7 @@ pub fn catalog() -> Catalog {
         id: ContactId(at as i64 + 1),
         name: (*name).into(),
         initials: String::new(),
+        mention_key: String::new(),
         is_group: false,
         active: true,
     };
