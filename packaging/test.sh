@@ -108,8 +108,8 @@ colors="$(magick /tmp/picture.png -format %k info:)"
 cp /tmp/picture.png /rpms/screenshot.png
 say "the demo shows its window: screenshot.png"
 
-# Ten starts, with everything in the disk cache.
-export RUST_LOG=shrike=debug GSK_RENDERER=cairo
+# Ten starts, with everything in the disk cache. The library logs as `app`, not as the program.
+export RUST_LOG=app=debug GSK_RENDERER=cairo
 for _ in $(seq 10); do
   display 10 shrike --demo | { grep -m 1 'first frame'; pkill -x shrike; } |
     sed 's/\x1b\[[0-9;]*m//g; s/.*ms=//' || true
