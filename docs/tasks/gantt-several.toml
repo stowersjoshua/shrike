@@ -1,7 +1,7 @@
 goal = "Several selected bars move together, and what remained from the review of the Gantt is settled"
 capabilities = ["gantt_edit", "gantt_view"]
 owns = ["crates/timeline/**", "crates/ui-gantt/**", "docs/capabilities/gantt_edit.toml", "tests/golden/gantt-*", "docs/screenshots/gantt-*"]
-needs = ["ui-polish"]
+needs = []
 out_of_scope = ["Resizing several bars at once"]
 context = ["docs/adr/2026-12-21-dates-decided-by-server.md", "docs/research/product-ux.md", "docs/guides/ui-views.md"]
 review = true
