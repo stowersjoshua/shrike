@@ -102,8 +102,13 @@ impl Header {
     }
 
     /// Lets go of what is least needed when the content gets narrow. The view switcher goes to
-    /// `bottom`.
-    pub fn adapt(&self, content: &adw::BreakpointBin, bottom: &adw::ViewSwitcherBar) {
+    /// `bottom`, and `views` stays a command.
+    pub fn adapt(
+        &self,
+        content: &adw::BreakpointBin,
+        bottom: &adw::ViewSwitcherBar,
+        views: &gtk::Widget,
+    ) {
         let location = self.location.upcast_ref::<gtk::Widget>();
         let (status, problems) =
             (self.sync.text.upcast_ref(), self.sync.problems_text.upcast_ref());
@@ -124,6 +129,7 @@ impl Header {
             }
         }
         narrow.add_setter(bottom, "reveal", Some(&true.to_value()));
+        narrow.add_setter(views, "visible", Some(&false.to_value()));
         for breakpoint in [&small, &narrow] {
             let (sync, again) = (self.sync.clone(), self.sync.clone());
             breakpoint.connect_apply(move |_| sync.set_narrow(true));

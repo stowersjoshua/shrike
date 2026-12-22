@@ -175,10 +175,12 @@ impl Brush<'_> {
         let palette = self.palette;
         let status = palette.status(entry.color);
         // A parent spans its subtasks and is often long, so it is lighter than they are.
+        // The others look like the bars of the Gantt chart.
         let strength = match (entry.is_parent, entry.is_closed) {
             (true, _) => 0.2,
-            (false, true) => 0.45,
-            (false, false) => 0.9,
+            (false, true) if palette.high_contrast => 0.75,
+            (false, true) => 0.5,
+            (false, false) => 1.0,
         };
         // Solid, or the lines between the days would cross the text.
         let fill = color::over(color::alpha(status, strength), palette.view_bg);

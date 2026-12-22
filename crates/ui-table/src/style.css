@@ -25,5 +25,5 @@
 .bulk-bar .count { font-weight: 600; padding: 0 8px 0 5px; }
 .bulk-bar image { -gtk-icon-size: 14px; }
 
-.my-work-count { color: color-mix(in srgb, currentColor 58%, transparent); padding: 0 4px; }
+.my-work-count { color: var(--dim-color); padding: 0 4px; }
 

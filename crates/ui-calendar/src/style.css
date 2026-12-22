@@ -9,7 +9,7 @@
   font-size: 0.85em;
   font-weight: 600;
   padding-left: 10px;
-  color: color-mix(in srgb, currentColor 58%, transparent);
+  color: var(--dim-color);
 }
 
 .calendar-side { min-width: 240px; }

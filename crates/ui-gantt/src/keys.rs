@@ -277,7 +277,7 @@ impl Gantt {
             Key::Left | Key::KP_Left => self.close_or_leave(),
             Key::Right | Key::KP_Right => self.open_or_enter(),
             Key::Return | Key::KP_Enter => self.open_cursor(),
-            Key::x => self.toggle_cursor(),
+            Key::x | Key::space => self.toggle_cursor(),
             Key::Delete if self.marks.borrow().link.is_some() => self.remove_marked_link(),
             _ => return false,
         }

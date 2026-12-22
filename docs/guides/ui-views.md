@@ -21,7 +21,7 @@ What a click does:
 - While the pane is open, it shows the task at the cursor at once, also when the cursor moves by keyboard. The shell does this; a view only has to tell `Selection`.
 - In a table, a click on a value of the row that is already selected edits the value.
 - Results open with one click: search, the palette, Recent, Pending edits, and popovers that list tasks. There is nothing to select in them.
-- Space or `x` selects without a mouse. In My Work `x` completes, because that is what the list is for.
+- In lists of rows, Space or `x` selects without a mouse. In My Work `x` completes, because that is what the list is for.
 
 Everything else:
 

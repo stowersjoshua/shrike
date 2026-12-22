@@ -295,7 +295,7 @@ impl Shell {
             .width_request(320)
             .height_request(200)
             .build();
-        self.header.adapt(&content, &self.bottom_bar);
+        self.header.adapt(&content, &self.bottom_bar, self.saved_views.button());
         overlay.set_child(Some(&content));
 
         self.inner.set_content(Some(overlay));
@@ -1031,9 +1031,11 @@ impl Shell {
     fn focus_view(&self) {
         match self.shown_view() {
             Some(view) => view.focus(),
-            None => {
+            // From inside, this would go one row further.
+            None if self.pages.focus_child().is_none() => {
                 self.pages.child_focus(gtk::DirectionType::TabForward);
             }
+            None => {}
         }
     }
 

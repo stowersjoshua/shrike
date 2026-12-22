@@ -91,7 +91,12 @@ impl SavedViews {
                 });
             }
         });
-        pop_at(&popover, &self.button, None);
+        // A narrow window hides the chip, but the command still works.
+        let shown =
+            Some(self.button.clone().upcast()).filter(|button: &gtk::Widget| button.is_visible());
+        if let Some(anchor) = shown.or_else(|| self.button.parent()) {
+            pop_at(&popover, &anchor, None);
+        }
     }
 
     pub fn show_scope(&self, scope: Scope) {

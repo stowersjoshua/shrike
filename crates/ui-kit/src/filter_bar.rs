@@ -25,6 +25,7 @@ pub struct FilterBar {
 #[derive(Debug)]
 struct Inner {
     root: gtk::Box,
+    outer: gtk::ScrolledWindow,
     chips: gtk::Box,
     search: gtk::SearchEntry,
     search_button: gtk::Button,
@@ -67,6 +68,7 @@ impl FilterBar {
             .vscrollbar_policy(gtk::PolicyType::Never)
             .hscrollbar_policy(gtk::PolicyType::External)
             .hexpand(true)
+            .min_content_width(34)
             .build();
         let tools = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let settings = gtk::MenuButton::builder()
@@ -82,9 +84,16 @@ impl FilterBar {
         root.append(&scroller);
         root.append(&tools);
         root.append(&settings);
+        // A last resort: controls that do not fit scroll too, or they would widen the window.
+        let outer = gtk::ScrolledWindow::builder()
+            .child(&root)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .build();
 
         let inner = Rc::new(Inner {
             root,
+            outer,
             chips,
             search,
             search_button,
@@ -99,7 +108,7 @@ impl FilterBar {
     }
 
     pub fn widget(&self) -> &gtk::Widget {
-        self.inner.root.upcast_ref()
+        self.inner.outer.upcast_ref()
     }
 
     /// Opens the text filter, for Ctrl+F.

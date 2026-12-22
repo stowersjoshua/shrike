@@ -126,5 +126,5 @@ popover.picker > contents { padding: 0; }
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--hover-color);
-  color: color-mix(in srgb, currentColor 65%, transparent);
+  color: var(--dim-color);
 }
