@@ -49,6 +49,7 @@ struct Delivery {
     at: Timestamp,
     no: RequestNo,
     result: Result<Reply, NetError>,
+    changes_folder: bool,
 }
 
 /// Makes certain requests fail or answer slowly, again and again.
@@ -229,6 +230,11 @@ impl Run {
     fn send(&mut self, start: Start) {
         let Start { no, request, priority } = start;
         let at = self.sim.now();
+        let changes_folder = changes_folder(&request);
+        if changes_folder {
+            let is_alone = self.on_their_way.iter().all(|other| !other.changes_folder);
+            assert!(is_alone, "Wrike wants changes of folders one at a time");
+        }
         self.sent.push(Sent { at, request: request.clone(), priority, life: self.life });
         let (result, took) = if self.offline {
             (Err(NetError::NotSent { reason: "no network".into() }), Duration::from_millis(5))
@@ -242,7 +248,8 @@ impl Run {
             }
             (answer.result, answer.took.max(Duration::from_millis(1)))
         };
-        self.on_their_way.push(Delivery { at: at.checked_add(took).unwrap(), no, result });
+        let at = at.checked_add(took).unwrap();
+        self.on_their_way.push(Delivery { at, no, result, changes_folder });
     }
 
     /// Lets this many seconds pass.
@@ -695,6 +702,13 @@ pub fn new_task_in(folder: FolderId, title: &str) -> Edit {
 
 pub fn count(run: &Run, is_it: impl Fn(&Request) -> bool) -> usize {
     run.sent.iter().filter(|sent| is_it(&sent.request)).count()
+}
+
+pub fn changes_folder(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::CreateFolder { .. } | Request::UpdateFolder { .. } | Request::DeleteFolder { .. }
+    )
 }
 
 pub fn is_create(request: &Request) -> bool {

@@ -10,13 +10,11 @@ use model::{
 use rusqlite::{Connection, params};
 
 use crate::error::Result;
+use crate::project::PRESENT;
 use crate::record::{collect, column, group_code, group_from, run, value};
 use crate::tx::{Known, Tx};
 use crate::view::{meta, set_meta};
 use crate::wire as convert;
-
-/// Places folders that only their own parent list mentions after the ordered ones.
-const LAST: i64 = 1_000_000;
 
 type Edges = HashMap<i64, Vec<i64>>;
 
@@ -91,129 +89,6 @@ impl Tx<'_> {
             [&spaces],
         )?;
         self.set_catalog_meta("synced", &spaces)
-    }
-
-    /// Takes in folders and projects. With `complete`, folders that are not listed are gone.
-    pub fn apply_folders(&mut self, folders: &[wire::Folder], complete: bool) -> Result<()> {
-        self.step(|tx| {
-            let mut listed = HashSet::new();
-            let real = |f: &&wire::Folder| {
-                !matches!(f.scope, Some(wire::ItemScope::WsRoot | wire::ItemScope::RbRoot))
-            };
-            for folder in folders.iter().filter(real) {
-                let lid = tx.lid(Known::Folder, &folder.id)?;
-                listed.insert(lid);
-                if folder.scope.as_ref().is_some_and(wire::ItemScope::is_deleted) {
-                    tx.forget_folder(lid)?;
-                    continue;
-                }
-                let old: Option<String> =
-                    value(tx.conn, "SELECT json FROM folder WHERE lid = ?1", [lid])?.flatten();
-                let json = convert::merge_folder(old.as_deref(), folder)?;
-                if old.as_deref() != Some(&json) {
-                    run(tx.conn, "UPDATE folder SET json = ?2 WHERE lid = ?1", params![lid, json])?;
-                    tx.catalog_changed()?;
-                }
-            }
-            tx.apply_edges(folders)?;
-            if complete {
-                for lid in
-                    column::<i64>(tx.conn, "SELECT lid FROM folder WHERE json IS NOT NULL", [])?
-                {
-                    if !listed.contains(&lid) {
-                        tx.forget_folder(lid)?;
-                    }
-                }
-            }
-            tx.touch_without_status()
-        })
-    }
-
-    fn forget_folder(&mut self, lid: i64) -> Result<()> {
-        let sql = "UPDATE folder SET json = NULL WHERE lid = ?1 AND json IS NOT NULL";
-        let known = run(self.conn, sql, [lid])? > 0;
-        let edges =
-            run(self.conn, "DELETE FROM folder_edge WHERE parent = ?1 OR child = ?1", [lid])? > 0;
-        if known || edges {
-            self.work.tree = true;
-            self.catalog_changed()?;
-        }
-        Ok(())
-    }
-
-    /// A folder's own list of parents decides where it is. The parent's list of children gives
-    /// the order, and decides only for children that did not tell their parents.
-    fn apply_edges(&mut self, folders: &[wire::Folder]) -> Result<()> {
-        let mut told = HashSet::new();
-        let mut changed = false;
-        let live = |f: &&wire::Folder| !f.scope.as_ref().is_some_and(wire::ItemScope::is_deleted);
-        for folder in folders.iter().filter(live) {
-            let Some(parents) = &folder.parent_ids else { continue };
-            let child = self.lid(Known::Folder, &folder.id)?;
-            told.insert(child);
-            let new = self.lids(Known::Folder, parents)?;
-            let old = column::<i64>(
-                self.conn,
-                "SELECT parent FROM folder_edge WHERE child = ?1",
-                [child],
-            )?;
-            for parent in old.iter().filter(|p| !new.contains(p)) {
-                self.cut(*parent, child)?;
-                changed = true;
-            }
-            for parent in new.iter().filter(|p| !old.contains(p)) {
-                self.join(*parent, child, LAST)?;
-                changed = true;
-            }
-        }
-        for folder in folders.iter().filter(live) {
-            let Some(children) = &folder.child_ids else { continue };
-            let parent = self.lid(Known::Folder, &folder.id)?;
-            let new = self.lids(Known::Folder, children)?;
-            let old: HashMap<i64, i64> = collect(
-                self.conn,
-                "SELECT child, pos FROM folder_edge WHERE parent = ?1",
-                [parent],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )?
-            .into_iter()
-            .collect();
-            for (child, pos) in new.iter().zip(0..) {
-                let is_known = old.contains_key(child);
-                if old.get(child) != Some(&pos) && (is_known || !told.contains(child)) {
-                    self.join(parent, *child, pos)?;
-                    changed = true;
-                }
-            }
-            for child in old.keys().filter(|c| !new.contains(c) && !told.contains(c)) {
-                self.cut(parent, *child)?;
-                changed = true;
-            }
-        }
-        if changed {
-            self.work.tree = true;
-            self.catalog_changed()?;
-        }
-        Ok(())
-    }
-
-    fn cut(&self, parent: i64, child: i64) -> Result<()> {
-        run(
-            self.conn,
-            "DELETE FROM folder_edge WHERE parent = ?1 AND child = ?2",
-            [parent, child],
-        )?;
-        Ok(())
-    }
-
-    fn join(&self, parent: i64, child: i64, pos: i64) -> Result<()> {
-        run(
-            self.conn,
-            "INSERT INTO folder_edge VALUES (?1, ?2, ?3)
-             ON CONFLICT(parent, child) DO UPDATE SET pos = ?3",
-            [parent, child, pos],
-        )?;
-        Ok(())
     }
 
     /// Takes in people and groups. Never removes any: old tasks still name them.
@@ -325,7 +200,7 @@ impl Tx<'_> {
     }
 
     /// A task that was created before its workflow was known gets its status from the catalog.
-    fn touch_without_status(&mut self) -> Result<()> {
+    pub(crate) fn touch_without_status(&mut self) -> Result<()> {
         if self.work.catalog {
             self.work.tasks.extend(column::<i64>(
                 self.conn,
@@ -384,6 +259,26 @@ fn known<T: serde::de::DeserializeOwned>(conn: &Connection, table: &str) -> Resu
     Ok((ids, items))
 }
 
+/// The folders that Wrike has, and deleted ones that the user brings back.
+fn known_folders(conn: &Connection) -> Result<Rows<wire::Folder>> {
+    let back = crate::tree::brought_back(conn)?;
+    let mut ids = HashMap::new();
+    let mut items = Vec::new();
+    let sql = "SELECT lid, remote_id, state, json FROM folder WHERE remote_id IS NOT NULL
+               ORDER BY lid";
+    let rows = collect(conn, sql, [], |row| {
+        let json: Option<String> = row.get(3)?;
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get::<_, i64>(2)?, json))
+    })?;
+    for (lid, remote, state, json) in rows {
+        ids.insert(remote, lid);
+        if let Some(json) = json.filter(|_| state == PRESENT || back.contains(&lid)) {
+            items.push((lid, serde_json::from_str(&json)?));
+        }
+    }
+    Ok((ids, items))
+}
+
 /// Builds the reference data as views use it.
 pub(crate) fn load(conn: &Connection) -> Result<Catalog> {
     let mut catalog = Catalog {
@@ -421,7 +316,7 @@ pub(crate) fn load(conn: &Connection) -> Result<Catalog> {
     let (workflow_ids, workflows) = known::<wire::Workflow>(conn, "workflow")?;
     let status_ids = load_statuses(conn, &mut catalog, workflows, color)?;
 
-    let (folder_ids, folders) = known::<wire::Folder>(conn, "folder")?;
+    let (folder_ids, folders) = known_folders(conn)?;
     let folder_lid = |id: &Id| folder_ids.get(id.as_str()).copied();
     let real: HashSet<i64> = folders.iter().map(|(lid, _)| *lid).collect();
     let (mut parents, mut children) = (Edges::new(), Edges::new());
@@ -507,6 +402,7 @@ pub(crate) fn load(conn: &Connection) -> Result<Catalog> {
         folder.workflow = folder.workflow.or_else(|| workflow(&space.default_task_workflow_id));
         catalog.spaces.push(id);
     }
+    crate::tree::lay_edits_on(conn, &mut catalog)?;
     Ok(catalog)
 }
 

@@ -5,7 +5,8 @@ use api::{ErrorCode, NetError, Reply, Request};
 use model::EditId;
 use store::{MARK_KEY, RequestNo, Store};
 
-use crate::job::{Flight, Job};
+use crate::folder_looks::{folder_request, inside_request};
+use crate::job::{Flight, Found, Job, Subject};
 use crate::reads::tasks_request;
 use crate::reference::me_request;
 use crate::take::From;
@@ -79,6 +80,9 @@ impl Engine {
                 return Ok(request);
             }
             Job::Created(edit, bin) => return self.created_request(store, *edit, *bin),
+            Job::CreatedFolder(edit) => self.search_request(*edit),
+            Job::OneFolder(folder) => return folder_request(store, *folder),
+            Job::Inside(folder) => return inside_request(store, *folder),
             Job::First => self.descent_request(false),
             Job::Texts => self.descent_request(true),
             Job::Changes => return Ok(self.changes_request(false)),
@@ -209,7 +213,7 @@ impl Engine {
                     self.scan_failed(&store.view(), folder)?;
                 }
             }
-            Failure::Refused(message) => self.refused(store, flight, message)?,
+            Failure::Refused(message) => self.refused(store, no, flight, message)?,
         }
         Ok(())
     }
@@ -239,10 +243,19 @@ impl Engine {
                 }
             }
             (Job::Folders, Reply::Folders(page)) => {
-                self.take_changed_folders(store, page, flight.at)?;
+                self.take_changed_folders(store, page, (flight.at, no))?;
             }
             (Job::AllFolders, Reply::Folders(page)) => {
-                self.take_all_folders(store, page, flight.at)?;
+                self.take_all_folders(store, page, (flight.at, no))?;
+            }
+            (Job::CreatedFolder(edit), Reply::Folders(page)) => {
+                self.take_search(store, *edit, page, (flight.at, no))?;
+            }
+            (Job::OneFolder(id), Reply::Folders(page)) => {
+                self.take_one_folder(store, *id, page.items, (flight.at, no))?;
+            }
+            (Job::Inside(folder), Reply::Tasks(page)) => {
+                self.take_inside(store, *folder, page.items, flight.at)?;
             }
             (Job::RecentComments, Reply::Comments(comments)) => {
                 self.take_recent_comments(store, &comments, no)?;
@@ -275,9 +288,18 @@ impl Engine {
     }
 
     /// Wrike will not answer this question.
-    fn refused(&mut self, store: &Store, flight: &Flight, message: String) -> Result<()> {
+    fn refused(
+        &mut self,
+        store: &mut Store,
+        no: RequestNo,
+        flight: &Flight,
+        message: String,
+    ) -> Result<()> {
         match &flight.job {
             Job::Reference(item) => self.reference_done(item),
+            Job::OneFolder(folder) => self.folder_missing(store, *folder, flight, no, message)?,
+            Job::Inside(folder) => self.saw(Subject::Inside(*folder), flight.at, Found::Gone),
+            Job::CreatedFolder(edit) if self.folders.skip_unreadable(*edit) => {}
             Job::Scan(folder) => self.scan_refused(&store.view(), folder)?,
             Job::Created(edit, true) => self.not_created(*edit, true, flight.at),
             Job::LinksOf(_)

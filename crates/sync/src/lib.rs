@@ -32,6 +32,8 @@ mod budget;
 mod clock;
 mod decide;
 mod family;
+mod folder_edits;
+mod folder_looks;
 mod folders;
 mod job;
 mod line;

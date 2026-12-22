@@ -2,13 +2,13 @@
 
 use api::{Id, wire};
 use jiff::Timestamp;
-use model::{Edit, EditId, LinkId, Schedule, TaskId};
+use model::{Edit, EditId, FolderId, LinkId, Schedule, TaskId};
 
 use crate::apply::Confirmed;
 use crate::error::Result;
 use crate::intent::{Entity, Intent, Slot, Value, entry};
 use crate::outbox::{first_made, task_value};
-use crate::record::{self, collect, column, value};
+use crate::record::{self, collect, column, exists, value};
 use crate::tx::Tx;
 use crate::view::View;
 use crate::wire as convert;
@@ -53,6 +53,58 @@ impl View<'_> {
     pub fn changed_at(&self, task: TaskId) -> Result<Option<Timestamp>> {
         let sql = "SELECT updated FROM task_base WHERE lid = ?1";
         value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(record::time).transpose()
+    }
+
+    /// The same for a folder.
+    pub fn folder_changed_at(&self, folder: FolderId) -> Result<Option<Timestamp>> {
+        let sql = "SELECT updated FROM folder WHERE lid = ?1";
+        value::<Option<i64>>(self.conn, sql, [folder.0])?.flatten().map(record::time).transpose()
+    }
+
+    /// Whether a folder is deleted in Wrike, as far as we know. One that Wrike does not have yet
+    /// is not.
+    pub fn is_folder_gone(&self, folder: FolderId) -> Result<bool> {
+        let sql = "SELECT 1 FROM folder WHERE lid = ?1 AND state IN (2, 3)";
+        exists(self.conn, sql, [folder.0])
+    }
+
+    /// Whether a folder exists in Wrike and is not deleted, as far as we know. Of one that Wrike
+    /// only names, because the user may not see it, we know nothing.
+    pub fn is_folder_here(&self, folder: FolderId) -> Result<bool> {
+        let sql = "SELECT 1 FROM folder WHERE lid = ?1 AND state = 1 AND remote_id IS NOT NULL";
+        exists(self.conn, sql, [folder.0])
+    }
+
+    /// The folders that are directly in this one in Wrike, as far as we know.
+    pub fn folders_there(&self, folder: FolderId) -> Result<Vec<FolderId>> {
+        let sql = "SELECT e.child FROM folder_edge e JOIN folder f ON f.lid = e.child
+                   WHERE e.parent = ?1 AND f.state = 1 AND f.remote_id IS NOT NULL
+                   ORDER BY e.child";
+        Ok(column(self.conn, sql, [folder.0])?.into_iter().map(FolderId).collect())
+    }
+
+    /// The tasks that are directly in a folder in Wrike, as far as we know.
+    pub fn tasks_there(&self, folder: FolderId) -> Result<Vec<TaskId>> {
+        let sql = "SELECT h.task FROM task_home h JOIN task_base b ON b.lid = h.task
+                   WHERE h.folder = ?1 AND b.state = 1 ORDER BY h.task";
+        let mut found = Vec::new();
+        for id in column(self.conn, sql, [folder.0])?.into_iter().map(TaskId) {
+            if self.server_task(id)?.is_some_and(|task| task.folders.contains(&folder)) {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Whether a task is in the recycle bin, as far as we know.
+    pub fn is_in_bin(&self, task: TaskId) -> Result<bool> {
+        exists(self.conn, "SELECT 1 FROM task_base WHERE lid = ?1 AND state = 2", [task.0])
+    }
+
+    /// Whether a folder is directly in another one in Wrike, as far as we know.
+    pub fn is_folder_in(&self, folder: FolderId, parent: FolderId) -> Result<bool> {
+        let sql = "SELECT 1 FROM folder_edge WHERE child = ?1 AND parent = ?2";
+        exists(self.conn, sql, [folder.0, parent.0])
     }
 
     /// The dates that the user gave a task, with the edits that did it, oldest first. Only those
@@ -155,6 +207,13 @@ impl Tx<'_> {
             (Confirmed::Link(told), Entity::Link(_)) => {
                 let kind = convert::link_kind(told.relation_type.as_ref());
                 return Ok(Some(Value::Link(Some((kind, told.lag_time.unwrap_or(0))))));
+            }
+            (Confirmed::Folder(told), Entity::Folder(_)) => {
+                let is_deleted = told.scope.as_ref().map(wire::ItemScope::is_deleted);
+                return Ok(match edit.slot {
+                    Slot::Title => told.title.clone().map(Value::Text),
+                    _ => is_deleted.map(|is_deleted| Value::Exists(!is_deleted)),
+                });
             }
             _ => return Ok(None),
         };

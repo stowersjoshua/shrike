@@ -14,7 +14,7 @@ use store::{
 };
 
 use crate::answers::Failure;
-use crate::decide::{JUST_READ, Outcome, creates, subject};
+use crate::decide::{JUST_READ, Outcome, about, creates, subject};
 use crate::job::{Flight, Found, Job, Look, Subject, Want, What};
 use crate::line::Line;
 use crate::marks::Notes;
@@ -59,7 +59,7 @@ pub(crate) struct Push {
     pub looks: BTreeMap<Subject, Look>,
     /// When something new last got into a list that is read, because of an edit. A list that was
     /// asked for before may not have it.
-    made: BTreeMap<Subject, Ms>,
+    pub made: BTreeMap<Subject, Ms>,
     /// What edits wait for, and since when an answer counts.
     pub needs: BTreeMap<Subject, Ms>,
     /// Links that the latest answer about a task names and that were not read since. Nobody knows
@@ -110,10 +110,17 @@ impl Push {
             Subject::Comments(task) => Job::Comments(task),
             Subject::Replies(comment) => Job::Replies(comment),
             Subject::Files(task) => Job::Files(task),
+            Subject::Folder(folder) => Job::OneFolder(folder),
+            Subject::Inside(folder) => Job::Inside(folder),
+            Subject::Created(edit) if self.makes_folder(edit) => Job::CreatedFolder(edit),
             Subject::Created(edit) => {
                 Job::Created(edit, self.not_alive.get(&edit).is_some_and(|at| *at >= since))
             }
         })
+    }
+
+    fn makes_folder(&self, edit: EditId) -> bool {
+        self.line.get(edit).is_some_and(|edit| matches!(edit.entity, Entity::Folder(_)))
     }
 
     pub fn need(&mut self, subject: Subject, since: Ms) {
@@ -214,6 +221,7 @@ impl Engine {
                 self.push.restored_at = Some(self.now);
             }
         }
+        self.folders_settled(store, intent)?;
         if let Edit::AddAttachment { task, .. } = &intent.edit
             && self.task == Some(*task)
         {
@@ -235,6 +243,7 @@ impl Engine {
         push.kept.retain(|id, _| line.contains(*id));
         push.unplaced.retain(|id| line.contains(*id));
         push.not_alive.retain(|id, _| line.contains(*id));
+        self.folders.forget_settled(line);
         push.chains.tidy(line);
         if push.notes.before.is_empty() {
             push.notes.ours.clear();
@@ -316,6 +325,9 @@ impl Engine {
                 (Some(Subject::Task(task)), _) => {
                     sent.insert(intent.id, view.changed_at(task)?);
                 }
+                (Some(Subject::Folder(folder)), _) => {
+                    sent.insert(intent.id, view.folder_changed_at(folder)?);
+                }
                 _ => {}
             }
             let mut chains = std::mem::take(&mut self.push.chains);
@@ -358,11 +370,15 @@ impl Engine {
             return Ok(());
         }
         let stay_together = edits.iter().all(|intent| moves_task(&intent.edit));
-        for id in ids {
+        // Without the new place, the task has to keep the old one, so that is what matters.
+        let adds = |edit: &Edit| matches!(edit, Edit::AddFolder(..) | Edit::AddParent(..));
+        let gets_one = edits.iter().any(|intent| adds(&intent.edit));
+        for Intent { id, edit, .. } in edits {
+            let id = *id;
             if edits.len() > 1 && !stay_together {
                 // Find out which of them it was.
                 self.push.alone.insert(id);
-            } else {
+            } else if adds(edit) || !gets_one {
                 self.push.refused.insert(id, (self.now, reason.clone()));
             }
         }
@@ -423,7 +439,7 @@ impl Engine {
     fn not_taken(
         &mut self,
         tx: &mut Tx<'_>,
-        edit: EditId,
+        (edit, entity): (EditId, Entity),
         changed: Option<Timestamp>,
     ) -> Result<()> {
         // The answer can already count this as a change.
@@ -435,7 +451,7 @@ impl Engine {
         if *count >= MOST_KEPT {
             self.push.kept.remove(&edit);
             self.push.lost.remove(&edit);
-            tx.set_aside(&[edit], &Trouble::Rejected(KEPT.to_owned()))
+            tx.set_aside(&[edit], &Trouble::Rejected(about(entity, KEPT)))
         } else {
             self.push.lost.insert(edit, self.now + 10 * SECOND);
             tx.mark_uncertain(&[edit])
@@ -452,6 +468,7 @@ impl Engine {
     ) -> Result<bool> {
         let confirmed = match reply {
             Reply::Tasks(page) => page.items.first().map(Confirmed::Task),
+            Reply::Folders(page) => page.items.first().map(Confirmed::Folder),
             Reply::Dependencies(links) => links.first().map(Confirmed::Link),
             Reply::Comments(comments) => comments.first().map(Confirmed::Comment),
             Reply::Attachments(files) => files.first().map(Confirmed::Attachment),
@@ -462,6 +479,7 @@ impl Engine {
         let fits = matches!(
             (&confirmed, entity),
             (Some(Confirmed::Task(_)), Some(Entity::Task(_)))
+                | (Some(Confirmed::Folder(_)), Some(Entity::Folder(_)))
                 | (Some(Confirmed::Link(_)), Some(Entity::Link(_)))
                 | (Some(Confirmed::Comment(_)), Some(Entity::Comment(_)))
                 | (Some(Confirmed::Attachment(_)), Some(Entity::Attachment(_)))
@@ -489,6 +507,7 @@ impl Engine {
             }
             let changed = match confirmed {
                 Confirmed::Task(told) => told.updated_date,
+                Confirmed::Folder(told) => told.updated_date,
                 _ => None,
             };
             if let Some(changed) = changed.filter(|_| engine.now - flight.at <= JUST_READ) {
@@ -510,7 +529,7 @@ impl Engine {
                     _ => kept_the_old(*slot, expected, wanted, shown.as_ref()),
                 };
                 if !creates(&intent.edit) && is_kept {
-                    engine.not_taken(tx, intent.id, changed)?;
+                    engine.not_taken(tx, (intent.id, intent.entity), changed)?;
                     continue;
                 }
                 if let (Value::Schedule(wanted), Some(Value::Schedule(shown))) = (wanted, shown)
@@ -523,6 +542,9 @@ impl Engine {
             let ids: Vec<EditId> = taken.iter().map(|intent| intent.id).collect();
             match confirmed {
                 Confirmed::Task(told) if ids.is_empty() => _ = tx.apply_task(told, asked)?,
+                Confirmed::Folder(told) if ids.is_empty() => {
+                    tx.apply_folders(std::slice::from_ref(told), false, asked)?;
+                }
                 Confirmed::Link(told) if ids.is_empty() => {
                     tx.apply_links(std::slice::from_ref(told), asked)?;
                 }

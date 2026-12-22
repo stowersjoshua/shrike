@@ -311,7 +311,8 @@ fn moving_a_folder_moves_its_tasks_between_scopes() {
     all[1] = folder("YARD", &["HOME"], &[]);
     all[2] = folder("SHED", &["ATTIC"], &[]);
     all[3] = folder("ATTIC", &["HOME"], &["SHED"]);
-    let (_, changes) = w.store.write(|tx| tx.apply_folders(&all, true)).unwrap();
+    let asked = w.store.next_request();
+    let (_, changes) = w.store.write(|tx| tx.apply_folders(&all, true, asked)).unwrap();
     assert!(changes.catalog);
     assert_eq!(changes.tasks.tasks, [w.id("T1"), w.id("T2")]);
     assert_eq!((count(&w, "HOME"), count(&w, "YARD"), count(&w, "ATTIC")), (2, 0, 2));
@@ -320,7 +321,8 @@ fn moving_a_folder_moves_its_tasks_between_scopes() {
     // A folder that is not in a full list any more is gone, and its tasks are in no scope.
     all.remove(2);
     all[2] = folder("ATTIC", &["HOME"], &[]);
-    w.store.write(|tx| tx.apply_folders(&all, true)).unwrap();
+    let asked = w.store.next_request();
+    w.store.write(|tx| tx.apply_folders(&all, true, asked)).unwrap();
     assert_eq!(count(&w, "HOME"), 0);
     w.check();
 }
@@ -519,7 +521,8 @@ fn tasks_do_not_stay_in_the_root_folder_when_it_becomes_known() {
 fn a_new_task_gets_its_status_when_the_workflows_arrive() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = store::Store::open(dir.path()).unwrap();
-    store.write(|tx| tx.apply_folders(&folders(), true)).unwrap();
+    let asked = store.next_request();
+    store.write(|tx| tx.apply_folders(&folders(), true, asked)).unwrap();
     let folder = store.view().folder_by_remote(&"YARD".into()).unwrap();
     let new = model::NewTask {
         title: "New".into(),

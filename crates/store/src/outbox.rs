@@ -5,25 +5,24 @@ pub(crate) mod place;
 pub(crate) mod retarget;
 mod saw;
 mod settle;
+mod subject;
 mod undo;
+mod undo_folders;
 
 pub(crate) use undo::first_made;
 
 use jiff::Timestamp;
 use model::replay;
-use model::{
-    AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, Receipt, TaskId,
-    UndoToken,
-};
+use model::{Edit, EditBatch, EditId, FieldValue, FolderId, NewFolder, Receipt, TaskId, UndoToken};
 use rusqlite::params;
 
-use crate::error::{Result, StoreError, invalid};
+use crate::error::{Result, StoreError};
 use crate::intent::{
     Entity, Entry, IntentState, Slot, StoredProblem, Value, creates, entries, entry, set_state,
     target, unsettled_of,
 };
-use crate::record::{self, Record, column, exists, run};
-use crate::tx::{Tx, descendants};
+use crate::record::{self, Record, column, exists, run, value};
+use crate::tx::Tx;
 
 /// Why an edit has to wait for the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,6 +31,8 @@ pub enum Trouble {
     Conflict,
     /// The task is in the recycle bin or gone.
     TaskGone,
+    /// The same for the folder that the edit names.
+    FolderGone,
     /// Wrike refused the edit. The text explains why, for the user.
     Rejected(String),
     /// A comment that may or may not have arrived.
@@ -43,19 +44,11 @@ impl From<Trouble> for StoredProblem {
         match trouble {
             Trouble::Conflict => Self::Conflict,
             Trouble::TaskGone => Self::TaskGone,
+            Trouble::FolderGone => Self::FolderGone,
             Trouble::Rejected(message) => Self::Rejected(message),
             Trouble::MaybeSent => Self::MaybeSent,
         }
     }
-}
-
-/// What an edit names besides the thing it changes.
-struct Subject {
-    entity: Entity,
-    /// Tasks that show the edit as theirs.
-    own: Vec<TaskId>,
-    /// Other things that must exist on the server before the edit can be sent.
-    needs: Vec<Entity>,
 }
 
 impl Tx<'_> {
@@ -63,13 +56,12 @@ impl Tx<'_> {
     pub fn enqueue(&mut self, batch: &EditBatch, now: Timestamp) -> Result<Receipt> {
         self.step(|tx| {
             let id = tx.new_batch(&batch.label, now)?;
-            let mut created = Vec::new();
-            for edit in &tx.in_link_order(&batch.edits)? {
-                if let Some(task) = tx.push(edit, id, now, None, None)? {
-                    created.push(task);
-                }
+            let mut made = Made::default();
+            for mut edit in tx.in_link_order(&batch.edits)? {
+                edit.fill_in_folder(&made.folders)?;
+                made.note(tx.push(&edit, id, now, None, None)?);
             }
-            Ok(Receipt { undo: UndoToken(id), created, folders: Vec::new() })
+            Ok(made.receipt(id))
         })
     }
 
@@ -92,7 +84,7 @@ impl Tx<'_> {
         now: Timestamp,
         entity: Option<Entity>,
         expected: Option<Value>,
-    ) -> Result<Option<TaskId>> {
+    ) -> Result<Option<Entity>> {
         let new = self.insert(edit, batch, now, entity, expected)?;
         if new.seen == self.wanted(&new) {
             // Nothing to do. An edit that waits already does it, or Wrike has it.
@@ -101,10 +93,7 @@ impl Tx<'_> {
             self.combine(&new)?;
         }
         self.touch(&new)?;
-        Ok(match (&new.edit, new.entity) {
-            (Edit::CreateTask(_), Entity::Task(task)) => Some(task),
-            _ => None,
-        })
+        Ok(new.creates().then_some(new.entity))
     }
 
     /// Writes one edit into the outbox, without looking at the ones that wait there.
@@ -161,128 +150,6 @@ impl Tx<'_> {
         Ok(new)
     }
 
-    /// Checks that everything the edit names is there, and gives new things their id.
-    fn subject(&mut self, edit: &Edit, entity: Option<Entity>) -> Result<Subject> {
-        let mut own = Vec::new();
-        let mut needs = Vec::new();
-        let entity = match edit {
-            Edit::CreateTask(new) => {
-                if let Some(parent) = new.parent {
-                    self.need_task(parent)?;
-                    needs.push(Entity::Task(parent));
-                }
-                let id = self.new_entity(entity, Entity::Task(TaskId(0)))?;
-                if let Entity::Task(task) = id {
-                    own.push(task);
-                }
-                id
-            }
-            Edit::RestoreTask(task) => {
-                let known = "SELECT 1 FROM task_base WHERE lid = ?1 AND state IN (1, 2)";
-                if !exists(self.conn, known, [task.0])? && self.own_create(*task)?.is_none() {
-                    return Err(StoreError::NotFound);
-                }
-                own.push(*task);
-                Entity::Task(*task)
-            }
-            Edit::AddLink { predecessor, successor, kind, .. } => {
-                let ends = (self.need_task(*predecessor)?, self.need_task(*successor)?);
-                let sql = format!("SELECT {} FROM link l", record::LINK_COLUMNS);
-                let links = record::collect(self.conn, &sql, [], record::read_link)?;
-                replay::check_link(&links, &ends.0.task, &ends.1.task, *kind)?;
-                own.extend([*predecessor, *successor]);
-                self.new_entity(entity, Entity::Link(LinkId(0)))?
-            }
-            Edit::ChangeLink { link, .. } | Edit::RemoveLink(link) => {
-                let found = record::link(self.conn, link.0)?.ok_or(StoreError::NotFound)?;
-                own.extend([found.predecessor, found.successor]);
-                Entity::Link(*link)
-            }
-            Edit::AddComment { task, reply_to, .. } => {
-                self.need_task(*task)?;
-                own.push(*task);
-                if let Some(root) = reply_to {
-                    record::comment(self.conn, root.0)?.ok_or(StoreError::NotFound)?;
-                    needs.push(Entity::Comment(*root));
-                }
-                self.new_entity(entity, Entity::Comment(CommentId(0)))?
-            }
-            Edit::ChangeComment { comment, .. } | Edit::DeleteComment(comment) => {
-                let (task, _) =
-                    record::comment(self.conn, comment.0)?.ok_or(StoreError::NotFound)?;
-                own.push(task);
-                Entity::Comment(*comment)
-            }
-            Edit::AddAttachment { task, .. } => {
-                self.need_task(*task)?;
-                own.push(*task);
-                self.new_entity(entity, Entity::Attachment(AttachmentId(0)))?
-            }
-            Edit::DeleteTask(task)
-            | Edit::SetTitle(task, _)
-            | Edit::SetStatus(task, _)
-            | Edit::SetImportance(task, _)
-            | Edit::SetSchedule(task, _)
-            | Edit::SetField(task, ..)
-            | Edit::SetDescription(task, _)
-            | Edit::AddAssignee(task, _)
-            | Edit::RemoveAssignee(task, _)
-            | Edit::AddFolder(task, _)
-            | Edit::RemoveFolder(task, _)
-            | Edit::RemoveParent(task, _)
-            | Edit::AddParent(task, _)
-            | Edit::MoveNextTo { task, .. } => {
-                self.need_task(*task)?;
-                match edit {
-                    Edit::SetField(_, field, _) => {
-                        if self.catalog()?.fields.get(field).is_none_or(|f| f.read_only) {
-                            return invalid("This field can only be edited in Wrike.");
-                        }
-                    }
-                    Edit::AddParent(_, parent) => {
-                        self.need_task(*parent)?;
-                        if descendants(self.conn, [task.0])?.contains(&parent.0) {
-                            return invalid("A task cannot be moved below its own subtask.");
-                        }
-                        needs.push(Entity::Task(*parent));
-                    }
-                    Edit::RemoveParent(_, parent) => needs.push(Entity::Task(*parent)),
-                    Edit::MoveNextTo { anchor, .. } => {
-                        self.need_task(*anchor)?;
-                        needs.push(Entity::Task(*anchor));
-                    }
-                    _ => {}
-                }
-                own.push(*task);
-                Entity::Task(*task)
-            }
-            Edit::CreateFolder(_)
-            | Edit::RenameFolder(..)
-            | Edit::DeleteFolder(_)
-            | Edit::RestoreFolder(_) => return invalid(model::NO_FOLDER_EDITS_YET),
-        };
-        Ok(Subject { entity, own, needs })
-    }
-
-    /// The edit that creates this task, as long as Wrike has not confirmed it. If the task was
-    /// deleted before that, the create is replaced by the delete.
-    fn own_create(&self, task: TaskId) -> Result<Option<Entry>> {
-        let sql = "WHERE o.entity_kind = 0 AND o.entity = ?1 AND o.state IN (0, 1, 2, 3, 4, 6)";
-        Ok(entries(self.conn, sql, [task.0])?.into_iter().rfind(Entry::creates))
-    }
-
-    fn need_task(&self, task: TaskId) -> Result<Record> {
-        record::record(self.conn, task.0)?.ok_or(StoreError::NotFound)
-    }
-
-    fn new_entity(&self, given: Option<Entity>, kind: Entity) -> Result<Entity> {
-        if let Some(given) = given {
-            return Ok(given);
-        }
-        run(self.conn, &format!("INSERT INTO {}(remote_id) VALUES (NULL)", kind.table()), [])?;
-        Entity::from_code(kind.code().0, self.conn.last_insert_rowid())
-    }
-
     /// The value of a slot as views show it.
     fn shown_value(&self, entity: Entity, slot: Slot) -> Result<Value> {
         match entity {
@@ -302,6 +169,11 @@ impl Tx<'_> {
             }
             Entity::Attachment(id) => {
                 Ok(Value::Exists(record::attachment(self.conn, id.0)?.is_some()))
+            }
+            Entity::Folder(id) => {
+                let catalog = self.catalog()?;
+                let folder = catalog.folders.get(&id);
+                Ok(folder_value(slot, folder.map(|folder| folder.title.as_str())))
             }
         }
     }
@@ -323,6 +195,13 @@ impl Tx<'_> {
                 let sql = "SELECT 1 FROM attachment_base WHERE lid = ?1 AND state = 1";
                 Ok(Value::Exists(exists(self.conn, sql, [id.0])?))
             }
+            Entity::Folder(id) => {
+                let sql = "SELECT json ->> 'title' FROM folder
+                           WHERE lid = ?1 AND json IS NOT NULL AND (state = 1 OR ?2)";
+                let title: Option<Option<String>> =
+                    value(self.conn, sql, params![id.0, slot != Slot::Exists])?;
+                Ok(folder_value(slot, title.map(Option::unwrap_or_default).as_deref()))
+            }
         }
     }
 
@@ -333,6 +212,10 @@ impl Tx<'_> {
             Entity::Link(id) => _ = self.work.links.insert(id.0),
             Entity::Comment(id) => _ = self.work.comments.insert(id.0),
             Entity::Attachment(id) => _ = self.work.attachments.insert(id.0),
+            Entity::Folder(_) => {
+                self.work.tree = true;
+                self.catalog_changed()?;
+            }
         }
         self.work.tasks.extend(column::<i64>(
             self.conn,
@@ -359,11 +242,11 @@ impl Tx<'_> {
 
     /// Combines a queued edit with the ones that wait before it.
     fn combine(&mut self, new: &Entry) -> Result<()> {
-        if let Edit::RestoreTask(task) = new.edit
-            && let Some(create) = self.own_create(task)?
+        if matches!(new.edit, Edit::RestoreTask(_) | Edit::RestoreFolder(_))
+            && let Some(create) = self.own_create(new.entity)?
             && let Some(delete) = create.replaced_by
         {
-            // Wrike never heard of the task. Everything the delete had swallowed comes back.
+            // Wrike never heard of it. Everything the delete had swallowed comes back.
             run(
                 self.conn,
                 "UPDATE outbox SET state = 7, replaced_by = ?2 WHERE seq = ?1",
@@ -377,8 +260,13 @@ impl Tx<'_> {
         let waiting = unsettled_of(self.conn, new.entity)?;
         let earlier = |e: &&Entry| e.id < new.id;
         let create = waiting.iter().filter(earlier).find(|e| e.creates() && e.state.is_unsent());
-        let removes =
-            matches!(new.edit, Edit::DeleteTask(_) | Edit::RemoveLink(_) | Edit::DeleteComment(_));
+        let removes = matches!(
+            new.edit,
+            Edit::DeleteTask(_)
+                | Edit::RemoveLink(_)
+                | Edit::DeleteComment(_)
+                | Edit::DeleteFolder(_)
+        );
         if let Some(create) = create {
             if removes {
                 // Wrike never hears of it.
@@ -452,16 +340,21 @@ impl Tx<'_> {
                     if entry.creates() && entry.entity != entity {
                         open.push(entry.entity);
                     }
+                    if matches!(entity, Entity::Folder(_)) {
+                        found.extend(self.leaving_for(&entry, by)?);
+                    }
                     found.push(entry);
                 }
             }
         }
         found.sort_by_key(|e| e.id);
+        found.dedup_by_key(|e| e.id);
         Ok(found)
     }
 
     /// `into` takes over everything that is about a thing Wrike never heard of.
     fn swallow(&mut self, entity: Entity, into: EditId) -> Result<()> {
+        self.let_go(entity)?;
         for entry in self.dependents(entity, None)? {
             if entry.id != into {
                 self.replace(&entry, into)?;
@@ -543,7 +436,7 @@ impl Tx<'_> {
     }
 }
 
-/// Empty field values and "not set" are the same thing.
+/// Empty field values and "not set" are the same thing, and folder names have no spaces around them.
 fn tidy(edit: &Edit) -> Edit {
     let blank = |value: &FieldValue| match value {
         FieldValue::Text(t) | FieldValue::Number(t) | FieldValue::Choice(t) => t.is_empty(),
@@ -555,6 +448,10 @@ fn tidy(edit: &Edit) -> Edit {
         Edit::SetField(task, field, Some(value)) if blank(value) => {
             Edit::SetField(*task, *field, None)
         }
+        Edit::CreateFolder(new) => {
+            Edit::CreateFolder(NewFolder { title: new.title.trim().to_owned(), ..new.clone() })
+        }
+        Edit::RenameFolder(folder, title) => Edit::RenameFolder(*folder, title.trim().to_owned()),
         other => other.clone(),
     }
 }
@@ -564,6 +461,35 @@ fn same_value(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Place { rank: a, .. }, Value::Place { rank: b, .. }) => a == b,
         _ => a == b,
+    }
+}
+
+/// Reads a slot of a folder with this title. `None` if it is not there.
+fn folder_value(slot: Slot, title: Option<&str>) -> Value {
+    match slot {
+        Slot::Title => Value::Text(title.unwrap_or_default().to_owned()),
+        _ => Value::Exists(title.is_some()),
+    }
+}
+
+/// What a batch has made so far.
+#[derive(Default)]
+struct Made {
+    tasks: Vec<TaskId>,
+    folders: Vec<FolderId>,
+}
+
+impl Made {
+    fn note(&mut self, made: Option<Entity>) {
+        match made {
+            Some(Entity::Task(task)) => self.tasks.push(task),
+            Some(Entity::Folder(folder)) => self.folders.push(folder),
+            _ => {}
+        }
+    }
+
+    fn receipt(self, batch: i64) -> Receipt {
+        Receipt { undo: UndoToken(batch), created: self.tasks, folders: self.folders }
     }
 }
 

@@ -102,10 +102,11 @@ fn fill(store: &mut Store) {
             all.push(children(&below(space, Some(n)), &own, &parent));
         }
     }
+    let asked = store.next_request();
     store
         .write(|tx| {
             tx.apply_spaces(&spaces)?;
-            tx.apply_folders(&all, true)
+            tx.apply_folders(&all, true, asked)
         })
         .unwrap();
     let mut dice = Dice(42);

@@ -2,14 +2,16 @@
 //! trouble.
 
 use jiff::Timestamp;
-use model::{Edit, EditId, FieldValue, Resolution, TaskId};
+use model::{Edit, EditId, FieldValue, FolderId, Resolution, TaskId};
 use rusqlite::params;
 
 use super::Trouble;
 use crate::apply::{Applied, Confirmed, RequestNo};
 use crate::error::{Result, StoreError, invalid};
-use crate::intent::{Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state};
-use crate::project::{IN_BIN, PRESENT};
+use crate::intent::{
+    Entity, Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state,
+};
+use crate::project::{GONE, IN_BIN, PRESENT};
 use crate::record::{column, run, value};
 use crate::tx::Tx;
 
@@ -281,6 +283,9 @@ impl Tx<'_> {
         }
         match how {
             Resolution::Discard if entry.creates() => {
+                if let Entity::Folder(folder) = entry.entity {
+                    self.empty_for_discard(entry, folder)?;
+                }
                 for other in self.dependents(entry.entity, None)? {
                     self.discard(&other)?;
                 }
@@ -291,7 +296,10 @@ impl Tx<'_> {
                 self.insist(entry.id)?;
                 let sql = "UPDATE outbox SET attempts = 0, next_at = NULL WHERE seq = ?1";
                 run(self.conn, sql, [entry.id.0])?;
-                if entry.problem == Some(StoredProblem::TaskGone) {
+                if matches!(
+                    entry.problem,
+                    Some(StoredProblem::TaskGone | StoredProblem::FolderGone)
+                ) {
                     self.restore_for(entry)?;
                     // The question did not show what else has changed. If that matters, there is
                     // another one once the task is back.
@@ -309,6 +317,22 @@ impl Tx<'_> {
         }
     }
 
+    /// Gives up the moves that a new folder was made for. If anything else is in it, the folder has
+    /// to stay, and nothing is given up.
+    fn empty_for_discard(&mut self, create: &Entry, folder: FolderId) -> Result<()> {
+        for entry in self.dependents(create.entity, None)? {
+            if entry.batch == create.batch
+                && matches!(entry.edit, Edit::AddFolder(..) | Edit::RemoveFolder(..))
+                && crate::intent::entry(self.conn, entry.id)?.state.is_unsent()
+            {
+                self.discard(&entry)?;
+            }
+        }
+        self.settle()?;
+        self.check_folder(&Edit::DeleteFolder(folder))?;
+        self.let_go(create.entity)
+    }
+
     pub(super) fn discard(&mut self, entry: &Entry) -> Result<()> {
         self.move_to(entry, IntentState::Discarded)?;
         self.keep_old_place(entry)?;
@@ -322,7 +346,8 @@ impl Tx<'_> {
         self.now_seen(entry, &server)
     }
 
-    /// The user wants an edit on a task that is in the recycle bin: bring the task back first.
+    /// The user wants an edit on a task, or in a folder, that is in the recycle bin: bring that back
+    /// first.
     pub(super) fn restore_for(&mut self, entry: &Entry) -> Result<()> {
         for task in column::<i64>(
             self.conn,
@@ -332,6 +357,8 @@ impl Tx<'_> {
             let state = value(self.conn, "SELECT state FROM task_base WHERE lid = ?1", [task])?;
             match state {
                 Some(PRESENT) => {}
+                // It is still to be made.
+                _ if self.own_create(Entity::Task(TaskId(task)))?.is_some() => {}
                 Some(IN_BIN) => {
                     let batch =
                         value(self.conn, "SELECT batch FROM outbox WHERE seq = ?1", [entry.id.0])?;
@@ -339,6 +366,22 @@ impl Tx<'_> {
                     self.push(&Edit::RestoreTask(TaskId(task)), batch, entry.created, None, None)?;
                 }
                 _ => return invalid("The task was erased in Wrike and cannot be brought back."),
+            }
+        }
+        let mut folders = column::<i64>(
+            self.conn,
+            "SELECT lid FROM outbox_target WHERE seq = ?1 AND kind = 4",
+            [entry.id.0],
+        )?;
+        folders.extend(entry.edit.folder().map(|folder| folder.0));
+        for folder in folders {
+            let state = value(self.conn, "SELECT state FROM folder WHERE lid = ?1", [folder])?;
+            // One that is gone only here, because the user deletes it, needs nothing.
+            if state == Some(IN_BIN) {
+                let edit = Edit::RestoreFolder(FolderId(folder));
+                self.push(&edit, entry.batch, entry.created, None, None)?;
+            } else if state == Some(GONE) {
+                return invalid("The folder was erased in Wrike and cannot be brought back.");
             }
         }
         Ok(())

@@ -28,6 +28,14 @@ pub(crate) const COMMENT_HOLD: Ms = 5 * SECOND;
 /// Then the user should know, because something is wrong that trying again does not solve.
 const MOST_ATTEMPTS: u32 = 10;
 
+/// For the user: the same text about an edit of a folder.
+pub(crate) fn about(entity: Entity, text: &str) -> String {
+    if !matches!(entity, Entity::Folder(_)) {
+        return text.to_owned();
+    }
+    text.replace("the task", "the folder").replace("his task", "his folder")
+}
+
 pub(crate) const NOT_CONFIRMED: &str = "Wrike did not confirm this change after several attempts. \
     Compare the task with Wrike, then try again or discard the change.";
 const LINKED_OTHERWISE: &str =
@@ -95,7 +103,7 @@ impl Judge<'_> {
         let known = self.push.line.since(intent.id);
         let since = refused.map_or(0, |(at, _)| *at).max(known).max(self.now - FRESH);
         let verdict = match (&intent.edit, intent.entity) {
-            (Edit::CreateTask(_), _) => self.new_task(intent, known)?,
+            (Edit::CreateTask(_) | Edit::CreateFolder(_), _) => self.new_thing(intent, known)?,
             (Edit::AddLink { predecessor, .. }, _) => match refused {
                 None => Verdict::Send,
                 Some(_) => self.new_link(intent, *predecessor, since),
@@ -117,14 +125,23 @@ impl Judge<'_> {
                 }
             }
             (_, Entity::Task(task)) => self.task(intent, task, since, is_quick)?,
+            (_, Entity::Folder(folder)) => self.folder(intent, folder, since, is_quick)?,
             _ => aside(NOT_CONFIRMED),
         };
+        let verdict = match verdict {
+            Verdict::Send => self.place(intent, since, refused.is_some())?.unwrap_or(verdict),
+            verdict => verdict,
+        };
         Ok(match (verdict, refused) {
-            (Verdict::Look(subject, _), _) if self.is_hopeless(subject)? => aside(UNREADABLE),
+            (Verdict::Look(subject, _), _) if self.is_hopeless(subject)? => {
+                aside(&about(subject.entity().unwrap_or(intent.entity), UNREADABLE))
+            }
             (Verdict::Send, Some((_, reason))) => {
                 aside(&format!("Wrike refused this change: {reason}"))
             }
-            (Verdict::Send, None) if intent.attempts >= MOST_ATTEMPTS => aside(NOT_CONFIRMED),
+            (Verdict::Send, None) if intent.attempts >= MOST_ATTEMPTS => {
+                aside(&about(intent.entity, NOT_CONFIRMED))
+            }
             (verdict, _) => verdict,
         })
     }
@@ -230,9 +247,9 @@ impl Judge<'_> {
         Ok(if is_as_seen { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
     }
 
-    /// A new task leaves without a look, unless it may already have arrived and the user wants to
+    /// A new task or folder leaves without a look, unless it may already have arrived and the user wants to
     /// try again. If looking still does not work, the user has the last word.
-    fn new_task(&self, intent: &Intent, since: Ms) -> Result<Verdict> {
+    fn new_thing(&self, intent: &Intent, since: Ms) -> Result<Verdict> {
         let subject = Subject::Created(intent.id);
         let is_new = !self.push.notes.sent.contains_key(&intent.id);
         if is_new || self.look(subject, since).is_some() {
@@ -243,7 +260,7 @@ impl Judge<'_> {
     }
 
     /// The heart of it: send only if Wrike still has what the user saw.
-    fn compare(&self, intent: &Intent) -> Result<Verdict> {
+    pub(crate) fn compare(&self, intent: &Intent) -> Result<Verdict> {
         let current = self.view.current_value(intent.id)?;
         if same_value(intent.slot, &current, &intent.wanted) {
             return Ok(Verdict::Do(Outcome::Seen));
@@ -377,7 +394,7 @@ impl Judge<'_> {
 /// What to read to find out whether an edit has arrived.
 pub(crate) fn subject(intent: &Intent) -> Option<Subject> {
     Some(match (&intent.edit, intent.entity) {
-        (Edit::CreateTask(_), _) => Subject::Created(intent.id),
+        (Edit::CreateTask(_) | Edit::CreateFolder(_), _) => Subject::Created(intent.id),
         (Edit::AddLink { predecessor, .. }, _) => Subject::LinksOf(*predecessor),
         (Edit::AddComment { reply_to: Some(root), .. }, _) => Subject::Replies(*root),
         (Edit::AddComment { task, .. }, _) => Subject::Comments(*task),
@@ -385,6 +402,7 @@ pub(crate) fn subject(intent: &Intent) -> Option<Subject> {
         (_, Entity::Task(task)) => Subject::Task(task),
         (_, Entity::Link(link)) => Subject::Link(link),
         (_, Entity::Comment(comment)) => Subject::Comment(comment),
+        (_, Entity::Folder(folder)) => Subject::Folder(folder),
         (_, Entity::Attachment(_)) => return None,
     })
 }
@@ -394,6 +412,7 @@ pub(crate) fn creates(edit: &Edit) -> bool {
     matches!(
         edit,
         Edit::CreateTask(_)
+            | Edit::CreateFolder(_)
             | Edit::AddLink { .. }
             | Edit::AddComment { .. }
             | Edit::AddAttachment { .. }

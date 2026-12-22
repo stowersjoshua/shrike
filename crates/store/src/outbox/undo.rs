@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use model::{Edit, EditId, Receipt, UndoToken};
 use rusqlite::{Connection, params};
 
-use super::same_value;
+use super::{Made, same_value};
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{Entity, Entry, IntentState, Slot, Value, entries, entry, inverse};
 use crate::record::{self, exists, run, value};
@@ -47,11 +47,12 @@ impl Tx<'_> {
                 made.iter().chain(&again).map(|e| (e.entity, e.slot)).collect();
             made.reverse();
             tx.entries_in_link_order(&mut made)?;
-            for old in made {
+            for old in &made {
                 // An earlier step may have changed it.
                 tx.take_back(&entry(tx.conn, old.id)?, batch, now)?;
             }
-            let mut created = Vec::new();
+            let places: Vec<Entry> = made.iter().chain(&again).cloned().collect();
+            let mut new = Made::default();
             for old in again {
                 if let Some(origin) = tx.origin(&old)? {
                     // Earlier edits may have been undone since, so it goes back further now.
@@ -59,10 +60,11 @@ impl Tx<'_> {
                     continue;
                 }
                 let entity = old.creates().then_some(old.entity);
-                created.extend(tx.push(&old.edit, batch, now, entity, None)?);
+                new.note(tx.push(&old.edit, batch, now, entity, None)?);
             }
             tx.settle_redo(token.0, &touched, batch, now)?;
-            Ok(Receipt { undo: UndoToken(batch), created, folders: Vec::new() })
+            tx.check_places(&places)?;
+            Ok(new.receipt(batch))
         })
     }
 
@@ -91,10 +93,7 @@ impl Tx<'_> {
             let reversed = same_value(&shown, &entry.seen)
                 || self.later_of(&entry)?.iter().any(|e| same_value(&self.wanted(e), &shown));
             if reversed && !same_value(&shown, &self.wanted(&entry)) {
-                match self.push(&entry.edit, batch, now, None, None) {
-                    Ok(_) | Err(StoreError::NotFound) => {}
-                    Err(other) => return Err(other),
-                }
+                self.push_if_there(&entry.edit, batch, now, None)?;
             }
         }
         Ok(())
@@ -152,6 +151,7 @@ impl Tx<'_> {
     }
 
     fn take_back(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<()> {
+        self.check_vanishing(entry)?;
         match entry.state {
             IntentState::Canceled | IntentState::Discarded => Ok(()),
             IntentState::Queued | IntentState::Parked | IntentState::Failed => {
@@ -162,9 +162,9 @@ impl Tx<'_> {
                 }
             }
             IntentState::Void => match (&entry.edit, entry.replaced_by) {
-                // It brought back a task that Wrike did not know. Put that away again.
-                (Edit::RestoreTask(task), Some(delete)) => {
-                    match self.own_create(*task)?.filter(|e| e.state.is_unsent()) {
+                // It brought back what Wrike did not know. Put that away again.
+                (Edit::RestoreTask(_) | Edit::RestoreFolder(_), Some(delete)) => {
+                    match self.own_create(entry.entity)?.filter(|e| e.state.is_unsent()) {
                         Some(create) => {
                             self.swallow(create.entity, delete)?;
                             self.cancel(entry, batch).map(|_| ())
@@ -227,10 +227,7 @@ impl Tx<'_> {
         if self.cancel(entry, batch)? {
             self.settle()?;
             let shown = self.shown_value(entry.entity, entry.slot)?;
-            return match self.push(&inverse(entry)?, batch, now, None, Some(shown)) {
-                Ok(_) | Err(StoreError::NotFound) => Ok(()),
-                Err(other) => Err(other),
-            };
+            return self.push_if_there(&inverse(entry)?, batch, now, Some(shown));
         }
         if stays { Ok(()) } else { self.reverse_rest(entry, batch, now) }
     }
@@ -247,11 +244,17 @@ impl Tx<'_> {
 
     /// Takes out everything about a thing that was never sent.
     fn cancel_all(&mut self, entity: Entity, batch: i64) -> Result<()> {
+        self.let_go(entity)?;
         // Taking out a move may bring back an earlier one, so look again each time.
-        while let Some(last) = self.dependents(entity, None)?.pop() {
-            self.cancel(&last, batch)?;
+        loop {
+            let mut all = self.dependents(entity, None)?;
+            // Tasks leave their old folder only because of the new one, which is found first.
+            let leaves =
+                |e: &Entry| matches!(e.edit, Edit::RemoveFolder(..) | Edit::RemoveParent(..));
+            let at = all.iter().rposition(leaves).or(all.len().checked_sub(1));
+            let Some(at) = at else { return Ok(()) };
+            self.cancel(&all.swap_remove(at), batch)?;
         }
-        Ok(())
     }
 
     /// Takes an unsent edit out, and brings back what it had replaced. Returns true if that is an
@@ -410,7 +413,7 @@ impl Tx<'_> {
     }
 
     /// The edits of the same slot that count as made after this one.
-    fn later_of(&self, entry: &Entry) -> Result<Vec<Entry>> {
+    pub(super) fn later_of(&self, entry: &Entry) -> Result<Vec<Entry>> {
         let mut order = self.in_order(entry)?;
         let at = order.iter().position(|e| e.id == entry.id).map_or(order.len(), |at| at + 1);
         let gone = |e: &Entry| matches!(e.state, IntentState::Canceled | IntentState::Discarded);
@@ -418,7 +421,7 @@ impl Tx<'_> {
     }
 
     /// Whether the user made this edit, or made it again, and it is not undone now.
-    fn in_force(&self, entry: &Entry) -> Result<bool> {
+    pub(super) fn in_force(&self, entry: &Entry) -> Result<bool> {
         // An undo is a batch as well, and can be undone. Going down from the batch of the edit
         // finds what it undid, going up finds what undid it.
         let sql = "WITH RECURSIVE
@@ -497,11 +500,7 @@ impl Tx<'_> {
             Value::Place { .. } => self.shown_value(entry.entity, entry.slot)?,
             wanted => wanted,
         };
-        match self.push(&edit, batch, now, None, Some(expected)) {
-            // What it changed is gone, so there is nothing left to reverse.
-            Err(StoreError::NotFound) => Ok(()),
-            other => other.map(|_| ()),
-        }
+        self.push_if_there(&edit, batch, now, Some(expected))
     }
 
     /// Reverses a sent edit without touching a later one of the same slot, which stays. Undoing
