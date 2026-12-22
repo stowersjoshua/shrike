@@ -2,12 +2,12 @@
 
 use api::{Id, wire};
 use jiff::Timestamp;
-use model::{LinkId, Scope, TaskId};
+use model::{Edit, EditId, LinkId, Schedule, Scope, TaskId};
 
 use crate::apply::Confirmed;
 use crate::error::Result;
-use crate::intent::{Entity, Intent, Slot, Value};
-use crate::outbox::task_value;
+use crate::intent::{Entity, Intent, IntentState, Slot, Value, entries, entry};
+use crate::outbox::{first_made, task_value};
 use crate::record::{self, collect, column, value};
 use crate::tx::Tx;
 use crate::view::View;
@@ -44,6 +44,34 @@ impl View<'_> {
         let sql = "SELECT DISTINCT predecessor FROM link_base
                    WHERE successor = ?1 AND state = 1 AND predecessor IS NOT NULL";
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
+    }
+
+    /// When a task was last changed in Wrike, as far as we know. Also for one in the recycle bin.
+    pub fn changed_at(&self, task: TaskId) -> Result<Option<Timestamp>> {
+        let sql = "SELECT updated FROM task_base WHERE lid = ?1";
+        value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(record::time).transpose()
+    }
+
+    /// The dates that the user gave a task last, with the edit that did it, if Wrike has or had
+    /// them. Only if that edit belongs to the same action as `than` or to a later one: moving a
+    /// task moves those that wait for it, except where the user said otherwise.
+    pub fn own_dates(&self, task: TaskId, than: EditId) -> Result<Option<(EditId, Schedule)>> {
+        let since = first_made(self.conn, &entry(self.conn, than)?)?;
+        // The last one that was not replaced or taken back.
+        let made = entries(
+            self.conn,
+            "WHERE o.entity_kind = 0 AND o.entity = ?1 AND o.slot = 'schedule'
+               AND (o.state <= 5 OR o.state = 7)",
+            [task.0],
+        )?;
+        Ok(made.last().and_then(|last| match (last.state, &last.edit) {
+            (IntentState::Acknowledged | IntentState::Void, Edit::SetSchedule(_, dates))
+                if last.batch >= since =>
+            {
+                Some((last.id, *dates))
+            }
+            _ => None,
+        }))
     }
 
     /// Tasks whose last answer could not be used.

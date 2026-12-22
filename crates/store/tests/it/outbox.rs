@@ -1429,3 +1429,208 @@ fn a_create_from_before_places_existed_can_still_be_read() {
     let read: Edit = serde_json::from_value(stored).unwrap();
     assert_eq!(read, Edit::CreateTask(new_task(&w, "Shed")));
 }
+
+/// Tasks in a row, each two days long and waiting for the one before it.
+fn chain(n: usize) -> World {
+    let mut w = World::new();
+    for i in 1..=n {
+        let from = i8::try_from(2 * i).unwrap();
+        let mut shown = task(&format!("T{i}"), 10);
+        shown.dates = Some(planned(day(3, from), day(3, from + 1)));
+        w.fetch(&shown);
+    }
+    let asked = w.store.next_request();
+    let links: Vec<_> =
+        (1..n).map(|i| link(&format!("L{i}"), &format!("T{i}"), &format!("T{}", i + 1))).collect();
+    w.store.write(|tx| tx.apply_links(&links, asked)).unwrap();
+    w
+}
+
+fn dates(from: i8) -> Schedule {
+    let (start, due) = (day(4, from), day(4, from + 1));
+    Schedule::Planned { start, due, duration: 960, work_on_weekends: false }
+}
+
+fn submit(w: &mut World, edits: Vec<Edit>) -> model::Receipt {
+    w.store.submit(&EditBatch { label: "Move".into(), edits }, w.now).unwrap().0
+}
+
+/// Wrike confirms the only move that waits for a task.
+fn arrive(w: &mut World, remote: &str, from: i8, second: i64) -> EditId {
+    let id = w.id(remote);
+    let is_it = |edit: &Edit| matches!(edit, Edit::SetSchedule(task, _) if *task == id);
+    let edit = w.unsettled().iter().find(|intent| is_it(&intent.edit)).unwrap().id;
+    let mut told = task(remote, second);
+    told.dates = Some(planned(day(4, from), day(4, from + 1)));
+    w.send(edit);
+    w.confirm(edit, Confirmed::Task(&told));
+    edit
+}
+
+/// The tasks whose dates wait to be sent, in that order.
+fn moving(w: &World) -> Vec<TaskId> {
+    let moves = w.unsettled().into_iter().filter(|i| matches!(i.edit, Edit::SetSchedule(..)));
+    moves.map(|intent| intent.edit.task().unwrap()).collect()
+}
+
+/// Also if a task in the middle stays where it is. Everything else keeps its place.
+#[test]
+fn moves_of_one_action_go_in_the_order_of_the_links() {
+    let mut w = chain(4);
+    let id = |n: usize| w.id(&format!("T{n}"));
+    let (first, second, last) = (id(1), id(2), id(4));
+    let edits = vec![
+        Edit::SetSchedule(last, dates(20)),
+        Edit::SetTitle(last, "Last".into()),
+        Edit::SetSchedule(second, dates(10)),
+        Edit::SetSchedule(first, dates(6)),
+    ];
+    let receipt = submit(&mut w, edits);
+    assert_eq!(moving(&w), [first, second, last]);
+    assert!(matches!(w.unsettled()[1].edit, Edit::SetTitle(..)));
+    // What Wrike already has goes back in the same order.
+    for (remote, from) in [("T1", 6), ("T2", 10), ("T4", 20)] {
+        arrive(&mut w, remote, from, 20);
+    }
+    w.undo(&receipt);
+    assert_eq!(moving(&w), [first, second, last]);
+    w.check();
+}
+
+/// The link is part of the action, and not in Wrike yet.
+#[test]
+fn a_new_link_counts_for_the_order_of_moves() {
+    let mut w = World::with_tasks(2);
+    let (first, second) = (w.id("T1"), w.id("T2"));
+    let kind = LinkKind::FinishToStart;
+    let edits = vec![
+        Edit::SetSchedule(second, dates(10)),
+        Edit::SetSchedule(first, dates(6)),
+        Edit::AddLink { predecessor: first, successor: second, kind, lag: 0 },
+    ];
+    submit(&mut w, edits);
+    assert_eq!(moving(&w), [first, second]);
+}
+
+/// Wrike moved the task away, and the user's dates are sent again. That is no new action.
+#[test]
+fn a_repeated_move_is_undone_with_its_action() {
+    let mut w = chain(2);
+    let id = w.id("T2");
+    let before = w.show("T2").schedule;
+    let receipt = w.edit(Edit::SetSchedule(id, dates(10)));
+    let edit = w.only().id;
+    let mut told = task("T2", 20);
+    told.dates = Some(planned(day(4, 10), day(4, 11)));
+    w.push_task(&told);
+    told.updated_date = Some(at(30));
+    told.dates = Some(planned(day(4, 14), day(4, 15)));
+    w.fetch(&told);
+    assert_eq!(w.store.view().own_dates(id, edit).unwrap(), Some((edit, dates(10))));
+
+    let now = w.now;
+    w.store.write(|tx| tx.move_again(&[edit], now)).unwrap();
+    assert_eq!(w.show("T2").schedule, dates(10));
+    w.undo(&receipt);
+    let shown = w.show("T2").schedule;
+    assert_eq!(shown.span(), before.span(), "not where Wrike had moved it");
+    w.check();
+}
+
+/// What was made earlier than the move of another task does not hold a task in its place.
+#[test]
+fn only_dates_from_the_same_action_or_later_ones_are_kept() {
+    let mut w = chain(2);
+    let (first, second) = (w.id("T1"), w.id("T2"));
+    w.edit(Edit::SetSchedule(second, dates(10)));
+    arrive(&mut w, "T2", 10, 20);
+    let receipt = w.edit(Edit::SetSchedule(first, dates(6)));
+    let mover = arrive(&mut w, "T1", 6, 30);
+    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), None);
+
+    w.edit(Edit::SetSchedule(second, dates(20)));
+    let later = arrive(&mut w, "T2", 20, 40);
+    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), Some((later, dates(20))));
+    // Taking the first move back is about the time of that move.
+    w.undo(&receipt);
+    let back = w.only().id;
+    assert_eq!(w.store.view().own_dates(second, back).unwrap(), Some((later, dates(20))));
+}
+
+/// A deletion knows what the task looked like, except for what the user changes in the meantime.
+#[test]
+fn a_deletion_remembers_what_the_user_saw() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    w.rename("T1", "Oak");
+    let rename = w.only().id;
+    w.edit(Edit::DeleteTask(id));
+    let deletion = w.unsettled().last().unwrap().id;
+    let changes = |w: &World| w.store.view().changes_since_seen(deletion).unwrap().unwrap();
+    let mut told = task("T1", 20);
+    told.title = Some("Oak".into());
+    w.send(rename);
+    w.confirm(rename, Confirmed::Task(&told));
+    assert_eq!(changes(&w), []);
+
+    told.title = Some("Elm".into());
+    told.updated_date = Some(at(30));
+    w.fetch(&told);
+    assert_eq!(changes(&w), [(store::Slot::Title, text("Oak"), text("Elm"))]);
+    let mut w = w.reopen();
+    assert_eq!(changes(&w).len(), 1);
+
+    // Whoever insists has seen the change.
+    w.store.write(|tx| tx.set_aside(&[deletion], &Trouble::Conflict)).unwrap();
+    w.store.write(|tx| tx.resolve(deletion, Resolution::UseMine)).unwrap();
+    assert_eq!(changes(&w), []);
+    w.check();
+}
+
+/// The two halves of a move to another folder, both refused.
+fn refused_move() -> (World, TaskId, [EditId; 2]) {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    let (from, to) = (w.folder("YARD"), w.folder("AWAY"));
+    submit(&mut w, vec![Edit::AddFolder(id, to), Edit::RemoveFolder(id, from)]);
+    let halves: Vec<EditId> = w.unsettled().iter().map(|intent| intent.id).collect();
+    let refused = Trouble::Rejected("No access".into());
+    w.store.write(|tx| tx.set_aside(&halves, &refused)).unwrap();
+    (w, id, halves.try_into().unwrap())
+}
+
+#[test]
+fn both_halves_of_a_move_are_decided_together() {
+    for half in [0, 1] {
+        let (mut w, _, halves) = refused_move();
+        w.store.write(|tx| tx.resolve(halves[half], Resolution::UseMine)).unwrap();
+        let states: Vec<_> = w.unsettled().iter().map(|i| i.state).collect();
+        assert_eq!(states, [IntentState::Queued; 2], "tried again by half {half}");
+        w.check();
+
+        let (mut w, id, halves) = refused_move();
+        w.store.write(|tx| tx.resolve(halves[half], Resolution::Discard)).unwrap();
+        assert!(w.unsettled().is_empty(), "given up by half {half}");
+        assert_eq!(w.see(id).unwrap().folders, [w.folder("YARD")]);
+        w.check();
+    }
+}
+
+/// The write left first, but a list with a colleague's change from the same second was faster.
+#[test]
+fn an_answer_to_a_write_does_not_replace_a_newer_one_from_the_same_second() {
+    let mut w = World::with_tasks(1);
+    w.rename("T1", "Oak");
+    let id = w.only().id;
+    w.send(id);
+    let write = w.store.next_request();
+    let mut theirs = task("T1", 20);
+    theirs.title = Some("Elm".into());
+    w.fetch(&theirs);
+    let mut mine = task("T1", 20);
+    mine.title = Some("Oak".into());
+    let confirmed = Confirmed::Task(&mine);
+    w.store.write(|tx| tx.acknowledge(&[id], &confirmed, Some(write))).unwrap();
+    assert_eq!(w.title("T1"), "Elm");
+    assert_eq!(w.store.view().to_refetch().unwrap().len(), 1, "one more look tells for certain");
+}

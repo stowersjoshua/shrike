@@ -1,0 +1,139 @@
+//! What the user saw of a task when deleting it.
+//!
+//! A deletion replaces the whole task, so it has to be compared with everything about it and not
+//! with one value, as other edits are.
+
+use model::{Edit, EditId, TaskId};
+use rusqlite::params;
+
+use crate::error::Result;
+use crate::intent::{Entity, Entry, Slot, Value, entry};
+use crate::outbox::task_value;
+use crate::record::{self, Record, collect, exists, run, value};
+use crate::tx::Tx;
+use crate::view::View;
+
+type Seen = Vec<(Slot, Value)>;
+
+/// The value of every slot that somebody else can change and that the user can see.
+fn everything(record: &Record) -> Seen {
+    let task = &record.task;
+    let one = [Slot::Title, Slot::Status, Slot::Importance, Slot::Schedule, Slot::Description];
+    let slots = one
+        .into_iter()
+        .chain(task.fields.keys().map(|id| Slot::Field(*id)))
+        .chain(task.assignees.iter().map(|id| Slot::Assignee(*id)))
+        .chain(task.folders.iter().map(|id| Slot::Folder(*id)))
+        .chain(task.parents.iter().map(|id| Slot::Parent(*id)));
+    slots.map(|slot| (slot, task_value(slot, Some(record)))).collect()
+}
+
+/// What a slot has that a list does not name.
+fn nothing(slot: Slot) -> Option<Value> {
+    match slot {
+        Slot::Field(_) => Some(Value::Field(None)),
+        Slot::Assignee(_) | Slot::Folder(_) | Slot::Parent(_) => Some(Value::Member(false)),
+        _ => None,
+    }
+}
+
+impl Tx<'_> {
+    /// Notes what the user sees now, for a deletion that is made or confirmed now.
+    pub(super) fn note_seen(&mut self, entry: &Entry) -> Result<()> {
+        let (Edit::DeleteTask(_), Entity::Task(task)) = (&entry.edit, entry.entity) else {
+            return Ok(());
+        };
+        self.settle()?;
+        let Some(record) = record::record(self.conn, task.0)? else { return Ok(()) };
+        let mut seen = everything(&record);
+        // Descriptions are loaded last. One that is not here yet is no change when it comes.
+        let told = "SELECT 1 FROM task_base WHERE lid = ?1 AND json ->> 'description' IS NOT NULL";
+        if record.description.is_empty() && !exists(self.conn, told, [task.0])? {
+            seen.retain(|(slot, _)| *slot != Slot::Description);
+        }
+        self.set_saw(entry.id, &seen)
+    }
+
+    fn set_saw(&self, edit: EditId, seen: &[(Slot, Value)]) -> Result<()> {
+        let seen = serde_json::to_string(seen)?;
+        run(self.conn, "UPDATE outbox SET saw = ?2 WHERE seq = ?1", params![edit.0, seen])?;
+        Ok(())
+    }
+
+    /// The user's own edit gave a slot this value, or the user knows about it. For later deletions
+    /// of the task this is no change by somebody else.
+    pub(super) fn now_seen(&self, settled: &Entry, value: &Value) -> Result<()> {
+        let Entity::Task(task) = settled.entity else { return Ok(()) };
+        for (id, mut seen) in self.deletions_after(task, settled.id)? {
+            let slot = settled.slot;
+            seen.retain(|(other, _)| *other != slot);
+            seen.push((slot, value.clone()));
+            self.set_saw(id, &seen)?;
+        }
+        Ok(())
+    }
+
+    /// The same for the whole task. What Wrike fills in when it makes a task, or brings one back,
+    /// is no change by somebody else either.
+    pub(super) fn now_seen_whole(&mut self, settled: &Entry) -> Result<()> {
+        let Entity::Task(task) = settled.entity else { return Ok(()) };
+        let later = self.deletions_after(task, settled.id)?;
+        if later.is_empty() {
+            return Ok(());
+        }
+        let Some((base, _)) = self.base_record(task.0)? else { return Ok(()) };
+        for (id, _) in later {
+            self.set_saw(id, &everything(&base))?;
+        }
+        Ok(())
+    }
+
+    fn deletions_after(&self, task: TaskId, edit: EditId) -> Result<Vec<(EditId, Seen)>> {
+        let sql = "SELECT seq, saw FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'exists' AND seq > ?2
+                     AND saw IS NOT NULL AND state != 5";
+        collect(self.conn, sql, [task.0, edit.0], |row| {
+            let seen: String = row.get(1)?;
+            Ok((EditId(row.get(0)?), serde_json::from_str(&seen)?))
+        })
+    }
+
+    pub(crate) fn changes_since_seen(
+        &mut self,
+        edit: EditId,
+    ) -> Result<Option<Vec<(Slot, Value, Value)>>> {
+        let Entity::Task(task) = entry(self.conn, edit)?.entity else { return Ok(None) };
+        let sql = "SELECT saw FROM outbox WHERE seq = ?1";
+        let seen = value::<Option<String>>(self.conn, sql, [edit.0])?.flatten();
+        let (Some(seen), Some((base, _))) = (seen, self.base_record(task.0)?) else {
+            return Ok(None);
+        };
+        let seen: Seen = serde_json::from_str(&seen)?;
+        let now = everything(&base);
+        let find = |list: &[(Slot, Value)], slot: Slot| {
+            let found = list.iter().find(|(other, _)| *other == slot);
+            found.map(|(_, value)| value.clone()).or(nothing(slot))
+        };
+        let mut slots: Vec<Slot> = seen.iter().map(|(slot, _)| *slot).collect();
+        slots.extend(now.iter().map(|(slot, _)| *slot));
+        let mut changes: Vec<(Slot, Value, Value)> = Vec::new();
+        for slot in slots {
+            if let (Some(then), Some(now)) = (find(&seen, slot), find(&now, slot))
+                && then != now
+                && changes.iter().all(|(other, ..)| *other != slot)
+            {
+                changes.push((slot, then, now));
+            }
+        }
+        Ok(Some(changes))
+    }
+}
+
+impl View<'_> {
+    /// What is different in Wrike, as far as we know, from what the user saw when deleting a task:
+    /// the slot, its value then and its value now. `None` if nobody noted what the user saw.
+    pub fn changes_since_seen(&self, edit: EditId) -> Result<Option<Vec<(Slot, Value, Value)>>> {
+        let mut cache = self.lookups()?;
+        Tx::new(self.conn, &mut cache, 0).changes_since_seen(edit)
+    }
+}
