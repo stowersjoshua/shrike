@@ -11,6 +11,7 @@
 #![expect(clippy::print_stdout, reason = "the outer process reads that the test passed")]
 
 use std::cell::RefCell;
+use std::fs::File;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::rc::Rc;
@@ -85,10 +86,15 @@ fn on(desktop: Desktop, name: &str, a11y: Option<&str>, test: impl FnOnce()) {
     if let Some(a11y) = a11y {
         command.env("GTK_A11Y", a11y);
     }
-    let output = command.output().expect("run this with ./dev/run, which has the compositor");
-    std::fs::remove_dir_all(&home).unwrap();
-    let said = String::from_utf8_lossy(&output.stdout);
-    let wrong = String::from_utf8_lossy(&output.stderr);
+    // Files and not pipes: the bus for screen readers sometimes outlives the rest, and a pipe only
+    // ends when everybody who has it is gone.
+    let (said, wrong) = (home.join("said"), home.join("wrong"));
+    command.stdout(File::create(&said).unwrap()).stderr(File::create(&wrong).unwrap());
+    command.status().expect("run this with ./dev/run, which has the compositor");
+    let read = |file| String::from_utf8_lossy(&std::fs::read(file).unwrap()).into_owned();
+    let (said, wrong) = (read(said), read(wrong));
+    // One that outlives the rest may still write there, so this can fail.
+    let _ = std::fs::remove_dir_all(&home);
     assert!(said.contains(PASSED), "{name} did not get to its end:\n{said}\n{wrong}");
 }
 
