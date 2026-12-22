@@ -1,0 +1,7 @@
+goal = "The user hears about a new assignment or mention once, wherever they are on the desktop"
+capabilities = ["notifications"]
+owns = ["crates/model/**", "crates/demo/**", "crates/store/**", "crates/runtime/**", "crates/app/src/notify.rs", "crates/app/src/lib.rs", "crates/app/src/program.rs", "crates/app/src/preferences.rs", "crates/app/tests/notify/**", "crates/app/Cargo.toml", "crates/app/examples/shot/**", "packaging/**", "tests/golden/**"]
+needs = []
+out_of_scope = ["The sync engine", "Notifications while the program is not running"]
+context = ["docs/adr/2026-12-21-sync-model.md", "docs/research/wrike-api.md", "docs/research/product-ux.md"]
+review = true

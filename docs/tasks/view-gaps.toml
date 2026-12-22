@@ -1,8 +1,0 @@
-goal = "What the reviews of the views found missing is there: folder counts, all filters, lanes in saved views, a menu on cards"
-capabilities = ["navigation", "filter_search", "saved_views", "board", "create_task"]
-owns = ["crates/model/**", "crates/demo/**", "crates/store/**", "crates/ui-kit/**", "crates/ui-board/**", "crates/ui-table/**", "crates/app/src/sidebar.rs", "crates/app/src/saved_views.rs", "crates/app/src/window.rs", "crates/runtime/src/backend.rs", "crates/runtime/src/tests/conformance.rs", "crates/runtime/src/tests/mod.rs", "crates/ui-detail/src/subtasks.rs", "crates/ui-detail/src/new_task.rs", "crates/timeline/tests/it/fixture.rs", "crates/app/examples/shot/**", "tests/golden/**", "docs/screenshots/**"]
-needs = []
-out_of_scope = ["Sign-in and preferences", "The Gantt"]
-context = ["docs/guides/ui-views.md", "docs/research/product-ux.md"]
-review = true
-notes = "Runs beside ui-account, which also changes ui-kit and app, so keep changes there small."
