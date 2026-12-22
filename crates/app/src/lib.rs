@@ -6,7 +6,6 @@ mod commands;
 mod header;
 mod history;
 mod local;
-mod new_task;
 mod pages;
 mod palette;
 mod placeholder;

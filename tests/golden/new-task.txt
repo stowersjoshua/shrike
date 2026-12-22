@@ -182,19 +182,42 @@ window 0,0 1440x900
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
   dialog 0,0 1440x900
-    textbox "Title" #new-task-title 498,432 444x34
-      none "Order spare thrusters" [focused] 507,432 426x34
-    button "In Harbor Drone" 499,479 113x22
-      label "In" 508,479 11x22
-      label "Harbor Drone" 524,479 79x22
-    button "Assignee nobody" 620,479 121x22
-      label "Assignee" 629,479 53x22
-      label "nobody" 687,479 45x22
-    button "Due no date" 749,479 90x22
-      label "Due" 758,479 23x22
-      label "no date" 786,479 44x22
-    button 486,386 79x34
-      label "Cancel" 503,391 45x24
-    label "New task" 678,395 84x16
-    button #new-task-create 891,386 63x34
-      label "Create" 901,391 43x24
+    textbox "Title" #new-task-title 476,260 488x38
+      none "Order spare thrusters" [focused] 485,260 470x38
+    label "Start" 476,310 170x16
+    textbox "Start" #dates-start 476,329 170x34
+      none "none" 485,329 152x34
+        label "none" 485,329 152x34
+    label "Due" 652,310 169x16
+    textbox "Due" #dates-due 652,329 169x34
+      none "fri, +3d, 16" 661,329 151x34
+        label "fri, +3d, 16" 661,329 151x34
+    label "Takes" 827,310 137x16
+    textbox "Working time" #dates-duration 827,329 137x34
+      none "2d 4h" 836,329 119x34
+        label "2d 4h" 836,329 119x34
+    label "No dates" 476,369 488x16
+    checkbox #dates-weekends [disabled] 476,391 488x28
+      label "Works through weekends" 504,395 456x20
+    label "Folder" 476,431 104x26
+    button "Folder: Field Robotics / Programs / Harbor Drone" #new-task-folder 580,431 384x26
+      label "Field Robotics / Programs / Harbor Drone" 587,434 254x20
+    label "Assignees" 476,459 104x26
+    button "Assignees: Nobody" #new-task-assignees 580,459 384x26
+      label "Nobody" 587,462 49x20
+    label "Status" 476,487 104x26
+    button "Status: Backlog" #new-task-status 580,487 384x26
+      label "Backlog" 603,490 50x20
+    label "Subtask of" 476,515 104x26
+    button "Subtask of: None" #new-task-parent 580,515 384x26
+      label "None" 587,518 33x20
+    textbox "Description" #new-task-description 477,554 486x76
+    label "Description: “- ” starts a list, “[] ” a checklist" 477,554 486x28
+    button 464,218 79x34
+      label "Cancel" 481,223 45x24
+    label "New task" 678,227 84x16
+    button #new-task-create 913,218 63x34
+      label "Create" 923,223 43x24
+    checkbox #new-task-another 476,647 403x28
+      label "Create another" 504,651 371x20
+    label "Ctrl Enter" 887,653 77x16

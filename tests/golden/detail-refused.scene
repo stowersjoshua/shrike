@@ -1,0 +1,3 @@
+style light
+open "Telemetry pipeline" table
+task "Keep raw packets for ninety days"

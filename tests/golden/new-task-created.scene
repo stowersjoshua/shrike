@@ -1,0 +1,9 @@
+# The task is in the view at once, and the dialog is ready for the next one.
+style dark
+open "Harbor Drone" table
+key ctrl+n
+type "Order spare thrusters"
+click new-task-another
+key ctrl+Return
+expect "Created “Order spare thrusters”"
+type "Book the crane"

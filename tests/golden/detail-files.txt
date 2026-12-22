@@ -1,0 +1,475 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 832x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #table [focused] 236,85 832x815
+    label "Table · 57 tasks, 7 hidden by the filter" 309,99 686x19
+    label "Backlog 28" 325,126 71x16
+    label "Ready 10" 428,126 60x16
+    label "In Progress 13" 520,126 91x16
+    label "In Review 4" 643,126 71x16
+    label "Blocked 1" 746,126 62x16
+    label "Done 6" 840,126 45x16
+    label "On Hold 1" 917,126 63x16
+    label "Canceled 1" 325,148 71x16
+    button 309,176 686x28
+      label "Survey planning" 334,176 561x28
+      img "Ines Sato" 903,180 20x20
+      label "Feb 5" 931,176 56x28
+    button 309,204 686x28
+      label "Survey plan for the spring campaign" 352,204 529x28
+      img "Ines Sato, Ravi Venn" 889,208 34x20
+      label "Jan 29" 931,204 56x28
+    button 309,232 686x28
+      label "Agree survey lines with the river authority" 352,232 543x28
+      img "Ines Sato" 903,236 20x20
+      label "Jan 19" 931,232 56x28
+    button 309,260 686x28
+      label "Permit for the nature reserve" 352,260 543x28
+      img "Noor Castellane" 903,264 20x20
+      label "Jan 29" 931,260 56x28
+    button 309,288 686x28
+      label "Bird nesting statement" 370,288 525x28
+      img "Noor Castellane" 903,292 20x20
+      label "Jan 22" 931,288 56x28
+    button 309,316 686x28
+      label "Survey plan approved" 352,316 543x28
+      img "Ines Sato" 903,320 20x20
+      label "Feb 5" 931,316 56x28
+    button 309,344 686x28
+      label "Hull refit" 334,344 561x28
+      img "Theo Brandt" 903,348 20x20
+      label "Feb 12" 931,344 56x28
+    button 309,372 686x28
+      label "Replace the thruster seals" 352,372 529x28
+      img "Bram Quist, Theo Brandt" 889,376 34x20
+      label "Jan 21" 931,372 56x28
+    button 309,400 686x28
+      label "Anode replacement" 352,400 543x28
+      img "Bram Quist" 903,404 20x20
+      label "Jan 26" 931,400 56x28
+    button 309,428 686x28
+      label "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 352,428 543x28
+      img "Wilhelmina-Josephine van der Oosterlaken-Montgomery" 903,432 20x20
+      label "Jan 27" 931,428 56x28
+    button 309,456 686x28
+      label "Paint and cure" 352,456 543x28
+      img "Theo Brandt" 903,460 20x20
+      label "Feb 10" 931,456 56x28
+    button 309,484 686x28
+      label "Primer coat" 370,484 525x28
+      img "Theo Brandt" 903,488 20x20
+      label "Jan 29" 931,484 56x28
+    button 309,512 686x28
+      label "Top coat" 370,512 525x28
+      img "Theo Brandt" 903,516 20x20
+      label "Feb 8" 931,512 56x28
+    button 309,540 686x28
+      label "Back in the water" 352,540 543x28
+      img "Theo Brandt" 903,544 20x20
+      label "Feb 12" 931,540 56x28
+    button 309,568 686x28
+      label "Sonar stack" 334,568 561x28
+      img "Yuna Halloran" 903,572 20x20
+      label "Mar 8" 931,568 56x28
+    button 309,596 686x28
+      label "Mount for the second transducer" 352,596 543x28
+      img "Pell Adeyinka" 903,600 20x20
+      label "Jan 21" 931,596 56x28
+    button 309,624 686x28
+      label "Cable run through the deck gland" 352,624 543x28
+      img "Pell Adeyinka" 903,628 20x20
+      label "Jan 25" 931,624 56x28
+    button 309,652 686x28
+      label "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 352,652 543x28
+      img "Yuna Halloran" 903,656 20x20
+      label "Jan 20" 931,652 56x28
+    button 309,680 686x28
+      label "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 352,680 543x28
+      img "Ravi Venn" 903,684 20x20
+      label "Jan 22" 931,680 56x28
+    button 309,708 686x28
+      label "Drift logger battery swap" 352,708 543x28
+      img "Pell Adeyinka" 903,712 20x20
+      label "Jan 26" 931,708 56x28
+    button 309,736 686x28
+      label "Shared calibration target" 352,736 543x28
+      img "Cosmo Janda" 903,740 20x20
+      label "Jan 22" 931,736 56x28
+    button 309,764 686x28
+      label "Patch test over the old ferry berth" 352,764 529x28
+      img "Yuna Halloran, Ines Sato" 889,768 34x20
+      label "Feb 18" 931,764 56x28
+    button 309,792 686x28
+      label "Roll" 370,792 525x28
+      img "Yuna Halloran" 903,796 20x20
+      label "Feb 15" 931,792 56x28
+    button 309,820 686x28
+      label "Pitch and yaw" 370,820 525x28
+      img "Yuna Halloran" 903,824 20x20
+      label "Feb 17" 931,820 56x28
+    button [selected] 309,848 686x28
+      label "Sound velocity profiles" 352,848 543x28
+      img "Odalys Fenn" 903,852 20x20
+      label "Jan 22" 931,848 56x28
+    button 309,876 686x28
+      label "Decide between one and two transducers" 352,876 543x28
+      img "Yuna Halloran" 903,880 20x20
+      label "Jan 20" 931,876 56x28
+    button 309,904 686x28
+      label "Release sonar firmware to the boat" 352,904 543x28
+      img "Yuna Halloran" 903,908 20x20
+      label "Feb 11" 931,904 56x28
+    button 309,932 686x28
+      label "Mapping software" 334,932 561x28
+      img "Ravi Venn" 903,936 20x20
+      label "Mar 12" 931,932 56x28
+    button 309,960 686x28
+      label "Shared calibration target" 352,960 543x28
+      img "Cosmo Janda" 903,964 20x20
+      label "Jan 22" 931,960 56x28
+    button 309,988 686x28
+      label "Gridding with uncertainty" 352,988 529x28
+      img "Ravi Venn, Odalys Fenn" 889,992 34x20
+      label "Feb 11" 931,988 56x28
+    button 309,1016 686x28
+      label "Outlier filter" 370,1016 525x28
+      img "Ravi Venn" 903,1020 20x20
+      label "Jan 18" 931,1016 56x28
+    button 309,1044 686x28
+      label "Edge blending between lines" 370,1044 525x28
+      img "Odalys Fenn" 903,1048 20x20
+      label "Jan 29" 931,1044 56x28
+    button 309,1072 686x28
+      label "Compare with last year's grid" 370,1072 525x28
+      img "Odalys Fenn" 903,1076 20x20
+      label "Feb 9" 931,1072 56x28
+    button 309,1100 686x28
+      label "Contour export" 352,1100 543x28
+      img "ليلى المرساوي" 903,1104 20x20
+      label "Feb 18" 931,1100 56x28
+    button 309,1128 686x28
+      label "Chart symbols for wrecks" 352,1128 543x28
+      img "林小舟" 903,1132 20x20
+      label "Feb 18" 931,1128 56x28
+    button 309,1156 686x28
+      label "Color ramp that stays readable in sunlight" 352,1156 543x28
+      img "Zephyrine" 903,1160 20x20
+      label "Jan 22" 931,1156 56x28
+    button 309,1184 686x28
+      label "Field season" 334,1184 561x28
+      img "Ines Sato" 903,1188 20x20
+      label "Apr 9" 931,1184 56x28
+    button 309,1212 686x28
+      label "Load the van" 352,1212 543x28
+      img "Boat crew" 903,1216 20x20
+      label "Feb 22" 931,1212 56x28
+    button 309,1240 686x28
+      label "Weekend survey at spring tide" 352,1240 529x28
+      img "Ines Sato, Drone pilots" 889,1244 34x20
+      label "Mar 2" 931,1240 56x28
+    button 309,1268 686x28
+      label "Lines 1 to 12, upstream" 352,1268 529x28
+      img "Ines Sato, Theo Brandt" 889,1272 34x20
+      label "Mar 10" 931,1268 56x28
+    button 309,1296 686x28
+      label "Lines 13 to 20, river mouth" 352,1296 529x28
+      img "Ines Sato, Theo Brandt" 889,1300 34x20
+      label "Mar 19" 931,1296 56x28
+    button 309,1324 686x28
+      label "Repeat lines with poor overlap" 352,1324 543x28
+      img "Ines Sato" 903,1328 20x20
+      label "Mar 25" 931,1324 56x28
+    button 309,1352 686x28
+      label "Recover the tide gauge" 352,1352 543x28
+      img "Bram Quist" 903,1356 20x20
+      label "Apr 6" 931,1352 56x28
+    button 309,1380 686x28
+      label "Weekly battery check" 352,1380 543x28
+      img "Pell Adeyinka" 903,1384 20x20
+      label "Jan 18" 931,1380 56x28
+    button 309,1408 686x28
+      label "Spare propeller on board" 352,1408 543x28
+      img "Theo Brandt" 903,1412 20x20
+      label 931,1408 56x28
+    button 309,1436 686x28
+      label "Data products" 334,1436 561x28
+      img "Odalys Fenn" 903,1440 20x20
+      label "May 13" 931,1436 56x28
+    button 309,1464 686x28
+      label "Depth grid, first draft" 352,1464 543x28
+      img "Odalys Fenn" 903,1468 20x20
+      label "Mar 25" 931,1464 56x28
+    button 309,1492 686x28
+      label "Depth grid, final" 352,1492 543x28
+      img "Odalys Fenn" 903,1496 20x20
+      label "Apr 14" 931,1492 56x28
+    button 309,1520 686x28
+      label "Report for the river authority" 352,1520 543x28
+      img "Ines Sato" 903,1524 20x20
+      label "Apr 30" 931,1520 56x28
+    button 309,1548 686x28
+      label "Figures" 370,1548 525x28
+      img "Odalys Fenn" 903,1552 20x20
+      label "Apr 16" 931,1548 56x28
+    button 309,1576 686x28
+      label "Method chapter" 370,1576 525x28
+      img "Ines Sato" 903,1580 20x20
+      label "Apr 23" 931,1576 56x28
+    button 309,1604 686x28
+      label "Public map tiles" 352,1604 543x28
+      img "Ravi Venn" 903,1608 20x20
+      label "Apr 30" 931,1604 56x28
+    button 309,1632 686x28
+      label "Archive the raw data" 352,1632 563x28
+      label "May 13" 931,1632 56x28
+    button 309,1660 686x28
+      label "Season review" 334,1660 561x28
+      img "Ines Sato" 903,1664 20x20
+      label "May 7" 931,1660 56x28
+    button 309,1688 686x28
+      label "Side-scan trial" 334,1688 561x28
+      img "Yuna Halloran" 903,1692 20x20
+      label "Feb 8" 931,1688 56x28
+    button 309,1716 686x28
+      label "Keep the tide gauge running" 334,1716 533x28
+      img "Bram Quist" 875,1720 20x20
+      label "Jan 19, 2028" 903,1716 84x28
+    button 309,1744 686x28
+      label "Borrow the shore station" 334,1744 581x28
+      label 931,1744 56x28
+    button 309,1772 686x28
+      label "Handover to operations" 334,1772 547x28
+      img "Mara Okafor, Noor Castellane" 889,1776 34x20
+      label "May 14" 931,1772 56x28
+    scrollbar 1057,85 11x815
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Estuary Mapper" #page-title 317,0 96x46
+  label "Field Robotics / Programs" 420,0 93x46
+  generic #view-switcher 521,6 295x34
+    tablist 521,6 295x34
+      tab [checked] 524,9 64x28
+        label "Table" 532,15 48x16
+      separator 589,12 1x22
+      tab 591,9 66x28
+        label "Board" 599,15 50x16
+      separator 658,12 1x22
+      tab 660,9 63x28
+        label "Gantt" 668,15 47x16
+      separator 724,12 1x22
+      tab 726,9 87x28
+        label "Calendar" 734,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 816,10 128x26
+    togglebutton 816,10 128x26
+      img "dialog-warning-symbolic" 822,10 16x26
+      label "4 edits need you" 843,10 95x26
+  button "New task" #new-task 950,8 101x30
+    img "list-add-symbolic" 960,10 16x26
+    label "New task" 982,10 59x26
+  group #detail 1068,0 372x900
+    generic #detail-pane 1069,46 371x854
+      textbox "Title" #detail-title 1079,-302 347x28
+      label "Status" 1085,-274 104x26
+      button "Status: In Progress" #detail-status 1189,-274 231x26
+        label "In Progress" 1212,-271 70x20
+      label "Assignees" 1085,-246 104x26
+      button "Assignees: Odalys Fenn" #detail-assignees 1189,-246 231x26
+        img "Odalys Fenn" 1196,-243 20x20
+        label "Odalys Fenn" 1223,-243 77x20
+      label "Dates" 1085,-218 104x26
+      button "Dates: Jan 11 → Jan 22 · 10 days" #detail-dates 1189,-218 231x26
+        label "Jan 11 → Jan 22 · 10 days" 1196,-215 166x20
+      label "Importance" 1085,-190 104x26
+      button "Importance: Normal" #detail-importance 1189,-190 231x26
+        label "Normal" 1196,-187 46x20
+      label "Folders" 1085,-162 104x26
+      group #detail-folders 1189,-162 231x28
+        button "Add to a folder" #detail-add-folder 1196,-159 22x22
+          presentation "list-add-symbolic" 1196,-155 22x14
+      label "Subtask of" 1085,-132 104x26
+      group #detail-parents 1189,-132 231x30
+        button "Sonar stack" 1197,-128 87x22
+          label "Sonar stack" 1206,-128 69x22
+        button "Add a parent task" #detail-add-parent 1289,-128 22x22
+          presentation "list-add-symbolic" 1289,-124 22x14
+      label "Subsystem" 1085,-102 104x26
+      button "Subsystem: Sensors" #field-1 1189,-102 231x26
+        label "Sensors" 1212,-99 51x20
+      button #detail-empty-fields 1077,-74 151x28
+        label "Show 13 empty fields" 1085,-71 135x22
+      generic #detail-description 1085,-32 335x67
+        heading "Description" 1085,-21 74x26
+        label 1165,-21 223x26
+        button "Edit the description" #detail-edit-description 1394,-21 26x26
+          presentation "document-edit-symbolic" 1394,-15 26x14
+        button #detail-add-description 1077,7 125x28
+          label "Add a description" 1085,10 109x22
+      generic #detail-subtasks 1085,49 335x73
+        heading "Subtasks" 1085,60 60x26
+        label 1151,60 237x26
+        button "New subtask with details" #detail-new-subtask 1394,60 26x26
+          presentation "document-new-symbolic" 1394,66 26x14
+        textbox "Add a subtask" #detail-add-subtask 1085,92 335x30
+          none "Add a subtask" 1095,93 315x28
+            label "Add a subtask" 1095,93 315x28
+      generic #detail-links 1085,136 335x73
+        heading "Dependencies" 1085,147 92x26
+        label 1183,147 205x26
+        button "Link to another task" #detail-add-link 1394,147 26x26
+          presentation "list-add-symbolic" 1394,153 26x14
+        label "→ before" 1085,175 64x34
+        button "Outlier filter" 1166,175 158x34
+          label "Outlier filter" 1172,176 146x32
+        button "Kind of link to Outlier filter: SS + 3d" 1328,175 66x34
+          label "SS + 3d" 1338,180 46x24
+        button "Remove the link to Outlier filter" 1398,181 22x22
+          presentation "window-close-symbolic" 1398,184 22x16
+      generic #detail-attachments 1085,223 335x454
+        heading "Attachments" 1085,234 83x26
+        label "9" 1174,234 214x26
+        button "Attach files" #detail-attach 1394,234 26x26
+          presentation "list-add-symbolic" 1394,240 26x14
+        img "x-office-spreadsheet-symbolic" 1085,276 16x16
+        button "cast-01.csv" 1107,264 271x24
+          label "cast-01.csv" 1113,265 259x22
+        label "18 kB · Odalys Fenn · 8 days ago" 1107,288 271x16
+        button "Save cast-01.csv as…" 1384,267 36x34
+          presentation "document-save-symbolic" 1394,276 16x16
+        img "x-office-spreadsheet-symbolic" 1085,322 16x16
+        button "cast-02.csv" 1107,310 271x24
+          label "cast-02.csv" 1113,311 259x22
+        label "18 kB · Odalys Fenn · 7 days ago" 1107,334 271x16
+        button "Save cast-02.csv as…" 1384,313 36x34
+          presentation "document-save-symbolic" 1394,322 16x16
+        img "image-x-generic-symbolic" 1085,368 16x16
+        button "profile-plot.png" 1107,356 271x24
+          label "profile-plot.png" 1113,357 259x22
+        label "240 kB · version 4 · Odalys Fenn · 6 days ago" 1107,380 271x16
+        button "Save profile-plot.png as…" 1384,359 36x34
+          presentation "document-save-symbolic" 1394,368 16x16
+        img "image-x-generic-symbolic" 1085,414 16x16
+        button "winch.jpg" 1107,402 271x24
+          label "winch.jpg" 1113,403 259x22
+        label "3.5 MB · Odalys Fenn · 6 days ago" 1107,426 271x16
+        button "Save winch.jpg as…" 1384,405 36x34
+          presentation "document-save-symbolic" 1394,414 16x16
+        img "x-office-document-symbolic" 1085,460 16x16
+        button "notes.txt" 1107,448 271x24
+          label "notes.txt" 1113,449 259x22
+        label "612 bytes · Odalys Fenn · 5 days ago" 1107,472 271x16
+        button "Save notes.txt as…" 1384,451 36x34
+          presentation "document-save-symbolic" 1394,460 16x16
+        img "x-office-document-symbolic" 1085,506 16x16
+        button "probe-manual.pdf" 1107,494 271x24
+          label "probe-manual.pdf" 1113,495 259x22
+        label "9.7 MB · Odalys Fenn · 5 days ago" 1107,518 271x16
+        button "Save probe-manual.pdf as…" 1384,497 36x34
+          presentation "document-save-symbolic" 1394,506 16x16
+        img "x-office-spreadsheet-symbolic" 1085,552 16x16
+        button "sound velocity profiles, all casts, corrected for the broken pressure sensor, second attempt, final, really final (copy).xlsx" 1107,540 271x24
+          label "sound velocity profiles, all casts, corrected for the broken pressure sensor, second attempt, final, really final (copy).xlsx" 1113,541 259x22
+        label "88 kB · Odalys Fenn · 4 days ago" 1107,564 271x16
+        button "Save sound velocity profiles, all casts, corrected for the broken pressure sensor, second attempt, final, really final (copy).xlsx as…" 1384,543 36x34
+          presentation "document-save-symbolic" 1394,552 16x16
+        img "x-office-document-symbolic" 1085,598 16x16
+        button "raw-casts.tar.zst" 1107,586 271x24
+          label "raw-casts.tar.zst" 1113,587 259x22
+        label "1.9 GB · Odalys Fenn · 4 days ago" 1107,610 271x16
+        button "Save raw-casts.tar.zst as…" 1384,589 36x34
+          presentation "document-save-symbolic" 1394,598 16x16
+        img "x-office-spreadsheet-symbolic" 1085,645 16x16
+        button "قياسات الأعماق.csv" 1107,632 271x27
+          label "قياسات الأعماق.csv" 1113,633 259x25
+        label "Odalys Fenn · 3 days ago" 1107,659 271x16
+        button "Save قياسات الأعماق.csv as…" 1384,636 36x34
+          presentation "document-save-symbolic" 1394,645 16x16
+      generic #detail-comments 1085,691 335x91
+        heading "Comments" 1085,702 70x26
+        label 1161,702 259x26
+        label "No comments yet" 1085,730 335x16
+        textbox "Write a comment…" #detail-comment 1086,753 333x28
+        label "Write a comment…" 1086,753 333x28
+      label "Created 20 days ago by Ravi Venn\nUpdated 18 h ago\nFollowed by Ravi Venn" 1085,800 335x58
+      button 1077,858 103x28
+        label "Open in Wrike" 1085,861 87x22
+      scrollbar 1429,46 11x854
+    label "Estuary Mapper / Sonar stack" 1080,0 183x46
+    button "Open in Wrike" 1311,8 36x30
+      presentation "adw-external-link-symbolic" 1321,15 16x16
+    button "Hide the detail pane" #close-detail 1353,8 36x30
+      presentation "pane-end-symbolic" 1363,15 16x16
+    button 1395,0 34x46
+      presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

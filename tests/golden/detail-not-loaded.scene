@@ -1,0 +1,3 @@
+style light
+open "Sensors backlog" table
+task "Shared time source for all sensors"

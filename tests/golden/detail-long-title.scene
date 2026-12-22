@@ -1,0 +1,4 @@
+# One word that cannot be wrapped at a space.
+style dark
+open "Estuary Mapper" table
+task "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin"

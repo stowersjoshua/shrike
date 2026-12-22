@@ -1,0 +1,12 @@
+style dark
+size 1180x1200
+open "Harbor Drone" table
+task "Shoreline drift model"
+key F6
+click detail-comment
+type "Looks good, "
+type "@"
+wait 100
+type "mara"
+key Return
+type "please check"

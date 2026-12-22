@@ -22,7 +22,7 @@ use crate::pages::{PendingPage, RecentPage};
 use crate::palette::{CommandPalette, Mode};
 use crate::sidebar::{Action, Sidebar, Target};
 use crate::task_edits::{self, Field};
-use crate::{new_task, preferences, views};
+use crate::{preferences, views};
 
 /// Below these widths, in units that grow with the text size, panes start to overlap.
 /// They avoid a third, half and two thirds of common screens, which tiling compositors use.
@@ -818,7 +818,7 @@ impl Shell {
         }
         let selection = self.context.selection.clone();
         let (data, edits) = (&self.context.data, &self.context.edits);
-        new_task::show(&self.window, data, edits, draft, move |id| selection.select_only(id));
+        views::new_task(&self.window, data, edits, draft, move |id| selection.select_only(id));
     }
 
     /// The tasks that a key changes: the selected ones, or else the one under the cursor.

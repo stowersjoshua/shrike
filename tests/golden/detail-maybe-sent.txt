@@ -1,0 +1,236 @@
+window 0,0 1180x1200
+  generic #filter-bar 236,46 944x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #table 236,85 944x1115
+    label "Table · 10 tasks, 2 hidden by the filter" 341,99 733x19
+    label "Backlog 3" 357,126 62x16
+    label "Ready 2" 451,126 51x16
+    label "In Progress 4" 534,126 82x16
+    label "In Review 1" 648,126 71x16
+    label "Done 1" 751,126 45x16
+    label "Canceled 1" 828,126 71x16
+    button 341,154 733x28
+      label "Ingest" 366,154 608x28
+      img "Ravi Venn" 982,158 20x20
+      label "Feb 11" 1010,154 56x28
+    button 341,182 733x28
+      label "Drop duplicate packets at the gateway" 384,182 590x28
+      img "Ravi Venn" 982,186 20x20
+      label "Jan 4" 1010,182 56x28
+    button 341,210 733x28
+      label "Write down the packet format" 384,210 590x28
+      img "Ravi Venn" 982,214 20x20
+      label "Jan 18" 1010,210 56x28
+    button 341,238 733x28
+      label "Compress positions before upload" 384,238 590x28
+      img "Cosmo Janda" 982,242 20x20
+      label "Jan 28" 1010,238 56x28
+    button 341,266 733x28
+      label "Alert when a boat stops reporting" 366,266 608x28
+      img "Ravi Venn" 982,270 20x20
+      label "Jan 21" 1010,266 56x28
+    button 341,294 733x28
+      label "Keep raw packets for ninety days" 366,294 608x28
+      img "Ravi Venn" 982,298 20x20
+      label "Jan 26" 1010,294 56x28
+    button [selected] 341,322 733x28
+      label "Answer the harbor office about data access" 366,322 608x28
+      img "Ravi Venn" 982,326 20x20
+      label "Jan 22" 1010,322 56x28
+    button 341,350 733x28
+      label "Read the paper on tide prediction" 366,350 608x28
+      img "Ravi Venn" 982,354 20x20
+      label 1010,350 56x28
+    button 341,378 733x28
+      label "Telemetry ready for the season" 366,378 608x28
+      img "Ravi Venn" 982,382 20x20
+      label "Feb 19" 1010,378 56x28
+    button 341,406 733x28
+      label "Load test with twenty simulated boats" 366,406 594x28
+      img "Cosmo Janda, Ravi Venn" 968,410 34x20
+      label "Feb 10" 1010,406 56x28
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Telemetry pipeline" #page-title 317,0 120x46
+  label "Platform" 444,0 53x46
+  generic #view-switcher 538,6 295x34
+    tablist 538,6 295x34
+      tab [checked] 541,9 64x28
+        label "Table" 549,15 48x16
+      separator 606,12 1x22
+      tab 608,9 66x28
+        label "Board" 616,15 50x16
+      separator 675,12 1x22
+      tab 677,9 63x28
+        label "Gantt" 685,15 47x16
+      separator 741,12 1x22
+      tab 743,9 87x28
+        label "Calendar" 751,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 888,10 128x26
+    togglebutton 888,10 128x26
+      img "dialog-warning-symbolic" 894,10 16x26
+      label "4 edits need you" 915,10 95x26
+  button "New task" #new-task 1022,8 101x30
+    img "list-add-symbolic" 1032,10 16x26
+    label "New task" 1054,10 59x26
+  button 1135,0 34x46
+    presentation "window-close-symbolic" 1140,11 24x24
+  group #detail 808,0 372x1200
+    generic #detail-pane 809,46 371x1154
+      textbox "Title" #detail-title 819,60 347x50
+      label "Status" 825,110 104x26
+      button "Status: In Progress" #detail-status 929,110 231x26
+        label "In Progress" 952,113 70x20
+      label "Assignees" 825,138 104x26
+      button "Assignees: Ravi Venn" #detail-assignees 929,138 231x26
+        img "Ravi Venn" 936,141 20x20
+        label "Ravi Venn" 963,141 61x20
+      label "Dates" 825,166 104x26
+      button "Dates: Jan 18 → Jan 22 · 5 days" #detail-dates 929,166 231x26
+        label "Jan 18 → Jan 22 · 5 days" 936,169 158x20
+      label "Importance" 825,194 104x26
+      button "Importance: Normal" #detail-importance 929,194 231x26
+        label "Normal" 936,197 46x20
+      label "Folders" 825,222 104x26
+      group #detail-folders 929,222 231x30
+        button "Telemetry pipeline" 937,226 127x22
+          label "Telemetry pipeline" 946,226 109x22
+        button "Add to a folder" #detail-add-folder 1069,226 22x22
+          presentation "list-add-symbolic" 1069,230 22x14
+      label "Subtask of" 825,254 104x26
+      group #detail-parents 929,254 231x28
+        button "Add a parent task" #detail-add-parent 936,257 22x22
+          presentation "list-add-symbolic" 936,261 22x14
+      label "Platforms" 825,282 104x26
+      button "Platforms: None" #field-10 929,282 231x26
+        label "None" 936,285 33x20
+      button #detail-more-fields 817,310 107x28
+        label "Another field…" 825,313 91x22
+      generic #detail-description 825,352 335x67
+        heading "Description" 825,363 74x26
+        label 905,363 223x26
+        button "Edit the description" #detail-edit-description 1134,363 26x26
+          presentation "document-edit-symbolic" 1134,369 26x14
+        button #detail-add-description 817,391 125x28
+          label "Add a description" 825,394 109x22
+      generic #detail-subtasks 825,433 335x73
+        heading "Subtasks" 825,444 60x26
+        label 891,444 237x26
+        button "New subtask with details" #detail-new-subtask 1134,444 26x26
+          presentation "document-new-symbolic" 1134,450 26x14
+        textbox "Add a subtask" #detail-add-subtask 825,476 335x30
+          none "Add a subtask" 835,477 315x28
+            label "Add a subtask" 835,477 315x28
+      generic #detail-links 825,520 335x55
+        heading "Dependencies" 825,531 92x26
+        label 923,531 205x26
+        button "Link to another task" #detail-add-link 1134,531 26x26
+          presentation "list-add-symbolic" 1134,537 26x14
+        label "Not linked to other tasks" 825,559 335x16
+      generic #detail-attachments 825,589 335x55
+        heading "Attachments" 825,600 83x26
+        label 914,600 214x26
+        button "Attach files" #detail-attach 1134,600 26x26
+          presentation "list-add-symbolic" 1134,606 26x14
+        label "Drop files here or paste a picture" 825,628 335x16
+      generic #detail-comments 825,658 335x319
+        heading "Comments" 825,669 70x26
+        label "1" 901,669 259x26
+        img "Ravi Venn" 825,699 20x20
+        label "Ravi Venn" 852,697 64x24
+        label "just now" 923,697 182x24
+        button "Change this comment" 1112,697 24x24
+          presentation "document-edit-symbolic" 1112,702 24x14
+        button "Delete this comment" 1136,697 24x24
+          presentation "user-trash-symbolic" 1136,702 24x14
+        label "Read-only access is fine. @Mara Okafor can you set it up?" 825,724 335x32
+        label "Not sent: see below" 825,759 335x16
+        button #reply-1000007 818,783 46x22
+          label "Reply" 825,784 32x20
+        textbox "Write a comment…" #detail-comment 826,812 333x28
+        label "Write a comment…" 826,812 333x28
+        generic #detail-problem 825,846 335x126
+          img "dialog-warning-symbolic" 837,856 16x16
+          label "This comment may have been sent already" 860,856 288x16
+          label "“Read-only access is fine. @Mara Okafor can you set it up?”" 837,876 311x32
+          label "Sending it again could notify people twice." 837,912 311x16
+          button 837,936 92x26
+            label "Send again" 847,936 72x26
+          button 935,936 97x26
+            label "Do not send" 945,936 77x26
+      label "Created 18 days ago by Ravi Venn\nUpdated 5 days ago\nFollowed by Ravi Venn" 825,995 335x58
+      button 817,1053 103x28
+        label "Open in Wrike" 825,1056 87x22
+    label "Telemetry pipeline" 820,0 115x46
+    button "Open in Wrike" [focused] 1051,8 36x30
+      presentation "adw-external-link-symbolic" 1061,15 16x16
+    button "Hide the detail pane" #close-detail 1093,8 36x30
+      presentation "pane-end-symbolic" 1103,15 16x16
+    button 1135,0 34x46
+      presentation "window-close-symbolic" 1140,11 24x24
+  group #sidebar 0,0 236x1200
+    list "Places" #sidebar-list 0,46 236x1154
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 186x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          img "folder-symbolic" 34,286 14x28
+          label "Sensors backlog" 56,286 166x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "project-symbolic" 34,314 14x28
+          label "Telemetry pipeline" 56,314 166x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Shared tooling" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          label "Operations" 36,370 186x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Personal" 36,398 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

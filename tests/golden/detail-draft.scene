@@ -1,0 +1,15 @@
+# A half-written comment, reply and description survive a look at another task.
+style dark
+size 1180x1300
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-comment
+type "Half a thought"
+click detail-edit-description
+wait 100
+key ctrl+Home
+type "Draft: "
+task "Pilot readiness review"
+expect-not detail-description-editor
+task "Shoreline drift model"
+expect detail-description-editor

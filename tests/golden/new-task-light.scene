@@ -1,0 +1,16 @@
+style light
+open "Harbor Drone" table
+key ctrl+n
+type "Order spare thrusters"
+click dates-due
+type "fri"
+key Tab
+type "2d"
+click new-task-assignees
+type "mara"
+key Return
+key Escape
+click new-task-description
+type "- Two spares"
+key Return
+type "Check the seals"

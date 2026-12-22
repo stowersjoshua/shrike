@@ -1,0 +1,15 @@
+# Undo in the editor takes back one burst of typing, not the last edit of the task.
+style dark
+size 1180x900
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-edit-description
+key ctrl+End
+key Return
+type "One"
+key Return
+type "Two"
+wait 400
+type " more"
+key ctrl+z
+expect detail-description-editor

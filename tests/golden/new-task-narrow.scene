@@ -1,0 +1,7 @@
+# Without a folder it says what is missing, also in a narrow window.
+style dark
+size 360x720
+open my-work
+key ctrl+n
+type "Order spare thrusters"
+key ctrl+Return

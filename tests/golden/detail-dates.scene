@@ -1,0 +1,5 @@
+style light
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-dates
+type "feb 3"

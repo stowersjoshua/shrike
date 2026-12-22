@@ -1,0 +1,210 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 832x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+  generic #table [focused] 236,85 832x815
+    label "Table · 9 tasks" 309,99 686x19
+    label "Backlog 4" 325,126 62x16
+    label "Ready 1" 419,126 51x16
+    label "In Review 1" 502,126 71x16
+    label "Triage (old) 1" 605,126 84x16
+    label "Waiting on Somebody Outside the Company 1" 325,148 284x16
+    button 309,176 686x28
+      label "Shoreline drift model" 334,176 561x28
+      img "Ravi Venn" 903,180 20x20
+      label "Jan 28" 931,176 56x28
+    button 309,204 686x28
+      label "Salt-proof connector for all sensors" 334,204 561x28
+      img "Pell Adeyinka" 903,208 20x20
+      label "Feb 5" 931,204 56x28
+    button 309,232 686x28
+      label "Find out why the leak sensor hates Mondays" 334,232 581x28
+      label 931,232 56x28
+    button 309,260 686x28
+      label "Cheaper temperature probe" 334,260 561x28
+      img "Odalys Fenn" 903,264 20x20
+      label 931,260 56x28
+    button 309,288 686x28
+      label "Turbidity sensor from the old rover" 334,288 561x28
+      img "Gideon Sparrow" 903,292 20x20
+      label 931,288 56x28
+    button 309,316 686x28
+      label "Calibration certificate for the depth sensor" 334,316 561x28
+      img "Lotte Weir" 903,320 20x20
+      label "Jan 29" 931,316 56x28
+    button 309,344 686x28
+      label "Current meter on loan" 317,344 578x28
+      img "Yuna Halloran" 903,348 20x20
+      label 931,344 56x28
+    button [selected] 309,372 686x28
+      label "Shared time source for all sensors" 334,372 547x28
+      img "Ravi Venn, Pell Adeyinka" 889,376 34x20
+      label 931,372 56x28
+    button 309,400 686x28
+      label "Hydrophone, just for fun" 334,400 561x28
+      img "Zephyrine" 903,404 20x20
+      label 931,400 56x28
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Sensors backlog" #page-title 317,0 101x46
+  label "Field Robotics" 425,0 88x46
+  generic #view-switcher 521,6 295x34
+    tablist 521,6 295x34
+      tab [checked] 524,9 64x28
+        label "Table" 532,15 48x16
+      separator 589,12 1x22
+      tab 591,9 66x28
+        label "Board" 599,15 50x16
+      separator 658,12 1x22
+      tab 660,9 63x28
+        label "Gantt" 668,15 47x16
+      separator 724,12 1x22
+      tab 726,9 87x28
+        label "Calendar" 734,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 816,10 128x26
+    togglebutton 816,10 128x26
+      img "dialog-warning-symbolic" 822,10 16x26
+      label "4 edits need you" 843,10 95x26
+  button "New task" #new-task 950,8 101x30
+    img "list-add-symbolic" 960,10 16x26
+    label "New task" 982,10 59x26
+  group #detail 1068,0 372x900
+    generic #detail-pane 1069,46 371x854
+      textbox "Title" #detail-title 1079,60 347x28
+      label "Status" 1085,88 104x26
+      button "Status: Backlog" #detail-status 1189,88 231x26
+        label "Backlog" 1212,91 50x20
+      label "Assignees" 1085,116 104x26
+      button "Assignees: Ravi Venn, Pell Adeyinka" #detail-assignees 1189,116 231x50
+        img "Ravi Venn" 1196,119 20x20
+        label "Ravi Venn" 1223,119 61x20
+        img "Pell Adeyinka" 1196,143 20x20
+        label "Pell Adeyinka" 1223,143 84x20
+      label "Dates" 1085,168 104x26
+      button "Dates: No dates" #detail-dates 1189,168 231x26
+        label "No dates" 1196,171 56x20
+      label "Importance" 1085,196 104x26
+      button "Importance: Normal" #detail-importance 1189,196 231x26
+        label "Normal" 1196,199 46x20
+      label "Folders" 1085,224 104x26
+      group #detail-folders 1189,224 231x30
+        button "Sensors backlog" 1197,228 116x22
+          label "Sensors backlog" 1206,228 98x22
+        button "Add to a folder" #detail-add-folder 1318,228 22x22
+          presentation "list-add-symbolic" 1318,232 22x14
+      label "Subtask of" 1085,256 104x26
+      group #detail-parents 1189,256 231x28
+        button "Add a parent task" #detail-add-parent 1196,259 22x22
+          presentation "list-add-symbolic" 1196,263 22x14
+      label "Subsystem" 1085,284 104x26
+      button "Subsystem: None" #field-1 1189,284 231x26
+        label "None" 1196,287 33x20
+      button #detail-more-fields 1077,312 107x28
+        label "Another field…" 1085,315 91x22
+      generic #detail-description 1085,354 335x67
+        heading "Description" 1085,365 74x26
+        label 1165,365 223x26
+        button "Edit the description" #detail-edit-description 1394,365 26x26
+          presentation "document-edit-symbolic" 1394,371 26x14
+        button #detail-add-description 1077,393 125x28
+          label "Add a description" 1085,396 109x22
+      generic #detail-subtasks 1085,435 335x73
+        heading "Subtasks" 1085,446 60x26
+        label 1151,446 237x26
+        button "New subtask with details" #detail-new-subtask 1394,446 26x26
+          presentation "document-new-symbolic" 1394,452 26x14
+        textbox "Add a subtask" #detail-add-subtask 1085,478 335x30
+          none "Add a subtask" 1095,479 315x28
+            label "Add a subtask" 1095,479 315x28
+      generic #detail-links 1085,522 335x55
+        heading "Dependencies" 1085,533 92x26
+        label 1183,533 205x26
+        button "Link to another task" #detail-add-link 1394,533 26x26
+          presentation "list-add-symbolic" 1394,539 26x14
+        label "Not linked to other tasks" 1085,561 335x16
+      generic #detail-attachments 1085,591 335x55
+        heading "Attachments" 1085,602 83x26
+        label 1174,602 214x26
+        button "Attach files" #detail-attach 1394,602 26x26
+          presentation "list-add-symbolic" 1394,608 26x14
+        label "Loading from Wrike…" 1085,630 335x16
+      generic #detail-comments 1085,660 335x91
+        heading "Comments" 1085,671 70x26
+        label 1161,671 259x26
+        label "Loading from Wrike…" 1085,699 335x16
+        textbox "Write a comment…" #detail-comment 1086,722 333x28
+        label "Write a comment…" 1086,722 333x28
+      label "Created 29 days ago by Ravi Venn\nUpdated 8 days ago\nFollowed by Ravi Venn" 1085,769 335x58
+      button 1077,827 103x28
+        label "Open in Wrike" 1085,830 87x22
+    label "Sensors backlog" 1080,0 104x46
+    button "Open in Wrike" 1311,8 36x30
+      presentation "adw-external-link-symbolic" 1321,15 16x16
+    button "Hide the detail pane" #close-detail 1353,8 36x30
+      presentation "pane-end-symbolic" 1363,15 16x16
+    button 1395,0 34x46
+      presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Archive" 56,286 166x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "folder-symbolic" 34,314 14x28
+          label "Sensors backlog" 56,314 166x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Platform" 36,342 186x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          label "Operations" 36,370 186x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Personal" 36,398 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16
