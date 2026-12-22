@@ -167,10 +167,21 @@ fn regression_moves_within_one_second_are_told_apart() {
 }
 
 /// Tasks in a folder below one that is to be deleted; one of the two questions before a deletion
-/// that fails for long; a new folder that Wrike does not find yet while the clock is wrong.
+/// that fails for long; a new folder that Wrike does not find yet while the clock is wrong; a new
+/// task that is given up after two moves; a question about a new folder that is deleted by then.
 #[test]
 fn regression_a_folder_is_deleted_once_and_only_when_empty() {
-    simulate_all(harsh_with_folders, &[7, 10, 25, 1196]);
+    simulate_all(harsh_with_folders, &[7, 10, 25, 1196, 2564]);
+    simulate_all(linked_with_folders, &[2055, 3392]);
+}
+
+/// A colleague renamed a new task before anybody here knew that it had arrived; an old edit was sent
+/// once more while its task was in the recycle bin; an edit was made and taken back within seconds
+/// while reads lagged behind.
+#[test]
+fn regression_nothing_counts_as_seen_that_nobody_showed() {
+    simulate_all(harsh_with_folders, &[4203]);
+    simulate_all(linked_with_folders, &[4281, 4296]);
 }
 
 #[test]

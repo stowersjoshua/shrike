@@ -194,7 +194,11 @@ impl Record {
                     self.seen.entry(key).or_insert(self.actions);
                 }
             }
-            // The dates of a task that is gone by now are only in the question.
+            // The title and the dates of a task that is gone by now are only in the question.
+            if matches!(edit.edit, Edit::SetTitle(..)) {
+                let key = (task, Field::Title, theirs.trim().to_owned());
+                self.seen.entry(key).or_insert(self.actions);
+            }
             for told in run.sim.log().values(&id, "dates") {
                 let there = schedule(&serde_json::from_value(told.clone()).unwrap_or_default());
                 if reads_like(&there, theirs) {
@@ -412,6 +416,9 @@ impl Scenario {
         if is_given_up {
             return;
         }
+        if self.is_never_shown(next, turns) {
+            return;
+        }
         let since = self.known().action_of(last, edits);
         // A later move of the user takes it away. What happens after that is no matter, also if
         // the task comes by the same dates once more.
@@ -442,6 +449,23 @@ impl Scenario {
     }
 
     /// What happened to a field, for the message of a failure.
+    /// Whether a colleague changed the task again before any answer could show what became of it.
+    fn is_never_shown(&self, next: &Turn<'_>, turns: &[Turn<'_>]) -> bool {
+        let (id, from) = (&next.effect.id, (next.effect.at, next.effect.no));
+        let mut later = turns.iter().skip_while(|turn| (turn.effect.at, turn.effect.no) != from);
+        let Some(after) = later.nth(1).filter(|turn| !turn.effect.by_client) else { return false };
+        let between = next.effect.at..=after.effect.at;
+        !self.run.sim.log().entries().iter().any(|entry| {
+            between.contains(&entry.at)
+                && entry.result.is_ok()
+                && match &entry.call {
+                    Call::Client(Request::GetTasks { ids, .. }) => ids.contains(id),
+                    Call::Client(Request::ListTasks { .. }) => true,
+                    _ => false,
+                }
+        })
+    }
+
     fn story(&self, task: TaskId, field: Field, turns: &[Turn<'_>], no: u64) -> String {
         let mut story = String::from("\nWhat happened to it:");
         for turn in turns {

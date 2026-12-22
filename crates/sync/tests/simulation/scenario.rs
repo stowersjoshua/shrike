@@ -24,7 +24,7 @@ pub struct Typed {
     pub titles: BTreeMap<String, String>,
     /// Titles that were sent although Wrike had another one, because the user said so.
     pub insisted: BTreeSet<String>,
-    /// Comments that were sent again because the user said so.
+    /// New things that were sent again because the user said so.
     pub repeated: BTreeSet<String>,
 }
 
@@ -324,6 +324,9 @@ impl Scenario {
                     self.typed.insisted.insert(title.clone());
                 }
                 Edit::CreateFolder(new) if may_have_arrived(&item.problem) => {
+                    self.typed.repeated.insert(new.title.clone());
+                }
+                Edit::CreateTask(new) if may_have_arrived(&item.problem) => {
                     self.typed.repeated.insert(new.title.clone());
                 }
                 Edit::AddComment { markup, .. } if item.problem == Problem::MaybeSent => {

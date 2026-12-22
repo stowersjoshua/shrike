@@ -306,9 +306,13 @@ impl Scenario {
             if !effect.by_client || effect.entity != Entity::Task {
                 continue;
             }
-            let Some((Request::UpdateTask { change, .. }, _)) = self.entry(effect.no) else {
+            let Some((Request::UpdateTask { id, change }, _)) = self.entry(effect.no) else {
                 continue;
             };
+            if *id != effect.id {
+                // It is about a task above this one.
+                continue;
+            }
             let Some(task) = view.task_by_remote(&effect.id).unwrap() else { continue };
             if change.remove_parents.is_empty() || !change.add_parents.is_empty() {
                 continue;
