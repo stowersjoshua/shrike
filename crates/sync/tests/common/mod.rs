@@ -84,6 +84,8 @@ pub struct Run {
     /// When it was set, and how far ahead it was from then on.
     pub clock: Vec<(Timestamp, SignedDuration)>,
     steps: usize,
+    /// How many of them were at the same moment.
+    steps_at: (Timestamp, usize),
     /// When the engine was started.
     started: Timestamp,
 }
@@ -117,6 +119,7 @@ impl Run {
             clock_ahead: SignedDuration::ZERO,
             clock: Vec::new(),
             steps: 0,
+            steps_at: (Timestamp::UNIX_EPOCH, 0),
             started: Timestamp::UNIX_EPOCH,
         };
         run.start();
@@ -194,7 +197,13 @@ impl Run {
 
     pub fn step(&mut self, input: Input) {
         self.steps += 1;
-        assert!(self.steps < 200_000, "the engine never rests");
+        let at = self.sim.now();
+        self.steps_at = if self.steps_at.0 == at { (at, self.steps_at.1 + 1) } else { (at, 1) };
+        // Two thousand steps without a millisecond in between are a loop, whoever makes them.
+        if self.steps >= 200_000 || self.steps_at.1 >= 2000 {
+            let last = &self.sent[self.sent.len().saturating_sub(6)..];
+            panic!("the engine never rests, last {last:#?} with {:#?}", self.edits_that_wait());
+        }
         let now = self.moment();
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
         let started = std::time::Instant::now();
@@ -350,6 +359,10 @@ impl Run {
     pub fn edits(&self) -> Vec<store::Intent> {
         let view = self.view();
         (1..).map_while(|id| view.intent(EditId(id)).ok()).collect()
+    }
+
+    fn edits_that_wait(&self) -> Vec<store::Intent> {
+        self.edits().into_iter().filter(|intent| intent.state.is_live()).collect()
     }
 
     /// Lets everything come to rest. A task that was erased is only believed to be gone after ten

@@ -13,7 +13,7 @@ use store::{Entity, Intent, Trouble};
 
 use crate::decide::{JUST_READ, Judge, Outcome, Verdict, aside};
 use crate::job::{Found, Subject};
-use crate::{Ms, Result};
+use crate::{Ms, Result, SECOND};
 
 const ERASED: &str = "The folder was erased in Wrike and cannot be brought back.";
 const FOLDER_GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::FolderGone));
@@ -82,6 +82,11 @@ impl Judge<'_> {
         if is_deletion && self.is_being_emptied(intent, folder)? {
             return Ok(Verdict::Wait);
         }
+        let inside = Subject::Inside(folder);
+        if is_deletion && self.just_read(inside, since).is_none() && self.is_put_off(inside)? {
+            // The other answer would be too old by then.
+            return Ok(Verdict::Look(inside, since));
+        }
         let subject = Subject::Folder(folder);
         let Some(found) = self.just_read(subject, since) else {
             return Ok(Verdict::Look(subject, since));
@@ -100,6 +105,24 @@ impl Judge<'_> {
             (_, true) => Ok(FOLDER_GONE),
             (_, false) => self.compare(intent),
         }
+    }
+
+    /// What to ask together with the folder that a deletion needs, so that less time passes before
+    /// it is deleted. `None` if the folder cannot be asked now, because then this is too early.
+    pub fn asked_with(&self, folder: FolderId, since: Ms) -> Result<Option<(Subject, Ms)>> {
+        let inside = Subject::Inside(folder);
+        let is_missing = self.just_read(inside, since).is_none();
+        let is_in_time = is_missing && !self.is_put_off(Subject::Folder(folder))?;
+        Ok(is_in_time.then_some((inside, since)))
+    }
+
+    /// Whether a question about a folder failed and has to wait before it is asked again.
+    fn is_put_off(&self, subject: Subject) -> Result<bool> {
+        let at = self.setback(subject)?.map_or(0, |setback| setback.not_before);
+        if at > self.now {
+            self.until.set(self.until.get().min(at));
+        }
+        Ok(at > self.now)
     }
 
     /// Whether the user has deleted something in a folder before it, and Wrike does not have that
@@ -134,18 +157,22 @@ impl Judge<'_> {
         let Found::Folder(told) = found else { return Ok(self.look_later(subject)) };
 
         let mut counts = [0, 0];
+        // Tasks in folders further down.
+        let mut deeper = 0;
         let listed: BTreeSet<TaskId> = tasks
             .iter()
             .filter_map(|row| self.view.task_by_remote(&row.id).ok().flatten())
             .collect();
         let ids: BTreeSet<&Id> = tasks.iter().map(|row| &row.id).collect();
-        let hangs_below = |row: &wire::Task| {
+        for row in tasks {
             let is_direct = row.parent_ids.iter().flatten().any(|id| *id == told.id);
-            !is_direct && row.super_task_ids.iter().flatten().any(|id| ids.contains(id))
-        };
-        for row in tasks.iter().filter(|row| !hangs_below(row)) {
-            match self.is_listed_inside(folder, row)? {
-                Inside::Yes => counts[1] += 1,
+            if !is_direct && row.super_task_ids.iter().flatten().any(|id| ids.contains(id)) {
+                // It hangs below another one that counts.
+                continue;
+            }
+            match self.is_listed_inside(folder, row, is_direct)? {
+                Inside::Yes if is_direct => counts[1] += 1,
+                Inside::Yes => deeper += 1,
                 Inside::No => {}
                 Inside::Unknown(verdict) => return Ok(verdict),
             }
@@ -183,6 +210,9 @@ impl Judge<'_> {
                 Some(_) => counts[0] += 1,
             }
         }
+        if counts == [0, 0] {
+            counts[1] = deeper;
+        }
         let title = told.title.clone().unwrap_or_default();
         Ok(match contents(folder, title, counts) {
             Some(message) => aside(&message),
@@ -193,14 +223,29 @@ impl Judge<'_> {
     /// Asks again in a moment. Lists catch up by then.
     fn look_later(&self, subject: Subject) -> Verdict {
         let came = self.push.looks.get(&subject).map_or(self.now, |look| look.came);
-        Verdict::Later((came + JUST_READ).max(self.now) + 1)
+        Verdict::Later((came + JUST_READ + 1).max(self.now + SECOND))
     }
 
-    /// Whether a task is really in a folder whose list has it.
-    fn is_listed_inside(&self, folder: FolderId, row: &wire::Task) -> Result<Inside> {
+    /// Whether a task is really in a folder whose list has it, directly or in a folder further
+    /// down.
+    fn is_listed_inside(
+        &self,
+        folder: FolderId,
+        row: &wire::Task,
+        is_direct: bool,
+    ) -> Result<Inside> {
         let Some(task) = self.view.task_by_remote(&row.id)? else { return Ok(Inside::Yes) };
+        let mut homes = vec![folder];
+        if !is_direct {
+            homes.clear();
+            for id in row.parent_ids.iter().flatten() {
+                homes.extend(self.view.folder_by_remote(id)?);
+            }
+        }
         let is_elsewhere = match self.view.server_task(task)? {
-            Some(known) => !known.folders.contains(&folder) && known.parents.is_empty(),
+            Some(known) => {
+                !homes.is_empty() && homes.iter().all(|home| !known.folders.contains(home))
+            }
             None => self.view.is_in_bin(task)?,
         };
         if !is_elsewhere {

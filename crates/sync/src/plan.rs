@@ -219,8 +219,7 @@ impl Engine {
                     if let (Edit::DeleteFolder(_), Subject::Folder(folder)) =
                         (&intent.edit, subject)
                     {
-                        // Both at once, so that less time passes before it is deleted.
-                        judged.needs.push((Subject::Inside(folder), since));
+                        judged.needs.extend(judge.asked_with(folder, since)?);
                     }
                 }
                 Verdict::Later(at) => {

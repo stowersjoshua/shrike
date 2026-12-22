@@ -26,6 +26,8 @@ pub(crate) struct Folders {
     /// that is on its way may be older.
     seen: BTreeMap<Id, Seen>,
     pub searches: Searches,
+    /// When Wrike last confirmed an edit of a folder. The clock on the wall has no say in this.
+    pub written: BTreeMap<FolderId, Ms>,
 }
 
 /// What a list of folders has shown.

@@ -366,12 +366,14 @@ fn cap_folders__empty_only_what_a_colleague_put_into_it_stays() {
     enum Content {
         Task,
         Folder,
+        /// A folder with a task in it.
+        Full,
         /// A folder that this user cannot see.
         Hidden,
         /// A task in a folder that this user cannot see.
         Both,
     }
-    for content in [Content::Task, Content::Folder, Content::Hidden, Content::Both] {
+    for content in [Content::Task, Content::Folder, Content::Full, Content::Hidden, Content::Both] {
         let (mut run, ids) = at_rest();
         let target = run.sim.outside().create_folder(&ids.boatyard, "Rigging").unwrap();
         run.step(Input::SyncNow);
@@ -387,6 +389,11 @@ fn cap_folders__empty_only_what_a_colleague_put_into_it_stays() {
             }
             Content::Folder => {
                 other.create_folder(&target, "Sails").unwrap();
+                "“Rigging” still has 1 folder in it. Move or delete it first."
+            }
+            Content::Full => {
+                let inner = other.create_folder(&target, "Sails").unwrap();
+                other.create_task(&inner, "Sew the jib").unwrap();
                 "“Rigging” still has 1 folder in it. Move or delete it first."
             }
             Content::Hidden => {
@@ -543,6 +550,86 @@ fn a_refused_folder_takes_nothing_with_it() {
     assert_eq!(run.task(&ids.sand).unwrap().folders, [from]);
     check_no_task_deleted(&run);
     done(&mut run);
+}
+
+/// What the user has made in a folder that Wrike refuses holds the folder, until it is somewhere
+/// else. Then it arrives there.
+#[test]
+fn what_was_made_in_a_refused_folder_can_move_out_of_it() {
+    let (mut run, ids) = at_rest();
+    let (parent, dinghy) = (lid(&run, &ids.garden), lid(&run, &ids.dinghy));
+    run.offline = true;
+    let (folder, _) = make(&mut run, parent, "Rigging");
+    let (inner, _) = make(&mut run, folder, "Sails");
+    let task = run.try_submit(new_task_in(inner, "Sew the jib")).unwrap().created[0];
+    run.sim.outside().set_access(&ids.garden, Some(Access::Read)).unwrap();
+    go_online(&mut run);
+    run.pass(60);
+    let [item] = run.attention().try_into().unwrap();
+    assert!(!run.resolve(item.id, Resolution::Discard), "there is something in it");
+    assert_eq!(title_here(&run, folder).as_deref(), Some("Rigging"));
+
+    run.try_submit_all(vec![Edit::AddFolder(task, dinghy), Edit::RemoveFolder(task, inner)])
+        .unwrap();
+    run.submit(Edit::DeleteFolder(inner));
+    assert!(run.resolve(item.id, Resolution::Discard));
+    run.pass(60);
+    assert_eq!((title_here(&run, folder), title_here(&run, inner)), (None, None));
+    let [made] = tasks_with(&run, "Sew the jib").try_into().unwrap();
+    assert_eq!(made.parent_ids, Some(vec![ids.dinghy.clone()]));
+    done(&mut run);
+}
+
+/// Wrike does not find a folder for a moment after it was made. That does not mean that it is
+/// deleted, whatever the clock of the computer shows.
+#[test]
+fn a_new_folder_that_wrike_does_not_find_yet_is_deleted_after_all() {
+    for minutes in [0, 90, -90] {
+        let (mut run, ids) = at_rest();
+        run.sim.quirks().read_delay = Duration::from_secs(20);
+        let boatyard = lid(&run, &ids.boatyard);
+        let (folder, _) = make(&mut run, boatyard, "Rigging");
+        run.pass(2);
+        let [made] = folders_with(&run, "Rigging").try_into().unwrap();
+        run.set_clock_unnoticed(jiff::SignedDuration::from_mins(minutes));
+        run.submit(Edit::DeleteFolder(folder));
+        run.pass(180);
+        assert!(!is_live(&there(&run, &made.id)), "{minutes}");
+        assert_eq!(count(&run, is_deletion), 1);
+        done(&mut run);
+    }
+}
+
+/// Two questions are asked before a folder is deleted. While Wrike cannot answer one of them, the
+/// other one is not repeated all the time.
+#[test]
+fn a_deletion_waits_quietly_while_wrike_cannot_tell_what_is_in_the_folder() {
+    let is_about_folder = |request: &Request| matches!(request, Request::GetFolders { .. });
+    let is_about_tasks = |request: &Request| {
+        matches!(request, Request::ListTasks { scope: TaskScope::Folder { .. }, query }
+            if query.updated_date.is_none())
+    };
+    for fails_first in [true, false] {
+        let (mut run, ids) = at_rest();
+        let empty = run.sim.outside().create_folder(&ids.boatyard, "Rigging").unwrap();
+        run.step(Input::SyncNow);
+        run.pass(150);
+        run.sent.clear();
+        run.disturb = Some(Box::new(move |request| {
+            let fails = if fails_first { is_about_folder } else { is_about_tasks };
+            fails(request).then_some(Fault::ServerError { code: 500, applied: false })
+        }));
+        run.submit(Edit::DeleteFolder(lid(&run, &empty)));
+        run.pass(240);
+        let asked = count(&run, is_about_folder) + count(&run, is_about_tasks);
+        assert!((4..=24).contains(&asked), "asked {asked} times, {fails_first}");
+        assert!(is_live(&there(&run, &empty)));
+        run.disturb = None;
+        run.pass(400);
+        assert!(!is_live(&there(&run, &empty)));
+        assert_eq!(count(&run, is_deletion), 1);
+        done(&mut run);
+    }
 }
 
 /// A colleague deletes the folder that something is to go into.

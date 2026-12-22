@@ -16,7 +16,7 @@ use crate::folders::Folders;
 use crate::job::{Flight, Found, Subject, What};
 use crate::line::Line;
 use crate::walk::{earlier, folder_query, long_ago};
-use crate::{Engine, Ms, Result, SECOND};
+use crate::{Engine, MINUTE, Ms, Result, SECOND};
 
 /// For this long after a change, an answer can still be from before it.
 const LAG: SignedDuration = SignedDuration::from_secs(120);
@@ -188,6 +188,10 @@ impl Engine {
 
     /// Whether a folder was changed so lately that lists can still lack that.
     pub(crate) fn is_new_change(&self, store: &Store, folder: FolderId) -> Result<bool> {
+        let written = self.folders.written.get(&folder);
+        if written.is_some_and(|at| self.now - at <= 2 * MINUTE) {
+            return Ok(true);
+        }
         let now: Option<Timestamp> =
             self.push.wrike_time(self.wall).or_else(|| self.marks.wrike_time());
         let changed = store.view().folder_changed_at(folder)?;
@@ -225,6 +229,11 @@ impl Engine {
             if let Entity::Folder(folder) = name {
                 self.push.made.insert(Subject::Inside(*folder), self.now);
             }
+        }
+        if let Entity::Folder(folder) = intent.entity {
+            let now = self.now;
+            self.folders.written.retain(|_, at| now - *at <= 2 * MINUTE);
+            self.folders.written.insert(folder, now);
         }
         if let (Edit::RestoreFolder(_), Entity::Folder(folder)) = (&intent.edit, intent.entity) {
             // What was in it comes back as well.

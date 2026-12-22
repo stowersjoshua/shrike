@@ -369,7 +369,7 @@ impl Judge<'_> {
         self.push.notes.before.get(&intent.id).and_then(|_| self.effect(intent, found))
     }
 
-    fn setback(&self, subject: Subject) -> Result<Option<&Setback>> {
+    pub fn setback(&self, subject: Subject) -> Result<Option<&Setback>> {
         let entity = match subject {
             Subject::Task(task) => Entity::Task(task),
             Subject::Link(link) => Entity::Link(link),

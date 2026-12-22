@@ -14,6 +14,7 @@
 
 #[path = "../common/mod.rs"]
 mod common;
+mod folders;
 mod judge;
 mod linked;
 mod record;
@@ -65,6 +66,23 @@ fn linked(seed: u64) {
     scenario.check_record();
 }
 
+/// The same two, while the user and a colleague also work on folders.
+fn harsh_with_folders(seed: u64) {
+    let mut scenario = Scenario::harsh(seed).with_folders(seed);
+    scenario.play_harshly(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.run.check_comments();
+}
+
+fn linked_with_folders(seed: u64) {
+    let mut scenario = Scenario::linked(seed).with_folders(seed);
+    scenario.play_linked(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.check_record();
+}
+
 /// Runs seeds on several threads and names all that failed.
 #[expect(clippy::print_stdout, reason = "belongs to the panic above it")]
 fn simulate_all(simulate: fn(u64), seeds: &[u64]) {
@@ -91,12 +109,12 @@ fn simulate_all(simulate: fn(u64), seeds: &[u64]) {
 
 #[test]
 fn cap_offline_edits__converges_under_random_faults() {
-    simulate_all(harsh, &wanted(CASES));
+    simulate_all(harsh_with_folders, &wanted(CASES));
 }
 
 #[test]
 fn cap_offline_edits__converges_under_random_faults_with_linked_tasks() {
-    simulate_all(linked, &wanted(CASES));
+    simulate_all(linked_with_folders, &wanted(CASES));
 }
 
 // Seeds that failed once. What they found also has a test of its own in another file,
@@ -148,10 +166,18 @@ fn regression_moves_within_one_second_are_told_apart() {
     simulate_all(linked, &[7114, 7119]);
 }
 
+/// Tasks in a folder below one that is to be deleted; one of the two questions before a deletion
+/// that fails for long; a new folder that Wrike does not find yet while the clock is wrong.
+#[test]
+fn regression_a_folder_is_deleted_once_and_only_when_empty() {
+    simulate_all(harsh_with_folders, &[7, 10, 25, 1196]);
+}
+
 #[test]
 fn the_same_seed_gives_the_same_run() {
     let record = |seed, is_linked: bool| {
-        let mut scenario = if is_linked { Scenario::linked(seed) } else { Scenario::harsh(seed) };
+        let scenario = if is_linked { Scenario::linked(seed) } else { Scenario::harsh(seed) };
+        let mut scenario = scenario.with_folders(seed);
         if is_linked {
             scenario.play_linked(seed)
         } else {
