@@ -98,6 +98,9 @@ pub(crate) struct Move {
     /// When those tasks were last changed before.
     #[serde(default)]
     pub updated: BTreeMap<TaskId, Timestamp>,
+    /// When the edit arrived, if its answer told. Later changes of the task do not count.
+    #[serde(default)]
+    pub arrived: Option<Timestamp>,
     /// Those that could not be read right before, so they may have had other dates than we know.
     #[serde(default)]
     pub unseen: BTreeSet<TaskId>,

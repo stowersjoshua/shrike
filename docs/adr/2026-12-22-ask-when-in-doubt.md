@@ -4,7 +4,8 @@
 user saw. These rules came out of the second review of the engine:
 
 - **A look counts only from after the edit.** What was read before can be older than what a colleague did.
-  A description is read right before it is written, because it is replaced as a whole.
+  Whatever changes, moves or deletes a task leaves within 5 seconds of the answer to that look, or there
+  is another look. The same goes for the tasks that Wrike moves along.
 - **After a lost answer**, an edit is sent again only if the task's `updatedDate` is the one from before.
   Otherwise the edit may have arrived and somebody may have reversed it. A link does not tell when it was
   changed, so after ten minutes without a look the user decides.
@@ -25,6 +26,14 @@ user saw. These rules came out of the second review of the engine:
 - **An answer covers only what the question showed.** If the user brings back a deleted task that had
   changed before, there is a second question about the change. If the user keeps what a colleague wrote,
   a later edit that still waits must not replace it either without a question of its own.
+- **A new value answers an old question.** If the user gives a title, status, date or other short value once
+  more and it arrives, the question about the last one ends. Descriptions, comments and text fields keep
+  their question, because the text in it may be nowhere else.
+- **A chain settles from the front.** Wrike moves linked tasks in the same second. If one has not moved, it
+  is looked at again after 3 seconds before the next edit leaves. Only the first task that is out of place
+  is sent again, and a second time only after 5 quiet seconds.
+- **A change long after the last move**, more than 30 seconds, has nothing to do with that move and needs no
+  question.
 - **Moves of one action** are sent in the order of the links, whatever order the view gave them.
 - **Both halves of a move** to another folder are one decision.
 - **What cannot be looked for** is reported after half an hour. A new task or a file is never sent again
@@ -33,6 +42,9 @@ user saw. These rules came out of the second review of the engine:
 
 **Why.** An edit that is lost, sent twice or sent over the work of a colleague costs more than a question.
 Between the last look and the write there is always a moment that Wrike's API gives us no way to close.
+For the same reason, dates that a colleague gives a linked task in the very second of the user's move can be
+taken for Wrike's own doing. Comparing the size of the shift would catch that, but it would also ask without
+need wherever Wrike counts working days differently from us.
 
 **Enforced by** `crates/sync/tests/doubt.rs`, `crates/store/tests/it/outbox.rs`, and the simulation, which
 compares titles, descriptions and dates with a record of what everybody did.

@@ -18,7 +18,7 @@ use crate::common::{Run, schedule, whole};
 use crate::scenario::Scenario;
 
 /// Between the last look and the write there is always a short time.
-const GAP: i64 = 100;
+const GAP: i64 = 15;
 /// How close Wrike's own changes are to the move that causes them.
 const TOGETHER: i64 = 2;
 

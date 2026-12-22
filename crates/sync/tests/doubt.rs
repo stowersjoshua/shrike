@@ -412,7 +412,7 @@ fn a_link_that_cannot_be_read_holds_up_no_move_forever() {
 #[test]
 fn a_late_move_is_not_taken_for_the_effect_of_a_new_link() {
     let (mut run, ids) = at_rest();
-    run.sim.quirks().cascade_delay = Duration::from_secs(2);
+    run.sim.quirks().cascade_delay = Duration::from_secs(6);
     run.sim.outside().set_dates(&ids.beans, days(2)).unwrap();
     run.pass(120);
     let edits = vec![

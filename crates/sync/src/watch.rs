@@ -22,6 +22,10 @@ use crate::{Engine, Ms, Result, SECOND};
 /// A read this long after a move shows all that came of it.
 const LATE: Ms = 30 * SECOND;
 
+/// If dates did not stay after they were sent again, Wrike takes its time with this chain. Then
+/// it has to be quiet for this long before the next attempt.
+const CALM: Ms = 5 * SECOND;
+
 /// A task that an edit can have moved, by Wrike's doing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Watched {
@@ -52,6 +56,8 @@ enum Cause {
     Follows,
     /// Perhaps somebody changed it.
     Unknown,
+    /// Somebody changed it long after everything had come to rest.
+    Later,
 }
 
 impl Watched {
@@ -63,10 +69,10 @@ impl Watched {
         if same_schedule(now, &self.after) || changed.is_some() && changed == self.updated {
             return Cause::Wrike;
         }
-        if !is_shifted(&self.after, now) {
-            return Cause::Unknown;
-        }
         let Some(changed) = changed else { return Cause::Unknown };
+        if !is_shifted(&self.after, now) {
+            return if self.is_long_after(changed) { Cause::Later } else { Cause::Unknown };
+        }
         let is_together =
             |mover: &Timestamp| (changed.as_second() - mover.as_second()).abs() <= TOGETHER;
         // A later time says nothing, because Wrike has only one for all changes of a task.
@@ -74,9 +80,17 @@ impl Watched {
             Cause::Wrike
         } else if self.later_movers.iter().any(is_together) {
             Cause::Follows
+        } else if self.is_long_after(changed) {
+            Cause::Later
         } else {
             Cause::Unknown
         }
+    }
+
+    /// Whether a change came so late that it has nothing to do with the user's moves.
+    fn is_long_after(&self, changed: Timestamp) -> bool {
+        let known = self.movers.iter().chain(&self.later_movers).chain(&self.updated).max();
+        known.is_some_and(|last| changed.as_second() - last.as_second() > LATE / SECOND)
     }
 
     /// The same when a later edit of the user has just arrived that can have moved it as well.
@@ -135,7 +149,7 @@ impl Engine {
                 {
                     match known.cause_after(&before, arrived, view.changed_at(task)?, updated) {
                         Cause::Follows => return Ok(()),
-                        Cause::Unknown => known.is_doubtful = true,
+                        Cause::Unknown | Cause::Later => known.is_doubtful = true,
                         Cause::Wrike => {}
                     }
                 }
@@ -220,7 +234,11 @@ impl Engine {
     pub(crate) fn next_look(&self) -> Option<Ms> {
         let resting = self.push.notes.watched.iter().filter(|(task, own)| self.rests(**task, own));
         let until = resting.filter_map(|(task, _)| self.push.watch_until.get(task)).copied();
-        until.filter(|until| *until > self.now).min()
+        until
+            .chain(self.push.calm_at)
+            .chain(self.push.slow_at)
+            .filter(|until| *until > self.now)
+            .min()
     }
 
     /// Looks where the watched tasks are, and puts those back that Wrike has moved. Not while an
@@ -258,9 +276,9 @@ impl Engine {
             let (Some(edit), Some(now)) = (watched.edit, here) else { continue };
             if !self.is_in_place(&view, Some(edit), &now)? {
                 match watched.cause(&now, view.changed_at(task)?) {
-                    Cause::Wrike => again.push(edit),
+                    Cause::Wrike => again.push((task, edit)),
                     Cause::Unknown => ask.push(edit),
-                    Cause::Follows => continue,
+                    Cause::Follows | Cause::Later => continue,
                 }
                 kept.insert(task, watched);
                 continue;
@@ -275,7 +293,9 @@ impl Engine {
             kept.insert(task, watched);
         }
         self.push.watch_until.retain(|task, _| kept.contains_key(task));
+        self.push.sent_again.retain(|task, _| kept.contains_key(task));
         self.push.notes.watched = kept;
+        let again = self.due_again(&view, &again)?;
         if again.is_empty() && ask.is_empty() {
             return Ok(());
         }
@@ -285,6 +305,26 @@ impl Engine {
             tx.ask_again(&ask, wall)
         })?;
         self.notice_edits(store)
+    }
+
+    /// Which dates to send again now. Wrike moves whatever is after a task along with it, so only
+    /// the first tasks are sent, and the others are looked at again afterward.
+    fn due_again(&mut self, view: &View<'_>, moved: &[(TaskId, EditId)]) -> Result<Vec<EditId>> {
+        self.push.calm_at = None;
+        let tasks: Vec<TaskId> = moved.iter().map(|(task, _)| *task).collect();
+        let first = self.push.chains.first_of(view, &tasks)?;
+        let calm = self.push.moved_at + CALM;
+        let mut due = Vec::new();
+        for (task, edit) in moved.iter().filter(|(task, _)| first.contains(task)) {
+            let count = self.push.sent_again.entry(*task).or_default();
+            if *count > 0 && self.now < calm {
+                self.push.calm_at = Some(calm);
+                continue;
+            }
+            *count += 1;
+            due.push(*edit);
+        }
+        Ok(due)
     }
 }
 

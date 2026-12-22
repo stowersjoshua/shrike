@@ -2,13 +2,13 @@
 //! trouble.
 
 use jiff::Timestamp;
-use model::{Edit, EditId, Resolution, TaskId};
+use model::{Edit, EditId, FieldValue, Resolution, TaskId};
 use rusqlite::params;
 
 use super::Trouble;
 use crate::apply::{Applied, Confirmed, RequestNo};
 use crate::error::{Result, StoreError, invalid};
-use crate::intent::{Entry, IntentState, Slot, StoredProblem, Value, entry, set_state};
+use crate::intent::{Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state};
 use crate::project::{IN_BIN, PRESENT};
 use crate::record::{column, run, value};
 use crate::tx::Tx;
@@ -96,6 +96,7 @@ impl Tx<'_> {
             };
             for entry in done {
                 tx.settle_acknowledged(&entry)?;
+                tx.answered_by(&entry)?;
                 if applied == Applied::Older {
                     // Someone changed the task after our write. Later edits were made on top of
                     // ours, so that they conflict if it was the same slot.
@@ -105,6 +106,42 @@ impl Tx<'_> {
             }
             Ok(())
         })
+    }
+
+    /// The user has given a value once more while there was a question about the last time, and it
+    /// has arrived. That is the answer. Long texts are kept, because the user can have written the
+    /// new one without a thought of what is still in the question.
+    fn answered_by(&mut self, later: &Entry) -> Result<()> {
+        let is_short = match later.slot {
+            Slot::Title
+            | Slot::Status
+            | Slot::Importance
+            | Slot::Schedule
+            | Slot::Assignee(_)
+            | Slot::Field(_) => true,
+            Slot::Description
+            | Slot::Exists
+            | Slot::Folder(_)
+            | Slot::Parent(_)
+            | Slot::Place
+            | Slot::Whole => false,
+        };
+        if !is_short {
+            return Ok(());
+        }
+        let (kind, lid) = later.entity.code();
+        // What the engine sends again keeps its old batch, and is no new word of the user.
+        let asked = entries(
+            self.conn,
+            "WHERE o.entity_kind = ?1 AND o.entity = ?2 AND o.batch < ?3 AND o.state IN (3, 4)",
+            [kind, lid, later.batch],
+        )?;
+        let is_long =
+            |old: &Entry| matches!(&old.edit, Edit::SetField(_, _, Some(FieldValue::Text(_))));
+        for old in asked.iter().filter(|old| old.slot == later.slot && !is_long(old)) {
+            self.discard(old)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn settle_acknowledged(&mut self, entry: &Entry) -> Result<()> {

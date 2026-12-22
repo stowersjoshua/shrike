@@ -16,9 +16,9 @@ use crate::{MINUTE, Ms, Result, SECOND, Setback};
 
 /// What was read longer ago is read again before something is written over it.
 pub(crate) const FRESH: Ms = MINUTE;
-/// People write in a description for a long time, and it is replaced as a whole. So it is read
-/// right before the write: this long after the answer, it is read again.
-const FRESH_TEXT: Ms = 5 * SECOND;
+/// Tasks belong to everybody. So they are read right before a write that changes or moves them:
+/// this long after the answer, they are read again.
+const FRESH_TASK: Ms = 5 * SECOND;
 /// How long a comment can still be taken back. Wrike notifies people at once.
 pub(crate) const COMMENT_HOLD: Ms = 5 * SECOND;
 /// If nobody could look for longer than this after an answer was lost, somebody else may have
@@ -167,10 +167,7 @@ impl Judge<'_> {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
-        let found = self
-            .look(subject, since)
-            .filter(|_| intent.slot != Slot::Description || self.came_within(subject, FRESH_TEXT));
-        let Some(found) = found else {
+        let Some(found) = self.fresh_task(task, since) else {
             return Ok(Verdict::Look(subject, since));
         };
         if is_quick {
@@ -211,14 +208,14 @@ impl Judge<'_> {
         Ok(Some(if is_hopeless { aside(hopeless) } else { Verdict::Wait }))
     }
 
-    /// Whether the last answer about something came within this time.
-    fn came_within(&self, subject: Subject, time: Ms) -> bool {
-        let Some(look) = self.push.looks.get(&subject) else { return false };
-        let old = look.came + time + 1;
+    /// What Wrike has just told about a task.
+    pub fn fresh_task(&self, task: TaskId, since: Ms) -> Option<&Found> {
+        let found = self.look(Subject::Task(task), since)?;
+        let old = self.push.looks.get(&Subject::Task(task))?.came + FRESH_TASK + 1;
         if old > self.now {
             self.until.set(self.until.get().min(old));
         }
-        old > self.now
+        (old > self.now).then_some(found)
     }
 
     /// A deletion takes away everything, so all of it has to be as the user saw it.

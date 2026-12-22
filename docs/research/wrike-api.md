@@ -592,7 +592,7 @@ These date rules apply to tasks only. Project dependencies accept every type.
 
 - Project lag is stored in whole days of 480 minutes. Partial days round away from zero: 1 to 480 becomes 480, -1 to -480 becomes -480. The limit is ±2147483520.
 - Create, update and delete need the `TaskDatesAndDependenciesEdit` right on **both** tasks (`ProjectDatesEdit` on both projects). Without it: 403 `not_allowed`.
-- Whether the server reschedules successors when a predecessor moves, and when that becomes visible, is UNVERIFIED (P22). The response to the PUT contains only the edited task.
+- Whether the server reschedules successors when a predecessor moves, and when that becomes visible, was measured (P22, section 22): at once, by the same number of working days. The response to the PUT contains only the edited task.
 
 ## 9. Custom fields
 
@@ -910,7 +910,7 @@ Sources: `getfoldersempty`, `getfolderssinglefolders`, `getaccountempty`, `putta
 - `updatedDate` works as a filter on both, which allows an incremental deletion feed. That deletion moves `updatedDate` is shown in the archived examples [2019]; for the descendants of a deleted folder it is UNVERIFIED (P19).
 - Items have scope `RbTask`, `RbFolder`; the virtual root has `RbRoot`.
 - By-id reads of binned items succeed and show the `Rb*` scope. UNVERIFIED (observed).
-- Restore: `PUT /tasks/{id}` or `PUT /folders/{id}` with `restore=true`. Where the item lands, and whether subtasks and dependencies return, is UNVERIFIED (P19).
+- Restore: `PUT /tasks/{id}` or `PUT /folders/{id}` with `restore=true`. A task returns to its folder without its dependencies (section 22). For subtasks and folders it is UNVERIFIED (P19).
 - No endpoint erases an item for good, and the retention time is not in the API docs.
 
 ### Approvals
@@ -1196,3 +1196,20 @@ Description markup, by how often it occurs: `br` (used far more than `p`), `li`,
 - `code` blocks written with backticks are plain text (`&#96;`).
 - Comments: mentions `<a class="stream-user-id avatar" rel="…">&#64;Name</a>`, also with the extra class
   `highlighted`; `br`; `pre`.
+
+## 22. Probed live (writes, 2026-12-22)
+
+One run of the real engine with six throwaway tasks in an empty space that only the owner sees.
+
+| Question | Result |
+|---|---|
+| P22 linked tasks | Three tasks in a row, FinishToStart. A move of the first shifts the others by as many working days, forward and backward, and over weekends |
+| P22 timing | All three have the same `updatedDate`, to the second. Longer chains were not tried |
+| Answer to a write | A `POST` or `PUT` on a task returns it in full, with `description`, `dates`, `parentIds` and `dependencyIds` |
+| Time per write | 250 to 410 ms |
+| P19 deleted task | `DELETE` returns it with `scope: "RbTask"`, the recycle bin as its parent and without `dependencyIds`. `updatedDate` moves |
+| P19 restored task | `restore=true` brings it back to its folder. **Its dependencies do not return** |
+| P30 description | `<h2>`, `<b>`, `<i>`, `<br />`, `<ul>`, `<li>` and `&amp;` come back exactly as sent |
+| P27 file names | Spaces and accents, percent-encoded, come back right |
+| `metadata` on a new task | Finds the task again after a lost answer |
+| Folder with `superTasks` | A new task with both is in the folder and below its parent |

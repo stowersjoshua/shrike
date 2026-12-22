@@ -9,6 +9,7 @@ use rusqlite::params;
 use crate::error::Result;
 use crate::intent::{Entity, Entry, Slot, Value, entry};
 use crate::outbox::task_value;
+use crate::project::PRESENT;
 use crate::record::{self, Record, collect, exists, run, value};
 use crate::tx::Tx;
 use crate::view::View;
@@ -121,11 +122,21 @@ impl Tx<'_> {
             if let (Some(then), Some(now)) = (find(&seen, slot), find(&now, slot))
                 && then != now
                 && changes.iter().all(|(other, ..)| *other != slot)
+                && !self.went_with_parent(slot, &now)?
             {
                 changes.push((slot, then, now));
             }
         }
         Ok(Some(changes))
+    }
+
+    /// Whether a task is no longer below another one because that one was deleted. The user wants
+    /// this one gone as well, so nobody has done anything that they need to know.
+    fn went_with_parent(&self, slot: Slot, now: &Value) -> Result<bool> {
+        let (Slot::Parent(parent), Value::Member(false)) = (slot, now) else { return Ok(false) };
+        let sql = "SELECT state FROM task_base WHERE lid = ?1";
+        let state: Option<i64> = value(self.conn, sql, [parent.0])?;
+        Ok(state != Some(PRESENT))
     }
 }
 

@@ -70,6 +70,14 @@ pub(crate) struct Push {
     pub settled_at: BTreeMap<EditId, Ms>,
     /// How long to watch a task that can have moved. A look from after that is the last word.
     pub watch_until: BTreeMap<TaskId, Ms>,
+    /// Watched tasks whose dates were sent again already, and how often.
+    pub sent_again: BTreeMap<TaskId, u32>,
+    /// When all was last known that came of a move.
+    pub moved_at: Ms,
+    /// When dates are due that are not sent again at once.
+    pub calm_at: Option<Ms>,
+    /// When to look once more at tasks that did not move with another one, as they should have.
+    pub slow_at: Option<Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
     /// Creates that were not found among the living tasks, and when that was asked.
@@ -506,6 +514,10 @@ impl Engine {
             }
             for intent in &taken {
                 engine.has_dates(&tx.view()?, intent)?;
+                let mut notes = engine.push.notes.moves.iter_mut();
+                if let Some(note) = notes.find(|note| note.by == intent.id) {
+                    note.arrived = changed;
+                }
             }
             Ok(taken)
         })?;

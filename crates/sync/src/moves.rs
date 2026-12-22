@@ -33,6 +33,9 @@ use crate::{Engine, Ms, Result, SECOND};
 const MANY: usize = 200;
 /// If Wrike does not say when, dates that were read this soon after an edit left were moved by it.
 const AT_ONCE: Ms = 15 * SECOND;
+/// If the tasks after a moved one are still where they were, they are looked at again after this
+/// time.
+const SLOW: Ms = 3 * SECOND;
 /// Wrike moves other tasks within this many seconds of the one that the user has moved. Whoever
 /// changes them later was somebody else, or Wrike took its time, and then the user is asked.
 pub(crate) const TOGETHER: i64 = 2;
@@ -182,6 +185,13 @@ impl Chains {
         }))
     }
 
+    /// Those of some tasks that are after none of the others.
+    pub fn first_of(&mut self, view: &View<'_>, tasks: &[TaskId]) -> Result<BTreeSet<TaskId>> {
+        let mut after = HashSet::new();
+        self.follow(view, None, tasks, Way::After, &mut after)?;
+        Ok(tasks.iter().filter(|task| !after.contains(task)).copied().collect())
+    }
+
     /// The tasks that Wrike can move because of an edit.
     pub fn followers(
         &mut self,
@@ -273,6 +283,7 @@ impl Engine {
     /// Asks for the tasks that may have moved, and closes the notes for which all is known.
     pub(crate) fn follow_moves(&mut self, store: &mut Store) -> Result<()> {
         let view = store.view();
+        self.push.slow_at = None;
         let mut open = Vec::new();
         for note in std::mem::take(&mut self.push.notes.moves) {
             let state = match view.intent(note.by) {
@@ -294,6 +305,9 @@ impl Engine {
                             is_known = false;
                         }
                     }
+                    if is_known && self.may_be_slow(&view, &note, since + SLOW)? {
+                        is_known = false;
+                    }
                     if is_known {
                         self.close_move(&view, &note)?;
                     } else {
@@ -308,6 +322,34 @@ impl Engine {
         self.check_watched(store)
     }
 
+    /// Whether Wrike has not moved the tasks after a moved one yet. It does so at once as a rule. If
+    /// not, the next edits must not build on dates that are about to change, so all is looked at
+    /// once more, at this time or later.
+    fn may_be_slow(&mut self, view: &View<'_>, note: &Move, at: Ms) -> Result<bool> {
+        if !matches!(view.intent(note.by)?.edit, Edit::SetSchedule(..)) {
+            return Ok(false);
+        }
+        let mut is_slow = false;
+        for (task, _) in &note.before {
+            let subject = Subject::Task(*task);
+            let has_moved = view.changed_at(*task)? != note.updated.get(task).copied();
+            if has_moved
+                || self.push.look(subject, at).is_some()
+                || matches!(self.push.look(subject, 0), Some(Found::Gone))
+                || !self.is_readable(view, *task)?
+            {
+                continue;
+            }
+            is_slow = true;
+            if self.now < at {
+                self.push.slow_at = Some(self.push.slow_at.map_or(at, |known| known.min(at)));
+            } else {
+                self.push.need(subject, at);
+            }
+        }
+        Ok(is_slow)
+    }
+
     /// The note to keep while an edit is on its way, if it can move anything.
     pub(crate) fn note_move(
         &self,
@@ -320,6 +362,7 @@ impl Engine {
             by: intent.id,
             before: Vec::new(),
             updated: BTreeMap::new(),
+            arrived: None,
             unseen: BTreeSet::new(),
         };
         for task in chains.followers(view, &self.push.line, &self.family, intent)? {
@@ -356,6 +399,7 @@ impl Engine {
 
     /// Compares the dates before and after.
     fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
+        self.push.moved_at = self.now;
         let mover = view.intent(note.by)?.edit.task();
         // If the moved task is somewhere else by now, its time is that of a later move, and that
         // one took the others along as well.
@@ -364,7 +408,11 @@ impl Engine {
             Some(task) if self.is_in_place(view, Some(note.by), &task.schedule)? => Some(task.id),
             _ => None,
         };
-        let by = mover.map(|task| view.changed_at(task)).transpose()?.flatten();
+        let by = match (mover, note.arrived) {
+            (Some(_), Some(arrived)) => Some(arrived),
+            (Some(task), None) => view.changed_at(task)?,
+            (None, _) => None,
+        };
         for (task, before) in &note.before {
             if matches!(self.push.look(Subject::Task(*task), 0), Some(Found::Gone)) {
                 continue;

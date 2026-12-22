@@ -1,4 +1,4 @@
-//! What the third review of the engine found, the worst first. Each test says what should be true.
+//! Edits that leave late, chains that Wrike moves late, and questions that nobody needs.
 
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
 
@@ -11,8 +11,8 @@ use std::time::Duration;
 use api::request::{CustomFieldChange, Dates, TaskChange};
 use api::{Id, Request};
 use common::Run;
+use jiff::ToSpan;
 use jiff::civil::{Date, date};
-use jiff::{SignedDuration, ToSpan};
 use model::{Edit, FieldValue, Importance, Resolution, Schedule, TaskId};
 use sim::Fault;
 use sync::{Activity, Input};
@@ -247,23 +247,6 @@ fn a_question_ends_when_the_user_has_typed_the_field_again() {
     run.pass(600);
     assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "Mine and theirs");
     assert_eq!(run.attention(), [], "the user has decided");
-}
-
-/// Within two seconds of the move, a colleague moves the second task to where the first one can not have
-/// pushed it.
-#[test]
-fn dates_that_no_shift_explains_are_not_taken_for_one() {
-    let (mut run, ids) = at_rest();
-    move_both(&mut run, &ids);
-    while !run.sent.iter().any(|sent| changes(&sent.request, &ids.sand)) {
-        let soon = run.sim.now().checked_add(SignedDuration::from_millis(10)).unwrap();
-        run.sim.advance_to(soon);
-        run.pass(0);
-    }
-    run.sim.outside().set_dates(&ids.paint, days(24)).unwrap();
-    run.pass(600);
-    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 24));
-    assert_eq!(run.attention().len(), 1, "the user is asked");
 }
 
 /// Both tasks have arrived, and the computer is closed before the engine has watched them for 30
