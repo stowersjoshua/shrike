@@ -399,6 +399,10 @@ impl Backend for DemoBackend {
         })
     }
 
+    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
+        self.reply(move |inner| inner.files.keep(&name, &bytes))
+    }
+
     fn load_local(&self, key: String) -> Reply<Option<String>> {
         self.reply(move |inner| Ok(inner.lock().local.get(&key).cloned()))
     }

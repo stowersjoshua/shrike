@@ -1,0 +1,349 @@
+//! The backend that the interface talks to. It only hands work to other threads.
+
+use std::fmt;
+use std::fs::File;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use async_channel::Receiver;
+use model::{
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Edit, EditBatch, EditId, Event,
+    FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail,
+    TaskId, TaskPatch, TaskSet, UndoToken,
+};
+use store::{ChangeSet, Entity, Store, StoreError};
+use tokio::runtime::Handle;
+use tokio::sync::Notify;
+use tokio::task::AbortHandle;
+
+use crate::carrier::Carrier;
+use crate::engine::{Input, Maker};
+use crate::files::{Downloads, Form, Kept};
+use crate::queue::{Lane, Queue};
+use crate::readers::{self, Readers};
+use crate::settings::Settings;
+use crate::shared::Shared;
+use crate::writer::{Command, Done, Writer, write};
+use crate::{AccountError, answer, clock, disk, signals};
+
+/// How long to wait before looking for a keyring again.
+const KEYRING_PAUSE: Duration = Duration::from_secs(30);
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The data of one account. Clones are the same backend.
+///
+/// It works from the moment it exists, with what is on this computer. Syncing begins as soon as
+/// the keyring has given the token. If that fails, [`Backend::sync_status`] says why, and
+/// [`Backend::sync_now`] tries again.
+///
+/// Await [`crate::Accounts::close`] before the application ends, or an edit of the last
+/// milliseconds may not be saved yet.
+#[derive(Clone, Debug)]
+pub struct LocalBackend(Arc<Inner>);
+
+struct Inner {
+    shared: Arc<Shared>,
+    queue: Arc<Queue<Command>>,
+    readers: Readers,
+    downloads: Arc<Downloads>,
+    kept: Kept,
+    tokio: Handle,
+    threads: Mutex<Vec<JoinHandle<()>>>,
+    /// What goes on until the end: listening to the system, and asking the keyring.
+    tasks: Mutex<Vec<AbortHandle>>,
+    /// Somebody wants to sync, but there is no token yet.
+    token_wanted: Arc<Notify>,
+}
+
+impl fmt::Debug for Inner {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Inner").field("shared", &self.shared).finish_non_exhaustive()
+    }
+}
+
+/// What a backend needs to know about its place.
+pub(crate) struct Place {
+    /// For the database and what must not be lost.
+    pub data: PathBuf,
+    pub cache: PathBuf,
+    /// Whether the server is on this computer, so that the network does not matter.
+    pub is_local: bool,
+    /// Held as long as a thread uses the database.
+    pub lock: Arc<File>,
+}
+
+impl LocalBackend {
+    /// Opens the database and answers once it can be read. Waits for the disk, so not for the
+    /// main thread.
+    pub(crate) async fn open(
+        place: Place,
+        settings: &Settings,
+        maker: Maker,
+    ) -> Result<Self, AccountError> {
+        disk::private_dir(&place.data).map_err(AccountError::storage)?;
+        let tokio = Handle::current();
+        let queue = Arc::new(Queue::default());
+        let shared = Arc::new(Shared::new());
+        let kept = Kept::new(place.data.join("pasted"));
+        let carrier = Carrier::new(tokio.clone(), queue.clone());
+        let (writer, opened) = Writer::start(
+            place.data.clone(),
+            queue.clone(),
+            shared.clone(),
+            carrier,
+            maker,
+            kept.clone(),
+            place.lock,
+        )
+        .map_err(AccountError::storage)?;
+        opened.await?;
+        let (readers, mut threads) = Readers::start(&place.data).map_err(AccountError::storage)?;
+        threads.push(writer);
+
+        let to_engine = queue.clone();
+        let is_local = place.is_local;
+        let listening = tokio.spawn(signals::listen(settings.system_bus.clone(), move |input| {
+            if !(is_local && matches!(input, Input::Network(_))) {
+                to_engine.add(Lane::Rest, Command::Tell(input));
+            }
+        }));
+        let downloads = Arc::new(Downloads::new(place.cache, settings.cache_limit));
+        downloads.trim_later();
+        Ok(Self(Arc::new(Inner {
+            shared,
+            queue,
+            readers,
+            downloads,
+            kept,
+            tokio,
+            threads: Mutex::new(threads),
+            tasks: Mutex::new(vec![listening.abort_handle()]),
+            token_wanted: Arc::default(),
+        })))
+    }
+
+    /// Asks for the token until there is one: whenever the user wants to sync, and sometimes by
+    /// itself, because a keyring can start later than the application.
+    pub(crate) fn look_for_token<F>(&self, at_once: bool, find: impl Fn() -> F + Send + 'static)
+    where
+        F: Future<Output = Command> + Send,
+    {
+        let (queue, shared) = (self.0.queue.clone(), self.0.shared.clone());
+        let wanted = self.0.token_wanted.clone();
+        if at_once {
+            wanted.notify_one();
+        }
+        let looking = self.0.tokio.spawn(async move {
+            let mut again = false;
+            loop {
+                if again {
+                    let _ = tokio::time::timeout(KEYRING_PAUSE, wanted.notified()).await;
+                } else {
+                    wanted.notified().await;
+                }
+                if shared.client().is_none() {
+                    let command = find().await;
+                    // Asking a locked keyring again and again would open a window each time.
+                    again = matches!(command, Command::Unconnected(AccountError::NoKeyring));
+                    queue.add(Lane::Rest, command);
+                }
+            }
+        });
+        lock(&self.0.tasks).push(looking.abort_handle());
+    }
+
+    /// Edits that Wrike does not have: on their way, or waiting for a decision. Signing out loses
+    /// them. Cheap.
+    pub fn unsent(&self) -> usize {
+        self.0.shared.status().pending + self.0.shared.attention()
+    }
+
+    pub(crate) fn command(&self, command: Command) {
+        self.0.queue.add(Lane::Rest, command);
+    }
+
+    /// Finishes what the user asked for and stops all threads. Later calls get an error. Waits.
+    pub(crate) fn close(&self) {
+        self.0.stop();
+        self.0.queue.close();
+        let threads = std::mem::take(&mut *lock(&self.0.threads));
+        readers::join(threads);
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Store) -> Result<(T, ChangeSet), StoreError> + Send + 'static,
+    ) -> Reply<T> {
+        let (answer, reply) = answer::reply();
+        let work = Box::new(move |store: &mut Store| match work(store) {
+            Ok((value, changes)) => {
+                Done { changes: Some(changes), answer: Box::new(move || answer.give(Ok(value))) }
+            }
+            Err(error) => {
+                let give = move || answer.give(Err(BackendError::from(error)));
+                Done { changes: None, answer: Box::new(give) }
+            }
+        });
+        write(&self.0.queue, work);
+        reply
+    }
+
+    fn file(&self, id: AttachmentId, form: Form) -> Reply<PathBuf> {
+        let inner = self.0.clone();
+        let place = inner.readers.ask(move |reader| {
+            reader.read(|view| {
+                if let Some(remote) = view.remote_id(Entity::Attachment(id))? {
+                    return Ok(Source::Remote(remote));
+                }
+                let here = view.unsettled()?.into_iter().find_map(|intent| match intent.edit {
+                    Edit::AddAttachment { path, .. } if intent.entity == Entity::Attachment(id) => {
+                        Some(path)
+                    }
+                    _ => None,
+                });
+                // Not in Wrike yet, so the file it is made from is the only one.
+                here.filter(|path| path.exists()).map(Source::Here).ok_or(StoreError::NotFound)
+            })
+        });
+        self.spawn(async move {
+            match place.await? {
+                Source::Here(path) => Ok(path),
+                Source::Remote(remote) => {
+                    inner.downloads.get(inner.shared.client(), id, remote, form).await
+                }
+            }
+        })
+    }
+
+    /// Runs it on the runtime, so that it goes on even if nobody waits for the answer.
+    fn spawn<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Result<T, BackendError>> + Send + 'static,
+    ) -> Reply<T> {
+        let (answer, reply) = answer::reply();
+        self.0.tokio.spawn(async move { answer.give(work.await) });
+        reply
+    }
+}
+
+/// Where the content of an attachment is.
+enum Source {
+    Here(PathBuf),
+    Remote(api::Id),
+}
+
+impl Inner {
+    fn stop(&self) {
+        self.shared.close();
+        lock(&self.tasks).drain(..).for_each(|task| task.abort());
+        self.readers.close();
+    }
+}
+
+impl Drop for Inner {
+    /// Does not wait: the threads finish what they have and end by themselves.
+    fn drop(&mut self) {
+        self.stop();
+        self.queue.close();
+    }
+}
+
+impl Backend for LocalBackend {
+    fn catalog(&self) -> Arc<Catalog> {
+        self.0.shared.catalog()
+    }
+
+    fn tasks(&self, scope: Scope) -> Reply<TaskSet> {
+        self.0.readers.ask(move |reader| reader.tasks(scope))
+    }
+
+    fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
+        self.0.readers.ask(move |reader| reader.patch(scope, &ids))
+    }
+
+    fn detail(&self, task: TaskId) -> Reply<TaskDetail> {
+        let downloads = self.0.downloads.clone();
+        self.0.readers.ask(move |reader| {
+            let detail = reader.detail(task)?.ok_or(StoreError::NotFound)?;
+            downloads.remember(&detail.attachments);
+            Ok(detail)
+        })
+    }
+
+    fn search(&self, query: SearchQuery) -> Reply<Vec<SearchHit>> {
+        self.0.readers.ask(move |reader| reader.search(&query))
+    }
+
+    fn submit(&self, batch: EditBatch) -> Reply<Receipt> {
+        self.write(move |store| store.submit(&batch, clock::now()))
+    }
+
+    fn undo(&self, token: UndoToken) -> Reply<Receipt> {
+        self.write(move |store| store.undo(token, clock::now()))
+    }
+
+    fn attention(&self) -> Reply<Vec<AttentionItem>> {
+        self.0.readers.ask(|reader| reader.attention())
+    }
+
+    fn resolve(&self, edit: EditId, how: Resolution) -> Reply<()> {
+        self.write(move |store| store.write(|tx| tx.resolve(edit, how)))
+    }
+
+    fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>) {
+        self.command(Command::Tell(Input::Viewing(scope, task)));
+    }
+
+    fn sync_now(&self) {
+        if self.0.shared.client().is_none() {
+            self.0.token_wanted.notify_one();
+        }
+        self.command(Command::Tell(Input::SyncNow));
+    }
+
+    fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()> {
+        self.write(move |store| store.write(|tx| tx.set_synced(&spaces)))
+    }
+
+    fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        self.file(attachment, Form::Whole)
+    }
+
+    fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        self.file(attachment, Form::Preview)
+    }
+
+    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
+        let inner = self.0.clone();
+        let (answer, reply) = answer::reply();
+        self.0.tokio.spawn_blocking(move || {
+            // The directory may be on its way out.
+            if !inner.shared.is_closed() {
+                let kept = inner.kept.keep(&name, &bytes);
+                answer.give(kept.map_err(|error| BackendError::Storage(error.to_string())));
+            }
+        });
+        reply
+    }
+
+    fn load_local(&self, key: String) -> Reply<Option<String>> {
+        self.0.readers.ask(move |reader| reader.load_local(&key))
+    }
+
+    fn save_local(&self, key: String, value: String) -> Reply<()> {
+        self.write(move |store| store.write(|tx| tx.save_local(&key, &value)))
+    }
+
+    fn sync_status(&self) -> SyncStatus {
+        self.0.shared.status()
+    }
+
+    fn subscribe(&self) -> Receiver<Event> {
+        self.0.shared.subscribe()
+    }
+}

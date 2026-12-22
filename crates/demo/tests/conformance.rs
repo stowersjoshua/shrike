@@ -25,3 +25,7 @@ mod slow_answers {
     const SHORT: Duration = Duration::from_millis(2);
     model::conformance_tests!(|| with(SHORT, Sending::After(SHORT)));
 }
+
+mod files {
+    model::conformance_file_tests!(|| std::sync::Arc::new(demo::DemoBackend::new()));
+}

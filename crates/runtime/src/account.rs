@@ -1,0 +1,436 @@
+//! Signing in and out, and starting with the account that is there.
+
+use std::fmt;
+use std::fs::{self, File};
+use std::io;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+
+use api::request::ContactQuery;
+use api::{Client, Host, Reply, Request, Token, wire};
+use serde::{Deserialize, Serialize};
+use tokio::runtime::{Builder, Handle, Runtime};
+
+use crate::answer::{Later, later};
+use crate::backend::{LocalBackend, Place};
+use crate::engine::Maker;
+use crate::secrets::{Secrets, TokenText};
+use crate::settings::Settings;
+use crate::writer::{Command, Connector};
+use crate::{AccountError, disk};
+
+const ABOUT: &str = "account.json";
+/// Its presence means that the user signed out and that everything next to it must go.
+const LEAVING: &str = "signed-out";
+
+/// What the start of the runtime found.
+#[derive(Debug)]
+pub enum Start {
+    /// Another process has the data. Raise its window and end.
+    AlreadyRunning,
+    /// Nobody is signed in: ask for an address and a token, and call [`Accounts::connect`].
+    SignedOut(Accounts),
+    Ready(Accounts, LocalBackend),
+}
+
+/// The account that is signed in. There is at most one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Account {
+    /// The server, such as `app-eu.wrike.com`.
+    pub host: String,
+    /// The person.
+    pub user: String,
+    /// The company.
+    pub name: String,
+    /// Names the directories and the entry in the keyring.
+    pub(crate) key: String,
+}
+
+/// Signs in and out. Clones are the same thing. Keep one as long as the application runs.
+#[derive(Clone)]
+pub struct Accounts(Arc<Core>);
+
+struct Core {
+    settings: Settings,
+    secrets: Secrets,
+    maker: Box<dyn Fn() -> Maker + Send + Sync>,
+    /// Keeps other processes out. `None` once the application is about to end.
+    lock: Mutex<Option<Arc<File>>>,
+    runtime: Option<Runtime>,
+    open: Mutex<Option<(Account, LocalBackend)>>,
+    /// One change at a time.
+    turn: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl fmt::Debug for Accounts {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without names.
+        f.debug_struct("Accounts").field("is_open", &self.open().is_some()).finish()
+    }
+}
+
+/// Starts everything. Returns at once; the answer comes when the local data can be read, without
+/// waiting for the keyring or the network.
+///
+/// Await the answer on the GTK main context, as with a [`model::Reply`].
+pub fn start(settings: Settings) -> Later<Start> {
+    start_with(settings, || Maker::new(crate::engine::Missing::default))
+}
+
+pub(crate) fn start_with(
+    settings: Settings,
+    maker: impl Fn() -> Maker + Send + Sync + 'static,
+) -> Later<Start> {
+    let (answer, reply) = later();
+    let work = move || answer.give(begin(settings, Box::new(maker)));
+    match thread::Builder::new().name("start".to_owned()).spawn(work) {
+        Ok(_) => reply,
+        Err(error) => Box::pin(std::future::ready(Err(AccountError::storage(error)))),
+    }
+}
+
+fn begin(
+    settings: Settings,
+    maker: Box<dyn Fn() -> Maker + Send + Sync>,
+) -> Result<Start, AccountError> {
+    disk::private_dir(&settings.data).map_err(AccountError::storage)?;
+    let lock = disk::lock(&settings.data.join("lock")).map_err(AccountError::storage)?;
+    let Some(lock) = lock else { return Ok(Start::AlreadyRunning) };
+    let runtime = Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_name("network")
+        .enable_all()
+        .build()
+        .map_err(AccountError::storage)?;
+    let handle = runtime.handle().clone();
+    let accounts = Accounts(Arc::new(Core {
+        secrets: Secrets::new(&settings),
+        settings,
+        maker,
+        lock: Mutex::new(Some(Arc::new(lock))),
+        runtime: Some(runtime),
+        open: Mutex::default(),
+        turn: Arc::default(),
+    }));
+    handle.block_on(accounts.resume())
+}
+
+impl Accounts {
+    /// Who is signed in. Cheap.
+    pub fn account(&self) -> Option<Account> {
+        self.open().as_ref().map(|(account, _)| account.clone())
+    }
+
+    /// Checks the address and the token with Wrike, and only if they work keeps the token in the
+    /// keyring and opens the account.
+    ///
+    /// `host` is what the user typed or pasted, such as `www.wrike.com` or a link to a task.
+    ///
+    /// Also the way back after [`model::SyncPhase::NeedsSignIn`]: with a new token of the same
+    /// person, the open backend goes on with it, and is the one that is returned. A token of
+    /// somebody else gives [`AccountError::OtherAccount`].
+    pub fn connect(&self, host: String, token: String) -> Later<LocalBackend> {
+        let this = self.clone();
+        self.spawn(async move { this.sign_in(&host, &TokenText::new(&token)).await })
+    }
+
+    /// Removes the token from the keyring and everything of the account from this computer. The
+    /// backend stops working. Before calling this, warn the user if [`LocalBackend::unsent`] is
+    /// not zero, because those edits are lost.
+    ///
+    /// If the token cannot be removed, nothing is, and the account stays as it was. The token
+    /// itself stays valid until the user revokes it in Wrike.
+    pub fn sign_out(&self) -> Later<()> {
+        let this = self.clone();
+        self.spawn(async move { this.leave().await })
+    }
+
+    /// Waits until everything the user did is saved, and stops for good. Await it before the
+    /// application ends.
+    pub fn close(&self) -> Later<()> {
+        let this = self.clone();
+        self.spawn(async move {
+            // Not in turn, because signing in or out may be waiting for the user.
+            let lock = this.lock().take();
+            this.shut().await?;
+            // Another process may start as soon as this has answered.
+            drop(lock);
+            Ok(())
+        })
+    }
+
+    fn open(&self) -> MutexGuard<'_, Option<(Account, LocalBackend)>> {
+        self.0.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<Arc<File>>> {
+        self.0.lock.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn handle(&self) -> Option<&Handle> {
+        self.0.runtime.as_ref().map(Runtime::handle)
+    }
+
+    fn spawn<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Result<T, AccountError>> + Send + 'static,
+    ) -> Later<T> {
+        let (answer, reply) = later();
+        if let Some(handle) = self.handle() {
+            handle.spawn(async move { answer.give(work.await) });
+        }
+        reply
+    }
+
+    /// Opens the account that was open last time.
+    async fn resume(self) -> Result<Start, AccountError> {
+        let found = self.find().map_err(AccountError::storage)?;
+        let backend = match (found, &self.0.settings.simulator) {
+            (Some(account), _) => {
+                let backend = self.open_backend(&account, true).await?;
+                *self.open() = Some((account, backend.clone()));
+                backend
+            }
+            // The simulator tells who its user is.
+            (None, Some(simulator)) => {
+                let (address, token) = (simulator.address.clone(), simulator.token.clone());
+                self.sign_in(&address, &token).await?
+            }
+            (None, None) => return Ok(Start::SignedOut(self)),
+        };
+        Ok(Start::Ready(self, backend))
+    }
+
+    /// Looks for an account, and finishes signing out where that was interrupted.
+    fn find(&self) -> io::Result<Option<Account>> {
+        let mut found = None;
+        for entry in fs::read_dir(&self.0.settings.data)? {
+            let dir = entry?.path();
+            if dir.join(LEAVING).exists() {
+                let key = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.remove_data(&key)?;
+                self.remove_token_later(key);
+                continue;
+            }
+            let about = match fs::read(dir.join(ABOUT)) {
+                Ok(about) => about,
+                Err(_) if !dir.join(ABOUT).exists() => continue,
+                Err(error) => return Err(error),
+            };
+            found = Some(serde_json::from_slice(&about)?);
+        }
+        Ok(found)
+    }
+
+    /// Removes everything of an account but the marker, so that this starts again if it is
+    /// interrupted.
+    fn remove_data(&self, key: &str) -> io::Result<()> {
+        let dir = self.0.settings.data.join(key);
+        disk::remove_dir(&self.0.settings.cache.join(key))?;
+        for entry in fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                disk::remove_dir(&path)?;
+            } else if !path.ends_with(LEAVING) {
+                disk::remove_file(&path)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes a token that was left behind, and then the marker. The keyring may be locked, which
+    /// must not hold up the start. If it fails, the marker makes sure that it is tried again.
+    fn remove_token_later(&self, key: String) {
+        let dir = self.0.settings.data.join(&key);
+        let (secrets, turn) = (self.0.secrets.clone(), self.0.turn.clone());
+        let work = async move {
+            let _turn = turn.lock().await;
+            // Without a marker, somebody signed in to the account again.
+            if !dir.join(LEAVING).exists() {
+                return;
+            }
+            let removed = match secrets.delete(&key).await {
+                Ok(()) => disk::remove_dir(&dir).map_err(AccountError::storage),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = removed {
+                tracing::warn!(%error, "a token could not be removed yet");
+            }
+        };
+        if let Some(handle) = self.handle() {
+            handle.spawn(work);
+        }
+    }
+
+    async fn sign_in(&self, host: &str, token: &TokenText) -> Result<LocalBackend, AccountError> {
+        let _turn = self.0.turn.lock().await;
+        let address = host.trim();
+        let host: Host = address.parse()?;
+        // Anything else that `Host` accepts is on this computer.
+        let is_local = !host.name().ends_with("wrike.com");
+        if is_local && !self.0.settings.allows_loopback {
+            return Err(AccountError::Address);
+        }
+        let mut account = self.check(host, token.token()).await?;
+        if is_local {
+            // With its port.
+            address.clone_into(&mut account.host);
+        }
+        let open = self.open().clone();
+        if let Some((current, _)) = &open
+            && current.key != account.key
+        {
+            return Err(AccountError::OtherAccount {
+                current: format!("{} at {}", current.user, current.name),
+            });
+        }
+        let label = format!("Wrike ({} at {})", account.user, account.name);
+        self.0.secrets.store(&account.key, &label, token).await?;
+
+        let dir = self.0.settings.data.join(&account.key);
+        let about = serde_json::to_vec_pretty(&account).map_err(AccountError::storage)?;
+        disk::private_dir(&dir)
+            // Signing out of this account may not have been finished. That is over now.
+            .and_then(|()| disk::remove_file(&dir.join(LEAVING)))
+            .and_then(|()| disk::replace(&dir.join(ABOUT), &about))
+            .map_err(AccountError::storage)?;
+        let backend = match open {
+            Some((_, backend)) => backend,
+            None => self.open_backend(&account, false).await?,
+        };
+        *self.open() = Some((account.clone(), backend.clone()));
+        if self.lock().is_none() {
+            self.shut().await?;
+        }
+        backend.command(self.connector(&account, token.token()));
+        Ok(backend)
+    }
+
+    /// Asks Wrike who this is.
+    async fn check(&self, host: Host, token: Token) -> Result<Account, AccountError> {
+        let name = host.name().to_owned();
+        let client = Client::new(host, &token, self.0.settings.timeouts)?;
+        let not_wrike = || AccountError::NotWrike { host: name.clone() };
+        let failed = |error| AccountError::from_check(&error, &name);
+
+        let me = Request::ListContacts(ContactQuery { me: true, ..ContactQuery::default() });
+        let Reply::Contacts(contacts) = client.send(&me).await.map_err(failed)? else {
+            return Err(not_wrike());
+        };
+        let me = contacts.into_iter().next().ok_or_else(not_wrike)?;
+        let company = Request::GetAccount { fields: Vec::new() };
+        let Reply::Account(company) = client.send(&company).await.map_err(failed)? else {
+            return Err(not_wrike());
+        };
+        Ok(Account {
+            host: name.clone(),
+            user: full_name(&me),
+            key: safe_key(&[company.id.as_str(), me.id.as_str()]),
+            name: company.name.unwrap_or_default(),
+        })
+    }
+
+    /// With `find_token`, the backend begins to look for its token.
+    async fn open_backend(
+        &self,
+        account: &Account,
+        find_token: bool,
+    ) -> Result<LocalBackend, AccountError> {
+        let Settings { data, cache, allows_loopback, .. } = &self.0.settings;
+        let Some(lock) = self.lock().clone() else {
+            return Err(AccountError::Storage("the application is about to end".to_owned()));
+        };
+        let place = Place {
+            data: data.join(&account.key),
+            cache: cache.join(&account.key),
+            is_local: *allows_loopback,
+            lock,
+        };
+        let backend = LocalBackend::open(place, &self.0.settings, (self.0.maker)()).await?;
+        let (core, account) = (Arc::downgrade(&self.0), account.clone());
+        backend.look_for_token(find_token, move || {
+            let (this, account) = (core.upgrade().map(Self), account.clone());
+            async move {
+                match this {
+                    Some(this) => this.find_token(&account).await,
+                    None => Command::Unconnected(AccountError::TokenMissing),
+                }
+            }
+        });
+        Ok(backend)
+    }
+
+    /// Gets the token from the keyring, which may ask the user for a password.
+    async fn find_token(&self, account: &Account) -> Command {
+        if let Some(simulator) = &self.0.settings.simulator {
+            return self.connector(account, simulator.token.token());
+        }
+        match self.0.secrets.load(&account.key).await {
+            Ok(Some(token)) => self.connector(account, token.token()),
+            Ok(None) => Command::Unconnected(AccountError::TokenMissing),
+            Err(error) => {
+                tracing::warn!(%error, "the keyring did not give the token");
+                Command::Unconnected(error)
+            }
+        }
+    }
+
+    fn connector(&self, account: &Account, token: Token) -> Command {
+        let timeouts = self.0.settings.timeouts;
+        let address = match &self.0.settings.simulator {
+            // It may be on another port than last time.
+            Some(simulator) => simulator.address.clone(),
+            None => account.host.clone(),
+        };
+        Command::Connect(Connector::new(move || {
+            let made = Client::new(address.parse().ok()?, &token, timeouts);
+            made.inspect_err(|error| tracing::error!(%error, "no client")).ok()
+        }))
+    }
+
+    async fn leave(&self) -> Result<(), AccountError> {
+        let _turn = self.0.turn.lock().await;
+        let Some((account, _)) = self.open().clone() else { return Ok(()) };
+        let dir = self.0.settings.data.join(&account.key);
+        let marker = dir.join(LEAVING);
+        disk::replace(&marker, b"").map_err(AccountError::storage)?;
+        if let Err(error) = self.0.secrets.delete(&account.key).await {
+            disk::remove_file(&marker).map_err(AccountError::storage)?;
+            return Err(error);
+        }
+        self.shut().await?;
+        self.remove_data(&account.key)
+            .and_then(|()| disk::remove_dir(&dir))
+            .map_err(AccountError::storage)
+    }
+
+    async fn shut(&self) -> Result<(), AccountError> {
+        let open = self.open().take();
+        if let Some((_, backend)) = open {
+            let closing = tokio::task::spawn_blocking(move || backend.close());
+            closing.await.map_err(AccountError::storage)?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Core {
+    /// Dropping the runtime would wait for downloads, perhaps on the main thread.
+    fn drop(&mut self) {
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+fn full_name(contact: &wire::Contact) -> String {
+    let names = [&contact.first_name, &contact.last_name];
+    let names: Vec<_> = names.into_iter().flatten().map(|name| name.trim()).collect();
+    names.join(" ").trim().to_owned()
+}
+
+/// A name for directories. Ids are letters, digits and `=`, but they come from outside.
+fn safe_key(ids: &[&str]) -> String {
+    let clean = |id: &&str| -> String { id.chars().filter(char::is_ascii_alphanumeric).collect() };
+    ids.iter().map(clean).collect::<Vec<_>>().join("-")
+}

@@ -6,17 +6,18 @@ mod common;
 
 use std::collections::{BTreeMap, HashMap};
 use std::future::ready;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
 use model::query::Context;
 use model::replay::{self, Effect};
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment, CommentId, Edit,
-    EditBatch, EditId, Event, FolderId, FolderKind, Link, LinkId, Receipt, Reply, Resolution,
-    Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncPhase, SyncState, SyncStatus,
-    Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    Attachment, AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment,
+    CommentId, Edit, EditBatch, EditId, Event, FolderId, FolderKind, Link, LinkId, Receipt, Reply,
+    Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup, SyncPhase, SyncState,
+    SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,6 +34,8 @@ enum Fault {
     ReversesComments,
     IgnoresTheLimit,
     KeepsCompletedWork,
+    KeepsOneFileOfEachName,
+    TrustsFileNames,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,7 +43,14 @@ struct Item {
     task: Task,
     description: String,
     comments: Vec<Comment>,
+    files: Vec<(AttachmentId, PathBuf)>,
     deleted: bool,
+}
+
+impl Item {
+    fn new(task: Task, description: String) -> Self {
+        Self { task, description, comments: Vec::new(), files: Vec::new(), deleted: false }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -59,12 +69,33 @@ struct Inner {
     batches: Vec<(State, State)>,
     local: HashMap<String, String>,
     subscribers: Vec<async_channel::Sender<Event>>,
+    kept: usize,
 }
 
 #[derive(Debug)]
 struct MemoryBackend {
     fault: Fault,
+    dir: Folder,
     inner: Mutex<Inner>,
+}
+
+/// A new folder that goes with the backend.
+#[derive(Debug)]
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let number = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("model-conformance-{}-{number}", std::process::id());
+        Self(std::env::temp_dir().join(name))
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 fn reply<T: Send + 'static>(value: Result<T, BackendError>) -> Reply<T> {
@@ -87,13 +118,11 @@ fn backend(fault: Fault) -> Arc<dyn Backend> {
         read_only: false,
     };
     catalog.fields.insert(field.id, field);
-    let items = common::tasks(60, 7).into_iter().map(|task| {
-        let item = Item { task, description: String::new(), comments: Vec::new(), deleted: false };
-        (item.task.id, item)
-    });
+    let items =
+        common::tasks(60, 7).into_iter().map(|task| (task.id, Item::new(task, String::new())));
     let state = State { items: items.collect(), next_id: 1_000, ..State::default() };
     let inner = Inner { catalog: Arc::new(catalog), state, ..Inner::default() };
-    Arc::new(MemoryBackend { fault, inner: Mutex::new(inner) })
+    Arc::new(MemoryBackend { fault, dir: Folder::new(), inner: Mutex::new(inner) })
 }
 
 impl MemoryBackend {
@@ -198,8 +227,7 @@ impl MemoryBackend {
                 let parent = new.parent.and_then(|id| state.items.get(&id)).map(|i| &i.task);
                 let task = replay::create(TaskId(fresh), new, parent, &cx);
                 let description = new.description.clone();
-                let item = Item { task, description, comments: Vec::new(), deleted: false };
-                state.items.insert(TaskId(fresh), item);
+                state.items.insert(TaskId(fresh), Item::new(task, description));
                 return Ok(Some(TaskId(fresh)));
             }
             Edit::AddLink { predecessor, successor, kind, .. } => {
@@ -243,11 +271,27 @@ impl MemoryBackend {
                         reply_to: *reply_to,
                         sync: SyncState::Pending,
                     }),
+                    Edit::AddAttachment { path, .. } => {
+                        item.files.push((AttachmentId(fresh), path.clone()));
+                    }
                     _ => {}
                 }
             }
         }
         Ok(None)
+    }
+}
+
+fn attachment(id: AttachmentId, path: &Path) -> Attachment {
+    Attachment {
+        id,
+        name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        content_type: None,
+        size: None,
+        author: None,
+        created: Timestamp::UNIX_EPOCH,
+        version: 1,
+        sync: SyncState::Pending,
     }
 }
 
@@ -327,7 +371,7 @@ impl Backend for MemoryBackend {
             links: links.collect(),
             followers: Vec::new(),
             comments,
-            attachments: Vec::new(),
+            attachments: item.files.iter().map(|(id, path)| attachment(*id, path)).collect(),
             approvals: Vec::new(),
             complete: true,
             task: item.task,
@@ -437,8 +481,26 @@ impl Backend for MemoryBackend {
         reply(Ok(()))
     }
 
-    fn attachment_file(&self, _: AttachmentId) -> Reply<PathBuf> {
-        reply(Err(BackendError::NotFound))
+    fn attachment_file(&self, id: AttachmentId) -> Reply<PathBuf> {
+        let inner = self.lock();
+        let mut files = inner.state.items.values().flat_map(|item| &item.files);
+        let found = files.find(|file| file.0 == id).map(|file| file.1.clone());
+        reply(found.ok_or(BackendError::NotFound))
+    }
+
+    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
+        let mut inner = self.lock();
+        inner.kept += 1;
+        // So deep that a name with `..` still ends up in our own folder.
+        let place = self.dir.0.join("a/b/c");
+        let path = match self.fault {
+            Fault::KeepsOneFileOfEachName => place.join(model::safe_file_name(&name)),
+            Fault::TrustsFileNames => place.join(name.trim_start_matches('/')),
+            _ => place.join(inner.kept.to_string()).join(model::safe_file_name(&name)),
+        };
+        let written = std::fs::create_dir_all(path.parent().unwrap_or(&place))
+            .and_then(|()| std::fs::write(&path, bytes));
+        reply(written.map(|()| path).map_err(|error| BackendError::Storage(error.to_string())))
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {
@@ -463,6 +525,7 @@ impl Backend for MemoryBackend {
 
 mod correct {
     model::conformance_tests!(|| super::backend(super::Fault::None));
+    model::conformance_file_tests!(|| super::backend(super::Fault::None));
 }
 
 /// The suite is only worth something if it fails for a backend that breaks a promise.
@@ -470,7 +533,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 11] = [
+    let caught: [(Fault, Check); 13] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -482,6 +545,8 @@ fn every_fault_is_noticed() {
         (Fault::ReversesComments, suite::comments_are_in_the_detail),
         (Fault::IgnoresTheLimit, suite::titles_are_searchable),
         (Fault::KeepsCompletedWork, suite::my_work_holds_active_tasks_of_the_user),
+        (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),
+        (Fault::TrustsFileNames, suite::kept_files_have_safe_names),
     ];
     std::thread::scope(|scope| {
         let runs = caught.map(|(fault, check)| (fault, scope.spawn(move || check(backend(fault)))));

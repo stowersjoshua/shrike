@@ -51,7 +51,8 @@ pub trait Backend: Send + Sync {
 
     fn resolve(&self, edit: EditId, how: Resolution) -> Reply<()>;
 
-    /// Tells the sync engine what is on screen, so that it is refreshed first.
+    /// Tells the sync engine what is on screen, so that it is refreshed first. Nothing at all
+    /// means that nobody is looking, as while the window is hidden: checks then become rare.
     fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>);
 
     /// Checks for changes now instead of at the next interval.
@@ -62,6 +63,27 @@ pub trait Backend: Send + Sync {
 
     /// Path of a local copy, downloading it first if needed. Waits for the network.
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf>;
+
+    /// Path of a small picture of it, at most 400 pixels wide, for showing it in a list. Waits
+    /// for the network. [`BackendError::NotFound`] if Wrike has none, as for most documents.
+    ///
+    /// A backend without small pictures gives the file itself.
+    fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        self.attachment_file(attachment)
+    }
+
+    /// Stores content that has no file yet, such as a pasted picture, so that
+    /// [`crate::Edit::AddAttachment`] can name it. When the answer arrives it is safe on disk.
+    /// The file is called `name`, without the characters that no file name may have. It stays
+    /// until Wrike has it and is then deleted.
+    ///
+    /// The checks are in [`crate::conformance_file_tests`]. A backend without files of its own
+    /// refuses.
+    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
+        let _ = (name, bytes);
+        let refusal = "Pasted content cannot be attached here. Save it as a file and attach that.";
+        Box::pin(std::future::ready(Err(BackendError::Invalid(refusal.to_owned()))))
+    }
 
     /// Small local state that never leaves this computer: stars, recent items, saved views.
     /// Values are JSON owned by the caller; use keys like `view/12` or `stars`.
@@ -133,4 +155,20 @@ pub enum BackendError {
     Offline,
     #[error("local storage failed: {0}")]
     Storage(String),
+}
+
+/// What is left of a name when it can only be a file in the folder it is put in. For
+/// [`Backend::keep_file`], and for files that others have named.
+pub fn safe_file_name(name: &str) -> String {
+    let name: String =
+        name.chars().map(|c| if c == '/' || c.is_control() { '_' } else { c }).collect();
+    // File systems allow 255 bytes, and the ending is worth more than the rest.
+    let (stem, ending) = match name.rsplit_once('.') {
+        Some((stem, ending)) if !stem.is_empty() && ending.len() <= 16 => (stem, ending),
+        _ => (name.as_str(), ""),
+    };
+    let stem = stem.trim_matches(['.', ' ']);
+    let stem = if stem.is_empty() { "File" } else { stem };
+    let short = &stem[..stem.floor_char_boundary(200)];
+    if ending.is_empty() { short.to_owned() } else { format!("{short}.{ending}") }
 }
