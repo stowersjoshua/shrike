@@ -1170,3 +1170,26 @@ results override UNVERIFIED claims above. Each was seen once, on one account.
 | Deleted task by id | Still readable, with scope `RbTask` |
 
 Not tested: deleting a link, and whether that changes `updatedDate`.
+
+## 23. Probed live with our own client (read-only, 2026-12-21)
+
+The `api` client and the `store` took in a real account of about 7,400 tasks and 500 folders. No answer
+failed to parse, no row had an unknown status, and `Store::verify` found no differences.
+
+| Question | Result |
+|---|---|
+| Whole account, account-wide task list | 8 pages of 1000 with all list fields except descriptions, 0.3 to 0.6 s each, descending by `updatedDate` |
+| Everything needed to work (reference data, folders, tasks, links) | 26 requests, 7.4 s, one after another |
+| P28 `/attachments/{id}/download` and `/preview` | Answer 200 directly with `Content-Length`. No redirect. `/url` points to another host under `wrike.com` |
+
+Description markup, by how often it occurs: `br` (used far more than `p`), `li`, `label`, `input`, `b`, `ul`, `a`,
+`span`, `h6`, `p`, `i`, `h2`, `s`, `u`, `h3`, `h1`, `td`, `ol`, `strong`, `table`. No line breaks in the source.
+
+- Checklist: `<ul class="checklist" style="list-style-type: none;"><li><label><input type="checkbox" />Text</label></li></ul>`.
+  A checked item has `checked="checked"`. The same list can also be written with the style but without the class.
+- Styles seen: `list-style-type` on lists and items, `padding-left` on `p` (indentation), `color` and
+  `background-color` on `span`.
+- Punctuation is escaped with numbers: `&#34; &#61; &#39; &#96; &#43; &#64;`, plus `&amp; &lt; &gt;`.
+- `code` blocks written with backticks are plain text (`&#96;`).
+- Comments: mentions `<a class="stream-user-id avatar" rel="…">&#64;Name</a>`, also with the extra class
+  `highlighted`; `br`; `pre`.
