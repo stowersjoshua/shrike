@@ -1,0 +1,125 @@
+/* The look of the application. Colours are variables, so that light, dark, high contrast, the
+   accent colour and the user's theme file all work without further rules.
+
+   Set by libadwaita: --window-bg-color, --view-bg-color, --accent-bg-color and so on.
+   Added here, and also open to theme files: */
+
+:root {
+  --row-height: 28px;
+  --line-color: color-mix(in srgb, currentColor 10%, transparent);
+  --faint-color: color-mix(in srgb, currentColor 40%, transparent);
+  --hover-color: color-mix(in srgb, currentColor 6%, transparent);
+  --selected-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
+  --offtime-color: color-mix(in srgb, currentColor 3%, transparent);
+  --today-color: #d95a00;
+  --critical-color: #e0442e;
+
+  --window-bg-color: #fafafb;
+  --view-bg-color: #ffffff;
+  --headerbar-bg-color: #fafafb;
+  --sidebar-bg-color: #ebebed;
+  --sidebar-backdrop-color: #f0f0f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --today-color: #e66100;
+    --critical-color: #ff7b63;
+    --offtime-color: color-mix(in srgb, currentColor 4%, transparent);
+
+    --window-bg-color: #1d1d20;
+    --view-bg-color: #1d1d20;
+    --headerbar-bg-color: #26262a;
+    --sidebar-bg-color: #26262a;
+    --sidebar-backdrop-color: #232327;
+    --card-bg-color: #2e2e32;
+    --popover-bg-color: #36363a;
+    --dialog-bg-color: #2e2e32;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --line-color: color-mix(in srgb, currentColor 50%, transparent);
+    --faint-color: color-mix(in srgb, currentColor 75%, transparent);
+  }
+}
+
+window.comfortable { --row-height: 36px; }
+
+/* Dense, like the design: 13 px at the default text size, and it still follows that size. */
+window.main { font-size: 0.89em; font-feature-settings: "tnum"; }
+
+.dim-icon { color: currentColor; opacity: 0.6; }
+.caption { font-size: 0.85em; }
+
+/* Colours for Palette, which reads the text colour of a hidden label per class. */
+.palette-probe { color: var(--view-fg-color); }
+.palette-probe.window-bg { color: var(--window-bg-color); }
+.palette-probe.view-bg { color: var(--view-bg-color); }
+.palette-probe.sidebar-bg { color: var(--sidebar-bg-color); }
+.palette-probe.card-bg { color: var(--card-bg-color); }
+.palette-probe.dim { color: color-mix(in srgb, var(--view-fg-color) 58%, transparent); }
+.palette-probe.accent { color: var(--accent-bg-color); }
+.palette-probe.accent-fg { color: var(--accent-fg-color); }
+.palette-probe.error { color: var(--error-color); }
+.palette-probe.warning { color: var(--warning-color); }
+.palette-probe.success { color: var(--success-color); }
+.palette-probe.today { color: var(--today-color); }
+.palette-probe.critical { color: var(--critical-color); }
+/* These mix in the text colour, so they need a parent colour that is not themselves. */
+.palette-probe.faint { color: color-mix(in srgb, var(--view-fg-color) 40%, transparent); }
+.palette-probe.line { color: color-mix(in srgb, var(--view-fg-color) 10%, transparent); }
+.palette-probe.hover { color: color-mix(in srgb, var(--view-fg-color) 6%, transparent); }
+.palette-probe.selected { color: var(--selected-color); }
+.palette-probe.offtime { color: color-mix(in srgb, var(--view-fg-color) 3.5%, transparent); }
+
+/* Filter bar and chips */
+.filter-bar {
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-color);
+}
+button.chip, menubutton.chip > button, .chip > button {
+  min-height: 22px;
+  padding: 0 9px;
+  font-size: 0.92em;
+  font-weight: normal;
+}
+button.chip, menubutton.chip > button, box.chip {
+  border: 1px solid var(--line-color);
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+}
+box.chip > button { border-radius: 11px; border: none; }
+box.chip.closable > button:first-child { padding-right: 3px; border-radius: 11px 0 0 11px; }
+box.chip > button.close { padding: 0 6px 0 2px; min-width: 14px; border-radius: 0 11px 11px 0; }
+box.chip > button.close image { -gtk-icon-size: 12px; }
+button.chip:hover, menubutton.chip > button:hover, box.chip > button:hover { background: var(--hover-color); }
+.chip .value { font-weight: 600; }
+box.chip.add { border-style: dashed; }
+.filter-text { min-height: 24px; min-width: 180px; border-radius: 12px; font-size: 0.92em; }
+.filter-bar button.image-button { min-width: 24px; min-height: 24px; padding: 0; border-radius: 12px; }
+.filter-bar image { -gtk-icon-size: 14px; }
+.chip image { -gtk-icon-size: 11px; }
+
+/* Lists with a search field */
+.search-field { padding: 10px 14px; border-bottom: 1px solid var(--line-color); }
+.search-results { background: none; padding: 4px; }
+.search-results > row { border-radius: 7px; padding: 0 8px; min-height: 30px; }
+.search-row label { min-height: 20px; }
+.nothing-found { padding: 18px; }
+.mark { min-width: 20px; }
+popover.picker > contents { padding: 0; }
+.date-picker { padding: 10px; }
+.date-picker calendar { border: none; background: none; }
+
+.key-hint {
+  font-family: var(--monospace-font-family);
+  font-size: 0.82em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--hover-color);
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}

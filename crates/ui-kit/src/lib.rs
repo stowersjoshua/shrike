@@ -1,1 +1,66 @@
 //! Shared widgets, styles and helpers for all views.
+//!
+//! **Writing a view?** Start with [`View`] (what to implement) and [`ViewContext`] (what you get).
+//! Read tasks from [`LiveData`], change them through [`Edits`], and draw with [`paint`] and
+//! [`Palette`], so that the view follows the user's theme and density.
+//!
+//! | You need | Use |
+//! |---|---|
+//! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
+//! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
+//! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
+//! | Nothing to show, or a lasting state | [`empty_state`], [`Notice`] |
+//! | Names for screen readers and test scripts | [`describe`] |
+//! | Dates and durations as text | [`format`] |
+//! | Rules of your own | [`add_style`] |
+//!
+//! Give widgets that a test clicks a name with `set_widget_name`; scenes find them by it.
+
+mod chip;
+mod clock;
+pub mod color;
+mod command;
+pub mod describe;
+mod edits;
+mod filter_bar;
+pub mod format;
+mod live;
+mod marks;
+pub mod paint;
+mod palette;
+mod picker;
+pub mod places;
+mod prefs;
+mod search_list;
+mod selection;
+mod signal;
+mod states;
+mod theme;
+mod toast;
+mod view;
+
+pub use chip::*;
+pub use clock::*;
+pub use command::*;
+pub use edits::*;
+pub use filter_bar::*;
+pub use live::*;
+pub use marks::*;
+pub use palette::*;
+pub use picker::*;
+pub use prefs::*;
+pub use search_list::*;
+pub use selection::*;
+pub use signal::*;
+pub use states::*;
+pub use theme::{ThemeFile, add_style, theme_path};
+pub use toast::*;
+pub use view::*;
+
+/// Loads the icons and the stylesheet. Call it once, after `adw::init`.
+pub fn init() {
+    if let Some(display) = gtk::gdk::Display::default() {
+        theme::init(&display);
+    }
+}

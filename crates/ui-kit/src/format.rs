@@ -1,0 +1,112 @@
+//! Dates, durations and counts as text.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use model::{MINUTES_PER_DAY, Schedule};
+
+/// "14 Jan", with the year only when it is not this year.
+pub fn short_date(date: Date, today: Date) -> String {
+    let day = date.strftime("%-d %b");
+    if date.year() == today.year() { day.to_string() } else { format!("{day} {}", date.year()) }
+}
+
+/// "Monday 18 January 2027", for tooltips and screen readers.
+pub fn long_date(date: Date) -> String {
+    date.strftime("%A %-d %B %Y").to_string()
+}
+
+/// "Today", "Tomorrow", "Yesterday", or the short date.
+pub fn near_date(date: Date, today: Date) -> String {
+    match (date - today).get_days() {
+        0 => "Today".into(),
+        1 => "Tomorrow".into(),
+        -1 => "Yesterday".into(),
+        _ => short_date(date, today),
+    }
+}
+
+/// Working time: "11 days", "1 day", "0.5 days".
+pub fn working_days(minutes: i64) -> String {
+    let days = days_number(minutes);
+    if days == "1" { "1 day".into() } else { format!("{days} days") }
+}
+
+/// Working time as a bare number of days with at most one decimal, for table cells.
+pub fn days_number(minutes: i64) -> String {
+    let tenths = (minutes * 10 + MINUTES_PER_DAY / 2).div_euclid(MINUTES_PER_DAY);
+    if tenths % 10 == 0 {
+        (tenths / 10).to_string()
+    } else {
+        format!("{}.{}", tenths / 10, tenths % 10)
+    }
+}
+
+/// "14 Jan → 28 Jan · 11 days", "29 Jan (milestone)" or "No dates".
+pub fn schedule(schedule: &Schedule, today: Date) -> String {
+    match schedule {
+        Schedule::Backlog { duration: None } => "No dates".into(),
+        Schedule::Backlog { duration: Some(minutes) } => {
+            format!("No dates · {}", working_days(*minutes))
+        }
+        Schedule::Milestone { due } => format!("{} (milestone)", short_date(due.date(), today)),
+        Schedule::Planned { start, due, duration, .. } => format!(
+            "{} → {} · {}",
+            short_date(start.date(), today),
+            short_date(due.date(), today),
+            working_days(*duration)
+        ),
+    }
+}
+
+/// How long ago something was: "just now", "8 s ago", "5 min ago", "3 h ago", "2 days ago".
+pub fn ago(then: Timestamp, now: Timestamp) -> String {
+    let seconds = now.as_second() - then.as_second();
+    match seconds {
+        ..5 => "just now".into(),
+        5..60 => format!("{seconds} s ago"),
+        60..3600 => format!("{} min ago", seconds / 60),
+        3600..86_400 => format!("{} h ago", seconds / 3600),
+        86_400..172_800 => "yesterday".into(),
+        _ => format!("{} days ago", seconds / 86_400),
+    }
+}
+
+/// "1 task", "20 tasks". The plural just adds an s.
+pub fn count(n: usize, noun: &str) -> String {
+    if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+
+    #[test]
+    fn dates_name_the_year_only_when_needed() {
+        let today = date(2027, 1, 18);
+        assert_eq!(short_date(date(2027, 2, 4), today), "4 Feb");
+        assert_eq!(short_date(date(2026, 12, 4), today), "4 Dec 2026");
+        assert_eq!(near_date(date(2027, 1, 19), today), "Tomorrow");
+    }
+
+    #[test]
+    fn durations_keep_half_days() {
+        assert_eq!(working_days(480), "1 day");
+        assert_eq!(working_days(240), "0.5 days");
+        assert_eq!(days_number(480 * 11), "11");
+    }
+
+    #[test]
+    fn schedules_read_as_a_sentence() {
+        let today = date(2027, 1, 18);
+        let planned = Schedule::Planned {
+            start: date(2027, 1, 14).at(9, 0, 0, 0),
+            due: date(2027, 1, 28).at(17, 0, 0, 0),
+            duration: 480 * 11,
+            work_on_weekends: false,
+        };
+        assert_eq!(schedule(&planned, today), "14 Jan → 28 Jan · 11 days");
+        assert_eq!(schedule(&Schedule::UNSCHEDULED, today), "No dates");
+    }
+}
