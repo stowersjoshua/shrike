@@ -63,6 +63,8 @@ pub fn on_stage<F: FnOnce()>(test: F) {
         .env("GDK_DEBUG", "no-portals")
         .env("GSETTINGS_BACKEND", "memory")
         .env("GSK_RENDERER", "cairo")
+        // Without a bus for assistive technology, GTK would crash on an announcement.
+        .env("GTK_A11Y", "none")
         .output()
         .expect("run this with ./dev/run, which has the compositor");
     std::fs::remove_dir_all(&home).unwrap();

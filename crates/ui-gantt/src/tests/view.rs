@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use adw::prelude::*;
 use demo::DemoBackend;
 use demo::known::{folders, people, tasks};
-use gtk::gdk::ModifierType;
+use gtk::gdk::{Key, ModifierType};
 use model::Edit;
 use timeline::{Zoom, critical_path};
 use ui_kit::View;
@@ -173,5 +173,94 @@ fn control_and_shift_select_like_in_a_list() {
         assert_eq!(selected(), 3);
         gantt.select_row(8, ModifierType::empty());
         assert_eq!(selected(), 1);
+    });
+}
+
+#[test]
+fn shift_with_the_arrows_selects_across_folders_and_back() {
+    on_stage(|| {
+        let stage = Stage::with(DemoBackend::new(), folders::PROGRAMS);
+        let gantt = &stage.gantt;
+        let shift = ModifierType::SHIFT_MASK;
+        let folder = {
+            let chart = gantt.chart.borrow();
+            let folder = |row: &timeline::Row| row.task().is_none();
+            chart.rows.as_slice().iter().skip(1).position(folder).expect("a second folder") + 1
+        };
+        gantt.select_row(folder - 1, ModifierType::empty());
+        let selected = || gantt.context.selection.len();
+        for count in [1, 2, 3] {
+            assert!(stage.key(Key::Down, shift));
+            assert_eq!(selected(), count, "a folder cannot be selected, and changes nothing");
+        }
+        for count in [2, 1, 1, 2] {
+            assert!(stage.key(Key::Up, shift));
+            assert_eq!(selected(), count, "going back takes them out again");
+        }
+        // Caps Lock changes the letters, not what they do.
+        assert!(stage.key(Key::J, ModifierType::empty()));
+        assert_eq!(selected(), 1);
+    });
+}
+
+#[test]
+fn the_menu_opens_by_key_at_the_row_of_the_cursor() {
+    on_stage(|| {
+        let stage = Stage::with(DemoBackend::new(), folders::ESTUARY_MAPPER);
+        let gantt = &stage.gantt;
+        let open = || {
+            let last = gantt.canvas.last_child().and_downcast::<gtk::Popover>();
+            last.filter(|popover| popover.is_visible())
+        };
+        let twice: Vec<usize> = gantt.chart.borrow().rows.rows_of(tasks::TWO_PARENTS).collect();
+        let last = *twice.last().unwrap();
+        assert!(twice.len() > 1);
+        gantt.select_row(last, ModifierType::empty());
+        gantt.show_row_of(tasks::TWO_PARENTS);
+        gantt.place(None);
+        let place = gantt.place_of(tasks::TWO_PARENTS).expect("it is in view");
+        assert_eq!(gantt.chart.borrow().row_at(f64::from(place.y()) + 4.0), Some(last));
+
+        assert!(open().is_none());
+        assert!(stage.key(Key::F10, ModifierType::SHIFT_MASK));
+        stage.rest();
+        open().expect("a menu").popdown();
+        stage.rest();
+    });
+}
+
+#[test]
+fn a_folder_has_a_menu_by_key_too() {
+    on_stage(|| {
+        let stage = Stage::with(DemoBackend::new(), folders::PROGRAMS);
+        stage.gantt.select_row(0, ModifierType::empty());
+        assert!(stage.key(Key::Menu, ModifierType::empty()));
+        stage.rest();
+        let last = stage.gantt.canvas.last_child().and_downcast::<gtk::Popover>();
+        assert!(last.is_some_and(|popover| popover.is_visible()));
+    });
+}
+
+#[test]
+fn the_hovered_row_is_the_one_below_the_pointer_after_a_change() {
+    on_stage(|| {
+        let stage = Stage::with(DemoBackend::new(), folders::ESTUARY_MAPPER);
+        let gantt = &stage.gantt;
+        gantt.scroller.vadjustment().set_value(600.0);
+        stage.rest();
+        stage.hover((60.0, 400.0));
+        let hovered = || {
+            let at = gantt.marks.borrow().hover_row.expect("a row is hovered");
+            gantt.chart.borrow().row(at).expect("a row").id
+        };
+        let before = hovered();
+        let (rows, above) = {
+            let chart = gantt.chart.borrow();
+            (chart.rows.len(), chart.rows.as_slice().iter().find_map(|row| row.task()).unwrap())
+        };
+        stage.backend.colleague(people::MARA, &Edit::DeleteTask(above)).unwrap();
+        stage.until("a row is gone", |s| s.gantt.chart.borrow().rows.len() < rows);
+        stage.rest();
+        assert_eq!(hovered(), before);
     });
 }

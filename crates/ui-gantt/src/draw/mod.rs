@@ -29,6 +29,8 @@ pub struct Marks {
     pub selected: HashSet<TaskId>,
     /// The row that keys act on.
     pub cursor: Option<RowId>,
+    /// Where a selection with Shift begins.
+    pub range_from: Option<RowId>,
     pub hover_row: Option<usize>,
     pub link: Option<LinkId>,
     /// Where the pointer is on the canvas.

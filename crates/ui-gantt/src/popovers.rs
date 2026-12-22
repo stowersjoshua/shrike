@@ -45,6 +45,12 @@ impl Gantt {
         self.place_of(self.context.selection.cursor()?)
     }
 
+    /// The row of the cursor, which can also be a folder.
+    fn at_cursor_row(&self) -> Option<gdk::Rectangle> {
+        let row = self.marks.borrow().cursor?;
+        self.place_of_row(self.chart.borrow().rows.position(row)?)
+    }
+
     // ---- Context menu ----
 
     pub fn menu_at(&self, x: f64, y: f64) {
@@ -73,7 +79,7 @@ impl Gantt {
     }
 
     pub fn menu_at_cursor(&self) {
-        if let Some(at) = self.at_cursor() {
+        if let Some(at) = self.at_cursor().or_else(|| self.at_cursor_row()) {
             self.open_menu(at);
         }
     }
@@ -239,6 +245,8 @@ impl Gantt {
         let days = link.lag as f64 / MINUTES_PER_DAY as f64;
         lag.set_digits(if days.fract() == 0.0 { 0 } else { 2 });
         lag.set_value(days);
+        // Hundredths of a day are not exact, so only another text is another lag.
+        let shown = lag.text();
         lag.set_hexpand(true);
         describe::set_label(&lag, "Working days between them");
         lag.set_widget_name("link-lag");
@@ -299,11 +307,19 @@ impl Gantt {
         let weak = self.this.clone();
         popover.connect_closed(move |_| {
             let Some(this) = weak.upgrade() else { return };
-            if keep.get() {
-                let kind = KINDS.get(kind.selected() as usize).map_or(link.kind, |k| k.0);
+            // Somebody else may have changed or removed the link meanwhile. Only what was changed
+            // here is taken from the form.
+            let current = this.chart.borrow().plan.link(id).copied();
+            if let Some(current) = current.filter(|_| keep.get()) {
+                let chosen = KINDS.get(kind.selected() as usize).map(|k| k.0);
+                let kind = chosen.filter(|kind| *kind != link.kind).unwrap_or(current.kind);
                 lag.update(); // Takes over a number that was typed and not confirmed.
-                let minutes = (lag.value() * MINUTES_PER_DAY as f64).round() as i64;
-                if (kind, minutes) != (link.kind, link.lag) {
+                let minutes = if lag.text() == shown {
+                    current.lag
+                } else {
+                    (lag.value() * MINUTES_PER_DAY as f64).round() as i64
+                };
+                if (kind, minutes) != (current.kind, current.lag) {
                     let edit = Edit::ChangeLink { link: id, kind, lag: minutes };
                     this.context.edits.submit_one("Link changed", edit);
                 }

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gtk::glib;
 use model::{Edit, EditBatch, TaskId};
-use timeline::{Change, Command, Point, Preview, announce, dates, nudge, tooltip};
+use timeline::{Change, Command, Point, Preview, Rect, announce, dates, nudge, tooltip};
 use ui_kit::format::count;
 
 use crate::canvas::Layer;
@@ -54,12 +54,20 @@ impl Gantt {
             self.finish_nudge();
         }
         let before = self.nudge.take();
-        let total = before.map_or(0, |nudge| {
+        let before = before.map_or(0, |nudge| {
             if let Some(timer) = nudge.timer {
                 timer.remove();
             }
             nudge.days
-        }) + days;
+        });
+        let ends = |days| {
+            let nudge = Nudge { task, kind, days, timer: None };
+            let preview = nudge.preview(&self.chart.borrow().plan)?;
+            preview.change_of(task).map(|change| change.to)
+        };
+        // A due date stops at the start. Steps beyond that must not count, or the way back would
+        // begin with as many keys that do nothing.
+        let total = if ends(before + days) == ends(before) { before } else { before + days };
         if self.try_nudge(task, kind, total) {
             let finish = self.call(|this| {
                 if let Some(nudge) = this.nudge.borrow_mut().as_mut() {
@@ -243,15 +251,26 @@ impl Gantt {
     /// Where a task is on the canvas: its bar if that is in view, or its row in the list.
     pub fn place_of(&self, task: TaskId) -> Option<gtk::gdk::Rectangle> {
         let chart = self.chart.borrow();
-        let bar = chart.bar_of(task).map(|bar| (bar.x, bar.y, bar.width, bar.height));
-        let place = bar.or_else(|| {
-            let row = chart.rows.rows_of(task).next()?;
-            let (y, height) = (chart.row_y(row), chart.metrics.row_height);
-            let visible = y >= chart.frame.header && y < chart.frame.height;
-            visible.then_some((24.0, y, chart.frame.title_width() - 24.0, height))
-        });
-        let (x, y, width, height) = place?;
-        Some(gtk::gdk::Rectangle::new(x as i32, y as i32, width.max(1.0) as i32, height as i32))
+        // The row that has the cursor, if the task is listed more than once.
+        let cursor = self.marks.borrow().cursor.and_then(|id| chart.rows.position(id));
+        let here = cursor.filter(|at| chart.row(*at).and_then(timeline::Row::task) == Some(task));
+        if let Some(place) = here.and_then(|row| self.place_of_row(row)) {
+            return Some(place);
+        }
+        let bar = chart.bar_of(task).map(rectangle);
+        bar.or_else(|| self.place_of_row(chart.rows.rows_of(task).next()?))
+    }
+
+    /// Where a row is on the canvas: its bar if that is in view, or its place in the list.
+    pub fn place_of_row(&self, row: usize) -> Option<gtk::gdk::Rectangle> {
+        let chart = self.chart.borrow();
+        if let Some(bar) = chart.bar_in(row) {
+            return Some(rectangle(bar));
+        }
+        let (y, height) = (chart.row_y(row), chart.metrics.row_height);
+        let visible = y >= chart.frame.header && y < chart.frame.height;
+        let width = chart.frame.title_width() - 24.0;
+        visible.then(|| rectangle(Rect { x: 24.0, y, width, height }))
     }
 
     // ---- Other edits ----
@@ -273,6 +292,10 @@ impl Gantt {
         self.say(&done);
         self.context.edits.submit(done, EditBatch { label, edits });
     }
+}
+
+fn rectangle(Rect { x, y, width, height }: Rect) -> gtk::gdk::Rectangle {
+    gtk::gdk::Rectangle::new(x as i32, y as i32, width.max(1.0) as i32, height as i32)
 }
 
 /// What the toast says: "Moved “Design review” to Mar 3 → Mar 7".
