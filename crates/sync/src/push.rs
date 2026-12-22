@@ -33,6 +33,8 @@ pub(crate) struct Push {
     pub refused: BTreeMap<EditId, (Ms, String)>,
     /// Edits that get a request of their own, because one of several was refused.
     alone: BTreeSet<EditId>,
+    /// New tasks that Wrike refused next to their neighbor, so they are sent without a place.
+    unplaced: BTreeSet<EditId>,
     /// The latest reads.
     pub looks: BTreeMap<Subject, Look>,
     /// What edits wait for, and since when an answer counts.
@@ -298,6 +300,7 @@ impl Engine {
         push.lost.retain(|id, _| open.contains(id));
         push.refused.retain(|id, _| open.contains(id));
         push.alone.retain(|id| open.contains(id));
+        push.unplaced.retain(|id| open.contains(id));
         push.not_alive.retain(|id, _| open.contains(id));
         if push.notes.before.is_empty() {
             push.notes.ours.clear();
@@ -354,7 +357,13 @@ impl Engine {
         let view = store.view();
         let mut intents = Vec::new();
         for id in edits {
-            intents.push(view.intent(*id)?);
+            let mut intent = view.intent(*id)?;
+            if let Edit::CreateTask(new) = &mut intent.edit
+                && self.push.unplaced.contains(id)
+            {
+                new.place = None;
+            }
+            intents.push(intent);
         }
         let request = match translate::request(&view, &intents)? {
             Ok(request) => request,
@@ -406,6 +415,16 @@ impl Engine {
     fn push_refused(&mut self, store: &mut Store, edits: &[Intent], reason: String) -> Result<()> {
         let ids: Vec<EditId> = edits.iter().map(|intent| intent.id).collect();
         self.write(store, |_, tx| tx.requeue(&ids, None, true))?;
+        if let [Intent { id, edit: Edit::CreateTask(new), .. }] = edits
+            && let Some((neighbor, _)) = new.place
+            && self.push.unplaced.insert(*id)
+        {
+            // The neighbor may be gone. Its place matters less than the task, and if something
+            // else is wrong, Wrike refuses again.
+            self.marks.probe.extend(store.view().remote_id(Entity::Task(neighbor))?);
+            self.wake_at(self.now + 1);
+            return Ok(());
+        }
         let stay_together = edits.iter().all(|intent| moves_task(&intent.edit));
         for id in ids {
             if edits.len() > 1 && !stay_together {

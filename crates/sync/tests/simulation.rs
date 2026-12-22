@@ -233,6 +233,12 @@ impl Scenario {
                     assignees: vec![],
                     importance: Importance::Normal,
                     description: "It's new".into(),
+                    // Not drawn, so that the seeds of the regression tests keep their meaning.
+                    place: match self.typed.count % 4 {
+                        0 => Some((other.id, Side::Above)),
+                        1 => Some((other.id, Side::Below)),
+                        _ => None,
+                    },
                 };
                 Edit::CreateTask(new)
             }
@@ -429,7 +435,7 @@ fn cap_offline_edits__converges_under_random_faults() {
     simulate_all(&(0..wanted.unwrap_or(CASES)).collect::<Vec<_>>());
 }
 
-// Seeds that failed once. What they found also has a test of its own in `push.rs` or `pull.rs`,
+// Seeds that failed once. What they found also has a test of its own in another file,
 // because a seed can lead somewhere else after the engine or the simulator changes.
 
 #[test]

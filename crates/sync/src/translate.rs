@@ -94,6 +94,10 @@ impl Translate<'_> {
                 for who in &new.assignees {
                     responsibles.push(known!(self.person(*who)));
                 }
+                let (priority_before, priority_after) = match new.place {
+                    Some((neighbor, side)) => next_to(known!(self.task(neighbor)), side),
+                    None => (None, None),
+                };
                 let task = NewTask {
                     title: new.title.clone(),
                     description: Some(new.description.clone()).filter(|text| !text.is_empty()),
@@ -104,6 +108,8 @@ impl Translate<'_> {
                         .map(|schedule| dates(&schedule)),
                     super_tasks,
                     responsibles,
+                    priority_before,
+                    priority_after,
                     metadata: vec![MetadataChange {
                         key: MARK_KEY.into(),
                         value: Some(first.mark.clone()),
@@ -193,12 +199,8 @@ impl Translate<'_> {
                 change.remove_super_tasks.push(known!(self.task(*parent)));
             }
             Edit::MoveNextTo { anchor, side, .. } => {
-                // The order is descending, so "before" is above.
-                let anchor = Some(known!(self.task(*anchor)));
-                (change.priority_before, change.priority_after) = match side {
-                    Side::Above => (anchor, None),
-                    Side::Below => (None, anchor),
-                };
+                (change.priority_before, change.priority_after) =
+                    next_to(known!(self.task(*anchor)), *side);
             }
             _ => return Ok(Err(NOT_KNOWN.into())),
         }
@@ -259,6 +261,14 @@ fn text(markup: &str) -> CommentText {
 
 fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
+/// `priorityBefore` and `priorityAfter`. The order is descending, so "before" is above.
+fn next_to(neighbor: Id, side: Side) -> (Option<Id>, Option<Id>) {
+    match side {
+        Side::Above => (Some(neighbor), None),
+        Side::Below => (None, Some(neighbor)),
+    }
 }
 
 fn importance(importance: Importance) -> WireImportance {

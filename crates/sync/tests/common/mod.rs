@@ -14,8 +14,8 @@ use api::{Id, NetError, Reply, Request};
 use jiff::{SignedDuration, Timestamp};
 use markup::Document;
 use model::{
-    AttentionItem, Edit, EditBatch, EditId, FieldValue, Importance, Receipt, Resolution, Schedule,
-    Scope, SyncStatus, Task, TaskId, UndoToken,
+    AttentionItem, Edit, EditBatch, EditId, FieldValue, Importance, NewTask, Receipt, Resolution,
+    Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
 };
 use sim::Sim;
 use store::{Entity, RequestNo, Store, View};
@@ -550,4 +550,26 @@ fn schedule(dates: &wire::TaskDates) -> Schedule {
 /// In memory if possible, because the store waits for the disk after every write.
 fn temporary_directory() -> TempDir {
     tempfile::tempdir_in("/dev/shm").or_else(|_| tempfile::tempdir()).unwrap()
+}
+
+pub fn new_task(run: &Run, title: &str, folder: &Id) -> Edit {
+    Edit::CreateTask(NewTask {
+        title: title.into(),
+        folder: run.view().folder_by_remote(folder).unwrap(),
+        parent: None,
+        status: None,
+        schedule: Schedule::UNSCHEDULED,
+        assignees: vec![],
+        importance: Importance::Normal,
+        description: String::new(),
+        place: None,
+    })
+}
+
+pub fn count(run: &Run, is_it: impl Fn(&Request) -> bool) -> usize {
+    run.sent.iter().filter(|sent| is_it(&sent.request)).count()
+}
+
+pub fn is_create(request: &Request) -> bool {
+    matches!(request, Request::CreateTask { .. })
 }
