@@ -320,7 +320,7 @@ impl Writer {
             return Ok(());
         };
         let Step { send, changes, wake_at, phase, last_success } =
-            engine.step(store, clock::now(), input)?;
+            engine.step(store, clock::moment(), input)?;
         self.wake_at = wake_at;
         for (no, request) in send {
             if self.shared.client().is_none() {
@@ -332,9 +332,10 @@ impl Writer {
         for changes in changes {
             self.gathered.add(changes, &self.shared);
         }
-        if last_success > self.shared.status().last_success {
+        if let Some(at) = last_success.filter(|at| Some(*at) > self.shared.status().last_success) {
             self.failures = 0;
-            self.store()?.synced_at(clock::now())?;
+            // What happened since then may not be here yet, and is news when it comes.
+            self.store()?.synced_at(at)?;
             // The status says that everything on screen is right, so views need to know first.
             self.flush()?;
         }

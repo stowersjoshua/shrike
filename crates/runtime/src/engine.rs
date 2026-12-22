@@ -9,7 +9,7 @@ use api::{NetError, Reply, Request};
 use jiff::Timestamp;
 use model::{Scope, SyncPhase, SyncStatus, TaskId};
 use store::{ChangeSet, RequestNo, Store, StoreError};
-use sync::Activity;
+use sync::{Activity, Moment};
 
 /// Something that happened.
 #[derive(Debug)]
@@ -50,8 +50,7 @@ pub(crate) struct Step {
 /// After an error or a panic an engine is not used again. A new one starts on a store that was
 /// opened anew, which turns edits that were on their way into uncertain ones.
 pub(crate) trait Engine: Send {
-    fn step(&mut self, store: &mut Store, now: Timestamp, input: Input)
-    -> Result<Step, StoreError>;
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError>;
 }
 
 /// Makes a new engine whenever one is needed.
@@ -101,12 +100,7 @@ impl Syncing {
 }
 
 impl Engine for Syncing {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         let mut inputs = Vec::new();
         match input {
             Input::Start | Input::Edited => {
@@ -137,7 +131,7 @@ impl Engine for Syncing {
             Some(engine) => engine,
             // The seed only spreads out retries.
             empty => {
-                let seed = now.as_microsecond().unsigned_abs();
+                let seed = now.wall.as_microsecond().unsigned_abs();
                 empty.insert(sync::Engine::new(store, sync::Options::new(seed), now)?)
             }
         };

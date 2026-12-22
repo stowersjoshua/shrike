@@ -6,6 +6,7 @@ use std::cell::Cell;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use demo::{DataSet, DemoBackend};
@@ -28,7 +29,10 @@ pub fn in_compositor(test: &str, body: impl FnOnce()) {
         body();
         return;
     }
-    let home = std::env::temp_dir().join(format!("ui-table-{}-{test}", std::process::id()));
+    // Short, because the path of a socket may not have more than 108 bytes, and names of tests are long.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    let home = std::env::temp_dir().join(format!("table-{}-{number}", std::process::id()));
     std::fs::create_dir_all(&home).expect("a folder");
     let private = std::os::unix::fs::PermissionsExt::from_mode(0o700);
     std::fs::set_permissions(&home, private).expect("permissions");

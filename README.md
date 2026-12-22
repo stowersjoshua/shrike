@@ -13,7 +13,8 @@ one does that with your tasks.
 
 ![A plan as a timeline, with the details of a task](docs/screenshots/gantt-dark.png)
 
-It cannot sign in yet. `shrike --demo` shows everything with invented data.
+It is young: so far it was only tested against a simulated Wrike.
+`shrike --demo` shows everything with invented data and sends nothing.
 
 ## Install
 

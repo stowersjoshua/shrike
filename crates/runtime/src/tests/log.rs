@@ -4,10 +4,10 @@
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jiff::Timestamp;
 use model::{Backend, Edit};
 use sim::Fault;
 use store::{Store, StoreError};
+use sync::Moment;
 
 use super::{Bench, find, is_failed, ready, submit, until, wait};
 use crate::account::start_with;
@@ -20,12 +20,7 @@ struct Talkative(Syncing);
 static IS_BROKEN: AtomicBool = AtomicBool::new(true);
 
 impl Engine for Talkative {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         let breaks = matches!(input, Input::Edited) && IS_BROKEN.swap(false, Ordering::Relaxed);
         assert!(!breaks, "cannot handle the task Launch the dinghy");
         self.0.step(store, now, input)

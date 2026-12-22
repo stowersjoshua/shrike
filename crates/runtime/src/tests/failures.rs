@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use jiff::Timestamp;
 use model::{Backend, BackendError, Edit, EditBatch, Event, SyncPhase};
 use store::{Store, StoreError, Trouble};
+use sync::Moment;
 
 use super::{Bench, eventually, find, is_failed, pause, ready, submit, until, wait};
 use crate::account::start_with;
@@ -23,12 +23,7 @@ struct Fragile {
 }
 
 impl Engine for Fragile {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         let fails = matches!(input, Input::Edited)
             && self
                 .left
@@ -138,12 +133,7 @@ struct Forgetful {
 }
 
 impl Engine for Forgetful {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         if matches!(input, Input::Edited) && self.breaks.swap(false, Ordering::Relaxed) {
             let edits: Vec<_> = store.view().unsettled()?.iter().map(|intent| intent.id).collect();
             let trouble = Trouble::Rejected("Not today.".to_owned());
@@ -222,12 +212,7 @@ struct Slow {
 }
 
 impl Engine for Slow {
-    fn step(
-        &mut self,
-        store: &mut Store,
-        now: Timestamp,
-        input: Input,
-    ) -> Result<Step, StoreError> {
+    fn step(&mut self, store: &mut Store, now: Moment, input: Input) -> Result<Step, StoreError> {
         if matches!(input, Input::Edited) {
             self.edits.fetch_add(1, Ordering::Relaxed);
             let _ = self.go_on.recv_blocking();
