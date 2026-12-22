@@ -15,9 +15,6 @@ use crate::stage::{Failure, Look, Stage, bounds, children, name_of, play};
 const EDGE: f32 = 1.0;
 /// The least number of letters that still tell something.
 const LETTERS: i32 = 3;
-/// Reported: where the filter bar scrolls, it gives a chip its least width, which has no room for
-/// its value. Only `crates/ui-kit/src/filter_bar.rs` can repair that.
-const KNOWN: &str = "is not completed";
 
 /// Everything on screen that a person could not see completely.
 fn cut_off(stage: &Stage) -> Vec<String> {
@@ -53,7 +50,7 @@ fn look(widget: &gtk::Widget, room: Rect, found: &mut Vec<String>) {
         }
         let letter = label.pango_context().metrics(None, None).approximate_char_width();
         let least = LETTERS * letter / gtk::pango::SCALE;
-        if layout.is_ellipsized() && widget.width() < least && label.text() != KNOWN {
+        if layout.is_ellipsized() && widget.width() < least {
             found.push(format!("nothing is left of {} at {}", name_of(widget), text(&at)));
         }
     }
@@ -96,7 +93,7 @@ fn all_fits(stage: &Stage, state: &str) -> Result<(), Failure> {
 }
 
 /// The focus is in this pane, and nothing lies over the place where it is.
-fn is_in(stage: &Stage, pane: &str) -> bool {
+pub fn is_in(stage: &Stage, pane: &str) -> bool {
     let (Some(focus), Some(pane_widget)) = (stage.focus(), stage.named(pane)) else {
         return false;
     };
@@ -164,7 +161,11 @@ async fn visit_all(stage: &Stage) -> Result<(), Failure> {
 }
 
 fn at(name: &str, size: (i32, i32)) {
-    play(name, &[Look { size, ..Look::default() }], async |_, desktop| {
+    with_text(name, size, 1.0);
+}
+
+fn with_text(name: &str, size: (i32, i32), text_scale: f64) {
+    play(name, &[Look { size, text_scale, ..Look::default() }], async |_, desktop| {
         visit_all(&desktop.open(None).await?).await
     });
 }

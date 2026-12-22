@@ -94,7 +94,7 @@ window.main { font-size: 0.89em; font-feature-settings: "tnum"; }
 /* Filter bar and chips */
 .filter-bar {
   min-height: 38px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-bottom: 1px solid var(--line-color);
 }
 button.chip, menubutton.chip > button, .chip > button {
