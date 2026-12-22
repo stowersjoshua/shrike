@@ -1,0 +1,4 @@
+# Whoever moves through the table with the arrow keys still sees the focus on the next page.
+open "Harbor Drone" table
+key Down
+open recent
