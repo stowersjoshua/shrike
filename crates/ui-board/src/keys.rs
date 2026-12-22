@@ -15,8 +15,8 @@ use ui_kit::{Command, CommandGroup};
 use crate::board::Board;
 use crate::chips;
 use crate::memory::Part;
-use crate::moves::Moving;
-use crate::page::Place;
+use crate::moves::{Goal, Moving};
+use crate::page::{Place, Spot};
 
 /// How long a reason stays on screen.
 const REASON: Duration = Duration::from_secs(4);
@@ -74,12 +74,15 @@ fn pressed(board: &Board, key: gdk::Key, state: gdk::ModifierType) -> bool {
     true
 }
 
-/// Puts the cursor on the first card without selecting it, so that keys have a place to start.
-pub fn to_first_card(board: &Board) {
-    let first = board.first_card();
-    if let Some((id, key)) = first.and_then(|card| board.identify(card)) {
+/// Puts the cursor on the first card in view without selecting it, so that keys have a place to
+/// start. The board does not scroll for it: the user may have just come back to this place.
+pub fn to_first_in_view(board: &Board) {
+    let first = board.page().and_then(|page| page.first_in_view());
+    if let Some((id, spot)) = first.and_then(|card| board.identify(card)) {
         let ids = board.shared.context.selection.ids();
-        board.select(ids, id, key);
+        board.pointing.set(true);
+        board.select(ids, id, spot);
+        board.pointing.set(false);
     }
 }
 
@@ -93,19 +96,23 @@ pub fn commands(board: &Rc<Board>) -> Vec<Command> {
     let tasks = CommandGroup::Tasks;
     let view = CommandGroup::View;
     vec![
-        command("move-card-right", "Move cards to the next column", tasks, |b| b.shift(1))
-            .keys(&["<Control>Right", "<Shift>Right"])
-            .also("status drag board")
-            .when(with_card.clone()),
-        command("move-card-left", "Move cards to the previous column", tasks, |b| b.shift(-1))
-            .keys(&["<Control>Left", "<Shift>Left"])
-            .also("status drag board")
-            .when(with_card.clone()),
-        command("move-card-up", "Move cards up", tasks, |b| b.raise(-1))
+        command("move-card-right", "Move cards to the next column", tasks, |b| {
+            b.in_turn(|b| b.shift(1))
+        })
+        .keys(&["<Control>Right", "<Shift>Right"])
+        .also("status drag board")
+        .when(with_card.clone()),
+        command("move-card-left", "Move cards to the previous column", tasks, |b| {
+            b.in_turn(|b| b.shift(-1))
+        })
+        .keys(&["<Control>Left", "<Shift>Left"])
+        .also("status drag board")
+        .when(with_card.clone()),
+        command("move-card-up", "Move cards up", tasks, |b| b.in_turn(|b| b.raise(-1)))
             .keys(&["<Control>Up"])
             .also("order rank board")
             .when(with_card.clone()),
-        command("move-card-down", "Move cards down", tasks, |b| b.raise(1))
+        command("move-card-down", "Move cards down", tasks, |b| b.in_turn(|b| b.raise(1)))
             .keys(&["<Control>Down"])
             .also("order rank board")
             .when(with_card.clone()),
@@ -141,9 +148,9 @@ impl Board {
             .map(|place| (place, 0))
     }
 
-    fn identify(&self, (place, index): Card) -> Option<(TaskId, model::query::Key)> {
+    pub fn identify(&self, (place, index): Card) -> Option<(TaskId, Spot)> {
         let page = self.page()?;
-        Some((page.cell(place)?.id_at(index)?, page.column_key(place.column)?.clone()))
+        Some((page.cell(place)?.id_at(index)?, page.spot(place)?))
     }
 
     /// The card next to the cursor in this direction. If the card of the cursor is gone, its old
@@ -275,32 +282,33 @@ impl Board {
         // Its column may be collapsed.
         let cursor = self.shared.cursor.borrow().clone();
         let known = cursor.filter(|(id, _)| self.shared.context.data.task(*id).is_some());
-        known.map(|(id, column)| Moving { id, column, lane: None }).into_iter().collect()
+        known.map(|(id, from)| Moving { id, from }).into_iter().collect()
     }
 
-    /// Moves the cards to the nearest column on that side which takes them.
+    /// Moves the cards to the nearest column on that side which takes them. Each stays in its lane:
+    /// changing that as well is not what the key says.
     fn shift(&self, step: isize) {
         let (Some(page), moving) = (self.page(), self.moving()) else { return };
-        let column = self.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
-        let Some(mut column) = column.and_then(|key| page.column_of(&key)) else { return };
+        let spot = self.shared.cursor.borrow().as_ref().map(|(_, spot)| spot.clone());
+        let Some(mut column) = spot.and_then(|spot| page.column_of(&spot.column)) else { return };
         let lane = self.cursor().map_or(0, |(place, _)| place.lane);
         let mut refused = None;
         while let Some(next) =
             column.checked_add_signed(step).filter(|next| *next < page.columns_len())
         {
             column = next;
-            let place = Place { column, lane };
-            match self.refusal(&moving, place) {
+            let goal = Goal { column, lane: None };
+            match self.refusal(&moving, goal) {
                 None => {
                     if let Some(first) = moving.first() {
                         let cursor = self.shared.context.selection.cursor();
                         self.follow(cursor.unwrap_or(first.id));
                     }
-                    self.move_cards(&moving, place, None);
+                    self.move_cards(&moving, goal, None);
                     return;
                 }
                 Some(reason) => {
-                    refused.get_or_insert((place, reason));
+                    refused.get_or_insert((Place { column, lane }, reason));
                 }
             }
         }
@@ -311,9 +319,11 @@ impl Board {
     }
 
     /// Moves the cards up or down in their column, and from the edge of a lane into the next one.
+    /// Selected cards elsewhere stay: up and down must not bring them into this column.
     fn raise(&self, step: isize) {
         let (Some(page), Some((place, _))) = (self.page(), self.cursor()) else { return };
-        let moving = self.moving();
+        let mut moving = self.moving();
+        moving.retain(|card| Some(&card.from) == page.spot(place).as_ref());
         let Some(cell) = page.cell(place) else { return };
         let here: Vec<usize> = moving.iter().filter_map(|card| cell.find(card.id)).collect();
         let (Some(first), Some(last)) = (here.iter().min(), here.iter().max()) else { return };
@@ -323,7 +333,7 @@ impl Board {
             let next = place.lane.checked_add_signed(step).filter(|lane| *lane < lanes);
             let Some(lane) = next else { return };
             let next = Place { lane, ..place };
-            if let Some(reason) = self.refusal(&moving, next) {
+            if let Some(reason) = self.refusal(&moving, next.into()) {
                 self.explain(next, &reason);
                 return;
             }
@@ -331,7 +341,7 @@ impl Board {
             let gap = if step < 0 { end } else { 0 };
             self.follow_cursor();
             let ordered = self.sorted_by().is_none();
-            self.move_cards(&moving, next, ordered.then_some(gap));
+            self.move_cards(&moving, next.into(), ordered.then_some(gap));
             return;
         }
         if let Some(reason) = self.sorted_by() {
@@ -340,7 +350,7 @@ impl Board {
         }
         let gap = if step < 0 { *first - 1 } else { *last + 2 };
         self.follow_cursor();
-        self.move_cards(&moving, place, Some(gap));
+        self.move_cards(&moving, place.into(), Some(gap));
     }
 
     fn follow_cursor(&self) {
@@ -369,7 +379,7 @@ impl Board {
 
     fn collapse(&self) {
         let (Some(plan), Some(page)) = (self.plan(), self.page()) else { return };
-        let cursor = self.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
+        let cursor = self.shared.cursor.borrow().as_ref().map(|(_, spot)| spot.column.clone());
         let key = cursor.filter(|key| page.column_of(key).is_some());
         let key = key.or_else(|| page.column_key(self.last.get().0.column).cloned());
         if let Some(key) = key {

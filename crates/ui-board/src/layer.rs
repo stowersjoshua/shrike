@@ -113,6 +113,8 @@ impl DragLayer {
         let title = title_layout(self, &facts.title, metrics.text_width());
         let lines = u8::try_from(title.line_count()).unwrap_or(1);
         let height = metrics.height(lines, facts.has_details());
+        // The copy may be narrower than the card, but the pointer stays on it.
+        let grip = (grip.0.min(f64::from(metrics.card_width - metrics.pad_x)), grip.1);
         self.imp().lifted.replace(Some(imp::Lifted {
             shared: shared.clone(),
             facts,

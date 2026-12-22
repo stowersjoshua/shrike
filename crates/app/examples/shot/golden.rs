@@ -56,7 +56,11 @@ fn draw_all(names: &[String]) -> Vec<Result<Job>> {
                     let Some(name) = names.get(at) else { break };
                     let out = root().join(format!("target/shots/golden/{name}.png"));
                     let job = Job::new(name, out);
-                    let result = job.run().map(|()| job);
+                    let result = job.run().and_then(|complaints| match complaints.first() {
+                        // The picture may be right all the same, but only by luck.
+                        Some(first) => bail!("GTK complained {} times: {first}", complaints.len()),
+                        None => Ok(job),
+                    });
                     done.lock().unwrap_or_else(|e| e.into_inner()).push((at, result));
                 }
             });
