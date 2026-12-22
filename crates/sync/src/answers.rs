@@ -226,13 +226,17 @@ impl Engine {
                     })?;
                 }
             }
-            (Job::Folders, Reply::Folders(page)) => self.take_changed_folders(store, page)?,
-            (Job::AllFolders, Reply::Folders(page)) => self.take_all_folders(store, page)?,
+            (Job::Folders, Reply::Folders(page)) => {
+                self.take_changed_folders(store, page, flight.at)?;
+            }
+            (Job::AllFolders, Reply::Folders(page)) => {
+                self.take_all_folders(store, page, flight.at)?;
+            }
             (Job::RecentComments, Reply::Comments(comments)) => {
                 self.take_recent_comments(store, &comments, no)?;
             }
             (Job::LastWeek, Reply::Comments(comments)) => {
-                self.take_last_week(store, &comments, no)?;
+                self.take_last_week(store, &comments, no, flight.at)?;
             }
             (Job::Reference(item), reply) => return self.take_reference(store, item, reply),
             (Job::LinksOf(task), Reply::Dependencies(links)) => {

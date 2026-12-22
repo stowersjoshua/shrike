@@ -93,6 +93,11 @@ impl Engine {
         self.now - (self.wall.as_millisecond() - at.as_millisecond()).max(0)
     }
 
+    /// The time on the wall at a moment that is over.
+    pub(crate) fn wall_of(&self, at: Ms) -> Timestamp {
+        moved(self.wall, at - self.now)
+    }
+
     /// Lets edits go at once that wait to be tried again and still have to wait this long.
     pub(crate) fn release_edits(
         &mut self,

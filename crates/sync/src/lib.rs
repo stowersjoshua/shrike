@@ -199,7 +199,13 @@ pub struct Engine {
     saved: Marks,
     /// When something was last done.
     done: BTreeMap<What, Ms>,
+    /// When the first request left of the last round of each list that was read to its end.
+    rounds: BTreeMap<What, Ms>,
+    /// When somebody last wanted something to be done again.
+    wished_at: BTreeMap<What, Ms>,
     last_success: Option<Timestamp>,
+    /// The same in the engine's time.
+    succeeded: Option<Ms>,
 
     walks: walk::Walks,
     folders: folders::Folders,
@@ -287,7 +293,10 @@ impl Engine {
             troubles: BTreeMap::new(),
             waiting: BTreeMap::new(),
             done: BTreeMap::new(),
+            rounds: BTreeMap::new(),
+            wished_at: BTreeMap::new(),
             last_success: marks.last_success,
+            succeeded: None,
             walks: walk::Walks::default(),
             folders: folders::Folders::default(),
             reference: reference::Reference::default(),
@@ -356,6 +365,7 @@ impl Engine {
         let start = self.work(store)?;
         self.save(store)?;
         self.notice_edits(store)?;
+        self.note_success(store)?;
         let status = self.current_status();
         let changed = self.status.as_ref() != Some(&status);
         self.status = Some(status.clone());

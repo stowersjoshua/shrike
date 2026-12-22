@@ -30,10 +30,19 @@ pub(crate) struct Marks {
     /// The newest comment of the last week. Wrike's clock has reached this time.
     pub newest_comment: Option<Timestamp>,
     pub times: Vec<(What, Timestamp)>,
+    /// What has to be done again earlier than usual: this long after it was last done, in
+    /// milliseconds.
+    pub wishes: Vec<(What, i64)>,
     /// When the ids of a space were last compared.
     pub scans: BTreeMap<Id, Timestamp>,
     /// Folders that appeared and whose tasks may have come along unnoticed.
     pub new_folders: BTreeSet<Id>,
+    /// Spaces that the user took back and that are still being loaded.
+    pub taken_back: BTreeSet<Id>,
+    /// The reference data was read once, except for what Wrike does not answer about.
+    pub named: bool,
+    /// The same, and nothing is missing that a sync cannot be called complete without.
+    pub known: bool,
     /// Spaces that the user does not want.
     pub left_out: BTreeSet<Id>,
     /// Tasks to read by id, because something about them is doubtful.
@@ -78,6 +87,11 @@ pub(crate) struct Move {
 }
 
 impl Marks {
+    /// Whether something was ever finished.
+    pub fn was_done(&self, what: What) -> bool {
+        self.times.iter().any(|(known, _)| *known == what)
+    }
+
     /// A time that Wrike's clock has certainly reached.
     pub fn wrike_time(&self) -> Option<Timestamp> {
         let known = [self.changes, self.bin, self.folders, self.comments, self.newest_comment];
@@ -95,7 +109,12 @@ pub(crate) fn load(view: &View<'_>) -> Result<(Marks, Notes), StoreError> {
     let read = |name| view.feed(name);
     let marks = read(MARKS)?.map(|json| serde_json::from_str(&json)).transpose()?;
     let notes = read(NOTES)?.map(|json| serde_json::from_str(&json)).transpose()?;
-    Ok((marks.unwrap_or_default(), notes.unwrap_or_default()))
+    let mut marks: Marks = marks.unwrap_or_default();
+    // Notes from before these two were kept.
+    let was_read = marks.was_done(What::Reference);
+    marks.named |= was_read;
+    marks.known |= was_read;
+    Ok((marks, notes.unwrap_or_default()))
 }
 
 impl Engine {

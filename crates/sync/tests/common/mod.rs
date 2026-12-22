@@ -197,10 +197,15 @@ impl Run {
         self.busy += took;
         assert!(output.wake_at.is_none_or(|at| at > now.wall), "wakes at once");
         self.wake = output.wake_at;
-        if output.status.is_some() {
-            self.status = output.status;
+        let start = output.start;
+        if let Some(status) = output.status {
+            // As the runtime does it.
+            if status.last_success > self.status.as_ref().and_then(|old| old.last_success) {
+                self.store().synced_at(now.wall).unwrap();
+            }
+            self.status = Some(status);
         }
-        for start in output.start {
+        for start in start {
             self.send(start);
         }
     }
