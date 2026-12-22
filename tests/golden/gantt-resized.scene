@@ -1,0 +1,4 @@
+style dark
+open "Harbor Drone" gantt
+drag bar:"Machine prototype frame"+86,0 bar:"Machine prototype frame"+-10,0
+hover gantt+0,300

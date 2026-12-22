@@ -1,0 +1,5 @@
+# The picker belongs to the bar.
+style light
+open "Harbor Drone" gantt
+click bar:"Shoreline drift model"
+key s

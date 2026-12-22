@@ -1,0 +1,5 @@
+# In the middle of a drag: the new dates, and where the tasks that wait for it may go.
+style dark
+open "Harbor Drone" gantt
+press bar:"Shoreline drift model"
+move bar:"Shoreline drift model"+64,0

@@ -1,0 +1,257 @@
+//! The widget that holds the chart: one scrollable area made of layers.
+//!
+//! Each layer is a widget of its own, because GTK keeps the render nodes of a widget until that
+//! widget asks to be drawn again. So a hover redraws two light layers and not the plan.
+
+use gtk::glib;
+use gtk::prelude::*;
+use gtk::subclass::prelude::*;
+
+/// What is drawn on its own, from bottom to top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layer {
+    /// Days off, grid lines and row lines.
+    Base,
+    /// Behind the hovered and the selected rows.
+    Tint,
+    /// The line for today. Below the bars, whose titles it would cross out.
+    Today,
+    /// Links, bars and labels.
+    Plan,
+    /// The task list on the left.
+    List,
+    /// The dates and the column titles.
+    Header,
+    /// Everything that follows the pointer: handles, the drag preview, focus, the tooltip.
+    Front,
+}
+
+impl Layer {
+    pub const ALL: [Self; 7] =
+        [Self::Base, Self::Tint, Self::Today, Self::Plan, Self::List, Self::Header, Self::Front];
+}
+
+type Draw = Box<dyn Fn(&gtk::Snapshot)>;
+
+mod sheet {
+    use std::cell::OnceCell;
+
+    use super::*;
+
+    #[derive(Default)]
+    pub struct Sheet {
+        pub draw: OnceCell<Draw>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Sheet {
+        const NAME: &'static str = "GanttSheet";
+        type Type = super::Sheet;
+        type ParentType = gtk::Widget;
+
+        fn class_init(class: &mut Self::Class) {
+            class.set_css_name("sheet");
+            class.set_accessible_role(gtk::AccessibleRole::Presentation);
+        }
+    }
+
+    impl std::fmt::Debug for Sheet {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Sheet")
+        }
+    }
+
+    impl ObjectImpl for Sheet {}
+
+    impl WidgetImpl for Sheet {
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            if let Some(draw) = self.draw.get() {
+                draw(snapshot);
+            }
+        }
+    }
+}
+
+glib::wrapper! {
+    /// One layer.
+    pub struct Sheet(ObjectSubclass<sheet::Sheet>)
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+mod imp {
+    use std::cell::{Cell, OnceCell, RefCell};
+
+    use super::*;
+
+    #[derive(glib::Properties)]
+    #[properties(wrapper_type = super::Canvas)]
+    pub struct Canvas {
+        #[property(override_interface = gtk::Scrollable, nullable, get, set = Self::set_hadjustment)]
+        hadjustment: RefCell<Option<gtk::Adjustment>>,
+        #[property(override_interface = gtk::Scrollable, nullable, get, set = Self::set_vadjustment)]
+        vadjustment: RefCell<Option<gtk::Adjustment>>,
+        #[property(override_interface = gtk::Scrollable, get, set, builder(gtk::ScrollablePolicy::Minimum))]
+        hscroll_policy: Cell<gtk::ScrollablePolicy>,
+        #[property(override_interface = gtk::Scrollable, get, set, builder(gtk::ScrollablePolicy::Minimum))]
+        vscroll_policy: Cell<gtk::ScrollablePolicy>,
+        handlers: RefCell<Vec<(gtk::Adjustment, glib::SignalHandlerId)>>,
+        pub sheets: OnceCell<Vec<super::Sheet>>,
+        pub on_scroll: OnceCell<Box<dyn Fn()>>,
+        pub on_resize: OnceCell<Box<dyn Fn(i32, i32)>>,
+    }
+
+    impl Default for Canvas {
+        fn default() -> Self {
+            Self {
+                hadjustment: RefCell::default(),
+                vadjustment: RefCell::default(),
+                hscroll_policy: Cell::new(gtk::ScrollablePolicy::Minimum),
+                vscroll_policy: Cell::new(gtk::ScrollablePolicy::Minimum),
+                handlers: RefCell::default(),
+                sheets: OnceCell::new(),
+                on_scroll: OnceCell::new(),
+                on_resize: OnceCell::new(),
+            }
+        }
+    }
+
+    impl std::fmt::Debug for Canvas {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Canvas")
+        }
+    }
+
+    impl Canvas {
+        fn set_hadjustment(&self, adjustment: Option<gtk::Adjustment>) {
+            self.follow(&self.hadjustment, adjustment);
+        }
+
+        fn set_vadjustment(&self, adjustment: Option<gtk::Adjustment>) {
+            self.follow(&self.vadjustment, adjustment);
+        }
+
+        fn follow(
+            &self,
+            place: &RefCell<Option<gtk::Adjustment>>,
+            adjustment: Option<gtk::Adjustment>,
+        ) {
+            if let Some(old) = place.replace(adjustment.clone()) {
+                let mut handlers = self.handlers.borrow_mut();
+                if let Some(at) = handlers.iter().position(|(a, _)| *a == old) {
+                    let (adjustment, id) = handlers.remove(at);
+                    adjustment.disconnect(id);
+                }
+            }
+            if let Some(adjustment) = adjustment {
+                let this = self.obj().downgrade();
+                let id = adjustment.connect_value_changed(move |_| {
+                    if let Some(f) = this.upgrade().as_ref().and_then(|c| c.imp().on_scroll.get()) {
+                        f();
+                    }
+                });
+                self.handlers.borrow_mut().push((adjustment, id));
+            }
+        }
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Canvas {
+        const NAME: &'static str = "GanttCanvas";
+        type Type = super::Canvas;
+        type ParentType = gtk::Widget;
+        type Interfaces = (gtk::Scrollable,);
+
+        fn class_init(class: &mut Self::Class) {
+            class.set_css_name("gantt");
+            // One thing with keys of its own, whose parts are read out as announcements.
+            class.set_accessible_role(gtk::AccessibleRole::Application);
+        }
+    }
+
+    #[glib::derived_properties]
+    impl ObjectImpl for Canvas {
+        fn dispose(&self) {
+            for sheet in self.sheets.get().into_iter().flatten() {
+                sheet.unparent();
+            }
+            // Popovers that are still open.
+            while let Some(child) = self.obj().first_child() {
+                child.unparent();
+            }
+        }
+    }
+
+    impl WidgetImpl for Canvas {
+        fn measure(&self, _: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
+            (0, 0, -1, -1)
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            for sheet in self.sheets.get().into_iter().flatten() {
+                sheet.allocate(width, height, baseline, None);
+            }
+            let mut child = self.obj().last_child();
+            while let Some(widget) = child {
+                if let Some(popover) = widget.downcast_ref::<gtk::Popover>() {
+                    popover.present();
+                }
+                child = widget.prev_sibling();
+            }
+            if let Some(f) = self.on_resize.get() {
+                f(width, height);
+            }
+        }
+    }
+
+    impl ScrollableImpl for Canvas {
+        // The default asks a parent that has none.
+        fn border(&self) -> Option<gtk::Border> {
+            None
+        }
+    }
+}
+
+glib::wrapper! {
+    /// The chart. It takes the focus and all input; the layers only draw.
+    pub struct Canvas(ObjectSubclass<imp::Canvas>)
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Scrollable;
+}
+
+impl Canvas {
+    /// `draw` is called for a layer whenever that layer has to be drawn again.
+    pub fn new(draw: impl Fn(Layer, &gtk::Snapshot) + Clone + 'static) -> Self {
+        let this: Self = glib::Object::builder()
+            .property("focusable", true)
+            .property("overflow", gtk::Overflow::Hidden)
+            .build();
+        let sheets = Layer::ALL.map(|layer| {
+            let sheet: Sheet = glib::Object::builder().property("can-target", false).build();
+            let draw = draw.clone();
+            let draw: Draw = Box::new(move |snapshot| draw(layer, snapshot));
+            // Both are set once, here.
+            let _new = sheet.imp().draw.set(draw);
+            sheet.set_parent(&this);
+            sheet
+        });
+        let _new = this.imp().sheets.set(sheets.into());
+        this
+    }
+
+    pub fn on_scroll(&self, f: impl Fn() + 'static) {
+        let _new = self.imp().on_scroll.set(Box::new(f));
+    }
+
+    pub fn on_resize(&self, f: impl Fn(i32, i32) + 'static) {
+        let _new = self.imp().on_resize.set(Box::new(f));
+    }
+
+    pub fn redraw(&self, layers: &[Layer]) {
+        if let Some(sheets) = self.imp().sheets.get() {
+            for layer in layers {
+                sheets[*layer as usize].queue_draw();
+            }
+        }
+    }
+}

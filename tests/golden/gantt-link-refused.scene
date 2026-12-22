@@ -1,0 +1,6 @@
+# It would close a circle, so nothing is stored and the reason is on screen.
+style light
+open "Harbor Drone" gantt
+hover bar:"Water-ingress test"
+drag handle:finish bar:"Machine prototype frame"
+expect-not link:"Water-ingress test → Machine prototype frame"

@@ -1,0 +1,5 @@
+# A drag on the row of a task without dates gives it dates.
+style dark
+open "Sensors backlog" gantt
+drag row:"Cheaper temperature probe"+500,0 row:"Cheaper temperature probe"+620,0
+expect bar:"Cheaper temperature probe"

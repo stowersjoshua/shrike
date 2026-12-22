@@ -1,0 +1,5 @@
+# Three days before a Monday is a Friday: a drag snaps in its own direction.
+style light
+open "Harbor Drone" gantt
+drag bar:"Water-ingress test" bar:"Water-ingress test"+-16,0
+hover gantt+0,300

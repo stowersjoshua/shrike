@@ -2510,10 +2510,15 @@ dependencies = [
 name = "ui-gantt"
 version = "0.1.0"
 dependencies = [
+ "demo",
  "gtk4",
+ "jiff",
  "libadwaita",
  "model",
+ "serde",
+ "serde_json",
  "timeline",
+ "tracing",
  "ui-kit",
 ]
 

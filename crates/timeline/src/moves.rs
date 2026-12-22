@@ -4,7 +4,7 @@
 //! estimate for the preview (`docs/adr/2026-12-21-dates-decided-by-server.md`).
 
 use model::calendar::MAX_DURATION;
-use model::{Edit, EditBatch, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
+use model::{Edit, EditBatch, Link, LinkId, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
 use crate::work::{Interval, WorkLine};
 use crate::{Days, End, LinkRefusal, Plan, Point, date_of};
@@ -61,6 +61,8 @@ pub struct Preview {
     changes: Vec<TaskChange>,
     /// Dependents that Wrike may move, with or without an estimate. Sorted.
     may_move: Vec<TaskId>,
+    /// Whether each link of a changed task would be contradicted by the new dates. Sorted.
+    conflicts: Vec<(LinkId, bool)>,
     /// The new start is later than all links to the task need. Wrike then holds that start, so
     /// the task will not follow if its predecessors move earlier.
     pub holds_start: bool,
@@ -77,12 +79,14 @@ impl Preview {
             holds_start = own.is_some_and(|c| c.to.start() > c.from.start() && is_late(plan, c));
         }
         changes.sort_unstable_by_key(|c| c.task);
-        Self { change, task, changes, may_move, holds_start, link: None }
+        let conflicts = conflicts(plan, &changes);
+        Self { change, task, changes, may_move, conflicts, holds_start, link: None }
     }
 
     pub(crate) fn linking(task: TaskId, link: PendingLink) -> Self {
         let (change, changes, may_move) = (Change::Link, Vec::new(), Vec::new());
-        Self { change, task, changes, may_move, holds_start: false, link: Some(link) }
+        let (conflicts, holds_start) = (Vec::new(), false);
+        Self { change, task, changes, may_move, conflicts, holds_start, link: Some(link) }
     }
 
     /// Every task drawn at new dates, estimates included.
@@ -101,6 +105,12 @@ impl Preview {
     /// The dates to draw a task at, if they differ from the plan's.
     pub fn schedule(&self, task: TaskId) -> Option<&Schedule> {
         self.change_of(task).filter(|c| c.from != c.to).map(|c| &c.to)
+    }
+
+    /// Whether a link would be contradicted. `None` if the preview changes neither of its ends.
+    pub fn conflict(&self, link: LinkId) -> Option<bool> {
+        let at = self.conflicts.binary_search_by_key(&link, |c| c.0).ok()?;
+        Some(self.conflicts[at].1)
     }
 
     /// The edits to submit, without estimates. `None` if nothing would change.
@@ -133,6 +143,46 @@ impl Preview {
         };
         Some(EditBatch { label, edits })
     }
+}
+
+/// Checks the links of every task with new dates. `changes` must be sorted.
+fn conflicts(plan: &Plan, changes: &[TaskChange]) -> Vec<(LinkId, bool)> {
+    let line = WorkLine::new(plan);
+    let schedule = |at: u32| {
+        let task = plan.at(at);
+        let change = changes.binary_search_by_key(&task.id, |c| c.task);
+        change.map_or(&task.schedule, |found| &changes[found].to)
+    };
+    let mut conflicts = Vec::new();
+    for change in changes.iter().filter(|c| c.from != c.to) {
+        let Some(at) = plan.position(change.task) else { continue };
+        let after = plan.graph.successors(at).map(|(link, next)| (link, at, next));
+        let before = plan.graph.predecessors(at).map(|(link, previous)| (link, previous, at));
+        for (link, from, to) in after.chain(before) {
+            let link = &plan.links()[link as usize];
+            let ends = [(from, schedule(from)), (to, schedule(to))];
+            conflicts.push((link.id, contradicts(plan, &line, link, ends)));
+        }
+    }
+    conflicts.sort_unstable();
+    conflicts.dedup();
+    conflicts
+}
+
+/// Whether these dates of the predecessor and the successor contradict their link. Only active
+/// tasks count, because Wrike leaves the others where they are.
+pub(crate) fn contradicts(
+    plan: &Plan,
+    line: &WorkLine<'_>,
+    link: &Link,
+    [(from, before), (to, after)]: [(u32, &Schedule); 2],
+) -> bool {
+    plan.is_active(from)
+        && plan.is_active(to)
+        && line
+            .interval(before)
+            .zip(line.interval(after))
+            .is_some_and(|(p, s)| p.slack(s, link) < 0)
 }
 
 fn quoted(plan: &Plan, task: TaskId) -> String {
