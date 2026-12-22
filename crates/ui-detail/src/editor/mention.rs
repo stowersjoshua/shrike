@@ -1,7 +1,9 @@
 //! Choosing whom to mention.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use gtk::glib;
 use gtk::prelude::*;
 use markup::{Content, Mention};
 use ui_kit::{Choice, Mark, Pick, picker, pop_at};
@@ -75,16 +77,29 @@ impl Inner {
             let mark = Mark::Icon("system-users-symbolic");
             choices.push(Choice { detail: detail.into(), ..Choice::new(mention, mark, title) });
         }
-        let weak = Rc::downgrade(self);
+        let is_chosen = Rc::new(Cell::new(false));
+        let (weak, chose) = (Rc::downgrade(self), is_chosen.clone());
         let popover = picker("Mention", choices, Vec::new(), Pick::One, move |chosen| {
+            chose.set(true);
             if let (Some(this), Some(mention)) = (weak.upgrade(), chosen.first()) {
                 this.add_mention(mention, typed);
             }
         });
-        let weak = Rc::downgrade(self);
-        popover.connect_closed(move |_| {
-            if let Some(this) = weak.upgrade() {
+        let search: Rc<RefCell<Option<gtk::Text>>> = Rc::default();
+        popover.connect_closed({
+            let (weak, search) = (Rc::downgrade(self), search.clone());
+            move |_| {
+                let Some(this) = weak.upgrade() else { return };
                 this.view.grab_focus();
+                let written = search.take().filter(|_| typed).map(|search| search.text());
+                let (Some(written), is_chosen) = (written, is_chosen.clone()) else { return };
+                // The picker closes before it says what was chosen. Before the next key.
+                glib::idle_add_local_full(glib::Priority::HIGH, move || {
+                    if !is_chosen.get() {
+                        this.keep_name(&written);
+                    }
+                    glib::ControlFlow::Break
+                });
             }
         });
         pop_at(&popover, &self.view, Some(self.view.cursor_rect()));
@@ -92,14 +107,35 @@ impl Inner {
         let (from, to) = (self.start_of_name(typed), self.cursor());
         let name = self.buffer().text(&from, &to, false);
         let name = name.trim_start_matches('@');
-        if !name.is_empty()
-            && let Some(search) = self.view.root().and_then(|root| root.focus())
-            && search.is_ancestor(&popover)
-            && let Some(search) = search.downcast_ref::<gtk::Text>()
+        if let Some(entry) = self.view.root().and_then(|root| root.focus())
+            && entry.is_ancestor(&popover)
+            && let Some(entry) = entry.downcast_ref::<gtk::Text>()
         {
-            search.set_text(name);
-            search.set_position(-1);
+            if !name.is_empty() {
+                entry.set_text(name);
+                entry.set_position(-1);
+            }
+            search.replace(Some(entry.clone()));
         }
+    }
+
+    /// Nobody was chosen: what was typed after the @ is a part of the text.
+    fn keep_name(&self, name: &str) {
+        let (mut from, mut to) = (self.start_of_name(true), self.cursor());
+        if after(&from) != Some('@') {
+            return;
+        }
+        from.forward_char();
+        let buffer = self.buffer();
+        if buffer.text(&from, &to, false) == name {
+            return;
+        }
+        self.filling.set(true);
+        buffer.delete(&mut from, &mut to);
+        buffer.insert(&mut from, name);
+        self.filling.set(false);
+        self.lay_out(self.cursor().line());
+        self.tell();
     }
 
     /// Where the @ before the cursor is, if one was typed, and else the cursor.

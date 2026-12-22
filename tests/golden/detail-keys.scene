@@ -1,0 +1,14 @@
+# The keys of the pane work as soon as the task is there: C goes to the comment, where a name that
+# nobody has stays in the text when Escape closes the list.
+open "Harbor Drone" table
+task "Shoreline drift model"
+wait 200
+key F6
+key c
+type "Meet me @"
+wait 100
+type "the dock"
+key Escape
+wait 100
+type " at 9"
+wait 100

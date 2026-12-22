@@ -52,6 +52,7 @@ pub(crate) struct Pane {
     loading: Cell<bool>,
     again: Cell<bool>,
     recent: RefCell<VecDeque<Rc<TaskDetail>>>,
+    ready: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 /// What the line above the title and the one at the end say.
@@ -112,6 +113,7 @@ impl Pane {
             problems: Problems::new(&cx),
             shown: Shown::new(),
             partial: Cell::new(false),
+            ready: RefCell::default(),
             loading: Cell::new(false),
             again: Cell::new(false),
             recent: RefCell::default(),
@@ -263,8 +265,12 @@ impl Pane {
                         let detail = Rc::new(detail);
                         this.remember(detail.clone());
                         this.cx.set_detail(detail.clone());
-                        this.partial.set(false);
+                        let was_partial = this.partial.replace(false);
                         this.show(&detail);
+                        let ready = this.ready.borrow().clone();
+                        if let Some(ready) = ready.filter(|_| was_partial) {
+                            ready();
+                        }
                         this.show_problems();
                     }
                     Err(error) => {
@@ -477,6 +483,10 @@ impl DetailView for Handle {
 
     fn focus(&self) {
         self.0.properties.focus();
+    }
+
+    fn on_ready(&self, f: Box<dyn Fn()>) {
+        self.0.ready.replace(Some(f.into()));
     }
 
     fn commands(&self) -> Vec<Command> {
