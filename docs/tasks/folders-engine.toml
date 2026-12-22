@@ -1,0 +1,7 @@
+goal = "New and renamed folders reach Wrike exactly once, also after a crash or a lost answer"
+capabilities = ["folders", "offline_edits", "undo"]
+owns = ["crates/api/**", "crates/store/**", "crates/sim/**", "crates/sync/**", "crates/runtime/**"]
+needs = ["folders-contract"]
+out_of_scope = ["Moving folders", "Projects and their dates", "Sharing"]
+context = ["docs/research/wrike-api.md", "docs/research/sync-engine.md", "docs/adr/2026-12-22-ask-when-in-doubt.md"]
+review = true

@@ -1,0 +1,39 @@
+id = "folders"
+priority = "P0"
+outcome = "Places for work are made here, not only in Wrike"
+
+[[criteria]]
+id = "create"
+given = "a space, folder or project in the sidebar"
+when = "New Folder is chosen there, from the palette or with the shortcut, and a name is confirmed"
+then = "the folder is below it at once and opens"
+
+[[criteria]]
+id = "offline"
+given = "no network"
+when = "a folder is created, and a folder and a task in it"
+then = "all three reach Wrike later, each once and in the right place"
+
+[[criteria]]
+id = "once"
+given = "the answer to creating a folder was lost"
+when = "there is a connection again"
+then = "Wrike has the folder exactly once"
+
+[[criteria]]
+id = "collect"
+given = "tasks are selected in a table, board or timeline"
+when = "Move to New Folder is chosen and a name is confirmed"
+then = "the tasks are in the new folder and no longer in the one that was open"
+
+[[criteria]]
+id = "rename"
+given = "a folder that a colleague did not rename meanwhile"
+when = "it gets a new name"
+then = "the sidebar and every view show it at once, and Wrike gets it"
+
+[[criteria]]
+id = "empty_only"
+given = "a folder with tasks or folders in it, here or in Wrike"
+when = "its creation is undone or Delete is chosen"
+then = "nothing is deleted, and the message says what is still in it"
