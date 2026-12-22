@@ -68,9 +68,16 @@ impl Engine {
             | Job::Comments(_)
             | Job::Replies(_)
             | Job::Comment(_)
-            | Job::MissingComments(_)
+            | Job::MissingComments(..)
             | Job::Files(_)
-            | Job::Approvals(_) => return self.part_request(store, job),
+            | Job::Approvals(_) => {
+                let request = self.part_request(store, job)?;
+                if let (Job::Replies(comment), None) = (job, &request) {
+                    // The comment is gone.
+                    self.thread_done(*comment);
+                }
+                return Ok(request);
+            }
             Job::Created(edit, bin) => return self.created_request(store, *edit, *bin),
             Job::First => self.descent_request(false),
             Job::Texts => self.descent_request(true),
@@ -177,12 +184,12 @@ impl Engine {
                 });
                 return self.links_answered(store, flight, ids, no, answer);
             }
-            Job::MissingComments(_) => {
+            Job::MissingComments(task, ids) => {
                 let answer = answer.and_then(|reply| match reply {
                     Reply::Comments(comments) => Ok(comments),
                     _ => Err(odd()),
                 });
-                return self.missing_comments_answered(store, answer);
+                return self.missing_comments_answered(store, *task, ids, answer);
             }
             Job::Ping => return Ok(()),
             _ => {}

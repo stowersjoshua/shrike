@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::Id;
 use jiff::Timestamp;
-use model::{EditId, Schedule, TaskId};
+use model::{CommentId, EditId, Schedule, TaskId};
 use serde::{Deserialize, Serialize};
 use store::{StoreError, Tx, View};
 
@@ -49,8 +49,11 @@ pub(crate) struct Marks {
     pub probe: BTreeSet<Id>,
     /// Tasks outside of all spaces, which no scan reaches.
     pub loose: BTreeSet<Id>,
-    /// Wrike leaves replies out of the comments of a task, so they have to be asked for.
-    pub replies_apart: bool,
+    /// The comments of a task came with replies among them. Until that was seen, replies are
+    /// asked for.
+    pub replies_along: bool,
+    /// Comments whose replies were never asked for, by task.
+    pub threads: BTreeMap<TaskId, BTreeSet<CommentId>>,
     pub last_success: Option<Timestamp>,
 }
 

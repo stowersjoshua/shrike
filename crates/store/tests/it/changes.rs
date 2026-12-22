@@ -3,9 +3,9 @@
 use std::sync::atomic::Ordering;
 
 use crate::support::{World, at, comment, link};
-use api::Id;
-use model::{Edit, EditBatch, LinkId};
-use store::{Confirmed, Entity, StoreError, Trouble};
+use api::{Id, wire};
+use model::{Edit, EditBatch, EditId, LinkId};
+use store::{Confirmed, Entity, StoreError, Trouble, Value};
 
 #[test]
 fn changed_edits_are_named_once_whoever_changed_them() {

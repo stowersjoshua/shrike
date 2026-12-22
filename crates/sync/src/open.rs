@@ -1,6 +1,6 @@
 //! The parts of the open task that lists do not contain: links, comments, files and approvals.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use api::request::{CommentField, CommentQuery, Item};
 use api::wire::{self, CommentType};
@@ -10,26 +10,38 @@ use store::{Entity, RequestNo, Store};
 
 use crate::answers::Failure;
 use crate::job::{Flight, Found, Job, Subject, Want, What};
-use crate::{Engine, Priority, Result};
+use crate::{Engine, MINUTE, Ms, Priority, Result};
 
 const PARTS: [What; 5] =
     [What::OpenTask, What::OpenLinks, What::OpenComments, What::OpenFiles, What::OpenApprovals];
 
+/// How many comments are read by id at once.
+const BATCH: usize = 100;
+/// A single comment that fails this often stays as it is, so that the others are not held up.
+const MOST_FAILURES: u32 = 3;
+/// How long such a comment is not asked for again.
+const REST: Ms = 10 * MINUTE;
+
 #[derive(Debug, Default)]
 pub(crate) struct Open {
-    /// A list of comments that lacks some we know. They are read by id before it counts.
-    partial: Option<Partial>,
-    /// Comments of the open task whose replies are not loaded yet.
-    threads: BTreeSet<CommentId>,
+    /// Lists of comments that lack some we know. Those are read by id before a list counts. An
+    /// edit can ask about one task while the user looks at another, so there can be several.
+    partial: BTreeMap<TaskId, Partial>,
+    /// Comments that Wrike could not show, and until when we believe that.
+    unreadable: BTreeMap<Id, Ms>,
 }
 
 #[derive(Debug)]
 struct Partial {
-    task: TaskId,
     asked: RequestNo,
     comments: Vec<wire::Comment>,
     /// What is left to read, in batches, because one deleted comment spoils a whole batch.
     left: Vec<Vec<Id>>,
+    unreadable: Vec<Id>,
+}
+
+fn is_reply(comment: &wire::Comment) -> bool {
+    comment.root_comment_id.as_ref().is_some_and(|id| !id.is_empty())
 }
 
 pub(crate) fn comment_query() -> CommentQuery {
@@ -37,6 +49,16 @@ pub(crate) fn comment_query() -> CommentQuery {
         plain_text: None,
         types: vec![CommentType::Regular, CommentType::Email],
         fields: vec![CommentField::Type],
+    }
+}
+
+impl Partial {
+    /// Puts back a batch that was refused, so that the one that caused it is found.
+    fn split(&mut self, batch: &[Id]) {
+        if batch.len() > 1 {
+            let (left, right) = batch.split_at(batch.len() / 2);
+            self.left.extend([left.to_vec(), right.to_vec()]);
+        }
     }
 }
 
@@ -49,16 +71,21 @@ impl Engine {
         if self.task != task {
             self.task = task;
             self.forget_done(&PARTS);
-            self.open.threads.clear();
         }
     }
 
     pub(crate) fn want_open(&mut self, store: &Store, wants: &mut Vec<Want>) -> Result<()> {
-        if let Some(partial) = &self.open.partial {
-            wants.push(Want {
-                priority: Priority::Visible,
-                job: Job::MissingComments(partial.task),
-            });
+        for (task, partial) in &self.open.partial {
+            let is_open = self.task == Some(*task);
+            let priority = if is_open { Priority::Visible } else { Priority::Normal };
+            for ids in &partial.left {
+                wants.push(Want { priority, job: Job::MissingComments(*task, ids.clone()) });
+            }
+        }
+        for (task, threads) in &self.marks.threads {
+            let is_open = self.task == Some(*task);
+            let priority = if is_open { Priority::Normal } else { Priority::Background };
+            wants.extend(threads.iter().map(|id| Want { priority, job: Job::Replies(*id) }));
         }
         let Some(task) = self.task else { return Ok(()) };
         if store.view().remote_id(Entity::Task(task))?.is_none() {
@@ -71,13 +98,10 @@ impl Engine {
             (What::OpenFiles, Job::Files(task)),
             (What::OpenApprovals, Job::Approvals(task)),
         ] {
-            let is_underway = what == What::OpenComments && self.open.partial.is_some();
+            let is_underway = what == What::OpenComments && self.open.partial.contains_key(&task);
             if !is_underway && self.is_due(what) {
                 wants.push(Want { priority: Priority::Visible, job });
             }
-        }
-        for thread in &self.open.threads {
-            wants.push(Want { priority: Priority::Normal, job: Job::Replies(*thread) });
         }
         Ok(())
     }
@@ -100,9 +124,8 @@ impl Engine {
             Job::Replies(id) => comment(id)?.map(|comment| Request::ListReplies { comment }),
             Job::Comment(id) => comment(id)?
                 .map(|id| Request::GetComments { ids: vec![id], query: comment_query() }),
-            Job::MissingComments(_) => {
-                let ids = self.open.partial.as_ref().and_then(|partial| partial.left.last());
-                ids.map(|ids| Request::GetComments { ids: ids.clone(), query: comment_query() })
+            Job::MissingComments(_, ids) => {
+                Some(Request::GetComments { ids: ids.clone(), query: comment_query() })
             }
             _ => None,
         })
@@ -154,56 +177,92 @@ impl Engine {
                 missing.push(id);
             }
         }
-        let left = if missing.is_empty() { Vec::new() } else { vec![missing] };
-        self.open.partial = Some(Partial { task, asked, comments, left });
-        self.complete_comments(store)
+        self.marks.replies_along |= comments.iter().any(is_reply);
+        let now = self.now;
+        self.open.unreadable.retain(|_, until| *until > now);
+        let (unreadable, missing): (Vec<Id>, Vec<Id>) =
+            missing.into_iter().partition(|id| self.open.unreadable.contains_key(id));
+        let left = missing.chunks(BATCH).map(<[Id]>::to_vec).collect();
+        self.open.partial.insert(task, Partial { asked, comments, left, unreadable });
+        self.complete_comments(store, task)
     }
 
     pub(crate) fn missing_comments_answered(
         &mut self,
         store: &mut Store,
+        task: TaskId,
+        ids: &[Id],
         answer: Result<Vec<wire::Comment>, Failure>,
     ) -> Result<()> {
-        let Some(partial) = &mut self.open.partial else { return Ok(()) };
+        let is_ill = self.is_wrike_ill();
+        // A newer list may have taken the place of the one that this was asked for.
+        let Some(partial) = self.open.partial.get_mut(&task) else { return Ok(()) };
+        let Some(place) = partial.left.iter().position(|batch| batch == ids) else {
+            return Ok(());
+        };
         match answer {
             Ok(found) => {
-                partial.left.pop();
-                if found.iter().any(|c| c.root_comment_id.as_ref().is_some_and(|id| !id.is_empty()))
-                {
-                    self.marks.replies_apart = true;
-                }
+                partial.left.remove(place);
+                // A reply that the list did not have.
+                self.marks.replies_along &= !found.iter().any(is_reply);
                 partial.comments.extend(found);
             }
             Err(Failure::Refused(_)) => {
-                let batch = partial.left.pop().unwrap_or_default();
-                if batch.len() > 1 {
-                    let (left, right) = batch.split_at(batch.len() / 2);
-                    partial.left.extend([left.to_vec(), right.to_vec()]);
-                }
+                let batch = partial.left.remove(place);
+                partial.split(&batch);
             }
             Err(Failure::Unclear(message)) => {
-                let job = Job::MissingComments(partial.task);
-                self.set_back(&job, message);
+                let job = Job::MissingComments(task, ids.to_vec());
+                let failures = self.troubles.get(&job).map_or(0, |setback| setback.count) + 1;
+                let is_enough = failures >= MOST_FAILURES;
+                if !is_enough && (ids.len() == 1 || is_ill) {
+                    self.set_back(&job, message);
+                    return Ok(());
+                }
+                self.troubles.remove(&job);
+                let batch = partial.left.remove(place);
+                if let [id] = ids {
+                    self.open.unreadable.insert(id.clone(), self.now + REST);
+                    partial.unreadable.push(id.clone());
+                } else {
+                    partial.split(&batch);
+                }
             }
             Err(Failure::NotSent | Failure::SlowDown | Failure::SignIn) => {}
         }
-        self.complete_comments(store)
+        self.complete_comments(store, task)
     }
 
-    fn complete_comments(&mut self, store: &mut Store) -> Result<()> {
-        let Some(partial) = self.open.partial.take_if(|partial| partial.left.is_empty()) else {
+    /// Takes in a list if everything about it is known.
+    fn complete_comments(&mut self, store: &mut Store, task: TaskId) -> Result<()> {
+        if !self.open.partial.get(&task).is_some_and(|partial| partial.left.is_empty()) {
             return Ok(());
-        };
-        let Partial { task, asked, comments, .. } = partial;
-        let is_first = store.view().detail(task)?.is_some_and(|detail| !detail.complete);
-        self.write(store, |_, tx| tx.apply_task_comments(task, &comments, asked))?;
-        self.part_done(task, What::OpenComments);
-        if self.marks.replies_apart && is_first && self.task == Some(task) {
-            let detail = store.view().detail(task)?;
-            let threads = detail.iter().flat_map(|detail| &detail.comments);
-            self.open.threads.extend(threads.filter(|c| c.reply_to.is_none()).map(|c| c.id));
         }
+        let Some(partial) = self.open.partial.remove(&task) else { return Ok(()) };
+        let Partial { asked, comments, unreadable, .. } = partial;
+        let is_first = store.view().detail(task)?.is_some_and(|detail| !detail.complete);
+        self.write(store, |engine, tx| {
+            tx.apply_task_comments_but(task, &comments, &unreadable, asked)?;
+            if is_first && !engine.marks.replies_along {
+                // Noted together with the list, so that they are asked for whatever happens now.
+                let detail = tx.view()?.detail(task)?;
+                let all = detail.into_iter().flat_map(|detail| detail.comments);
+                let threads = all.filter(|comment| comment.reply_to.is_none());
+                let threads = threads.map(|comment| comment.id).collect();
+                engine.marks.threads.insert(task, threads);
+            }
+            Ok(())
+        })?;
+        self.part_done(task, What::OpenComments);
         Ok(())
+    }
+
+    /// There is nothing more to ask about the replies to a comment.
+    pub(crate) fn thread_done(&mut self, comment: CommentId) {
+        self.marks.threads.retain(|_, threads| {
+            threads.remove(&comment);
+            !threads.is_empty()
+        });
     }
 
     pub(crate) fn replies_answered(
@@ -214,7 +273,7 @@ impl Engine {
         asked: RequestNo,
         comments: Vec<wire::Comment>,
     ) -> Result<()> {
-        self.open.threads.remove(&thread);
+        self.thread_done(thread);
         self.write(store, |_, tx| tx.apply_comments(&comments, asked))?;
         self.saw(Subject::Replies(thread), flight.at, Found::Comments(comments));
         Ok(())
@@ -260,7 +319,7 @@ impl Engine {
             Job::Approvals(task) => (None, Some((task, What::OpenApprovals))),
             Job::Comment(comment) => (Some(Subject::Comment(comment)), None),
             Job::Replies(comment) => {
-                self.open.threads.remove(&comment);
+                self.thread_done(comment);
                 (Some(Subject::Replies(comment)), None)
             }
             _ => (None, None),
