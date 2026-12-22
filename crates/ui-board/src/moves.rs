@@ -25,6 +25,13 @@ pub struct Moving {
     pub from: Spot,
 }
 
+/// A changed value, and the columns or lanes on screen that it is about.
+struct Step {
+    edit: Edit,
+    from: Key,
+    to: Key,
+}
+
 /// Where cards go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Goal {
@@ -82,15 +89,23 @@ impl Board {
     /// The edits that change the value of every card to that of the place, or the reason of the
     /// first one that cannot go there.
     pub fn value_edits(&self, moving: &[Moving], to: Goal) -> Result<Vec<Edit>, String> {
+        Ok(self.steps(moving, to)?.into_iter().map(|step| step.edit).collect())
+    }
+
+    fn steps(&self, moving: &[Moving], to: Goal) -> Result<Vec<Step>, String> {
         let (Some(page), Some(plan)) = (self.page(), self.plan()) else { return Ok(Vec::new()) };
         let data = &self.shared.context.data;
         let catalog = data.catalog();
-        let mut edits = Vec::new();
+        let mut steps = Vec::new();
         for card in moving {
             let Some(task) = data.task(card.id) else { continue };
+            let task = self.unanswered.over(task);
             let mut set = |by: Property, from: &Key, to: &Key| {
-                change::change(&task, by, from, to, plan.workflow, &catalog)
-                    .map(|more| edits.extend(more))
+                let now = self.unanswered.went(task.id, by, from);
+                let edits = change::change(&task, by, &now, to, plan.workflow, &catalog)?;
+                let step = |edit| Step { edit, from: from.clone(), to: to.clone() };
+                steps.extend(edits.into_iter().map(step));
+                Ok::<_, String>(())
             };
             if let Some(key) = page.column_key(to.column) {
                 set(plan.by, &card.from.column, key)?;
@@ -100,7 +115,7 @@ impl Board {
                 set(by, from, key)?;
             }
         }
-        Ok(edits)
+        Ok(steps)
     }
 
     /// Why these cards cannot go there, if so.
@@ -152,7 +167,8 @@ impl Board {
     /// Returns whether anything changes.
     pub fn move_cards(&self, moving: &[Moving], to: Goal, index: Option<usize>) -> bool {
         let (Some(page), Some(plan)) = (self.page(), self.plan()) else { return false };
-        let Ok(mut edits) = self.value_edits(moving, to) else { return false };
+        let Ok(steps) = self.steps(moving, to) else { return false };
+        let mut edits: Vec<Edit> = steps.iter().map(|step| step.edit.clone()).collect();
         let elsewhere = !edits.is_empty();
         if let (Some(index), Some(lane)) = (index, to.lane) {
             edits.extend(self.order_edits(moving, Place { column: to.column, lane }, index));
@@ -185,8 +201,31 @@ impl Board {
         self.moved.borrow_mut().extend(moving.iter().map(|card| card.id));
         self.announce(&done);
         self.unsettled.set(true);
-        self.shared.context.edits.submit(done, EditBatch { label, edits });
+        self.send(done, EditBatch { label, edits }, &steps);
         true
+    }
+
+    /// Stores a move, and keeps it in mind until the data shows it.
+    fn send(&self, done: String, batch: EditBatch, steps: &[Step]) {
+        let data = &self.shared.context.data;
+        let catalog = data.catalog();
+        let sent = steps.iter().filter_map(|step| {
+            let newest = data.task(step.edit.task()?)?;
+            self.unanswered.sent(&newest, &step.edit, (&step.from, &step.to), &catalog)
+        });
+        let places: Vec<_> = sent.collect();
+        let stored = self.shared.context.edits.submit_and_wait(done, batch);
+        let weak = self.this.clone();
+        glib::spawn_future_local(async move {
+            // An error is on screen already, and nothing of it will be in the data.
+            if stored.await.is_some() && !places.is_empty() {
+                // The changed tasks are read after the answer.
+                glib::timeout_future(SETTLE).await;
+            }
+            if let Some(board) = weak.upgrade() {
+                board.unanswered.answered(&places);
+            }
+        });
     }
 
     /// Runs a step of the keyboard, or keeps it until the board shows the one before. Two quick

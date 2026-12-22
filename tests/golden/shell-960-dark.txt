@@ -226,7 +226,7 @@ window 0,0 960x900
         column "Days" 1014,85 70x30
         column "Importance" 1084,85 100x30
         column "Subsystem" 1184,85 110x30
-    scrollbar 236,876 724x24
+    scrollbar 236,886 724x14
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

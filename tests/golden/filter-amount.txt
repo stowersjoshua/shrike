@@ -24,16 +24,16 @@ window 0,0 1300x600
       label "Columns" 1168,54 51x22
     button #saved-views 1235,53 55x24
       label "Views" 1245,54 35x22
-    label "Budget" 286,87 410x16
-    combobox "Condition" #filter-operator 286,111 410x34
-      togglebutton 286,111 410x34
+    label "Budget" 286,87 330x16
+    combobox "Condition" #filter-operator 286,111 330x34
+      togglebutton 286,111 330x34
         label "is between" 296,116 70x24
-    textbox "Value" #filter-value 286,153 168x34
-      none "1000" 295,153 150x34
-    label "and" 462,153 24x34
-    textbox "Second value" #filter-value-to 494,153 168x34
-      none "20000" [focused] 503,153 150x34
-    label "EUR" 670,153 26x34
+    textbox "Value" #filter-value 286,153 128x34
+      none "1000" 295,153 110x34
+    label "and" 422,153 24x34
+    textbox "Second value" #filter-value-to 454,153 128x34
+      none "20000" [focused] 463,153 110x34
+    label "EUR" 590,153 26x34
   generic #table 236,85 1064x515
     treegrid "Table" #table 236,85 1064x515
       row "Hull refit" 236,115 1064x28

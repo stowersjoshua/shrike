@@ -6,13 +6,12 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, glib};
 use model::{
-    BackendError, ContactId, Edit, EditBatch, FolderId, Importance, NewTask, Schedule, StatusId,
-    TaskId, replay,
+    BackendError, Catalog, ContactId, Edit, EditBatch, FolderId, Importance, NewTask, Schedule,
+    StatusId, TaskId, replay,
 };
-use serde::{Deserialize, Serialize};
 use ui_kit::{
-    Draft, Edits, KeyHint, LiveData, Pick, Saving, describe, folder_picker, icon_button,
-    person_picker, places, pop_at, status_picker,
+    Draft, Edits, KeyHint, LiveData, Pick, describe, folder_picker, icon_button, person_picker,
+    places, pop_at, status_picker,
 };
 
 use crate::dates::DatesForm;
@@ -21,24 +20,9 @@ use crate::parts::{Prop, Trouble, note};
 use crate::properties::{contact, show_people, status_value, workflows};
 use crate::task_picker::task_picker;
 
-/// Where a half-written task is kept. One that began with a title from elsewhere, such as a
-/// subtask, has a place of its own, or it would take the place of the other one.
-fn draft_key(draft: &Draft) -> String {
-    match draft.parent {
-        _ if draft.title.trim().is_empty() => "draft/new-task".to_owned(),
-        Some(parent) => format!("draft/new-task/{}", parent.0),
-        None => "draft/new-task/titled".to_owned(),
-    }
-}
+mod unfinished;
 
-/// What was typed into a dialog that was closed without creating the task.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-struct Unfinished {
-    title: String,
-    /// In Wrike's markup.
-    description: String,
-}
+use unfinished::{Unfinished, draft_key};
 
 #[derive(Clone, Default)]
 struct Choices {
@@ -69,8 +53,12 @@ struct Form {
     trouble: Trouble,
     create: gtk::Button,
     choices: RefCell<Choices>,
-    /// Whether something was typed that is not saved yet.
-    typed: Cell<bool>,
+    /// Whether something was entered that is not saved yet.
+    entered: Cell<bool>,
+    /// What to begin with, also when the user wants to start again.
+    draft: Draft,
+    /// How the dialog was before the user entered anything. This is not worth keeping.
+    untouched: RefCell<Unfinished>,
     /// The title is one from last time, and did not have the focus since.
     brought_back: Cell<bool>,
     /// Where this one is kept until it is created.
@@ -88,6 +76,32 @@ pub fn new_task(
 ) {
     let form = Form::new(data, edits, draft, Box::new(created));
     form.dialog.present(Some(parent));
+}
+
+impl Choices {
+    /// What is known already when the dialog opens.
+    fn given(draft: &Draft) -> Self {
+        Self {
+            folder: draft.folder,
+            // Its title is on the way.
+            parent: draft.parent.map(|id| (id, "…".to_owned())),
+            status: draft.status,
+            assignees: draft.assignees.clone(),
+        }
+    }
+
+    /// A status of another workflow means nothing in the folder.
+    fn drop_foreign_status(&mut self, catalog: &Catalog) {
+        let possible = workflows(catalog, self.folder.as_slice(), None);
+        let status = self.status.and_then(|id| catalog.statuses.get(&id));
+        if status.is_none_or(|status| !possible.contains(&status.workflow)) {
+            self.status = None;
+        }
+    }
+}
+
+fn given_dates(draft: &Draft) -> Schedule {
+    draft.schedule.unwrap_or(Schedule::UNSCHEDULED)
 }
 
 impl Form {
@@ -108,11 +122,7 @@ impl Form {
         create.set_widget_name("new-task-create");
         let cancel = gtk::Button::with_label("Cancel");
         let calendar = data.catalog().calendar.clone();
-        let dates = DatesForm::new(
-            draft.schedule.unwrap_or(Schedule::UNSCHEDULED),
-            calendar,
-            data.clock().today(),
-        );
+        let dates = DatesForm::new(given_dates(&draft), calendar, data.clock().today());
         let description = Editor::new(data, "Description", "new-task-description", true);
         let placeholder = gtk::Label::builder()
             .label("Description: “- ” starts a list, “[] ” a checklist")
@@ -133,13 +143,6 @@ impl Form {
         news.set_hexpand(true);
         let no_parent = icon_button("window-close-symbolic", "No parent task");
 
-        let choices = Choices {
-            folder: draft.folder,
-            // Its title is on the way.
-            parent: draft.parent.map(|id| (id, "…".to_owned())),
-            status: draft.status,
-            assignees: draft.assignees,
-        };
         let heading = if draft.parent.is_some() { "New subtask" } else { "New task" };
         let dialog = adw::Dialog::builder()
             .title(heading)
@@ -166,15 +169,18 @@ impl Form {
             fresh,
             trouble: Trouble::new(),
             create,
-            choices: RefCell::new(choices),
-            typed: Cell::new(false),
+            choices: RefCell::new(Choices::given(&draft)),
+            entered: Cell::new(false),
+            draft,
+            untouched: RefCell::default(),
             brought_back: Cell::new(false),
             created,
         });
         form.lay_out(&cancel);
         form.connect(&cancel);
         form.show_choices();
-        form.restore(draft.parent);
+        form.untouched.replace(form.unfinished());
+        form.restore();
         form
     }
 
@@ -264,15 +270,20 @@ impl Form {
         self.no_parent.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.choices.borrow_mut().parent = None;
-                this.show_choices();
+                this.chose();
                 this.parent.value().grab_focus();
             }
         });
         let weak = Rc::downgrade(self);
         self.fresh.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() {
-                this.empty();
-                this.say(None, false);
+                this.start_again();
+            }
+        });
+        let weak = Rc::downgrade(self);
+        self.dates.on_change(move || {
+            if let Some(this) = weak.upgrade() {
+                this.changed();
             }
         });
         let weak = Rc::downgrade(self);
@@ -348,86 +359,22 @@ impl Form {
         self.create.set_sensitive(!self.title.text().trim().is_empty());
     }
 
-    // ---- What was not finished last time ----
-
-    /// Brings back an unfinished task, and finds the title of the parent.
-    fn restore(self: &Rc<Self>, parent: Option<TaskId>) {
-        let this = self.clone();
-        glib::spawn_future_local(async move {
-            if let Some(id) = parent {
-                let title = match this.data.backend().detail(id).await {
-                    Ok(detail) => detail.task.title,
-                    Err(_) => "Unknown task".to_owned(),
-                };
-                if let Some((now, name)) = &mut this.choices.borrow_mut().parent
-                    && *now == id
-                {
-                    *name = title;
-                }
-                this.show_choices();
-            }
-            let saved = this.data.backend().load_local(this.key.clone()).await.ok().flatten();
-            let saved: Unfinished =
-                saved.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-            if this.typed.get() || saved == Unfinished::default() {
-                return;
-            }
-            // A title from elsewhere is newer than the one that was saved.
-            if this.title.text().trim().is_empty() {
-                this.title.set_text(&saved.title);
-                this.title.set_position(-1);
-                this.brought_back.set(true);
-            } else if saved.description.is_empty() {
-                return;
-            }
-            this.description.set_markup(&saved.description);
-            this.say(Some("Here is what you had not finished."), true);
-        });
-    }
-
-    fn unfinished(&self) -> Unfinished {
-        Unfinished {
-            title: self.title.text().trim().to_owned(),
-            description: self.description.markup(),
-        }
-    }
-
-    fn changed(self: &Rc<Self>) {
-        self.create.set_sensitive(!self.title.text().trim().is_empty());
-        self.trouble.set(None);
-        if self.typed.replace(true) {
-            return;
-        }
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
-            if let Some(this) = weak.upgrade() {
-                this.save();
-            }
-        });
-    }
-
-    fn save(&self) {
-        // Nothing was typed, so nothing is different.
-        if !self.typed.take() {
-            return;
-        }
-        let Ok(text) = serde_json::to_string(&self.unfinished()) else { return };
-        let reply = self.data.backend().save_local(self.key.clone(), text);
-        let trouble = self.trouble.clone();
-        let saving = Saving::begin();
-        glib::spawn_future_local(async move {
-            if let Err(error) = reply.await {
-                tracing::error!(%error, "could not save an unfinished task");
-                trouble.set(Some(&format!("What you typed is not saved yet: {error}.")));
-                saving.failed(&error.to_string());
-            }
-        });
-    }
-
+    /// Makes room for another task with the same choices.
     fn empty(&self) {
         self.title.set_text("");
         self.description.set_markup("");
         self.title.grab_focus();
+        self.untouched.replace(self.unfinished());
+    }
+
+    /// Throws away what was brought back.
+    fn start_again(self: &Rc<Self>) {
+        self.choices.replace(Choices::given(&self.draft));
+        self.dates.show(given_dates(&self.draft).into());
+        self.empty();
+        self.say(None, false);
+        self.chose();
+        self.name_parent();
     }
 
     fn say(&self, text: Option<&str>, fresh: bool) {
@@ -478,15 +425,9 @@ impl Form {
             {
                 let mut choices = this.choices.borrow_mut();
                 choices.folder = folders.first().copied();
-                // A status of another workflow means nothing in the new folder.
-                let possible = workflows(&catalog, folders, None);
-                let status = choices.status.and_then(|id| catalog.statuses.get(&id));
-                if status.is_some_and(|status| !possible.contains(&status.workflow)) {
-                    choices.status = None;
-                }
+                choices.drop_foreign_status(&catalog);
             }
-            this.trouble.set(None);
-            this.show_choices();
+            this.chose();
         });
         popover.set_width_request(360);
         pop_at(&popover, at, None);
@@ -497,8 +438,7 @@ impl Form {
         let popover =
             task_picker(&self.data, "Find a parent task", Vec::new(), move |id, title| {
                 this.choices.borrow_mut().parent = Some((id, title.to_owned()));
-                this.trouble.set(None);
-                this.show_choices();
+                this.chose();
             });
         pop_at(&popover, at, None);
     }
@@ -508,7 +448,7 @@ impl Form {
         let this = self.clone();
         let popover = person_picker(&self.data.catalog(), selected, Pick::Many, move |people| {
             this.choices.borrow_mut().assignees = people.to_vec();
-            this.show_choices();
+            this.chose();
         });
         pop_at(&popover, at, None);
     }
@@ -524,7 +464,7 @@ impl Form {
         let popover = status_picker(&catalog, &workflows, selected, Pick::One, move |statuses| {
             let chosen = statuses.first().copied();
             this.choices.borrow_mut().status = chosen.filter(|id| Some(*id) != default);
-            this.show_choices();
+            this.chose();
         });
         pop_at(&popover, at, None);
     }

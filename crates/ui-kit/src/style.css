@@ -7,14 +7,19 @@
    Text has a contrast of 4.5 or more on everything that it can be on, also on a selected row in the
    sidebar's gray or in a menu. ui-kit/tests/contrast.rs and the window tests of the app compute it.
    So no text is fainter than --dim-color, or than --dim-opacity, which is libadwaita's name for
-   the same in .dimmed, menus and placeholders. --faint-color is for shapes only. */
+   the same in .dimmed, menus and placeholders. --faint-color is for shapes only, such as the
+   outline of a checkbox, and has a contrast of 3 or more. Lines that only decorate are fainter.
+
+   Text on the accent color is on --accent-text-bg-color instead of --accent-bg-color: the same
+   hue, but as far from the text as reading needs. palette.rs computes it from the two colors, as
+   well as --accent-text-away-color for shades that do not come closer to the text. */
 
 :root {
   --row-height: 28px;
   --line-color: color-mix(in srgb, currentColor 10%, transparent);
   --dim-color: color-mix(in srgb, currentColor var(--dim-opacity), transparent);
   --dim-opacity: 73%;
-  --faint-color: color-mix(in srgb, currentColor 40%, transparent);
+  --faint-color: color-mix(in srgb, currentColor 58%, transparent);
   --hover-color: color-mix(in srgb, currentColor 6%, transparent);
   --selected-color: color-mix(in srgb, var(--accent-bg-color) 20%, transparent);
   --offtime-color: color-mix(in srgb, currentColor 3.5%, transparent);
@@ -35,6 +40,7 @@
     --critical-color: #ff7b63;
     --success-color: #78e9ab;
     --offtime-color: color-mix(in srgb, currentColor 4%, transparent);
+    --faint-color: color-mix(in srgb, currentColor 50%, transparent);
 
     --window-bg-color: #1d1d20;
     --view-bg-color: #1d1d20;
@@ -66,6 +72,27 @@ window.comfortable { --row-height: 36px; }
 
 /* Dense, like the design: 13 px at the default text size, and it still follows that size. */
 window.main { font-size: 0.89em; font-feature-settings: "tnum"; }
+
+/* libadwaita's outlines are fainter than what they stand for allows. */
+check:not(:checked):not(:indeterminate):not(:active),
+radio:not(:checked):not(:indeterminate):not(:active) {
+  box-shadow: inset 0 0 0 1px var(--faint-color);
+}
+check:not(:checked):not(:indeterminate):not(:active):hover,
+radio:not(:checked):not(:indeterminate):not(:active):hover {
+  box-shadow: inset 0 0 0 1px var(--dim-color);
+}
+popover.menu check:not(:checked):not(:indeterminate):not(:active),
+popover.menu radio:not(:checked):not(:indeterminate):not(:active) { box-shadow: none; }
+
+button.suggested-action, button.suggested-action:checked,
+calendar > grid > label.day-number:selected { background-color: var(--accent-text-bg-color); }
+button.suggested-action:hover {
+  background-image: image(color-mix(in srgb, var(--accent-text-away-color) 10%, transparent));
+}
+button.suggested-action:active {
+  background-image: image(color-mix(in srgb, var(--accent-text-away-color) 20%, transparent));
+}
 
 .dim-icon { color: currentColor; opacity: 0.6; }
 .caption { font-size: 0.85em; }
@@ -133,6 +160,9 @@ box.chip.add { border-style: dashed; }
 popover.picker > contents { padding: 0; }
 .date-picker, .field-form { padding: 10px; }
 .date-picker calendar { border: none; background: none; }
+/* The gaps between the days are part of their width, so that seven fit with large text as well. */
+.date-picker calendar > grid { padding-left: 0; }
+.date-picker calendar > grid > label { margin-right: 0; }
 /* They can be chosen too. */
 .date-picker calendar > grid > label.other-month { color: var(--dim-color); }
 

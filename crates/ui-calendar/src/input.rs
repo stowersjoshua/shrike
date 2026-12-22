@@ -3,7 +3,7 @@
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
-use model::{Schedule, TaskId};
+use model::{Schedule, TaskId, limits};
 use ui_kit::Draft;
 
 use crate::canvas::Canvas;
@@ -268,9 +268,9 @@ impl Canvas {
     pub fn new_task(&self, from: Day, to: Day) {
         let (Some(context), plan) = (self.context(), self.plan()) else { return };
         let schedule = plan.calendar.plan(plan.days.date(from), plan.days.date(to), false);
-        if let Some(reason) = moves::refusal(&schedule) {
+        if let Some(limit) = limits::passed(&schedule) {
             let day = self.grid().day(to);
-            self.explain(reason, (day.x + 8.0, day.y + day.height / 2.0));
+            self.explain(limit.text(), (day.x + 8.0, day.y + day.height / 2.0));
             return;
         }
         let navigate = context.navigate.clone();
@@ -392,10 +392,10 @@ impl Canvas {
                 changes.push(Change { task: plan.spans[at].task, to });
             }
         }
-        if let Some(reason) = refused(&changes) {
+        if let Some(limit) = refused(&changes) {
             let bar = context.selection.cursor().and_then(|task| self.anchor(task));
             let at = bar.map_or((8.0, 40.0), |bar| (bar.x().into(), bar.y().into()));
-            self.explain(reason, at);
+            self.explain(limit.text(), at);
             return;
         }
         let grip = if matches!(nudge, Nudge::Due(_)) { Grip::Due } else { Grip::Body };

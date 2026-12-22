@@ -17,13 +17,15 @@ use std::process::Command;
 
 use gtk::gdk::{self, RGBA};
 use gtk::prelude::*;
-use ui_kit::color;
+use ui_kit::{Palette, color};
 
 const INSIDE: &str = "UI_KIT_TEST_INSIDE";
 const PASSED: &str = "passed on the desktop";
 
 /// What WCAG asks for text.
 const TEXT: f32 = 4.5;
+/// And for shapes that tell something, such as the outline of a checkbox.
+const SHAPE: f32 = 3.0;
 
 const ACCENTS: [&str; 9] =
     ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate"];
@@ -40,6 +42,9 @@ const HOVER: &str = "var(--hover-color)";
 const SELECTED: &str = "var(--selected-color)";
 const GRAY: &str = "color-mix(in srgb, currentColor 10%, transparent)";
 const OFFTIME: &str = "var(--offtime-color)";
+
+/// Only for shapes.
+const FAINT: &str = "--faint-color";
 
 /// The backgrounds with text, as `--<name>-bg-color`, and what can lie on them. Views draw
 /// either the pointer or the selection, never both.
@@ -151,8 +156,9 @@ fn hard_to_read(eye: &Eye, look: &str) -> Vec<String> {
     let mut bad = Vec::new();
     let mut check = |style: &str, text: RGBA, surface: &str, layer: &str, below: RGBA| {
         let ratio = color::contrast(color::over(text, below), below);
-        if ratio < TEXT {
-            bad.push(format!("{look}: {style} on {surface} with {layer}: {ratio:.2}"));
+        let least = if style == FAINT { SHAPE } else { TEXT };
+        if ratio < least {
+            bad.push(format!("{look}: {style} on {surface} with {layer}: {ratio:.2}, not {least}"));
         }
     };
     // libadwaita fades .dimmed, descriptions and placeholders with this.
@@ -163,11 +169,18 @@ fn hard_to_read(eye: &Eye, look: &str) -> Vec<String> {
         for layer in places {
             let below = painted(eye, &on, surface, layer);
             check("plain text", plain, surface, layer, below);
+            check(FAINT, eye.color(&on, "var(--faint-color)"), surface, layer, below);
             check("--dim-color", eye.color(&on, "var(--dim-color)"), surface, layer, below);
             let dimmed = color::alpha(plain, plain.alpha() * faded.alpha());
             check(".dimmed", dimmed, surface, layer, below);
         }
     }
+    // Buttons that suggest something, also under the pointer, and the chosen day of a calendar.
+    let text = eye.color("black", "var(--accent-fg-color)");
+    let below = color::behind_text(eye.color("black", "var(--accent-bg-color)"), text, TEXT);
+    check("text", text, "the accent color", NOTHING, below);
+    let shade = color::over(color::alpha(color::away_from(text), 0.1), below);
+    check("text", text, "the accent color", HOVER, shade);
     for (name, surface, places) in COLORED {
         let on = format!("var(--{surface}-fg-color)");
         let text = eye.color(&on, &format!("var(--{name}-color)"));
@@ -181,6 +194,9 @@ fn hard_to_read(eye: &Eye, look: &str) -> Vec<String> {
 fn all_can_be_read() {
     let display = gdk::Display::default().unwrap();
     let (eye, theme) = (Eye { rule: provider(&display) }, provider(&display));
+    let known = eye.color("black", "var(--accent-text-bg-color)");
+    let computed = Palette::current().accent_text_bg;
+    assert_eq!(known.to_str(), computed.to_str(), "the stylesheets have it");
     let mut bad = Vec::new();
     for (style, scheme) in
         [("light", adw::ColorScheme::ForceLight), ("dark", adw::ColorScheme::ForceDark)]
@@ -203,7 +219,7 @@ fn all_can_be_read() {
             bad.extend(hard_to_read(&eye, &format!("{style}, {name}")));
         }
     }
-    assert!(bad.is_empty(), "less than {TEXT}:\n{}", bad.join("\n"));
+    assert!(bad.is_empty(), "too little contrast:\n{}", bad.join("\n"));
 }
 
 #[test]

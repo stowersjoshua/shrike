@@ -111,7 +111,7 @@ impl Grid {
 
     /// Height of the part that scrolls.
     pub fn page(&self) -> i32 {
-        (self.height() - self.imp().top()).max(0)
+        self.imp().page()
     }
 
     /// The lines on screen, those that are cut off included.

@@ -7,10 +7,9 @@ use model::{
 };
 use ui_kit::change::{self, current, schedules};
 use ui_kit::{
-    Pick, ViewContext, date_picker, format, importance_picker, importance_text, person_picker,
-    status_picker,
+    Members, Pick, ViewContext, common, date_picker, format, importance_picker, importance_text,
+    person_picker, place_picker, status_picker,
 };
-use ui_table::Members;
 
 /// What a picker changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +49,7 @@ pub fn picker(field: Field, tasks: Vec<Task>, context: &ViewContext) -> gtk::Pop
                 .collect();
             workflows.sort_unstable();
             workflows.dedup();
-            let now = common(&tasks, |task| vec![task.status]);
+            let now = common(&tasks, |task| std::slice::from_ref(&task.status));
             let known = catalog.clone();
             status_picker(&catalog, &workflows, now, Pick::One, move |picked| {
                 if let Some(status) = picked.first() {
@@ -60,7 +59,7 @@ pub fn picker(field: Field, tasks: Vec<Task>, context: &ViewContext) -> gtk::Pop
             })
         }
         Field::Importance => {
-            let now = common(&tasks, |task| vec![task.importance]);
+            let now = common(&tasks, |task| std::slice::from_ref(&task.importance));
             importance_picker(now, Pick::One, move |picked| {
                 if let Some(importance) = picked.first() {
                     let (done, changes) = set_importance(&current(&tasks, &data), *importance);
@@ -69,16 +68,16 @@ pub fn picker(field: Field, tasks: Vec<Task>, context: &ViewContext) -> gtk::Pop
             })
         }
         Field::Assignees => {
-            let now = common(&tasks, |task| task.assignees.clone());
+            let now = common(&tasks, |task| &task.assignees);
             let members = RefCell::new(Members::people(&tasks, &now));
             person_picker(&catalog, now, Pick::Many, move |picked: &[ContactId]| {
                 submit(&edits, "Assignees changed".into(), members.borrow_mut().pick(picked));
             })
         }
         Field::Folders => {
-            let now = common(&tasks, |task| task.folders.clone());
+            let now = common(&tasks, |task| &task.folders);
             let members = RefCell::new(Members::folders(&tasks, &now));
-            ui_table::folder_picker(&catalog, now, move |picked| {
+            place_picker(&catalog, now, move |picked| {
                 submit(&edits, "Location changed".into(), members.borrow_mut().pick(picked));
                 members.borrow().is_waiting(picked)
             })
@@ -145,15 +144,4 @@ fn set_importance(tasks: &[Task], to: Importance) -> (String, Vec<Edit>) {
         .map(|task| Edit::SetImportance(task.id, to))
         .collect();
     (format!("Importance set to {}", importance_text(to)), changes)
-}
-
-/// The values that every task has.
-fn common<T: PartialEq>(tasks: &[Task], values: impl Fn(&Task) -> Vec<T>) -> Vec<T> {
-    let mut tasks = tasks.iter();
-    let mut found = tasks.next().map(&values).unwrap_or_default();
-    for task in tasks {
-        let values = values(task);
-        found.retain(|value| values.contains(value));
-    }
-    found
 }

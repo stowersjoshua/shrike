@@ -71,6 +71,38 @@ fn a_filter_keeps_the_way_to_each_match() {
 }
 
 #[test]
+fn cap_filter_search__filter_opens_collapsed_rows_that_hold_a_match() {
+    let set = harbor_drone();
+    let plan = plan(set.tasks, set.links);
+    let mut rows = list(&plan);
+    let show = |rows: &mut Rows, words: &str| {
+        let filter = Filter { text: words.into(), ..Filter::default() };
+        let settings = ViewSettings { filter, ..everything() };
+        rows.refresh(&plan, &query(Scope::Folder(ROOT), &settings));
+        text(&plan, rows)
+    };
+    rows.collapse_all();
+    let collapsed = show(&mut rows, "");
+    let found = "Navigation\n  (Sonar driver port)\n    Depth filter tuning\n";
+    assert_eq!(show(&mut rows, "filter"), found);
+
+    // Closed by hand it stays closed, until something else is searched.
+    rows.set_collapsed(rows.as_slice()[0].id, true);
+    assert_eq!(show(&mut rows, "filter"), "+ Navigation\n");
+    assert_eq!(show(&mut rows, "depth filter"), found);
+
+    // Without a filter everything is as the user left it.
+    assert_eq!(show(&mut rows, ""), collapsed);
+    rows.expand_all();
+    let all = show(&mut rows, "");
+    show(&mut rows, "filter");
+    rows.collapse_all();
+    assert_eq!(show(&mut rows, "filter"), "+ Navigation\n");
+    assert_eq!(show(&mut rows, ""), all);
+    assert_eq!(show(&mut rows, "filter"), found);
+}
+
+#[test]
 fn completed_tasks_can_be_hidden() {
     let dates = planned((1, 4), (1, 8));
     let tasks = vec![

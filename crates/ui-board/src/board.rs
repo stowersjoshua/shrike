@@ -26,6 +26,7 @@ use crate::measure::{Measurer, Metrics};
 use crate::memory::Memory;
 use crate::page::{Page, Place, Press, Scrolled, Shape};
 use crate::plan::{self, Plan};
+use crate::unanswered::Unanswered;
 use crate::{actions, change, drag, keys};
 
 pub struct Board {
@@ -62,6 +63,8 @@ pub struct Board {
     pub drag: RefCell<Option<Drag>>,
     /// Tasks moved on this board, to tell when Wrike refuses one.
     pub moved: RefCell<HashSet<TaskId>>,
+    /// What was dropped on fields with several values and is not in the data yet.
+    pub unanswered: Unanswered,
     /// Whether a move was submitted that the board does not show yet.
     pub unsettled: Cell<bool>,
     /// Steps of the keyboard that came before that.
@@ -137,6 +140,7 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         pointing: Cell::new(false),
         drag: RefCell::default(),
         moved: RefCell::default(),
+        unanswered: Unanswered::default(),
         unsettled: Cell::new(false),
         waiting: RefCell::default(),
         told: RefCell::default(),

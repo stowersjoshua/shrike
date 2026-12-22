@@ -95,6 +95,13 @@ pub struct Filter {
     pub conditions: Vec<Condition>,
 }
 
+impl Filter {
+    /// Whether it can leave anything out.
+    pub fn is_active(&self) -> bool {
+        !self.conditions.is_empty() || !self.text.trim().is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Condition {
     pub negate: bool,

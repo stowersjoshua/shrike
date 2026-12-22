@@ -26,6 +26,10 @@ use crate::row::{Focus, Row, Zone};
 /// Free space below the last line, so that a message on top of the view does not cover it.
 const BELOW: i32 = 56;
 
+/// Height of the sideways scroll bar under the pointer, as `style.css` has it. GTK lays it over the
+/// content, where it would take the clicks for the lowest row.
+const SCROLL_BAR: i32 = 14;
+
 /// Answers what to show and handles the pointer.
 pub trait Source {
     fn content(&self, line: usize) -> Content;
@@ -197,15 +201,16 @@ mod imp {
                 self.layout_width.set(width);
                 self.arrange(width);
             }
-            self.adjust(width, height);
-            self.place(width, height);
+            let page = self.page_of(width, height);
+            self.adjust(width, page);
+            self.place(width, page);
         }
 
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let grid = self.obj();
             let top = self.top() as f32;
-            let (width, height) = (grid.width() as f32, grid.height() as f32);
-            snapshot.push_clip(&Rect::new(0.0, top, width, (height - top).max(0.0)));
+            let width = grid.width() as f32;
+            snapshot.push_clip(&Rect::new(0.0, top, width, self.page() as f32));
             for row in self.rows.borrow().values() {
                 grid.snapshot_child(row, snapshot);
             }
@@ -275,6 +280,16 @@ mod imp {
             if self.header.borrow().is_some() { self.heights.get().row.max(30) } else { 0 }
         }
 
+        /// Height of the part that scrolls, between the header and the sideways scroll bar.
+        pub fn page(&self) -> i32 {
+            self.page_of(self.obj().width(), self.obj().height())
+        }
+
+        fn page_of(&self, width: i32, height: i32) -> i32 {
+            let bar = if self.layout.borrow().right > width { SCROLL_BAR } else { 0 };
+            (height - self.top() - bar).max(0)
+        }
+
         /// How far it is scrolled, in whole pixels, or text would be blurred.
         pub fn scrolled(&self) -> (i32, i32) {
             let value = |adjustment: &RefCell<Option<gtk::Adjustment>>| {
@@ -297,8 +312,7 @@ mod imp {
             }
         }
 
-        fn adjust(&self, width: i32, height: i32) {
-            let page = (height - self.top()).max(0);
+        fn adjust(&self, width: i32, page: i32) {
             let heights = self.heights.get();
             let full = self.lines.borrow().height(heights);
             // Without the space below if all fits, or there would be something to scroll.
@@ -347,7 +361,7 @@ mod imp {
         }
 
         /// Hands the rows to the lines on screen.
-        fn place(&self, width: i32, height: i32) {
+        fn place(&self, width: i32, page: i32) {
             let grid = self.obj();
             let Some(source) = self.source() else { return };
             let lines = self.lines.borrow().clone();
@@ -355,7 +369,6 @@ mod imp {
             let heights = self.heights.get();
             let (x, y) = self.scrolled();
             let top = self.top();
-            let page = (height - top).max(0);
             let shown = lines.at(y, heights)..lines.len().min(lines.at(y + page - 1, heights) + 1);
 
             let mut old = self.rows.take();
@@ -488,7 +501,7 @@ mod imp {
         /// The line and what of it is at a point.
         pub fn hit(&self, x: i32, y: i32) -> Option<(usize, Zone)> {
             let y = y - self.top();
-            if y < 0 {
+            if !(0..self.page()).contains(&y) {
                 return None;
             }
             if let Some((heading, at)) = self.floating_at.get()

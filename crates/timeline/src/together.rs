@@ -7,10 +7,11 @@
 
 use jiff::civil::Date;
 use model::calendar::{add_days, days_between};
+use model::limits::{Limit, passed};
 use model::{LinkId, MINUTES_PER_DAY, Schedule};
 
 use crate::moves::contradicts;
-use crate::range::{Limit, Stop, passed, room};
+use crate::range::{Stop, room};
 use crate::work::{WorkLine, move_by, step};
 use crate::{Plan, Role, TaskChange};
 

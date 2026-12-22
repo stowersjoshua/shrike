@@ -12,13 +12,11 @@ use std::cmp::Ordering;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::{SignedDuration, ToSpan};
 
+use crate::limits::LONGEST;
 use crate::{MINUTES_PER_DAY, Schedule, WorkCalendar};
 
 pub const DAY_START: Time = Time::constant(9, 0, 0, 0);
 pub const DAY_END: Time = Time::constant(17, 0, 0, 0);
-
-/// The longest task Wrike's own views allow.
-pub const MAX_DURATION: i64 = 1_095 * MINUTES_PER_DAY;
 
 /// The days a particular task can be worked on.
 #[derive(Clone, Copy, Debug)]
@@ -135,7 +133,7 @@ impl WorkCalendar {
     /// Changes the working time. The due date follows, the start stays.
     /// For a task without dates this is the estimate. A milestone has no duration.
     pub fn set_duration(&self, schedule: Schedule, minutes: i64) -> Schedule {
-        let duration = minutes.clamp(0, MAX_DURATION);
+        let duration = minutes.clamp(0, LONGEST);
         match schedule {
             Schedule::Backlog { .. } => Schedule::Backlog { duration: Some(duration) },
             Schedule::Milestone { .. } => schedule,

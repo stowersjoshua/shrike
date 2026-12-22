@@ -235,7 +235,7 @@ pub(crate) fn field_form(
     content.append(&choice);
     content.append(&row);
     content.append(&problem);
-    let popover = picker::popover(&content);
+    let popover = picker::popover(&picker::fit_narrow(&content));
     popover.set_width_request(280);
 
     let selected = {
@@ -336,6 +336,7 @@ mod tests {
             (&text, Operator::TEXT, ["harbor", ""]),
             (&mass, Operator::AMOUNT, ["1250.5", "3000"]),
             (&time, Operator::AMOUNT, ["1:30", "12:00"]),
+            (&time, Operator::AMOUNT, ["-1:30", "-0:45"]),
         ] {
             for operator in operators {
                 let texts: [&str; 2] =

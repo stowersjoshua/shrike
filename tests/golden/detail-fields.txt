@@ -414,17 +414,6 @@ window 0,0 1180x1100
         importance "Chart symbols for wrecks" [Low] 1084,1067 100x28
         field "Chart symbols for wrecks / Subsystem" [Console] 1184,1067 110x28
         field "Chart symbols for wrecks / Test site" 1294,1067 110x28
-      row "Color ramp that stays readable in sunlight" 236,1095 944x28
-        box "Color ramp that stays readable in sunlight" 236,1095 30x28
-        title "Color ramp that stays readable in sunlight" 266,1095 260x28
-        status "Color ramp that stays readable in sunlight" [In Review] 526,1095 130x28
-        assignee "Color ramp that stays readable in sunlight" [Zephyrine] 656,1095 150x28
-        start "Color ramp that stays readable in sunlight" [Jan 14] 806,1095 104x28
-        due "Color ramp that stays readable in sunlight" [Jan 22] 910,1095 104x28
-        days "Color ramp that stays readable in sunlight" [7] 1014,1095 70x28
-        importance "Color ramp that stays readable in sunlight" [Normal] 1084,1095 100x28
-        field "Color ramp that stays readable in sunlight / Subsystem" [Console] 1184,1095 110x28
-        field "Color ramp that stays readable in sunlight / Test site" 1294,1095 110x28
       row "Columns" #table-header 236,85 944x30
         column "Title" 266,85 260x30
         column "Status" 526,85 130x30
