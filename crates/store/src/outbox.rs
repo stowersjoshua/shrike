@@ -69,7 +69,7 @@ impl Tx<'_> {
                     created.push(task);
                 }
             }
-            Ok(Receipt { undo: UndoToken(id), created })
+            Ok(Receipt { undo: UndoToken(id), created, folders: Vec::new() })
         })
     }
 
@@ -256,6 +256,10 @@ impl Tx<'_> {
                 own.push(*task);
                 Entity::Task(*task)
             }
+            Edit::CreateFolder(_)
+            | Edit::RenameFolder(..)
+            | Edit::DeleteFolder(_)
+            | Edit::RestoreFolder(_) => return invalid(model::NO_FOLDER_EDITS_YET),
         };
         Ok(Subject { entity, own, needs })
     }

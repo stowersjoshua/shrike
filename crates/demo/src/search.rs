@@ -14,7 +14,7 @@ pub(crate) fn run(world: &World, query: &SearchQuery) -> Vec<SearchHit> {
     if words.is_empty() {
         return Vec::new();
     }
-    let (catalog, plan) = (&*world.catalog, world.view());
+    let (catalog, plan) = (&**world.catalog(), world.view());
     let tasks = plan.reachable();
     let records = || tasks.iter().filter_map(|id| plan.records.get(id));
 

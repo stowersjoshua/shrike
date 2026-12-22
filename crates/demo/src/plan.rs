@@ -1,21 +1,26 @@
-//! Tasks and links, and the single changes that can be made to them.
+//! Tasks, links and folders, and the single changes that can be made to them.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use jiff::Timestamp;
 use model::{
-    Attachment, AttachmentId, Catalog, Comment, CommentId, ContactId, Edit, FieldId, FolderCounts,
-    FolderId, Link, LinkId, NewTask, Scope, Side, StatusGroup, SyncState, Task, TaskId,
+    Attachment, AttachmentId, BackendError, Catalog, Comment, CommentId, ContactId, Edit, FieldId,
+    Folder, FolderCounts, FolderId, Link, LinkId, NewFolder, NewTask, Scope, Side, StatusGroup,
+    SyncState, Task, TaskId,
 };
 
 use model::replay::{self, Context, Effect, Inverse};
 
 use crate::dataset::Record;
 
-/// One consistent set of tasks and links. The world keeps two: what Wrike has, and what the user
-/// sees.
+/// One consistent set of tasks, links and folders. The world keeps two: what Wrike has, and what
+/// the user sees.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
+    pub(crate) catalog: Arc<Catalog>,
+    /// Folders in the recycle bin, as they were.
+    pub(crate) bin: BTreeMap<FolderId, Folder>,
     pub(crate) records: BTreeMap<TaskId, Record>,
     pub(crate) links: BTreeMap<LinkId, Link>,
 }
@@ -55,6 +60,10 @@ pub(crate) enum Op {
         task: TaskId,
         attachment: AttachmentId,
     },
+    /// Creates a folder or brings it back.
+    PutFolder(Box<Folder>),
+    RenameFolder(FolderId, String),
+    DropFolder(FolderId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +84,7 @@ pub(crate) enum Slot {
     Description(TaskId),
     Link(LinkId),
     Comment(CommentId),
+    FolderTitle(FolderId),
 }
 
 impl Op {
@@ -91,11 +101,59 @@ impl Op {
             },
             Self::PutLink(link) => Some(Slot::Link(link.id)),
             Self::PutComment { comment, .. } => Some(Slot::Comment(comment.id)),
+            Self::RenameFolder(folder, _) => Some(Slot::FolderTitle(*folder)),
             _ => None,
         }
     }
 
-    /// The task whose record changes. Links belong to no record.
+    /// The folder that is itself changed.
+    pub(crate) fn folder(&self) -> Option<FolderId> {
+        match self {
+            Self::PutFolder(folder) => Some(folder.id),
+            Self::RenameFolder(folder, _) | Self::DropFolder(folder) => Some(*folder),
+            _ => None,
+        }
+    }
+
+    /// The folders that have to be there first. One of several is enough.
+    pub(crate) fn needed_folders(&self) -> Vec<FolderId> {
+        match self {
+            Self::Task(Edit::AddFolder(_, folder))
+            | Self::Insert { member: Member::Folder(folder), .. }
+            | Self::RenameFolder(folder, _)
+            | Self::DropFolder(folder) => vec![*folder],
+            Self::Create(record) => record.task.folders.clone(),
+            Self::PutFolder(folder) => folder.parents.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The task that this puts into a folder.
+    pub(crate) fn moves_in(&self) -> Option<TaskId> {
+        match self {
+            Self::Task(Edit::AddFolder(task, _))
+            | Self::Insert { task, member: Member::Folder(_), .. } => Some(*task),
+            _ => None,
+        }
+    }
+
+    /// The task that this takes out of a folder.
+    pub(crate) fn moves_out(&self) -> Option<TaskId> {
+        if let Self::Task(Edit::RemoveFolder(task, _)) = self { Some(*task) } else { None }
+    }
+
+    /// The tasks that have to be there first.
+    pub(crate) fn needed_tasks(&self) -> Vec<TaskId> {
+        match self {
+            Self::Task(Edit::AddParent(task, parent))
+            | Self::Insert { task, member: Member::Parent(parent), .. } => vec![*task, *parent],
+            Self::Create(record) => record.task.parents.clone(),
+            Self::PutLink(link) => vec![link.predecessor, link.successor],
+            _ => self.task().into_iter().collect(),
+        }
+    }
+
+    /// The task whose record changes. Links and folders belong to no record.
     pub(crate) fn task(&self) -> Option<TaskId> {
         match self {
             Self::Task(edit) => edit.task(),
@@ -106,13 +164,24 @@ impl Op {
             | Self::DropComment { task, .. }
             | Self::PutAttachment { task, .. }
             | Self::DropAttachment { task, .. } => Some(*task),
-            Self::PutLink(_) | Self::DropLink(_) => None,
+            Self::PutLink(_)
+            | Self::DropLink(_)
+            | Self::PutFolder(_)
+            | Self::RenameFolder(..)
+            | Self::DropFolder(_) => None,
         }
     }
 
-    /// True for text or files that exist nowhere else until they are sent.
+    /// True for text or files that exist nowhere else until they are sent, and for the folders
+    /// they may be in.
     pub(crate) fn adds_content(&self) -> bool {
-        matches!(self, Self::Create(_) | Self::PutComment { .. } | Self::PutAttachment { .. })
+        matches!(
+            self,
+            Self::Create(_)
+                | Self::PutComment { .. }
+                | Self::PutAttachment { .. }
+                | Self::PutFolder(_)
+        )
     }
 
     /// The closest public description. `original` is the edit this operation came from or undoes.
@@ -154,6 +223,14 @@ impl Op {
                 markup: comment.markup.clone(),
                 reply_to: comment.reply_to,
             },
+            Self::PutFolder(folder) => match folder.parents.first() {
+                Some(parent) if matches!(original, Edit::CreateFolder(_)) => {
+                    Edit::CreateFolder(NewFolder { title: folder.title.clone(), parent: *parent })
+                }
+                _ => Edit::RestoreFolder(folder.id),
+            },
+            Self::RenameFolder(folder, title) => Edit::RenameFolder(*folder, title.clone()),
+            Self::DropFolder(folder) => Edit::DeleteFolder(*folder),
             Self::Rank { .. } | Self::PutAttachment { .. } | Self::DropAttachment { .. } => {
                 original.clone()
             }
@@ -197,7 +274,29 @@ impl Plan {
         self.below(roots.map(|record| record.task.id))
     }
 
-    pub(crate) fn scope(&self, catalog: &Catalog, scope: Scope) -> BTreeSet<TaskId> {
+    pub(crate) fn has_folder(&self, folder: FolderId) -> bool {
+        self.catalog.folders.contains_key(&folder)
+    }
+
+    /// Refuses to delete a folder in which something is. New tasks count before they are sent.
+    pub(crate) fn check_empty(&self, folder: FolderId) -> Result<(), BackendError> {
+        let inside = |record: &&Record| !record.deleted && record.task.folders.contains(&folder);
+        let tasks = self.records.values().filter(inside).count();
+        replay::check_folder(&self.catalog, &Edit::DeleteFolder(folder), tasks)
+    }
+
+    /// Refuses to bring back a folder that would be nowhere.
+    pub(crate) fn check_place(&self, folder: &Folder) -> Result<(), BackendError> {
+        let is_somewhere = folder.parents.iter().any(|parent| self.has_folder(*parent));
+        if is_somewhere || folder.parents.is_empty() {
+            return Ok(());
+        }
+        let title = &folder.title;
+        Err(BackendError::Invalid(format!("The folder that “{title}” was in was deleted.")))
+    }
+
+    pub(crate) fn scope(&self, scope: Scope) -> BTreeSet<TaskId> {
+        let catalog = &self.catalog;
         match scope {
             Scope::Folder(folder) => {
                 let folders: BTreeSet<FolderId> =
@@ -216,12 +315,13 @@ impl Plan {
     }
 
     /// Every folder is walked on its own. The invented accounts are small enough for that.
-    pub(crate) fn folder_counts(&self, catalog: &Catalog) -> FolderCounts {
+    pub(crate) fn folder_counts(&self) -> FolderCounts {
+        let catalog = &self.catalog;
         let open = |id: &TaskId| {
             self.task(*id).is_some_and(|task| catalog.status_group(task.status).is_open())
         };
         let count = |folder: &FolderId| {
-            let ids = self.scope(catalog, Scope::Folder(*folder));
+            let ids = self.scope(Scope::Folder(*folder));
             let count = u32::try_from(ids.iter().filter(|id| open(id)).count()).ok()?;
             (count > 0).then_some((*folder, count))
         };
@@ -267,6 +367,16 @@ impl Plan {
                 let attachment = all.find(|other| other.id == *attachment)?.clone();
                 Some(Op::PutAttachment { task: *task, attachment })
             }
+            Op::PutFolder(folder) => {
+                (!self.has_folder(folder.id)).then_some(Op::DropFolder(folder.id))
+            }
+            Op::RenameFolder(folder, title) => {
+                let old = &self.catalog.folders.get(folder)?.title;
+                (old != title).then(|| Op::RenameFolder(*folder, old.clone()))
+            }
+            Op::DropFolder(folder) => {
+                self.catalog.folders.get(folder).cloned().map(|old| Op::PutFolder(Box::new(old)))
+            }
         }
     }
 
@@ -276,7 +386,7 @@ impl Plan {
 
     /// Makes the change. `mark` is what new comments and files say about being sent. Changes to
     /// a missing task are skipped, because it may be created only by an edit that was dropped.
-    pub(crate) fn apply(&mut self, catalog: &Catalog, op: &Op, at: Timestamp, mark: SyncState) {
+    pub(crate) fn apply(&mut self, op: &Op, at: Timestamp, mark: SyncState) {
         match op {
             Op::Create(record) => {
                 self.records.insert(record.task.id, (**record).clone());
@@ -290,11 +400,27 @@ impl Plan {
                 self.links.remove(link);
                 return;
             }
+            Op::PutFolder(folder) => {
+                self.bin.remove(&folder.id);
+                return Arc::make_mut(&mut self.catalog).put_folder((**folder).clone());
+            }
+            Op::RenameFolder(folder, title) => {
+                Arc::make_mut(&mut self.catalog).rename_folder(*folder, title);
+                return;
+            }
+            Op::DropFolder(folder) => {
+                // What came into it meanwhile must stay in sight.
+                if self.check_empty(*folder).is_ok() {
+                    let old = Arc::make_mut(&mut self.catalog).remove_folder(*folder);
+                    self.bin.extend(old.map(|old| (old.id, old)));
+                }
+                return;
+            }
             _ => {}
         }
         let Some(record) = op.task().and_then(|task| self.records.get_mut(&task)) else { return };
         match op {
-            Op::Task(edit) => change_record(catalog, record, edit, at),
+            Op::Task(edit) => change_record(&self.catalog, record, edit, at),
             Op::Insert { member, at, .. } => match *member {
                 Member::Assignee(who) => insert(&mut record.task.assignees, who, *at),
                 Member::Folder(folder) => insert(&mut record.task.folders, folder, *at),
@@ -322,7 +448,12 @@ impl Plan {
                     record.task.attachment_count = record.task.attachment_count.saturating_sub(1);
                 }
             }
-            Op::Create(_) | Op::PutLink(_) | Op::DropLink(_) => {}
+            Op::Create(_)
+            | Op::PutLink(_)
+            | Op::DropLink(_)
+            | Op::PutFolder(_)
+            | Op::RenameFolder(..)
+            | Op::DropFolder(_) => {}
         }
         // As everywhere else, comments do not count as a change of the task's row.
         if !matches!(op, Op::Task(_) | Op::PutComment { .. } | Op::DropComment { .. }) {

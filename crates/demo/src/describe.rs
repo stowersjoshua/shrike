@@ -38,6 +38,7 @@ pub(crate) fn describe(catalog: &Catalog, op: &Op) -> String {
             format!("{kind}, {} days", link.lag / MINUTES_PER_DAY)
         }
         Op::PutComment { comment, .. } => comment.markup.clone(),
+        Op::RenameFolder(_, title) => title.clone(),
         Op::DropLink(_) | Op::DropComment { .. } => "Removed".to_owned(),
         _ => String::new(),
     }

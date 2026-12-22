@@ -62,7 +62,7 @@ impl Tx<'_> {
                 created.extend(tx.push(&old.edit, batch, now, entity, None)?);
             }
             tx.settle_redo(token.0, &touched, batch, now)?;
-            Ok(Receipt { undo: UndoToken(batch), created })
+            Ok(Receipt { undo: UndoToken(batch), created, folders: Vec::new() })
         })
     }
 

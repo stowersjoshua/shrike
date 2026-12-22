@@ -1,6 +1,6 @@
 //! Edits that make no sense are refused before they are stored.
 
-use model::{BackendError, Catalog, ContactId, Edit, FolderId, StatusId, TaskId, replay};
+use model::{BackendError, Catalog, ContactId, Edit, StatusId, TaskId, replay};
 
 use crate::plan::Plan;
 
@@ -11,7 +11,9 @@ fn invalid(text: impl Into<String>) -> Checked {
 }
 
 /// [`replay::check`] and whatever needs to know the other tasks and the catalog.
-pub(crate) fn edit(catalog: &Catalog, plan: &Plan, edit: &Edit) -> Checked {
+pub(crate) fn edit(plan: &Plan, edit: &Edit) -> Checked {
+    let catalog = &plan.catalog;
+    let folder = |id| if plan.has_folder(id) { Ok(()) } else { Err(BackendError::NotFound) };
     let find = |id: TaskId| {
         let record = plan.records.get(&id).filter(|record| !record.deleted);
         record.map(|record| &record.task).ok_or(BackendError::NotFound)
@@ -23,7 +25,7 @@ pub(crate) fn edit(catalog: &Catalog, plan: &Plan, edit: &Edit) -> Checked {
     replay::check(edit)?;
     match edit {
         Edit::CreateTask(new) => {
-            new.folder.map_or(Ok(()), |id| folder(catalog, id))?;
+            new.folder.map_or(Ok(()), folder)?;
             new.parent.map_or(Ok(()), |id| find(id).map(|_| ()))?;
             new.status.map_or(Ok(()), |id| status(catalog, id))?;
             new.assignees.iter().try_for_each(|who| person(catalog, *who))
@@ -37,7 +39,7 @@ pub(crate) fn edit(catalog: &Catalog, plan: &Plan, edit: &Edit) -> Checked {
             Some(_) => Ok(()),
         },
         Edit::AddAssignee(_, who) => person(catalog, *who),
-        Edit::AddFolder(_, id) => folder(catalog, *id),
+        Edit::AddFolder(_, id) => folder(*id),
         Edit::AddParent(child, parent) => {
             find(*parent)?;
             if plan.below([*child]).contains(parent) {
@@ -53,12 +55,11 @@ pub(crate) fn edit(catalog: &Catalog, plan: &Plan, edit: &Edit) -> Checked {
         Edit::AddAttachment { path, .. } if path.file_name().is_none() => {
             invalid("Choose a file to attach.")
         }
+        Edit::DeleteFolder(id) => plan.check_empty(*id),
+        Edit::RestoreFolder(id) => plan.bin.get(id).map_or(Ok(()), |old| plan.check_place(old)),
+        Edit::CreateFolder(_) | Edit::RenameFolder(..) => replay::check_folder(catalog, edit, 0),
         _ => Ok(()),
     }
-}
-
-fn folder(catalog: &Catalog, id: FolderId) -> Checked {
-    catalog.folders.get(&id).map(|_| ()).ok_or(BackendError::NotFound)
 }
 
 fn status(catalog: &Catalog, id: StatusId) -> Checked {

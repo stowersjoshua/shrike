@@ -1,15 +1,19 @@
-//! What an edit does to a task.
+//! What an edit does to a task or a folder.
 //!
 //! Views show the server's state with the user's edits applied on top. Every backend uses these
 //! functions for that, so an edit looks the same offline, online and in the demo data.
+
+mod folders;
+
+pub use folders::*;
 
 use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
 
 use crate::{
-    BackendError, Catalog, Edit, FieldValue, Link, LinkId, LinkKind, NewTask, Schedule, Side,
-    StatusGroup, StatusId, SyncState, Task, TaskId, limits,
+    BackendError, Catalog, Edit, FieldValue, Link, LinkId, LinkKind, NewFolder, NewTask, Schedule,
+    Side, StatusGroup, StatusId, SyncState, Task, TaskId, limits,
 };
 
 /// What replaying needs besides the task and the edit.
@@ -74,7 +78,11 @@ pub fn apply(task: &mut Task, edit: &Edit, cx: &Context) -> Effect {
         | Edit::ChangeLink { .. }
         | Edit::RemoveLink(_)
         | Edit::ChangeComment { .. }
-        | Edit::DeleteComment(_) => false,
+        | Edit::DeleteComment(_)
+        | Edit::CreateFolder(_)
+        | Edit::RenameFolder(..)
+        | Edit::DeleteFolder(_)
+        | Edit::RestoreFolder(_) => false,
     };
     if !changed {
         return Effect::Unchanged;
@@ -200,6 +208,7 @@ pub fn inverse(before: &Task, edit: &Edit) -> Inverse {
 /// Refuses edits that can never make sense, with a message for the user.
 ///
 /// Whether the tasks exist, and whether Wrike's rules allow the edit, is not decided here.
+/// [`check_folder`] does that for folders.
 pub fn check(edit: &Edit) -> Result<(), BackendError> {
     match edit {
         Edit::SetTitle(_, title) => check_title(title),
@@ -228,6 +237,11 @@ pub fn check(edit: &Edit) -> Result<(), BackendError> {
             if markup.trim().is_empty() =>
         {
             invalid("Write something before sending the comment.")
+        }
+        Edit::CreateFolder(NewFolder { title, .. }) | Edit::RenameFolder(_, title)
+            if title.trim().is_empty() =>
+        {
+            invalid("Give the folder a name.")
         }
         _ => Ok(()),
     }

@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use model::replay::{self, Context};
 use model::{
-    Attachment, AttachmentId, BackendError, Catalog, Comment, CommentId, ContactId, Edit, Link,
+    Attachment, AttachmentId, BackendError, Comment, CommentId, ContactId, Edit, FolderId, Link,
     LinkId, NewTask, SyncState, TaskId,
 };
 
@@ -12,7 +12,6 @@ use crate::plan::{Op, Plan};
 
 /// Assigns ids and positions, so that the edit can be replayed.
 pub(super) fn resolve(
-    catalog: &Catalog,
     plan: &Plan,
     next_id: &mut i64,
     edit: &Edit,
@@ -33,7 +32,7 @@ pub(super) fn resolve(
     };
     Ok(match edit {
         Edit::CreateTask(new) => {
-            Op::Create(Box::new(new_record(catalog, plan, TaskId(new_id()), new, who, now)))
+            Op::Create(Box::new(new_record(plan, TaskId(new_id()), new, who, now)))
         }
         Edit::MoveNextTo { task, anchor, side } => {
             let rank = plan.rank_next_to(*task, *anchor, *side).ok_or(BackendError::NotFound)?;
@@ -86,12 +85,20 @@ pub(super) fn resolve(
                 sync: SyncState::Pending,
             },
         },
+        Edit::CreateFolder(new) => {
+            Op::PutFolder(Box::new(replay::create_folder(FolderId(new_id()), new)))
+        }
+        Edit::RenameFolder(id, title) => Op::RenameFolder(*id, title.trim().to_owned()),
+        Edit::DeleteFolder(id) => Op::DropFolder(*id),
+        Edit::RestoreFolder(id) => {
+            let folder = plan.catalog.folders.get(id).or_else(|| plan.bin.get(id));
+            Op::PutFolder(Box::new(folder.ok_or(BackendError::NotFound)?.clone()))
+        }
         _ => Op::Task(edit.clone()),
     })
 }
 
 fn new_record(
-    catalog: &Catalog,
     plan: &Plan,
     id: TaskId,
     new: &NewTask,
@@ -100,7 +107,7 @@ fn new_record(
 ) -> Record {
     let parent = new.parent.and_then(|parent| plan.task(parent));
     let rank = plan.rank_for_new(id, new.place);
-    let context = Context { catalog, at: now, rank: Some(&rank) };
+    let context = Context { catalog: &plan.catalog, at: now, rank: Some(&rank) };
     let mut task = replay::create(id, new, parent, &context);
     task.author = who;
     Record { description: new.description.clone(), ..Record::new(task) }
