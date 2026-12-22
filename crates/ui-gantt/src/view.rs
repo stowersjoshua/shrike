@@ -2,15 +2,16 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
+use std::time::Instant;
 
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Property, Scope, TaskId};
 use serde::Deserialize;
-use timeline::{Plan, Scale, Zoom};
+use timeline::{Plan, Point, Scale, Zoom};
 use ui_kit::{
-    Command, Palette, Position, TasksChange, View, ViewContext, ViewKind, chip_button, chip_menu,
-    chip_toggle, describe,
+    Command, Palette, Position, SIDEWAYS_BAR, TasksChange, View, ViewContext, ViewKind,
+    chip_button, chip_menu, chip_toggle, describe, slim_sideways_bar,
 };
 
 use crate::canvas::{Canvas, Layer};
@@ -70,6 +71,8 @@ pub struct Gantt {
     pub layout_known: Cell<bool>,
 
     pub press: Cell<Press>,
+    /// Where and when a pointer to a bar was clicked last.
+    pub followed: Cell<Option<(Point, Instant)>>,
     pub ticking: Cell<bool>,
     pub cursor_name: Cell<&'static str>,
     /// A key was used last, not the pointer, so the cursor needs an outline.
@@ -100,6 +103,9 @@ impl Gantt {
                 .vexpand(true)
                 .css_classes(["view-area"])
                 .build();
+            // The canvas ends above the sideways scroll bar, or that would lie over the lowest row.
+            slim_sideways_bar(&scroller);
+            canvas.set_margin_bottom(SIDEWAYS_BAR);
             let message = adw::Bin::builder().css_classes(["view-area"]).build();
             let root = gtk::Stack::builder().build();
             root.add_named(&scroller, Some("chart"));
@@ -141,6 +147,7 @@ impl Gantt {
                 save_timer: RefCell::default(),
                 layout_known: Cell::new(false),
                 press: Cell::default(),
+                followed: Cell::new(None),
                 ticking: Cell::new(false),
                 cursor_name: Cell::new("default"),
                 by_key: Cell::new(false),

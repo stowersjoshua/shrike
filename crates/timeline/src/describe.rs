@@ -18,6 +18,12 @@ pub fn dates(schedule: &Schedule, today: Date) -> String {
     }
 }
 
+/// For narrow places: "Jan 28", or "12/28/25" where the year is in doubt.
+pub fn cell_date(date: Date, today: Date) -> String {
+    let near = (crate::day_number(date) - crate::day_number(today)).abs() < 180;
+    date.strftime(if near { "%b %-d" } else { "%-m/%-d/%y" }).to_string()
+}
+
 /// Dates to be read aloud, such as "March 3 to 7".
 fn spoken_dates(schedule: &Schedule, today: Date) -> String {
     let Some((first, last)) = schedule.span() else { return "no dates".into() };

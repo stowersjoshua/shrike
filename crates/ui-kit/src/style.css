@@ -85,14 +85,24 @@ radio:not(:checked):not(:indeterminate):not(:active):hover {
 popover.menu check:not(:checked):not(:indeterminate):not(:active),
 popover.menu radio:not(:checked):not(:indeterminate):not(:active) { box-shadow: none; }
 
+/* The mark can be told from the box with every accent color, also under the pointer. */
+check:checked, check:indeterminate, radio:checked, radio:indeterminate {
+  background-color: var(--accent-mark-bg-color);
+}
+popover.menu check:checked, popover.menu check:indeterminate,
+popover.menu radio:checked, popover.menu radio:indeterminate { background-color: transparent; }
+
 button.suggested-action, button.suggested-action:checked,
 calendar > grid > label.day-number:selected { background-color: var(--accent-text-bg-color); }
-button.suggested-action:hover {
+button.suggested-action:hover,
+check:checked:hover, check:indeterminate:hover, radio:checked:hover, radio:indeterminate:hover {
   background-image: image(color-mix(in srgb, var(--accent-text-away-color) 10%, transparent));
 }
-button.suggested-action:active {
+button.suggested-action:active,
+check:checked:active, check:indeterminate:active, radio:checked:active, radio:indeterminate:active {
   background-image: image(color-mix(in srgb, var(--accent-text-away-color) 20%, transparent));
 }
+popover.menu check, popover.menu radio { background-image: none; }
 
 .dim-icon { color: currentColor; opacity: 0.6; }
 .caption { font-size: 0.85em; }
@@ -117,6 +127,20 @@ button.suggested-action:active {
 .palette-probe.success { color: var(--success-color); }
 .palette-probe.today { color: var(--today-color); }
 .palette-probe.critical { color: var(--critical-color); }
+
+/* 14 pixels high, which `SIDEWAYS_BAR` says to whoever keeps them free of content. libadwaita's
+   slider also takes the pointer in an invisible border of 8 pixels, which would lie over it. */
+.slim-sideways-bar > scrollbar.overlay-indicator.horizontal.hovering > range > trough {
+  margin-top: 3px;
+  margin-bottom: 3px;
+}
+.slim-sideways-bar > scrollbar.overlay-indicator.horizontal > range > trough > slider {
+  margin-top: -3px;
+  margin-bottom: -3px;
+  border-top-width: 3px;
+  border-bottom-width: 3px;
+  outline-offset: -3px;
+}
 
 /* Filter bar and chips */
 .filter-bar {

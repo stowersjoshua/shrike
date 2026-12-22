@@ -1,0 +1,112 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    togglebutton "Critical path" #gantt-critical 1092,53 111x24
+      label "Critical path" 1102,54 69x22
+      label "off" 1176,54 17x22
+    button #gantt-zoom 1209,53 69x24
+      togglebutton 1209,53 69x24
+        label "Days" 1219,54 29x22
+    button #gantt-today 1284,53 55x24
+      label "Today" 1294,54 35x22
+    button #saved-views 1345,53 55x24
+      label "Views" 1355,54 35x22
+    button "View options" 1406,53 24x24
+      togglebutton 1406,53 24x24
+        presentation "view-options-symbolic" 1411,53 14x24
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
+    row "Programs" [collapsed] 236,129 452x28
+    row "Archive" [collapsed] 236,157 452x28
+    row "Sensors backlog" [collapsed] 236,185 452x28
+    bar "Programs" [summary] 688,139 752x9
+    bar "Sensors backlog" [summary] 688,195 752x9
+    signpost "Archive" [before, 3/24/26 → Oct 14] 692,161 131x20
+    split "list" 686,129 4x757
+  scrollbar 688,889 752x11
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Field Robotics" #page-title 317,0 91x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab [checked] 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you" #problems 1025,10 128x26
+    img "dialog-warning-symbolic" 1031,10 16x26
+    label "4 edits need you" 1052,10 95x26
+  button "Synced 8 s ago" #sync 1155,10 121x26
+    togglebutton 1155,10 121x26
+      img "sync-ok-symbolic" 1161,10 16x26
+      label "Synced 8 s ago" 1182,10 88x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button [current] 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 163x28
+          label "26" 207,258 15x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 163x28
+          label "19" 207,286 15x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          label "Personal" 36,314 170x28
+          label "3" 214,314 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

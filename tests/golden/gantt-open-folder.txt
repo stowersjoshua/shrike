@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt [focused] 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
     row "Ingest" [expanded] 236,129 452x28
     row "Drop duplicate packets at the gateway" 236,157 452x28
     row "Write down the packet format" 236,185 452x28
@@ -43,9 +43,10 @@ window 0,0 1440x900
     bar "Keep raw packets for ninety days" [Jan 19 → Jan 26] 1046,275 128x16
     bar "Answer the harbor office about data access" [Jan 18 → Jan 22] 1030,303 80x16
     bar "Load test with twenty simulated boats" [Feb 5 → Feb 10] 1318,387 96x16
+    signpost "Telemetry ready for the season" [after, Feb 19] 1354,357 63x20
     link "Compress positions before upload → Load test with twenty simulated boats" [FinishToStart] 1212,226 2x170
     link "Load test with twenty simulated boats → Telemetry ready for the season" [FinishToStart] 1420,366 2x30
-    split "list" 686,129 4x771
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

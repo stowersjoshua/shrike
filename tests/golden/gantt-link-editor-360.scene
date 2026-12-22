@@ -1,0 +1,10 @@
+# With large text in the narrowest window, every kind of link can be read to its end.
+size 360x640
+text-scale 1.5
+style light
+open "Harbor Drone" gantt
+click row:"Shoreline drift model"
+key ctrl+l
+key Return
+expect finish-to-finish
+expect remove-link

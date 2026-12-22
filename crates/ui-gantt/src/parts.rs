@@ -1,7 +1,7 @@
 //! What the canvas says it draws, for test scripts and the text dump.
 
 use gtk::graphene::Rect;
-use timeline::{Hit, Item};
+use timeline::{Hit, Item, Side};
 use ui_kit::describe::Part;
 
 use crate::chart::Chart;
@@ -57,6 +57,23 @@ impl Gantt {
             if let Some(bounds) = clip((split, width), x, y, rect.width, rect.height) {
                 let state = bar_state(&chart, bar);
                 parts.push(Part { kind: "bar", label, state, bounds });
+            }
+        }
+        for signpost in &scene.signposts {
+            if chart.interaction.is_dragging() {
+                break; // None is drawn.
+            }
+            let rect = signpost.rect;
+            let (x, y) = (rect.x + split, rect.y + header);
+            if let Some(bounds) = clip((split, width), x, y, rect.width, rect.height) {
+                let label = chart.title(signpost.item).to_owned();
+                let side = match signpost.side {
+                    Side::Before => "before",
+                    Side::After => "after",
+                };
+                let state = format!("{side}, {}", signpost.text);
+                let state = state.trim_end_matches(", ").to_owned();
+                parts.push(Part { kind: "signpost", label, state, bounds });
             }
         }
         for link in &scene.links {

@@ -34,14 +34,14 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt [focused] 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
     row "Survey planning" [expanded] 236,129 452x28
     row "Survey plan for the spring campaign" 236,157 452x28
     row "Agree survey lines with the river authority" 236,185 452x28
     bar "Survey planning" [Nov 30, 2026 → Feb 5] 688,135 547x16
     bar "Survey plan for the spring campaign" [Dec 28, 2026 → Jan 29] 688,163 435x16
     bar "Agree survey lines with the river authority" [Jan 8 → Jan 19] 771,191 192x16
-    split "list" 686,129 4x771
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

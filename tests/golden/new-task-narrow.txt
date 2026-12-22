@@ -76,7 +76,7 @@ window 0,0 360x720
         title "Survey plan for the spring campaign" 42,701 202x32
         due "Survey plan for the spring campaign" [Jan 29] 244,701 104x32
     scrollbar 349,85 11x635
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back [disabled] 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

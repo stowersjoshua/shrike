@@ -6,6 +6,9 @@ use ui_kit::{Clock, describe, icon_button, max_width};
 
 use crate::sync_button::SyncButton;
 
+/// What the sidebar's button does while the sidebar is not shown.
+const SHOW_SIDEBAR: &str = "Show the sidebar";
+
 #[derive(Clone, Debug)]
 pub struct Header {
     pub bar: adw::HeaderBar,
@@ -22,7 +25,7 @@ pub struct Header {
 
 impl Header {
     pub fn new(stack: &adw::ViewStack, clock: &Clock) -> Self {
-        let sidebar = icon_button("sidebar-show-symbolic", "Show or hide the sidebar");
+        let sidebar = icon_button("sidebar-show-symbolic", SHOW_SIDEBAR);
         sidebar.set_action_name(Some("win.toggle-sidebar"));
         sidebar.set_widget_name("toggle-sidebar");
         let back = icon_button("go-previous-symbolic", "Back");
@@ -138,6 +141,15 @@ impl Header {
         for breakpoint in [wide, medium, small, narrow] {
             content.add_breakpoint(breakpoint);
         }
+    }
+
+    /// Shows the sidebar's button if it is needed, and says what it does now.
+    pub fn sidebar_changed(&self, split: &adw::OverlaySplitView) {
+        let is_shown = split.shows_sidebar();
+        self.sidebar.set_visible(split.is_collapsed() || !is_shown);
+        let label = if is_shown { "Hide the sidebar" } else { SHOW_SIDEBAR };
+        self.sidebar.set_tooltip_text(Some(label));
+        describe::set_label(&self.sidebar, label);
     }
 
     /// The switcher is only for folders.

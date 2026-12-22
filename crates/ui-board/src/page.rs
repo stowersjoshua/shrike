@@ -8,11 +8,12 @@ mod scroll;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use gtk::glib;
 use gtk::graphene::{Point, Rect};
 use gtk::prelude::*;
 use model::query::{Key, Label};
 use model::{Catalog, Property, StatusGroup, Task, TaskId};
-use ui_kit::{describe, format};
+use ui_kit::{SIDEWAYS_BAR, describe, format, slim_sideways_bar};
 
 use crate::cell::{Cell, Item, Shared};
 use crate::heading::{ColumnHeading, LaneHeading, Strip};
@@ -23,6 +24,20 @@ use crate::plan::Plan;
 const PAD: i32 = 8;
 /// Between columns.
 const SPACE: i32 = 10;
+
+/// With lanes, the cards scroll below the sideways scroll bar. This ends their view above it, but
+/// only while there is a bar.
+fn keep_bar_free(sideways: &gtk::ScrolledWindow) {
+    let weak = sideways.downgrade();
+    sideways.hadjustment().connect_changed(move |along| {
+        let Some(view) = weak.upgrade().and_then(|sideways| sideways.child()) else { return };
+        let margin = if along.upper() > along.page_size() { SIDEWAYS_BAR } else { 0 };
+        if view.margin_bottom() != margin {
+            // Not now, because this is told in the middle of a layout.
+            glib::idle_add_local_once(move || view.set_margin_bottom(margin));
+        }
+    });
+}
 
 /// Which widgets there are. While this stays the same, cards are updated in place.
 #[derive(Clone, Debug, PartialEq)]
@@ -142,6 +157,7 @@ impl Page {
         press: impl Fn(Press) + Clone + 'static,
     ) -> Self {
         let sideways = gtk::ScrolledWindow::builder().vexpand(true).hexpand(true).build();
+        slim_sideways_bar(&sideways);
         let head = |label: &Label, collapsed: bool| {
             let key = label.key.clone();
             let toggle = {
@@ -173,8 +189,7 @@ impl Page {
             sideways.set_vscrollbar_policy(gtk::PolicyType::Never);
             let row = row();
             row.set_margin_top(10);
-            // The scroll bar lies here.
-            row.set_margin_bottom(14);
+            row.set_margin_bottom(SIDEWAYS_BAR);
             let (mut cells, mut frames) = (Vec::new(), Vec::new());
             for (label, collapsed) in &shape.columns {
                 let head = head(label, *collapsed);
@@ -286,6 +301,7 @@ impl Page {
                 lanes.push(Lane { key, heading, root: block, cells, frames });
             }
             sideways.set_child(Some(&body));
+            keep_bar_free(&sideways);
             let all = gtk::Box::new(gtk::Orientation::Vertical, 0);
             all.append(&above);
             all.append(&sideways);

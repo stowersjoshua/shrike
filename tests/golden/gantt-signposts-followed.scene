@@ -1,0 +1,12 @@
+# A click on a pointer goes to the bar and leaves the selection alone.
+style dark
+open "Harbor Drone" gantt
+click row:"Pilot readiness review"
+key g
+key ctrl+equal
+key ctrl+equal
+expect-not bar:"Water-ingress test"
+click signpost:"Water-ingress test"
+expect bar:"Water-ingress test"
+expect-not signpost:"Water-ingress test"
+hover gantt+0,300

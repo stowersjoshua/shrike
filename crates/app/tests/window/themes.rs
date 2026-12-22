@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 
 use demo::known::{folders, tasks};
 use gtk::gdk::RGBA;
-use ui_kit::{Palette, Style, ViewKind};
+use gtk::prelude::*;
+use ui_kit::{Palette, Style, ViewKind, color};
 
-use crate::stage::{Desktop, Failure, Look, Picture, Stage, pause, picture, play};
+use crate::stage::{Desktop, Failure, Look, Picture, Stage, pause, picture, play, visit};
 
 const VIEWS: [ViewKind; 5] =
     [ViewKind::MyWork, ViewKind::Table, ViewKind::Board, ViewKind::Gantt, ViewKind::Calendar];
@@ -221,5 +222,75 @@ fn cap_theming__fallback_partial_file() {
     let css = include_bytes!("../../../../tests/golden/themes/partial.css");
     falls_back("themes::cap_theming__fallback_partial_file", Some(css), |now, system| {
         accent_from_the_file(now, system, "#a0005a")
+    });
+}
+
+/// The color that covers most of the box of a checkbox.
+fn ground(root: &gtk::Widget, button: &gtk::CheckButton) -> Option<RGBA> {
+    let picture = picture(root)?;
+    let area = button.first_child()?.compute_bounds(root)?;
+    let (left, width) = (area.x() as usize, area.width() as usize);
+    let rows = picture.pixels.as_chunks::<4>().0.chunks(picture.width);
+    let rows = rows.skip(area.y() as usize).take(area.height() as usize);
+    let mut counts = std::collections::HashMap::<[u8; 4], usize>::new();
+    for pixel in rows.flat_map(|row| row.iter().skip(left).take(width)) {
+        *counts.entry(*pixel).or_default() += 1;
+    }
+    let most = counts.into_iter().max_by_key(|(_, count)| *count)?.0;
+    let [blue, green, red, _] = most.map(|channel| f32::from(channel) / 255.0);
+    Some(RGBA::new(red, green, blue, 1.0))
+}
+
+/// Palettes from a wallpaper often have a light accent color, and not all of them bring a dark
+/// color for what lies on it.
+async fn marks_stand_out(stage: Stage, file: PathBuf) -> Result<(), Failure> {
+    stage.go(ViewKind::Table, folders::ESTUARY_MAPPER).await?;
+    stage.window.show_task(tasks::EVERY_FIELD);
+    stage.until("the task is open", || stage.named("detail-dates").is_some()).await?;
+    stage.settle().await;
+    let mut found = None;
+    visit(&stage.root(), &mut |widget| {
+        if let Some(button) = widget.downcast_ref::<gtk::CheckButton>() {
+            found.get_or_insert_with(|| button.clone());
+        }
+    });
+    let button = found.ok_or("no checkbox")?;
+    if !button.is_active() {
+        return Err("the checkbox is not ticked".into());
+    }
+    let mark = button.first_child().ok_or("no mark")?;
+    for accent in ["#f9e2af", "#a6e3a1", "#ffffff", "#c88800", "#3584e4", "#8839ef", "#000000"] {
+        for on_it in ["#ffffff", "#1e1e2e"] {
+            let before = Palette::current();
+            let css =
+                format!(":root {{ --accent-bg-color: {accent}; --accent-fg-color: {on_it}; }}");
+            std::fs::write(&file, css)?;
+            stage.until("the accent color is used", || Palette::current() != before).await?;
+            for state in [gtk::StateFlags::NORMAL, gtk::StateFlags::PRELIGHT] {
+                mark.set_state_flags(state, false);
+                stage.settle().await;
+                let ground = ground(&stage.root(), &button).ok_or("no picture")?;
+                let ratio = color::contrast(ground, RGBA::parse(on_it)?);
+                if ratio < 3.0 {
+                    let what = format!("{on_it} on {accent}, {state:?}");
+                    return Err(format!("{what}: a contrast of {ratio:.2} on {ground}").into());
+                }
+                mark.unset_state_flags(state);
+            }
+            let palette = Palette::current();
+            if color::contrast(palette.accent_mark_bg, palette.accent_fg) < 3.0 {
+                return Err(format!("drawn by hand, {on_it} on {accent}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn cap_adaptive__styles_check_marks_stand_out_on_every_accent_color() {
+    let name = "themes::cap_adaptive__styles_check_marks_stand_out_on_every_accent_color";
+    play(name, &[LOOK, Look { style: Style::Dark, ..LOOK }], async |_, desktop| {
+        let file = desktop.files.join("theme.css");
+        marks_stand_out(open(&desktop, Some(&file)).await?, file).await
     });
 }

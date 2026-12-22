@@ -180,7 +180,7 @@ impl Interaction {
             Some(Hit::Handle { .. }) => Cursor::Crosshair,
             Some(Hit::Edge { .. }) => Cursor::Resize,
             Some(Hit::Bar { item: crate::Item::Task(_), .. }) => Cursor::Grab,
-            Some(Hit::Bar { .. } | Hit::Link(_)) => Cursor::Pointer,
+            Some(Hit::Bar { .. } | Hit::Link(_) | Hit::Signpost { .. }) => Cursor::Pointer,
             Some(Hit::Row(_) | Hit::Empty) | None => Cursor::Default,
         }
     }
@@ -326,7 +326,7 @@ impl Stage<'_> {
                     matches!(self.plan.task(task)?.schedule, Schedule::Backlog { .. });
                 unscheduled.then_some(Drag::Schedule(task))
             }
-            Hit::Bar { .. } | Hit::Link(_) | Hit::Empty => None,
+            Hit::Bar { .. } | Hit::Link(_) | Hit::Signpost { .. } | Hit::Empty => None,
         }
     }
 
@@ -389,7 +389,7 @@ impl Stage<'_> {
                 task.filter(|t| self.plan.task(*t).is_some_and(|t| t.schedule.span().is_none()))
                     .map(|task| (task, End::Start))
             }
-            Hit::Bar { .. } | Hit::Link(_) | Hit::Empty => None,
+            Hit::Bar { .. } | Hit::Link(_) | Hit::Signpost { .. } | Hit::Empty => None,
         };
         let Some((other, mut other_end)) = other.filter(|o| o.0 != task) else { return link };
         if self.plan.task(other).is_some_and(|t| t.schedule.is_milestone()) {

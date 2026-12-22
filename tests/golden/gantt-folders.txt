@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt [focused] 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
     row "Sensors backlog" [expanded] 236,129 452x28
     row "Shoreline drift model" 236,157 452x28
     row "Salt-proof connector for all sensors" 236,185 452x28
@@ -52,7 +52,7 @@ window 0,0 1440x900
     row "Sign firmware images" 236,801 452x28
     row "Release 0.14" 236,829 452x28
     row "Release 0.15" 236,857 452x28
-    row "One command to flash every board" 236,885 452x15
+    row "One command to flash every board" 236,885 452x1
     bar "Sensors backlog" [summary] 1046,139 394x9
     bar "Shoreline drift model" [Jan 14 → Jan 28] 1094,163 240x16
     bar "Salt-proof connector for all sensors" [Jan 27 → Feb 5] 1302,191 138x16
@@ -70,12 +70,14 @@ window 0,0 1440x900
     bar "Salt-proof connector for all sensors" [Jan 27 → Feb 5] 1302,779 138x16
     bar "Sign firmware images" [Jan 11 → Jan 21] 1046,807 176x16
     bar "Release 0.14" [Feb 3] 1414,835 16x16
-    bar "One command to flash every board" [Jan 11 → Jan 26] 1046,891 256x9
+    signpost "Telemetry ready for the season" [after, Feb 19] 1373,665 63x20
+    signpost "Load test with twenty simulated boats" [after, Feb 5] 1380,693 56x20
+    signpost "Release 0.15" [after, Mar 3] 1377,861 56x20
     link "Labels that survive salt water → Sign firmware images" [FinishToStart, conflict] 1036,828 323x2
     link "Sign firmware images → Release 0.14" [FinishToStart] 1228,842 181x2
     link "Release 0.14 → Release 0.15" [FinishToStart] 1436,842 2x30
     link "Compress positions before upload → Load test with twenty simulated boats" [FinishToStart] 1340,534 2x170
-    split "list" 686,129 4x771
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   scrollbar 1416,129 24x771
   button "Back" #back 247,10 28x26

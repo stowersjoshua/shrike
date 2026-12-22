@@ -6,7 +6,9 @@ use timeline::{
     BarKind, End, Hit, Item, Metrics, Point, Port, Rect, Scale, Viewport, hit_test, layout, route,
 };
 
-use crate::fixture::{METRICS, Screen, day, harbor_drone, link, milestone, plan, planned, task};
+use crate::fixture::{
+    METRICS, Screen, TODAY, day, harbor_drone, link, milestone, plan, planned, task,
+};
 
 fn screen() -> Screen {
     let set = harbor_drone();
@@ -255,6 +257,6 @@ fn an_empty_plan_has_an_empty_scene() {
     let mut screen = Screen::new(plan);
     screen.view = Viewport::default();
     screen.rows.collapse_all();
-    let scene = layout(&screen.rows, screen.scale, screen.view, &METRICS, None);
+    let scene = layout(&screen.rows, screen.scale, screen.view, &METRICS, TODAY, None);
     assert!(scene.bars.is_empty() && scene.links.is_empty());
 }

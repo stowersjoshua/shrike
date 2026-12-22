@@ -13,7 +13,10 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use model::query::{self, Key, Section, When};
 use model::{Property, Scope, Sort, StatusGroup, SyncState, Task, TaskId, TaskSet, ViewSettings};
-use ui_kit::{Command, Load, Position, View, ViewContext, ViewKind, load_failed, nothing_to_show};
+use ui_kit::{
+    Command, Load, Position, View, ViewContext, ViewKind, load_failed, nothing_to_show,
+    slim_sideways_bar,
+};
 
 use crate::bar::{Bulk, Tools};
 use crate::change::can_add_to;
@@ -85,6 +88,7 @@ impl TableView {
         grid.set_widget_name("table");
         ui_kit::describe::set_label(&grid, kind.title());
         let scroller = gtk::ScrolledWindow::builder().child(&grid).build();
+        slim_sideways_bar(&scroller);
         let empty = adw::Bin::new();
         let stack = gtk::Stack::builder().css_classes(["table-view"]).build();
         stack.add_named(&scroller, Some("table"));

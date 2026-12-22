@@ -1,0 +1,9 @@
+# Check marks can be seen on a light accent color: in the table, and in a field of the task.
+start-theme light-accent.css
+style light
+size 1180x900
+open "Estuary Mapper" table
+key Down
+key x
+task "Replace the thruster seals"
+expect-color accent f9e2af

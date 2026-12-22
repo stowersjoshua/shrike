@@ -1,0 +1,8 @@
+style dark
+contrast high
+open "Harbor Drone" gantt
+click row:"Pilot readiness review"
+key g
+key ctrl+equal
+key ctrl+equal
+hover signpost:"Water-ingress test"

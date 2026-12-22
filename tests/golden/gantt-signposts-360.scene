@@ -1,0 +1,9 @@
+# Large text in the narrowest window, and titles from right to left.
+size 360x720
+text-scale 1.5
+style light
+open "Operations" gantt
+key ctrl+equal
+key ctrl+equal
+key ctrl+equal
+scroll gantt 600

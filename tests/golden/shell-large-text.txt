@@ -227,7 +227,7 @@ window 0,0 1280x900
         column "Importance" 1127,85 150x32
         column "Subsystem" 1277,85 165x32
     scrollbar 0,886 1280x14
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

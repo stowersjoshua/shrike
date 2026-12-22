@@ -2,13 +2,13 @@
 
 use gtk::gdk::RGBA;
 use model::{SyncState, Task};
-use timeline::{Item, Row};
+use timeline::{Item, Row, cell_date};
 use ui_kit::paint::{self, TextStyle};
 use ui_kit::{color, format, places};
 
 use super::pen::{Pen, Shape};
 use super::plan::error_text;
-use super::{Progress, cell_date, progress, status_color};
+use super::{Progress, progress, status_color};
 use crate::chart::{Chart, Column};
 
 /// Width of the triangle that opens a row, with its space.

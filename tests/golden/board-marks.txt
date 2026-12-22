@@ -137,7 +137,7 @@ window 0,0 1440x900
       label "1" 3202,103 8x26
       button "Collapse Unknown status" 3321,104 24x24
         presentation "pan-start-symbolic" 3321,109 24x14
-    scrollbar 236,876 1204x24
+    scrollbar 236,886 1204x14
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

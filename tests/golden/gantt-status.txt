@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt 236,85 1204x815
+  application "Gantt chart" #gantt 236,85 1204x801
     row "Airframe" [expanded] 236,129 452x28
     row "Machine prototype frame" 236,157 452x28
     row "Water-ingress test" 236,185 452x28
@@ -62,6 +62,7 @@ window 0,0 1440x900
     bar "Certification paperwork" [Feb 3 → Feb 17] 1190,583 240x16
     bar "Draft hazard log" [Feb 3 → Feb 10] 1190,611 128x16
     bar "Insurance certificate" [Feb 12 → Feb 17] 1334,639 96x16
+    signpost "Pilot readiness review" [after, Feb 19] 1370,553 63x20
     link "Machine prototype frame → Water-ingress test" [FinishToStart] 1004,198 37x2
     link "Water-ingress test → Seal supplier selected" [FinishToStart] 1100,212 19x2
     link "Sonar driver port → Shoreline drift model" [FinishToStart, conflict] 860,324 131x2
@@ -72,7 +73,7 @@ window 0,0 1440x900
     link "Offline chart packs → Alarm acknowledgement flow" [FinishToStart] 1148,478 2x30
     link "Harbor trial dry run → Pilot readiness review" [FinishToStart] 1436,548 2x16
     link "Draft hazard log → Insurance certificate" [FinishToStart] 1324,618 2x30
-    split "list" 686,129 4x771
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   img "system-search-symbolic" 884,357 16x16
   none "Find a status" [focused] 908,357 248x16

@@ -25,13 +25,14 @@ mod route;
 mod rows;
 mod rules;
 mod scale;
+mod signpost;
 mod together;
 mod work;
 
 pub use critical::{CriticalPath, Float, critical_path};
 pub use day::{Days, date_of, day_number};
 pub use describe::{
-    announce, bar_label, dates, describe_link, describe_links, describe_task, duration,
+    announce, bar_label, cell_date, dates, describe_link, describe_links, describe_task, duration,
     hidden_text, moved_text, stop_text, tooltip,
 };
 pub use geometry::{BarKind, BarShape, LinkShape, Metrics, Point, Rect, Scene, Viewport, layout};
@@ -47,4 +48,5 @@ pub use route::{End, Port, Route, route};
 pub use rows::{Collapsed, Folds, Item, Line, Row, RowId, RowQuery, Rows, Span, Splice};
 pub use rules::{LinkRefusal, check_link, link_kind};
 pub use scale::{Scale, Zoom};
+pub use signpost::{Side, Signpost};
 pub use together::RoomChange;

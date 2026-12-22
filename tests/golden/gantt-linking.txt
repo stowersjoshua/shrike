@@ -24,7 +24,7 @@ window 0,0 1440x900
     button "View options" 1406,53 24x24
       togglebutton 1406,53 24x24
         presentation "view-options-symbolic" 1411,53 14x24
-  application "Gantt chart" #gantt [focused] 236,85 1204x815
+  application "Gantt chart" #gantt [focused] 236,85 1204x801
     row "Airframe" [expanded] 236,129 452x28
     row "Machine prototype frame" 236,157 452x28
     row "Water-ingress test" 236,185 452x28
@@ -73,7 +73,7 @@ window 0,0 1440x900
     link "Harbor trial dry run → Pilot readiness review" [FinishToStart] 1436,548 2x16
     link "Draft hazard log → Insurance certificate" [FinishToStart] 1324,618 2x30
     note "Draft hazard log" [Starts after this finishes] 236,85 1x1
-    split "list" 686,129 4x771
+    split "list" 686,129 4x757
   scrollbar 688,889 752x11
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16

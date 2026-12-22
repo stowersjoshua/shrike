@@ -238,7 +238,7 @@ window 0,0 360x640
         column "Subsystem" 948,85 110x30
     scrollbar 0,583 360x11
     scrollbar 349,85 11x509
-  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
     presentation "sidebar-show-symbolic" 21,15 16x16
   button "Back" #back 53,10 28x26
     presentation "go-previous-symbolic" 55,15 24x16

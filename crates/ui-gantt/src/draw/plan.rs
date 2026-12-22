@@ -90,7 +90,10 @@ pub fn badge(pen: &Pen<'_>, chart: &Chart, shape: &LinkShape, left: f64, top: f6
 }
 
 pub fn link(pen: &Pen<'_>, link: &LinkShape, left: f64, top: f64, color: RGBA, width: f64) {
-    route(pen, link.route.points(), left, top, color, width);
+    route(pen, link, left, top, color, width);
+    if link.gaps[1].is_some() {
+        return; // The tip is out of view, behind the pointer to its bar.
+    }
     let [tip, back, below] = link.route.arrow;
     let size = below.y - back.y;
     let shape = if tip.x > back.x { Shape::ArrowRight } else { Shape::ArrowLeft };
@@ -99,13 +102,25 @@ pub fn link(pen: &Pen<'_>, link: &LinkShape, left: f64, top: f64, color: RGBA, w
 }
 
 /// Horizontal and vertical lines as rectangles, which stay sharp and cost nothing.
-fn route(pen: &Pen<'_>, points: &[Point], left: f64, top: f64, color: RGBA, width: f64) {
+fn route(pen: &Pen<'_>, link: &LinkShape, left: f64, top: f64, color: RGBA, width: f64) {
     let half = width / 2.0;
-    for piece in points.windows(2) {
-        let (a, b) = (piece[0], piece[1]);
+    let line = |a: Point, b: Point| {
         let (x, y) = (pen.snap(left + a.x.min(b.x) - half), pen.snap(top + a.y.min(b.y) - half));
         let (across, down) = ((a.x - b.x).abs(), (a.y - b.y).abs());
         pen.rect(x, y, pen.snap(across) + width, pen.snap(down) + width, color);
+    };
+    for piece in link.route.points().windows(2) {
+        let (a, b) = (piece[0], piece[1]);
+        let Some((from, to)) = link.gap_at(a, b) else {
+            line(a, b);
+            continue;
+        };
+        let (first, last) = (a.x.min(b.x), a.x.max(b.x));
+        for (from, to) in [(first, last.min(from)), (first.max(to), last)] {
+            if from < to {
+                line(Point { x: from, y: a.y }, Point { x: to, y: a.y });
+            }
+        }
     }
 }
 

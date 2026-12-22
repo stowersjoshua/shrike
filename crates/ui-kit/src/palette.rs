@@ -38,6 +38,8 @@ pub struct Palette {
     /// The accent color behind text of the color [`Palette::accent_fg`], a little darker or
     /// lighter if that is needed to read it.
     pub accent_text_bg: RGBA,
+    /// The same behind a check mark, for which less contrast is enough.
+    pub accent_mark_bg: RGBA,
     /// Background of a selected row.
     pub selected: RGBA,
     pub error: RGBA,
@@ -75,6 +77,8 @@ const PROBES: [&str; 18] = [
 
 /// What WCAG asks for text, and a little more, because a screen rounds colors.
 const READABLE: f32 = 4.52;
+/// The same for shapes.
+const VISIBLE: f32 = 3.02;
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<Palette>>> = const { RefCell::new(None) };
@@ -149,6 +153,7 @@ impl Palette {
             accent,
             accent_fg,
             accent_text_bg: color::behind_text(accent, accent_fg, READABLE),
+            accent_mark_bg: color::behind_text(accent, accent_fg, VISIBLE),
             selected,
             error,
             warning,
@@ -189,8 +194,10 @@ pub(crate) fn init(display: &gdk::Display) {
 fn publish() {
     let palette = Palette::current();
     let css = format!(
-        ":root {{ --accent-text-bg-color: {}; --accent-text-away-color: {}; }}",
+        ":root {{ --accent-text-bg-color: {}; --accent-mark-bg-color: {}; \
+         --accent-text-away-color: {}; }}",
         palette.accent_text_bg,
+        palette.accent_mark_bg,
         color::away_from(palette.accent_fg),
     );
     COMPUTED.with(|(provider, loaded)| {

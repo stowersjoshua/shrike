@@ -2,10 +2,14 @@
 
 use std::ops::Range;
 
+use jiff::civil::Date;
 use model::{LinkId, LinkKind, TaskId};
 
 use crate::hit::Zones;
-use crate::{Days, End, Item, Port, Preview, Route, Row, Rows, Scale, Span, route};
+use crate::signpost::{Around, Wanted, signposts};
+use crate::{
+    Days, End, Item, Port, Preview, Route, Row, Rows, Scale, Side, Signpost, Span, route, today_x,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
@@ -51,8 +55,6 @@ pub struct Metrics {
     pub min_bar_width: f64,
     /// Space between a bar and its label.
     pub label_gap: f64,
-    /// Bars that end up to this far left of the view are kept, because their label may be visible.
-    pub label_reach: f64,
     /// How far a link line leaves a bar before it turns.
     pub link_stub: f64,
     pub arrow_length: f64,
@@ -81,7 +83,6 @@ impl Metrics {
         milestone: 16.0,
         min_bar_width: 3.0,
         label_gap: 9.0,
-        label_reach: 400.0,
         link_stub: 7.0,
         arrow_length: 6.0,
         arrow_width: 7.0,
@@ -155,6 +156,19 @@ pub struct LinkShape {
     /// The dates contradict the link. During a drag, the dates of the preview decide.
     pub conflict: bool,
     pub route: Route,
+    /// Where the line makes room for a signpost, in the rows of the predecessor and the successor:
+    /// from and to which `x` it is not drawn.
+    pub gaps: [Option<(f64, f64)>; 2],
+}
+
+impl LinkShape {
+    /// The gap in the piece of line between these two points, if it has one.
+    pub fn gap_at(&self, a: Point, b: Point) -> Option<(f64, f64)> {
+        let is_level = (a.y - b.y).abs() < 0.5;
+        let rows = [self.route.start().y, self.route.tip().y];
+        let in_row = |(gap, y): (Option<(f64, f64)>, f64)| gap.filter(|_| (a.y - y).abs() < 0.5);
+        self.gaps.into_iter().zip(rows).filter(|_| is_level).find_map(in_row)
+    }
 }
 
 /// Everything in view.
@@ -163,6 +177,15 @@ pub struct Scene {
     pub rows: Range<usize>,
     pub bars: Vec<BarShape>,
     pub links: Vec<LinkShape>,
+    /// For rows whose bar is out of view, from top to bottom.
+    pub signposts: Vec<Signpost>,
+}
+
+impl Scene {
+    pub fn signpost(&self, row: usize) -> Option<&Signpost> {
+        let at = self.signposts.binary_search_by_key(&row, |signpost| signpost.row).ok()?;
+        self.signposts.get(at)
+    }
 }
 
 /// Lays out what is in view. Rows and links outside of it cost next to nothing.
@@ -171,6 +194,7 @@ pub fn layout(
     scale: Scale,
     view: Viewport,
     metrics: &Metrics,
+    today: Date,
     preview: Option<&Preview>,
 ) -> Scene {
     let visible = rows.in_view(view.scroll, view.height, metrics.row_height);
@@ -178,6 +202,7 @@ pub fn layout(
     let bars = visible.clone().filter_map(|at| placer.bar(at, rows.get(at)?)).collect();
 
     let mut links = Vec::new();
+    let mut rows_of_links = Vec::new();
     for line in rows.lines() {
         let (from, to) = (line.from as usize, line.to as usize);
         if from.max(to) < visible.start || from.min(to) >= visible.end {
@@ -195,10 +220,27 @@ pub fn layout(
                 kind: line.kind,
                 conflict: preview.and_then(|p| p.conflict(line.link)).unwrap_or(line.conflict),
                 route,
+                gaps: [None; 2],
             });
+            rows_of_links.push([from, to]);
         }
     }
-    Scene { rows: visible, bars, links }
+
+    let wanted: Vec<Wanted> =
+        visible.clone().filter_map(|at| placer.out_of_view(at, rows.get(at)?)).collect();
+    let today_x = today_x(scale, today);
+    let around = Around { width: view.width, metrics, today, today_x };
+    let signposts = signposts(&wanted, &links, &around);
+    let mut scene = Scene { rows: visible, bars, links, signposts };
+    if !scene.signposts.is_empty() {
+        for (at, rows) in rows_of_links.into_iter().enumerate() {
+            let gaps = rows.map(|row| {
+                scene.signpost(row).map(|signpost| (signpost.rect.x, signpost.rect.right()))
+            });
+            scene.links[at].gaps = gaps;
+        }
+    }
+    scene
 }
 
 /// The predecessor's and the successor's end that a kind of link joins.
@@ -243,13 +285,9 @@ impl Placer<'_> {
         } + self.metrics.label_gap / 2.0);
 
         let ticks = [row.project.0.map(x), row.project.1.map(x)];
-        let left = [Some(rect.x), spill.map(|s| s.0), ticks[0], ticks[1]];
-        let left = left.into_iter().flatten().fold(f64::INFINITY, f64::min);
-        let right =
-            [Some(rect.right() + self.metrics.label_reach), spill.map(|s| s.1), ticks[0], ticks[1]];
-        let right = right.into_iter().flatten().fold(f64::NEG_INFINITY, f64::max);
-        let margin = self.metrics.min_target + self.metrics.edge;
-        if right < 0.0 || left > self.view.width + margin {
+        let tick_in_view =
+            ticks.into_iter().flatten().any(|x| (-1.0..=self.view.width + 1.0).contains(&x));
+        if self.side(row, rect).is_some() && !tick_in_view {
             return None;
         }
         Some(BarShape {
@@ -263,6 +301,32 @@ impl Placer<'_> {
             spill,
             preview,
         })
+    }
+
+    /// Where the bar of a row is if nothing of it is on screen.
+    fn side(&self, row: &Row, rect: Rect) -> Option<Side> {
+        /// Less than this is nothing.
+        const VISIBLE: f64 = 1.0;
+        let (mut left, mut right) = (rect.x, rect.right());
+        // The line for subtasks beyond the dates of their parent belongs to its bar.
+        if let Some(inner) = row.inner.filter(|_| row.expandable && row.task().is_some()) {
+            left = left.min(self.scale.x_of(f64::from(inner.start)));
+            right = right.max(self.scale.x_of(f64::from(inner.end)));
+        }
+        if right < VISIBLE {
+            Some(Side::Before)
+        } else if left > self.view.width - VISIBLE {
+            Some(Side::After)
+        } else {
+            None
+        }
+    }
+
+    fn out_of_view(&self, at: usize, row: &Row) -> Option<Wanted> {
+        let (span, _) = self.span(row)?;
+        let (_, rect) = self.place(at, span);
+        let side = self.side(row, rect)?;
+        Some(Wanted { row: at, item: row.item, side, days: span.days(), middle: rect.middle() })
     }
 
     /// Where a link meets the bar of a row, in view or not.
