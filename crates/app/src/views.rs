@@ -12,7 +12,7 @@ pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
         ViewKind::MyWork | ViewKind::Table => ui_table::new(kind, context),
         ViewKind::Board => placeholder::view(kind, context),
         ViewKind::Gantt => placeholder::view(kind, context),
-        ViewKind::Calendar => placeholder::view(kind, context),
+        ViewKind::Calendar => ui_calendar::new(context),
     }
 }
 

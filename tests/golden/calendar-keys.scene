@@ -1,0 +1,12 @@
+# Without a mouse: down to the tasks of a day, sideways along them, Control to move one, and S for
+# its status, which opens next to the bar.
+style dark
+open "Harbor Drone" calendar
+key ctrl+5
+key Down
+key Down
+key Right
+key ctrl+Right
+expect "Moved to Jan 12"
+key s
+expect "Find a status"

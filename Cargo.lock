@@ -2489,9 +2489,13 @@ dependencies = [
 name = "ui-calendar"
 version = "0.1.0"
 dependencies = [
+ "demo",
  "gtk4",
+ "jiff",
  "libadwaita",
  "model",
+ "proptest",
+ "tracing",
  "ui-kit",
 ]
 

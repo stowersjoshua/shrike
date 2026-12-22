@@ -1,0 +1,7 @@
+# A folder with overdue tasks, a milestone, edits that are not in Wrike yet, and tasks without
+# dates in the list beside the grid.
+style dark
+open "Platform" calendar
+expect bar:"Drop duplicate packets at the gateway"
+expect milestone:"Release 0.14"
+expect calendar-undated

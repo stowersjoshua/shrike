@@ -1,0 +1,4 @@
+# The number of hidden tasks opens all tasks of that day.
+open "Harbor Drone" calendar
+click more:2027-01-19
+expect calendar-day

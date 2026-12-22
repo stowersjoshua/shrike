@@ -1,0 +1,48 @@
+/* The calendar. Colors come from ui-kit/src/style.css. */
+
+.calendar-head { padding: 4px 8px 0 6px; min-height: 34px; }
+.calendar-head menubutton > button { padding: 2px 8px; font-size: 1.15em; font-weight: 700; }
+.calendar-head menubutton arrow { min-width: 12px; -gtk-icon-size: 12px; opacity: 0.6; }
+.calendar-head button.image-button { min-width: 26px; min-height: 26px; padding: 0; }
+.calendar-weekdays { padding-bottom: 5px; }
+.calendar-weekdays label {
+  font-size: 0.85em;
+  font-weight: 600;
+  padding-left: 10px;
+  color: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.calendar-side { min-width: 240px; }
+.calendar-side.beside { border-left: 1px solid var(--line-color); }
+.calendar-side.below { border-top: 1px solid var(--line-color); min-height: 150px; }
+.calendar-side .head { padding: 6px 6px 4px 14px; }
+.calendar-side .head button { min-width: 24px; min-height: 24px; padding: 0; }
+.calendar-side listview { background: none; padding: 0 6px 6px; }
+.calendar-side listview > row { padding: 0 8px; min-height: var(--row-height); border-radius: 7px; margin: 0; }
+.calendar-side listview > row:selected { background: var(--selected-color); color: inherit; }
+
+.calendar-hint {
+  margin: 14px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  box-shadow: 0 0 0 1px var(--line-color), 0 2px 10px alpha(black, 0.2);
+}
+
+.calendar-mode button.chip:first-child { border-radius: 12px 0 0 12px; border-right-width: 0; }
+.calendar-mode button.chip:last-child { border-radius: 0 12px 12px 0; }
+.calendar-mode button.chip:checked, button.chip.calendar-undated-toggle:checked {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
+}
+
+.calendar-day { padding: 10px 6px 6px; min-width: 260px; }
+.calendar-day > label.heading { padding: 0 8px 6px; }
+.calendar-day-list { background: none; }
+.calendar-day-list > row { border-radius: 7px; padding: 0 8px; min-height: 30px; }
+
+.calendar-months { padding: 10px; }
+.calendar-months grid > button { min-width: 52px; min-height: 30px; padding: 0; font-weight: normal; }
+.calendar-months grid > button.current { background: var(--selected-color); font-weight: 600; }
+.calendar-months grid > button.today { color: var(--today-color); font-weight: 700; }
