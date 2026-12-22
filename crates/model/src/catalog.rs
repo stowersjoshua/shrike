@@ -1,6 +1,6 @@
 //! Reference data that every view needs: folders, people, workflows and field definitions.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,74 @@ pub struct Catalog {
     pub me: Option<ContactId>,
     /// Spaces that are kept in sync and available offline.
     pub synced: Vec<FolderId>,
+}
+
+impl Catalog {
+    /// Active for an unknown status, so that a task is never hidden because the reference data
+    /// is behind.
+    pub fn status_group(&self, status: StatusId) -> StatusGroup {
+        self.statuses.get(&status).map_or(StatusGroup::Active, |s| s.group)
+    }
+
+    /// The folder's own workflow, or the one of its nearest ancestor.
+    pub fn workflow_of(&self, folder: FolderId) -> Option<WorkflowId> {
+        self.walk(folder, |f| &f.parents)
+            .into_iter()
+            .find_map(|id| self.folders.get(&id).and_then(|f| f.workflow))
+    }
+
+    /// What a new task in this folder starts with, as far as we can tell: the first active status
+    /// on offer. The server may decide otherwise.
+    pub fn default_status(&self, workflow: Option<WorkflowId>) -> Option<StatusId> {
+        let workflow = match workflow {
+            Some(id) => self.workflows.get(&id),
+            None => self.workflows.values().min_by_key(|w| w.id),
+        }?;
+        workflow
+            .statuses
+            .iter()
+            .filter_map(|id| self.statuses.get(id))
+            .find(|s| s.group == StatusGroup::Active && !s.hidden)
+            .map(|s| s.id)
+    }
+
+    /// The folder itself and everything below it, each once, nearest first.
+    pub fn folders_under(&self, folder: FolderId) -> Vec<FolderId> {
+        self.walk(folder, |f| &f.children)
+    }
+
+    /// Where a folder is, such as "Field Robotics / Harbor Drone". Uses the first parent.
+    pub fn location(&self, folder: FolderId) -> String {
+        let mut path = Vec::new();
+        let mut next = Some(folder);
+        while let Some(id) = next
+            && !path.contains(&id)
+        {
+            path.push(id);
+            next = self.folders.get(&id).and_then(|f| f.parents.first().copied());
+        }
+        let titles: Vec<&str> = path
+            .iter()
+            .rev()
+            .filter_map(|id| self.folders.get(id))
+            .map(|f| f.title.as_str())
+            .collect();
+        titles.join(" / ")
+    }
+
+    /// Breadth first, safe against cycles.
+    fn walk(&self, from: FolderId, next: impl Fn(&Folder) -> &Vec<FolderId>) -> Vec<FolderId> {
+        let mut seen = HashSet::from([from]);
+        let mut found = vec![from];
+        let mut at = 0;
+        while let Some(id) = found.get(at) {
+            at += 1;
+            if let Some(folder) = self.folders.get(id) {
+                found.extend(next(folder).iter().copied().filter(|id| seen.insert(*id)));
+            }
+        }
+        found
+    }
 }
 
 /// A space, folder or project.
@@ -156,7 +224,7 @@ pub struct ItemType {
 pub struct WorkCalendar {
     /// Monday first.
     pub workdays: [bool; 7],
-    /// Extra days off, sorted.
+    /// Extra days off. Must be sorted.
     pub holidays: Vec<Date>,
 }
 

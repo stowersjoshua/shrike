@@ -5,13 +5,22 @@
 //!
 //! Start with [`Task`] and [`Catalog`] (what is shown), [`Edit`] (what a user can change) and
 //! [`Backend`] (how the two sides talk).
+//!
+//! The logic that views and backends share sits in modules: [`replay`] (what an edit does to a
+//! task), [`query`] (filter, sort, group, arrange) and [`calendar`] (working days, moving tasks).
+//! None of it reads a clock: today and the time zone are always parameters.
 
 mod backend;
+pub mod calendar;
 mod catalog;
 mod edit;
+mod id_map;
 mod ids;
+pub mod query;
+pub mod replay;
 mod schedule;
 mod task;
+mod text;
 mod view;
 
 pub use backend::*;
