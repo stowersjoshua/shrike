@@ -1,7 +1,7 @@
 //! The entry that opens on top of a cell.
 
 use gtk::prelude::*;
-use ui_kit::describe;
+use ui_kit::{Preedit, describe};
 
 /// What a key in the entry asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,8 +51,11 @@ impl Editor {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         keys.connect_key_pressed({
-            let leave = leave.clone();
+            let (leave, preedit) = (leave.clone(), Preedit::of(&this.text));
             move |_, key, _, _| {
+                if preedit.is_active() {
+                    return gtk::glib::Propagation::Proceed;
+                }
                 let ask = match key {
                     gtk::gdk::Key::Escape => Leave::Cancel,
                     gtk::gdk::Key::Tab => Leave::Next(1),

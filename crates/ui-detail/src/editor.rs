@@ -8,12 +8,12 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use markup::{Content, Document, Line, RichText, Style};
-use ui_kit::{LiveData, Palette, Signal, Subscription, describe};
+use ui_kit::{LiveData, Palette, Preedit, Signal, Subscription, describe};
 
 use self::history::{State, Step};
 use self::shape::Look;
@@ -34,6 +34,9 @@ const OBJECT: char = '\u{fffc}';
 
 /// A pause this long while typing saves a draft and ends what one Ctrl+Z takes back.
 const PAUSE: Duration = Duration::from_millis(300);
+
+/// Typing without a pause is reported after this long, so that a crash costs a few words at most.
+const LONGEST: Duration = Duration::from_secs(2);
 
 /// How many steps can be taken back.
 const STEPS: usize = 200;
@@ -58,6 +61,7 @@ pub(crate) struct Editor(Rc<Inner>);
 struct Inner {
     this: Weak<Inner>,
     view: RichView,
+    preedit: Preedit,
     data: LiveData,
     /// Comments take only text and mentions.
     styled: bool,
@@ -75,7 +79,8 @@ struct Inner {
     /// The kind of change that one step takes back as a whole.
     burst: Cell<Option<Step>>,
     count: Cell<u64>,
-    unsaved: Cell<bool>,
+    /// Since when there are changes that nobody was told to save.
+    unsaved: Cell<Option<Instant>>,
     copied: RefCell<Option<(String, RichText)>>,
     paste_files: RefCell<Option<PasteFiles>>,
     changed: Signal<()>,
@@ -92,6 +97,7 @@ impl Editor {
         describe::set_label(&view, label);
         let this = Self(Rc::new_cyclic(|this| Inner {
             this: this.clone(),
+            preedit: Preedit::of(&view),
             view,
             data: data.clone(),
             styled,
@@ -105,7 +111,7 @@ impl Editor {
             redo: RefCell::default(),
             burst: Cell::new(None),
             count: Cell::new(0),
-            unsaved: Cell::new(false),
+            unsaved: Cell::new(None),
             copied: RefCell::default(),
             paste_files: RefCell::default(),
             changed: Signal::new(),
@@ -138,6 +144,11 @@ impl Editor {
         self.0.view.upcast_ref()
     }
 
+    /// Whether an input method is in the middle of a word, so that the next key is for it.
+    pub(crate) fn is_composing(&self) -> bool {
+        self.0.preedit.is_active()
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         all_text(&self.0.view.buffer()).trim().is_empty() && self.0.objects() == 0
     }
@@ -165,7 +176,7 @@ impl Editor {
         self.0.undo.borrow_mut().clear();
         self.0.redo.borrow_mut().clear();
         self.0.burst.set(None);
-        self.0.unsaved.set(false);
+        self.0.unsaved.set(None);
         self.0.changed.emit(&());
     }
 
@@ -181,7 +192,7 @@ impl Editor {
 
     /// Reports the last change now instead of at the next pause.
     pub(crate) fn flush(&self) {
-        if self.0.unsaved.take() {
+        if self.0.unsaved.take().is_some() {
             self.0.paused.emit(&());
         }
     }
@@ -252,9 +263,13 @@ impl Inner {
     }
 
     fn tell(&self) {
-        self.unsaved.set(true);
+        let since = self.unsaved.get().unwrap_or_else(Instant::now);
+        self.unsaved.set(Some(since));
         self.changed.emit(&());
         self.moved.emit(&());
+        if since.elapsed() > LONGEST && self.unsaved.take().is_some() {
+            self.paused.emit(&());
+        }
         let count = self.count.get() + 1;
         self.count.set(count);
         let weak = self.this.clone();
@@ -263,7 +278,7 @@ impl Inner {
                 && this.count.get() == count
             {
                 this.burst.set(None);
-                if this.unsaved.take() {
+                if this.unsaved.take().is_some() {
                     this.paused.emit(&());
                 }
             }

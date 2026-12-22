@@ -22,6 +22,7 @@ impl Canvas {
             let (weak, pressed) = (weak.clone(), pressed.clone());
             move |gesture, x, y| {
                 if let Some(this) = weak.upgrade() {
+                    this.begin_press();
                     let ctrl = has_ctrl(gesture);
                     pressed.set(Some((x, y, ctrl)));
                     this.press((x, y), ctrl);
@@ -34,6 +35,9 @@ impl Canvas {
                 let (Some(this), Some((x, y, ctrl))) = (weak.upgrade(), pressed.get()) else {
                     return;
                 };
+                if this.is_let_go() {
+                    return;
+                }
                 let to = (x + dx, y + dy);
                 if this.imp().drag.borrow().is_none() {
                     let (from, now) = ((x as i32, y as i32), (to.0 as i32, to.1 as i32));
@@ -58,7 +62,7 @@ impl Canvas {
                 if this.is_dragging() {
                     this.drag_to(Some((x + dx, y + dy)));
                     this.drop_here();
-                } else if !ctrl {
+                } else if !ctrl && !this.is_let_go() {
                     this.click((x, y));
                 }
             }

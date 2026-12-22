@@ -1,6 +1,7 @@
 //! The main window: puts the parts together and moves between pages.
 
 mod commands;
+mod keys;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -17,7 +18,7 @@ use ui_kit::{
 };
 
 use crate::account::Account;
-use crate::commands::{DETAIL, Registry, TASK, VIEW};
+use crate::commands::{Registry, TASK, VIEW};
 use crate::header::Header;
 use crate::history::{History, Page, Place};
 use crate::local::{Item, Local, Visit};
@@ -216,6 +217,7 @@ impl Window {
         navigator.0.replace(Rc::downgrade(&shell));
         shell.build(&overlay);
         shell.registry.install(shell.commands());
+        shell.leave_letters_to_entries(app);
         let pages = shell.pages.clone();
         shell.registry.install_for(TASK, shell.task_commands(), pages.upcast_ref());
         shell.menu.set_menu_model(Some(&shell.registry.menu(&[
@@ -1145,9 +1147,5 @@ impl Shell {
             Some(text) => text.activate_action(text_action, None).unwrap_or_default(),
             None => otherwise(&self.context.edits),
         }
-    }
-
-    fn detail_commands(&self) {
-        self.registry.install_for(DETAIL, self.detail.commands(), &self.detail.widget());
     }
 }

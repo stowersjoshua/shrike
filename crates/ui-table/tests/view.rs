@@ -3,10 +3,13 @@
 
 mod support;
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use demo::known::{folders, people, statuses};
 use gtk::prelude::*;
 use model::{
-    Backend, Condition, Edit, FieldId, Property, Schedule, Scope, Sort, StatusGroup, Test,
+    Backend, Condition, Edit, FieldId, Property, Schedule, Scope, Sort, StatusGroup, TaskId, Test,
 };
 use support::{Stage, in_compositor, settle, visit, wait_until};
 use ui_kit::ViewKind;
@@ -208,15 +211,7 @@ fn cap_bulk_edit__apply_moves_250_tasks_in_one_step_and_lists_failures() {
         assert!(stage.named("bulk-bar").is_some_and(|bar| bar.is_mapped()));
         let before = schedules(&stage);
         stage.run("move-dates");
-        let mut entry = None;
-        visit(stage.window.upcast_ref(), &mut |widget| {
-            if ui_kit::describe::label(widget).as_deref() == Some("Working days to move by") {
-                entry = widget.clone().downcast::<gtk::Entry>().ok();
-            }
-        });
-        let entry = entry.expect("a field for the days");
-        entry.set_text("3");
-        entry.emit_activate();
+        shift_by(&stage, "3");
         wait_until("something changes", || schedules(&stage) != before);
         let after = schedules(&stage);
         let moved = before.iter().zip(&after).filter(|(a, b)| a != b).count();
@@ -303,6 +298,104 @@ fn unchanged_text_does_not_undo_what_a_colleague_typed() {
     });
 }
 
+/// Fills in the popover of "Move the dates".
+#[expect(clippy::expect_used, reason = "a helper that fails is a failed test")]
+fn shift_by(stage: &Stage, days: &str) {
+    let mut entry = None;
+    visit(stage.window.upcast_ref(), &mut |widget| {
+        if ui_kit::describe::label(widget).as_deref() == Some("Working days to move by") {
+            entry = widget.clone().downcast::<gtk::Entry>().ok();
+        }
+    });
+    let entry = entry.expect("a field for the days");
+    entry.set_text(days);
+    entry.emit_activate();
+}
+
+/// Opens the entry on the title of a task and types something else.
+#[expect(clippy::expect_used, reason = "a helper that fails is a failed test")]
+fn retitle(stage: &Stage, id: TaskId, text: &str) -> gtk::Text {
+    stage.cx.selection.select_only(id);
+    settle();
+    stage.run("edit-cell");
+    let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+    entry.set_text(text);
+    entry
+}
+
+/// The title that is stored, also of a task that is not in the scope.
+fn stored_title(stage: &Stage, id: TaskId) -> String {
+    let title = Rc::new(RefCell::new(None));
+    let reply = stage.backend.detail(id);
+    gtk::glib::spawn_future_local({
+        let title = title.clone();
+        async move {
+            let detail = reply.await;
+            title.replace(Some(detail.map(|detail| detail.task.title).unwrap_or_default()));
+        }
+    });
+    wait_until("the title is read", || title.borrow().is_some());
+    title.take().unwrap_or_default()
+}
+
+#[test]
+fn cap_table__inline_edit_is_stored_when_the_folder_changes() {
+    in_compositor("cap_table__inline_edit_is_stored_when_the_folder_changes", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        retitle(&stage, id, "Shoreline model");
+        stage.open(Scope::Folder(folders::ESTUARY_MAPPER));
+        assert_eq!(stored_title(&stage, id), "Shoreline model");
+        assert!(stage.named("cell-editor").is_none());
+    });
+}
+
+#[test]
+fn cap_table__inline_edit_is_stored_when_another_cell_opens() {
+    in_compositor("cap_table__inline_edit_is_stored_when_another_cell_opens", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        retitle(&stage, id, "Shoreline model");
+        // At once, before the entry notices that it lost the focus.
+        stage.cx.selection.select_only(stage.task("Sonar driver port"));
+        stage.run("edit-cell");
+        settle();
+        assert_eq!(stored_title(&stage, id), "Shoreline model");
+    });
+}
+
+#[test]
+fn cap_table__inline_edit_is_stored_when_the_window_closes() {
+    in_compositor("cap_table__inline_edit_is_stored_when_the_window_closes", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        retitle(&stage, id, "Shoreline model");
+        stage.window.close();
+        // Nothing runs anymore after the last window.
+        assert_eq!(stored_title(&stage, id), "Shoreline model");
+    });
+}
+
+#[test]
+fn cap_bulk_edit__apply_moves_the_dates_that_a_task_has_by_now() {
+    in_compositor("cap_bulk_edit__apply_moves_the_dates_that_a_task_has_by_now", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        let calendar = stage.cx.data.catalog().calendar.clone();
+        let schedule = || stage.cx.data.task(id).expect("it is listed").schedule;
+        let theirs = calendar.move_by(schedule(), 10);
+        stage.cx.selection.select_only(id);
+        settle();
+        stage.run("move-dates");
+        // Someone moves the task while the user thinks about it.
+        stage.backend.colleague(people::THEO, &Edit::SetSchedule(id, theirs)).expect("allowed");
+        settle();
+        shift_by(&stage, "1");
+        settle();
+        assert_eq!(schedule(), calendar.move_by(theirs, 1));
+    });
+}
+
 #[test]
 fn a_new_task_stays_where_it_was_typed() {
     in_compositor("a_new_task_stays_where_it_was_typed", || {
@@ -329,6 +422,25 @@ fn a_new_task_stays_where_it_was_typed() {
         settle();
         wanted.insert(end + 1, "Call the yard".into());
         assert_eq!(stage.rows(), wanted);
+    });
+}
+
+#[test]
+fn a_half_typed_task_waits_in_the_folder_it_was_typed_in() {
+    in_compositor("a_half_typed_task_waits_in_the_folder_it_was_typed_in", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let type_here = |text: Option<&str>| {
+            stage.run("add-here");
+            let entry = stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry");
+            let before = entry.text();
+            entry.set_text(text.unwrap_or(&before));
+            before
+        };
+        type_here(Some("Order spare seals"));
+        stage.open(Scope::Folder(folders::ESTUARY_MAPPER));
+        assert_eq!(type_here(None), "");
+        stage.open(Scope::Folder(folders::HARBOR_DRONE));
+        assert_eq!(type_here(None), "Order spare seals");
     });
 }
 

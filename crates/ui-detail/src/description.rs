@@ -27,6 +27,8 @@ struct Inner {
     /// What Wrike has, with the boxes that were just ticked.
     source: RefCell<String>,
     task: Cell<Option<TaskId>>,
+    /// Ticks that are being stored. What is read meanwhile can be older than they are.
+    ticking: RefCell<Rc<Cell<u32>>>,
     editing: RefCell<Option<Editing>>,
 }
 
@@ -40,6 +42,14 @@ struct Editing {
     /// Says that Wrike has another description by now.
     news: gtk::Box,
     save: gtk::Button,
+    cancel: gtk::Button,
+}
+
+impl Editing {
+    /// Whether there is nothing to save.
+    fn is_untouched(&self) -> bool {
+        self.editor.markup() == normal(&self.base.borrow())
+    }
 }
 
 impl Description {
@@ -60,6 +70,7 @@ impl Description {
             shown: Shown::new(),
             source: RefCell::default(),
             task: Cell::new(None),
+            ticking: RefCell::default(),
             editing: RefCell::default(),
         });
         let weak = Rc::downgrade(&this);
@@ -91,6 +102,8 @@ impl Description {
         self.flush();
         self.0.close();
         self.0.task.set(None);
+        self.0.source.take();
+        self.0.ticking.take();
         self.0.shown.forget();
     }
 
@@ -112,13 +125,18 @@ impl Description {
 
     pub(crate) fn update(&self, detail: &TaskDetail) {
         let this = &self.0;
-        this.task.set(Some(detail.task.id));
+        let same = this.task.replace(Some(detail.task.id)) == Some(detail.task.id);
+        if same && this.ticking.borrow().get() > 0 {
+            // The answer to the tick brings another update.
+            return;
+        }
         this.source.replace(detail.description.clone());
         if this.shown.set(detail.description.clone()) {
             this.show();
         }
-        if let Some(editing) = this.editing.borrow().as_ref() {
-            this.compare(editing);
+        let editing = this.editing.borrow().clone();
+        if let Some(editing) = editing {
+            this.follow(&editing);
         }
     }
 }
@@ -193,10 +211,13 @@ impl Inner {
         let Some(changed) = changed else { return };
         self.source.replace(changed.clone());
         self.shown.set(changed.clone());
+        let ticking = self.ticking.borrow().clone();
+        ticking.set(ticking.get() + 1);
         let this = self.clone();
         glib::spawn_future_local(async move {
             let done = if checked { "Item ticked" } else { "Item cleared" };
             let stored = this.cx.store(done, Edit::SetDescription(task, changed)).await;
+            ticking.set(ticking.get() - 1);
             if this.task.get() == Some(task) {
                 if !stored && let Some(detail) = this.cx.detail() {
                     this.source.replace(detail.description.clone());
@@ -252,7 +273,7 @@ impl Inner {
             .tooltip_text("Ctrl+Enter")
             .build();
         save.set_widget_name("detail-description-save");
-        let cancel = gtk::Button::builder().label("Cancel").css_classes(["flat"]).build();
+        let cancel = gtk::Button::builder().label(CANCEL).css_classes(["flat"]).build();
         cancel.set_widget_name("detail-description-cancel");
         editor
             .on_change({
@@ -301,6 +322,7 @@ impl Inner {
             if matches!(key, gdk::Key::Return | gdk::Key::KP_Enter)
                 && modifiers.contains(gdk::ModifierType::CONTROL_MASK)
                 && let Some(this) = weak.upgrade()
+                && !this.editing.borrow().as_ref().is_some_and(|e| e.editor.is_composing())
             {
                 this.save();
                 return glib::Propagation::Stop;
@@ -313,12 +335,31 @@ impl Inner {
         self.edit.set_visible(false);
         self.section.body().append(&news);
         self.section.body().append(&root);
-        let editing = Editing { task, editor: editor.clone(), base, news, save };
+        let editing = Editing { task, editor: editor.clone(), base, news, save, cancel };
         self.editing.replace(Some(editing.clone()));
-        self.compare(&editing);
+        // Before the task was read there is nothing to compare with.
+        if self.task.get().is_some() {
+            self.compare(&editing);
+        }
         if !resumed {
             editor.view().grab_focus();
         }
+    }
+
+    /// Wrike's text was read again while the editor is open.
+    fn follow(self: &Rc<Self>, editing: &Editing) {
+        let now = self.source.borrow().clone();
+        if normal(&now) != normal(&editing.base.borrow()) && editing.is_untouched() {
+            // Nothing was written, so there is nothing to choose between.
+            if !Document::parse(&now).is_fully_editable() {
+                self.finish(editing.task);
+                return;
+            }
+            editing.editor.set_markup(&now);
+            editing.base.replace(now);
+            editing.cancel.set_label(CANCEL);
+        }
+        self.compare(editing);
     }
 
     /// Tells the user when Wrike's text is not the one they started from.
@@ -370,7 +411,7 @@ impl Inner {
             return;
         }
         let markup = editing.editor.markup();
-        if markup == normal(&self.source.borrow()) {
+        if editing.is_untouched() || markup == normal(&self.source.borrow()) {
             self.finish(editing.task);
             return;
         }
@@ -381,13 +422,19 @@ impl Inner {
             let edit = Edit::SetDescription(editing.task, markup.clone());
             let stored = this.cx.store("Description saved", edit).await;
             editing.save.set_sensitive(true);
+            if !stored {
+                return;
+            }
+            if this.task.get() == Some(editing.task) {
+                this.source.replace(markup.clone());
+                this.shown.set(markup.clone());
+            }
             // Typing may have gone on; then the editor stays with what it has.
-            if stored && editing.editor.markup() == markup {
-                if this.task.get() == Some(editing.task) {
-                    this.source.replace(markup.clone());
-                    this.shown.set(markup);
-                }
+            if editing.editor.markup() == markup {
                 this.finish(editing.task);
+            } else {
+                editing.base.replace(markup);
+                editing.news.set_visible(false);
             }
         });
     }
@@ -413,6 +460,9 @@ impl Inner {
         self.reader.set_visible(true);
     }
 }
+
+/// The button that closes the editor while nothing was written.
+const CANCEL: &str = "Cancel";
 
 fn find_ticks(root: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
     let mut child = root.first_child();

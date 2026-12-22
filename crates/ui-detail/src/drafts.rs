@@ -7,11 +7,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::glib;
+use markup::Document;
 use model::{CommentId, TaskId};
 use serde::{Deserialize, Serialize};
 use ui_kit::{LiveData, Saving, Signal, Subscription};
 
-/// Changes this close together are saved once.
+/// Changes this close together are saved once. Typing that never pauses is saved as often.
 const PAUSE: Duration = Duration::from_millis(200);
 
 /// Everything half-written for one task. Comments are in Wrike's markup.
@@ -37,16 +38,28 @@ pub(crate) struct DescriptionDraft {
 }
 
 impl TaskDrafts {
+    /// All of it, to use somewhere else.
+    pub(crate) fn plain_text(&self) -> String {
+        let description = self.description.iter().map(|draft| &draft.markup);
+        let markup = description.chain([&self.comment]).chain(self.replies.values());
+        let mut texts: Vec<_> = markup
+            .chain(self.changes.values())
+            .map(|markup| Document::parse(markup).plain_text())
+            .collect();
+        texts.push(self.subtask.clone());
+        texts.retain(|text| !text.trim().is_empty());
+        texts.join("\n\n")
+    }
+
     fn tidy(&mut self) {
         self.replies.retain(|_, message| !message.is_empty());
         self.changes.retain(|_, message| !message.is_empty());
     }
 
-    /// Fills what is empty here with what was saved earlier. Text typed since is newer.
+    /// Fills what is empty here with what was saved earlier. Text typed since is newer. Of the
+    /// comment both are kept, because nobody has seen yet that there was an older one.
     fn add_older(&mut self, older: Self) {
-        if self.comment.is_empty() {
-            self.comment = older.comment;
-        }
+        self.comment = join(&older.comment, &self.comment);
         if self.subtask.is_empty() {
             self.subtask = older.subtask;
         }
@@ -58,6 +71,14 @@ impl TaskDrafts {
             self.changes.entry(id).or_insert(message);
         }
     }
+}
+
+/// One text below the other, in Wrike's markup.
+pub(crate) fn join(first: &str, second: &str) -> String {
+    if first.is_empty() || second.is_empty() {
+        return format!("{first}{second}");
+    }
+    format!("{first}<br />{second}")
 }
 
 #[derive(Default)]
@@ -75,8 +96,8 @@ struct Inner {
     data: LiveData,
     known: RefCell<HashMap<TaskId, Entry>>,
     changed: RefCell<BTreeSet<TaskId>>,
-    /// Counts changes, so that only the last one of a burst starts saving.
-    typed: Cell<u64>,
+    /// Changes will be saved in a moment.
+    waiting: Cell<bool>,
     trouble: Signal<Option<String>>,
 }
 
@@ -90,7 +111,7 @@ impl Drafts {
             data: data.clone(),
             known: RefCell::default(),
             changed: RefCell::default(),
-            typed: Cell::new(0),
+            waiting: Cell::new(false),
             trouble: Signal::new(),
         }))
     }
@@ -127,7 +148,7 @@ impl Drafts {
         self.get(task)
     }
 
-    /// Remembers a change at once and saves it at the next pause.
+    /// Remembers a change at once and saves it in a moment.
     pub(crate) fn change(&self, task: TaskId, change: impl FnOnce(&mut TaskDrafts)) {
         {
             let mut known = self.0.known.borrow_mut();
@@ -140,13 +161,13 @@ impl Drafts {
             }
         }
         self.0.changed.borrow_mut().insert(task);
-        let typed = self.0.typed.get() + 1;
-        self.0.typed.set(typed);
+        if self.0.waiting.replace(true) {
+            return;
+        }
         let weak = Rc::downgrade(&self.0);
         glib::timeout_add_local_once(PAUSE, move || {
-            if let Some(inner) = weak.upgrade()
-                && inner.typed.get() == typed
-            {
+            if let Some(inner) = weak.upgrade() {
+                inner.waiting.set(false);
                 Self(inner).save();
             }
         });
@@ -216,7 +237,7 @@ mod tests {
             ..TaskDrafts::default()
         };
         new.add_older(old);
-        assert_eq!(new.comment, "new");
+        assert_eq!(new.comment, "old<br />new");
         assert_eq!(new.subtask, "Order seals");
         assert_eq!(new.replies[&CommentId(1)], "reply");
     }

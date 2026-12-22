@@ -235,6 +235,19 @@ fn choices_of_a_field_change_like_people() {
 }
 
 #[test]
+fn a_value_that_is_not_understood_is_never_written_over() {
+    let (all, catalog) = data();
+    let mut task = pick(&all, &[tasks::SHORELINE_DRIFT]);
+    let known = &catalog.fields[&fields::MASS];
+    task[0].fields.insert(known.id, FieldValue::Raw("{odd}".into()));
+    let to = Some(FieldValue::Number("3".into()));
+    assert_eq!(change::field(&task, known, &to), None);
+    assert_eq!(change::field(&task, known, &None), None);
+    let (none, some) = (Values::Choices(Vec::new()), Values::Choices(vec!["a".into()]));
+    assert_eq!(change::field_values(&task, known, &none, &some), None);
+}
+
+#[test]
 fn cap_table__inline_edit_reads_what_is_typed() {
     let (all, catalog) = data();
     let task = &pick(&all, &[tasks::SHORELINE_DRIFT])[0];

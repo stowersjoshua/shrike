@@ -162,10 +162,15 @@ pub fn parse_shift(text: &str) -> Option<i64> {
     (minutes % MINUTES_PER_DAY == 0 && minutes > 0).then_some(sign * minutes / MINUTES_PER_DAY)
 }
 
+/// A value in a format that is not understood is shown, but never written over.
+pub fn is_unknown(task: &Task, field: FieldId) -> bool {
+    matches!(task.fields.get(&field), Some(FieldValue::Raw(_)))
+}
+
 pub fn field(tasks: &[Task], field: &Field, to: &Option<FieldValue>) -> Option<Change> {
     let what = if to.is_some() { "changed" } else { "cleared" };
     Change::each(&format!("{} {what}", field.title), tasks, |task| {
-        (task.fields.get(&field.id) != to.as_ref())
+        (task.fields.get(&field.id) != to.as_ref() && !is_unknown(task, field.id))
             .then(|| Edit::SetField(task.id, field.id, to.clone()))
     })
 }
@@ -197,7 +202,8 @@ pub fn field_values(
             }
             _ => return None,
         };
-        (new != now).then(|| Edit::SetField(task.id, field.id, new.into_field()))
+        (new != now && !is_unknown(task, field.id))
+            .then(|| Edit::SetField(task.id, field.id, new.into_field()))
     })
 }
 

@@ -1,12 +1,14 @@
 //! Changing a value in its cell, and adding a task in the last row of a section.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::glib;
 use gtk::prelude::*;
 use model::query::Key;
-use model::{Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Side, Sort, Task, TaskId};
+use model::{
+    Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Scope, Side, Sort, Task, TaskId,
+};
 use ui_kit::Draft;
 
 use crate::change::{self, Typed, new_task};
@@ -23,6 +25,10 @@ pub struct Editing {
     key: LineKey,
     column: usize,
     what: What,
+    /// Where it was opened. By the time it closes, something else may be shown.
+    scope: Option<Scope>,
+    /// The task as it was last seen in this scope.
+    task: RefCell<Option<Task>>,
     pub editor: Editor,
     /// Being stored. A second Enter must not store it twice.
     busy: Cell<bool>,
@@ -104,6 +110,12 @@ impl TableView {
         let (Some(task), Some(key)) = (self.cx.data.task(id), lines.key(line)) else { return };
         let layout = self.grid.layout();
         let Some(place) = layout.places.get(column) else { return };
+        if let Typed::Field(field) = typed
+            && change::is_unknown(&task, field)
+        {
+            // What is there would be lost.
+            return;
+        }
         let before = typed.text(&task);
         let indent = if column == 0 {
             let start = text_start(self.grid.row(line).as_ref(), &layout).x() as i32;
@@ -160,7 +172,9 @@ impl TableView {
         what: What,
         (label, text, indent): (&str, &str, i32),
     ) {
-        self.close_editor();
+        if !self.put_away() {
+            return;
+        }
         let weak = self.this.clone();
         let editor = Editor::new(label, text, indent, move |leave| {
             if let Some(this) = weak.upgrade() {
@@ -168,12 +182,50 @@ impl TableView {
             }
         });
         let is_new = matches!(what, What::NewTask(_));
-        let (busy, created) = (Cell::new(false), Cell::new(None));
-        let editing = Rc::new(Editing { key, column, what, editor, busy, created });
+        let task = match &what {
+            What::Value { task, .. } => self.cx.data.task(*task),
+            What::NewTask(_) => None,
+        };
+        let (task, busy, created) = (RefCell::new(task), Cell::new(false), Cell::new(None));
+        let scope = self.cx.data.scope();
+        let editing = Rc::new(Editing { key, column, what, scope, task, editor, busy, created });
         self.editing.replace(Some(editing.clone()));
         self.grid.set_editor(Some((editing.editor.widget(), line, column)));
         self.grid.reveal(line);
         editing.editor.focus(!is_new);
+    }
+
+    /// Takes the entry away because something else comes in its place, and stores what is typed.
+    /// `false` if it cannot be stored: then the entry says why and stays.
+    pub fn put_away(&self) -> bool {
+        let Some(editing) = self.editing.borrow().clone() else { return true };
+        let text = editing.editor.text();
+        match &editing.what {
+            // On its way already, or refused, which is on screen.
+            _ if editing.busy.get() => {}
+            What::NewTask(group) => self.keep_draft(&editing, group.clone(), text),
+            What::Value { before, .. } if text == *before => {}
+            What::Value { typed, .. } => {
+                let task = editing.task.borrow().clone();
+                let change = task.map(|t| typed.change(&text, &t, &self.cx.data.catalog()));
+                match change {
+                    Some(Ok(change)) => pick::submit(&self.cx.edits, change),
+                    Some(Err(problem)) => {
+                        editing.editor.complain(&problem);
+                        editing.editor.focus(false);
+                        return false;
+                    }
+                    None => {}
+                }
+            }
+        }
+        self.close_editor();
+        true
+    }
+
+    /// The view goes out of sight, maybe with the window. Stores what is typed.
+    pub fn leave_open_editor(&self) {
+        self.leave_editor(Leave::Away);
     }
 
     /// Takes the entry away without storing anything.
@@ -192,6 +244,11 @@ impl TableView {
     /// The lines changed. The entry goes where its row went, or stays if the row is gone.
     pub fn follow_editor(&self, lines: &Lines) {
         let Some(editing) = self.editing.borrow().clone() else { return };
+        if let What::Value { task, .. } = &editing.what
+            && let Some(task) = self.cx.data.task(*task)
+        {
+            editing.task.replace(Some(task));
+        }
         let line = lines.find(&editing.key).unwrap_or(self.cursor_line.get());
         self.grid.set_editor(Some((editing.editor.widget(), line, editing.column)));
     }
@@ -202,8 +259,8 @@ impl TableView {
         self.drafts.borrow().get(&(scope, group)).cloned()
     }
 
-    fn keep_draft(&self, group: Option<Key>, text: String) {
-        let Some(scope) = self.cx.data.scope() else { return };
+    fn keep_draft(&self, editing: &Editing, group: Option<Key>, text: String) {
+        let Some(scope) = editing.scope else { return };
         let mut drafts = self.drafts.borrow_mut();
         if text.trim().is_empty() {
             drafts.remove(&(scope, group));
@@ -219,13 +276,13 @@ impl TableView {
         }
         match (&editing.what, leave) {
             (What::NewTask(group), Leave::Cancel) => {
-                self.keep_draft(group.clone(), String::new());
+                self.keep_draft(&editing, group.clone(), String::new());
                 self.close_editor();
             }
             (What::Value { .. }, Leave::Cancel) => self.close_editor(),
             // Not created without Enter, but not lost either.
             (What::NewTask(group), Leave::Away | Leave::Next(_)) => {
-                self.keep_draft(group.clone(), editing.editor.text());
+                self.keep_draft(&editing, group.clone(), editing.editor.text());
                 self.close_editor();
             }
             (What::NewTask(group), Leave::Done) => self.create(&editing, group.clone()),
@@ -281,7 +338,7 @@ impl TableView {
             return;
         }
         let folder = match self.cx.data.scope() {
-            Some(model::Scope::Folder(id)) => Some(id),
+            Some(Scope::Folder(id)) => Some(id),
             _ => None,
         };
         let today = self.cx.data.clock().today();
@@ -291,7 +348,7 @@ impl TableView {
         let above = self.place_for_new(editing);
         self.submit_typed(editing, done, (batch, above), move |this, editing| {
             // Ready for the next one.
-            this.keep_draft(group.clone(), String::new());
+            this.keep_draft(editing, group.clone(), String::new());
             editing.editor.set_text("");
             this.grid.reveal(this.cursor_line.get());
         });
@@ -321,15 +378,15 @@ impl TableView {
         editing.busy.set(true);
         editing.editor.set_busy(true);
         let (weak, editing) = (self.this.clone(), editing.clone());
-        let edits = self.cx.edits.clone();
+        let label = done.clone();
+        let place = move |created: &[TaskId]| {
+            let (task, anchor) = (*created.first()?, above?);
+            let edit = Edit::MoveNextTo { task, anchor, side: Side::Below };
+            Some(EditBatch::one(label, edit))
+        };
+        let stored = self.cx.edits.submit_and_then(done, batch, place);
         glib::spawn_future_local(async move {
-            let label = done.clone();
-            let place = move |created: &[TaskId]| {
-                let (task, anchor) = (*created.first()?, above?);
-                let edit = Edit::MoveNextTo { task, anchor, side: Side::Below };
-                Some(EditBatch::one(label, edit))
-            };
-            let stored = edits.submit_and_then(done, batch, place).await;
+            let stored = stored.await;
             if let Some(id) = stored.as_ref().and_then(|created| created.first()) {
                 editing.created.set(Some(*id));
             }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, glib, pango};
-use ui_kit::{describe, icon_button, pop_at};
+use ui_kit::{Preedit, describe, icon_button, pop_at};
 
 /// Remembers what is shown, so that a refresh without news touches no widget.
 #[derive(Debug)]
@@ -366,8 +366,11 @@ pub(crate) fn ask_text(
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed({
         let (apply, done) = (apply.clone(), done.clone());
-        let popover = popover.downgrade();
+        let (popover, preedit) = (popover.downgrade(), Preedit::of(&field));
         move |_, key, _, modifiers| {
+            if preedit.is_active() {
+                return glib::Propagation::Proceed;
+            }
             let close = match key {
                 gdk::Key::Escape => {
                     done.set(true);

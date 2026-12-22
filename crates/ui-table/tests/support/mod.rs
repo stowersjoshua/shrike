@@ -2,6 +2,7 @@
 #![expect(clippy::expect_used, clippy::panic, reason = "helpers of tests may fail the test")]
 #![expect(clippy::print_stdout, reason = "passes on what a test reports")]
 
+use std::cell::Cell;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -200,6 +201,32 @@ pub fn visit(widget: &gtk::Widget, f: &mut impl FnMut(&gtk::Widget)) {
 pub fn settle() {
     let end = Instant::now() + Duration::from_millis(60);
     wait_until("time passes", || Instant::now() > end);
+    // A busy machine needs longer. What waits for its turn can ask for another frame.
+    wait_until_idle();
+    let clocks: Vec<_> = gtk::Window::list_toplevels()
+        .into_iter()
+        .filter_map(|window| Some((window.frame_clock()?, window)))
+        .map(|(clock, window)| (clock.frame_counter() + 2, clock, window))
+        .collect();
+    wait_until("two frames are drawn", || {
+        clocks.iter().all(|(wanted, clock, window)| {
+            window.queue_draw();
+            !window.is_mapped() || clock.frame_counter() >= *wanted
+        })
+    });
+    wait_until_idle();
+}
+
+fn wait_until_idle() {
+    let is_idle = Rc::new(Cell::new(false));
+    glib::idle_add_local_full(glib::Priority::LOW, {
+        let is_idle = is_idle.clone();
+        move || {
+            is_idle.set(true);
+            glib::ControlFlow::Break
+        }
+    });
+    wait_until("nothing is left to do", || is_idle.get());
 }
 
 pub fn wait_until(what: &str, done: impl Fn() -> bool) {

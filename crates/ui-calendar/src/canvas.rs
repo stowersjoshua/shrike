@@ -73,6 +73,8 @@ mod imp {
         pub hover: Cell<Option<Hit>>,
         pub pointer: Cell<Option<(f64, f64)>>,
         pub drag: RefCell<Option<Drag>>,
+        /// The drag of this press is over although the button is still held.
+        pub is_let_go: Cell<bool>,
         pub edge_scroll: RefCell<Option<gtk::TickCallbackId>>,
         pub animation: RefCell<Option<adw::TimedAnimation>>,
 

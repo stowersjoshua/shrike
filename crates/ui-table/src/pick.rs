@@ -6,8 +6,8 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use model::{Color, Field, FieldKind, FieldValue, Property, Task};
 use ui_kit::{
-    Choice, Edits, Mark, Pick, ViewContext, chip_button, date_picker, describe, folder_picker,
-    importance_picker, person_picker, picker, status_picker,
+    Choice, Edits, LiveData, Mark, Pick, ViewContext, chip_button, date_picker, describe,
+    folder_picker, importance_picker, person_picker, picker, status_picker,
 };
 
 use crate::change::{self, Change, Values, common};
@@ -16,6 +16,12 @@ pub fn submit(edits: &Edits, change: Option<Change>) {
     if let Some(change) = change {
         edits.submit(change.done, change.batch);
     }
+}
+
+/// The tasks as they are now. A picker can be open for a while, and dates and fields with several
+/// values are stored as a whole, so that old ones would undo what a colleague changed.
+fn current(tasks: &[Task], data: &LiveData) -> Vec<Task> {
+    tasks.iter().map(|task| data.task(task.id).unwrap_or_else(|| task.clone())).collect()
 }
 
 /// `None` if the property is typed instead, or cannot be changed.
@@ -68,8 +74,9 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
             let first = tasks.first().and_then(date);
             let same = first.filter(|_| tasks.iter().all(|task| date(task) == first));
             let clear = tasks.iter().any(|task| date(task).is_some());
-            let today = cx.data.clock().today();
+            let (today, data) = (cx.data.clock().today(), cx.data.clone());
             date_picker(cx.data.clock(), same, clear, move |picked| {
+                let tasks = current(&tasks, &data);
                 submit(&edits, change::date(&tasks, property, picked, &catalog, today));
             })
         }
@@ -79,7 +86,10 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
 }
 
 fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popover> {
-    let edits = cx.edits.clone();
+    if tasks.iter().all(|task| change::is_unknown(task, field.id)) {
+        return None;
+    }
+    let (edits, data) = (cx.edits.clone(), cx.data.clone());
     let catalog = cx.data.catalog();
     let value = |task: &Task| task.fields.get(&field.id).cloned();
     let first = tasks.first().and_then(value);
@@ -118,7 +128,7 @@ fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popov
                 now.clone(),
                 |on_pick| picker(&hint, choices, now, Pick::Many, on_pick),
                 move |picked| {
-                    let after = Values::Choices(picked.to_vec());
+                    let (after, tasks) = (Values::Choices(picked.to_vec()), current(&tasks, &data));
                     submit(&edits, change::field_values(&tasks, &field, &before, &after));
                 },
             )
@@ -133,7 +143,7 @@ fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popov
                 now.clone(),
                 |on_pick| person_picker(&catalog, now, Pick::Many, on_pick),
                 move |picked| {
-                    let after = Values::People(picked.to_vec());
+                    let (after, tasks) = (Values::People(picked.to_vec()), current(&tasks, &data));
                     submit(&edits, change::field_values(&tasks, &field, &before, &after));
                 },
             )
@@ -201,14 +211,14 @@ pub fn shift(tasks: Vec<Task>, cx: &ViewContext) -> gtk::Popover {
     let popover =
         gtk::Popover::builder().child(&content).has_arrow(false).css_classes(["picker"]).build();
     let apply = {
-        let edits = cx.edits.clone();
+        let (edits, data) = (cx.edits.clone(), cx.data.clone());
         let catalog = cx.data.catalog();
         let popover = popover.downgrade();
         Rc::new(move |days: i64| {
             if let Some(popover) = popover.upgrade() {
                 popover.popdown();
             }
-            submit(&edits, change::shift(&tasks, days, &catalog));
+            submit(&edits, change::shift(&current(&tasks, &data), days, &catalog));
         })
     };
     entry.connect_changed(|entry| entry.remove_css_class("error"));

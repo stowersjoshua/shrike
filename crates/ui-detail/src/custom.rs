@@ -113,10 +113,11 @@ impl CustomFields {
         let mut fields = fields_of(&catalog, detail);
         // A folder can have many columns that this task has nothing to say about.
         let has_value = |id: &FieldId| detail.task.fields.contains_key(id);
+        let asked = this.asked.borrow().clone();
         let empty = fields.iter().filter(|id| !has_value(id)).count();
         let hides = empty > FEW;
         if hides && !this.all.get() {
-            fields.retain(has_value);
+            fields.retain(|id| has_value(id) || asked.contains(id));
         }
         this.empty.set_visible(hides);
         this.empty.set_label(&if this.all.get() {
@@ -124,9 +125,9 @@ impl CustomFields {
         } else {
             format!("Show {}", format::count(empty, "empty field"))
         });
-        for id in this.asked.borrow().iter() {
-            if !fields.contains(id) {
-                fields.push(*id);
+        for id in asked {
+            if !fields.contains(&id) {
+                fields.push(id);
             }
         }
         let mut wanted = Vec::new();
@@ -237,6 +238,10 @@ impl Inner {
         if !can_edit(field, old.as_ref()) {
             pop_at(&why_not(field, old.as_ref()), at, None);
             return;
+        }
+        // The editor hangs on this row, so the row stays even if a colleague clears the field.
+        if !self.asked.borrow().contains(&id) {
+            self.asked.borrow_mut().push(id);
         }
         let title = field.title.as_str();
         let this = self.clone();

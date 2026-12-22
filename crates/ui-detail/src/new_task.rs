@@ -21,8 +21,15 @@ use crate::parts::{Prop, Trouble, note};
 use crate::properties::{contact, show_people, status_value, workflows};
 use crate::task_picker::task_picker;
 
-/// Where a half-written task is kept.
-const DRAFT: &str = "draft/new-task";
+/// Where a half-written task is kept. One that began with a title from elsewhere, such as a
+/// subtask, has a place of its own, or it would take the place of the other one.
+fn draft_key(draft: &Draft) -> String {
+    match draft.parent {
+        _ if draft.title.trim().is_empty() => "draft/new-task".to_owned(),
+        Some(parent) => format!("draft/new-task/{}", parent.0),
+        None => "draft/new-task/titled".to_owned(),
+    }
+}
 
 /// What was typed into a dialog that was closed without creating the task.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,8 +69,10 @@ struct Form {
     trouble: Trouble,
     create: gtk::Button,
     choices: RefCell<Choices>,
-    /// Counts changes to the text, so that a pause saves once.
-    typed: Cell<u64>,
+    /// Whether something was typed that is not saved yet.
+    typed: Cell<bool>,
+    /// Where this one is kept until it is created.
+    key: String,
     created: Box<dyn Fn(TaskId)>,
 }
 
@@ -82,6 +91,7 @@ pub fn new_task(
 impl Form {
     fn new(data: &LiveData, edits: &Edits, draft: Draft, created: Box<dyn Fn(TaskId)>) -> Rc<Self> {
         crate::style();
+        let key = draft_key(&draft);
         let title = gtk::Entry::builder()
             .placeholder_text("What needs to be done?")
             .text(&draft.title)
@@ -124,7 +134,8 @@ impl Form {
 
         let choices = Choices {
             folder: draft.folder,
-            parent: None,
+            // Its title is on the way.
+            parent: draft.parent.map(|id| (id, "…".to_owned())),
             status: draft.status,
             assignees: draft.assignees,
         };
@@ -136,6 +147,7 @@ impl Form {
             .default_widget(&create)
             .build();
         let form = Rc::new(Self {
+            key,
             dialog,
             data: data.clone(),
             edits: edits.clone(),
@@ -154,7 +166,7 @@ impl Form {
             trouble: Trouble::new(),
             create,
             choices: RefCell::new(choices),
-            typed: Cell::new(0),
+            typed: Cell::new(false),
             created,
         });
         form.lay_out(&cancel);
@@ -328,17 +340,26 @@ impl Form {
                     Ok(detail) => detail.task.title,
                     Err(_) => "Unknown task".to_owned(),
                 };
-                this.choices.borrow_mut().parent = Some((id, title));
+                if let Some((now, name)) = &mut this.choices.borrow_mut().parent
+                    && *now == id
+                {
+                    *name = title;
+                }
                 this.show_choices();
             }
-            let saved = this.data.backend().load_local(DRAFT.to_owned()).await.ok().flatten();
+            let saved = this.data.backend().load_local(this.key.clone()).await.ok().flatten();
             let saved: Unfinished =
                 saved.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
-            if saved == Unfinished::default() || this.unfinished() != Unfinished::default() {
+            if this.typed.get() || saved == Unfinished::default() {
                 return;
             }
-            this.title.set_text(&saved.title);
-            this.title.set_position(-1);
+            // A title from elsewhere is newer than the one that was saved.
+            if this.title.text().trim().is_empty() {
+                this.title.set_text(&saved.title);
+                this.title.set_position(-1);
+            } else if saved.description.is_empty() {
+                return;
+            }
             this.description.set_markup(&saved.description);
             this.say(Some("Here is what you had not finished."), true);
         });
@@ -354,13 +375,12 @@ impl Form {
     fn changed(self: &Rc<Self>) {
         self.create.set_sensitive(!self.title.text().trim().is_empty());
         self.trouble.set(None);
-        let count = self.typed.get() + 1;
-        self.typed.set(count);
+        if self.typed.replace(true) {
+            return;
+        }
         let weak = Rc::downgrade(self);
         glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
-            if let Some(this) = weak.upgrade()
-                && this.typed.get() == count
-            {
+            if let Some(this) = weak.upgrade() {
                 this.save();
             }
         });
@@ -368,11 +388,11 @@ impl Form {
 
     fn save(&self) {
         // Nothing was typed, so nothing is different.
-        if self.typed.replace(0) == 0 {
+        if !self.typed.take() {
             return;
         }
         let Ok(text) = serde_json::to_string(&self.unfinished()) else { return };
-        let reply = self.data.backend().save_local(DRAFT.to_owned(), text);
+        let reply = self.data.backend().save_local(self.key.clone(), text);
         let trouble = self.trouble.clone();
         let saving = Saving::begin();
         glib::spawn_future_local(async move {

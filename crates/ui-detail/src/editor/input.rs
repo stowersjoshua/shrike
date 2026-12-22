@@ -165,7 +165,9 @@ impl Inner {
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(self);
         keys.connect_key_pressed(move |_, key, _, modifiers| {
-            let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed };
+            let Some(this) = weak.upgrade().filter(|this| !this.preedit.is_active()) else {
+                return glib::Propagation::Proceed;
+            };
             let ctrl = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
             let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
             let format = |format| {
@@ -179,7 +181,8 @@ impl Inner {
                 }
                 gdk::Key::b if ctrl && this.styled => format(Format::Bold),
                 gdk::Key::i if ctrl && this.styled => format(Format::Italic),
-                gdk::Key::u if ctrl && this.styled => format(Format::Underline),
+                // With Shift it starts a character by its number.
+                gdk::Key::u if ctrl && !shift && this.styled => format(Format::Underline),
                 gdk::Key::x if ctrl && shift && this.styled => format(Format::Strike),
                 gdk::Key::space if ctrl => this.tick(this.cursor_line()),
                 gdk::Key::Return | gdk::Key::KP_Enter if !ctrl => this.enter(),

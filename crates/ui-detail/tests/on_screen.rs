@@ -38,6 +38,12 @@ const INSIDE: &str = "UI_DETAIL_TEST_INSIDE";
 /// Runs `test` in a compositor: this process starts itself again there, for that test alone.
 fn on_screen<F: Future<Output = ()> + 'static>(name: &str, test: impl FnOnce(Stage) -> F) {
     if std::env::var_os(INSIDE).is_some() {
+        // The main loop outlives a failed test, which would then only end at the timeout.
+        let report = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            report(panic);
+            std::process::exit(101);
+        }));
         adw::init().expect("a display");
         ui_kit::init();
         let main = glib::MainLoop::new(None, false);
@@ -133,6 +139,12 @@ impl Stage {
     async fn open(&self, task: TaskId) {
         self.pane.set_task(Some(task));
         let title = self.detail(task).await.task.title;
+        // Before that the compositor does not answer a popover, and GTK waits for it forever.
+        until("the window is drawn", || {
+            self.window.queue_draw();
+            self.window.frame_clock().is_some_and(|clock| clock.frame_counter() > 2)
+        })
+        .await;
         until("the pane shows the task", || {
             self.has::<gtk::TextView>("detail-title", |view| text(view) == title)
                 && self.has::<gtk::Widget>("detail-comment", gtk::Widget::is_mapped)
@@ -568,6 +580,306 @@ fn cap_attachments__add_shows_that_it_is_waiting() {
         stage.backend.send_now();
         until("it is there", || !stage.words().contains("Uploading…")).await;
         assert!(stage.words().contains("tide table.txt"));
+    });
+}
+
+/// Types at the end of a field, as fast as a key press.
+fn add(view: &gtk::TextView, text: &str) {
+    view.buffer().insert(&mut view.buffer().end_iter(), text);
+}
+
+#[test]
+fn cap_comments__write_stays_with_its_task() {
+    on_screen("cap_comments__write_stays_with_its_task", |stage| async move {
+        let (first, second) = (tasks::SHORELINE_DRIFT, tasks::EVERY_FIELD);
+        let count = stage.detail(second).await.comments.len();
+        stage.open(first).await;
+        stage.get::<gtk::TextView>("detail-comment").buffer().set_text("Only for the first");
+        stage.get::<gtk::Entry>("detail-add-subtask").set_text("Subtask of the first");
+        stage.pane.set_task(Some(second));
+        // Before anything of the second task was read.
+        assert_eq!(text(&stage.get("detail-comment")), "");
+        assert_eq!(stage.get::<gtk::Entry>("detail-add-subtask").text(), "");
+        stage.click("detail-comment-send");
+        pause().await;
+        assert_eq!(stage.detail(second).await.comments.len(), count);
+        stage.open(first).await;
+        until("the drafts are back", || {
+            stage.has("detail-comment", |view| text(view) == "Only for the first")
+                && stage.has("detail-add-subtask", |entry: &gtk::Entry| {
+                    entry.text() == "Subtask of the first"
+                })
+        })
+        .await;
+    });
+}
+
+#[test]
+fn cap_comments__write_begins_before_the_draft_was_read() {
+    on_screen("cap_comments__write_begins_before_the_draft_was_read", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        stage.get::<gtk::TextView>("detail-comment").buffer().set_text("Older");
+        pause().await;
+        let stage = stage.again();
+        stage.pane.set_task(Some(task));
+        let comment = stage.get::<gtk::TextView>("detail-comment");
+        add(&comment, "Newer");
+        pause().await;
+        let now = text(&comment);
+        assert!(now.contains("Older") && now.contains("Newer"), "{now:?}");
+        let stage = stage.again();
+        stage.open(task).await;
+        until("both are saved", || stage.has("detail-comment", |view| text(view) == now)).await;
+    });
+}
+
+#[test]
+fn cap_comments__write_leaves_no_draft_of_what_was_sent_at_once() {
+    on_screen("cap_comments__write_leaves_no_draft_of_what_was_sent_at_once", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        let comment = stage.get::<gtk::TextView>("detail-comment");
+        add(&comment, "Half");
+        pause().await;
+        add(&comment, " a thought");
+        stage.click("detail-comment-send");
+        pause().await;
+        assert_eq!(text(&comment), "");
+        let stage = stage.again();
+        stage.open(task).await;
+        pause().await;
+        assert_eq!(text(&stage.get("detail-comment")), "");
+    });
+}
+
+#[test]
+fn cap_comments__write_is_saved_without_a_pause() {
+    on_screen("cap_comments__write_is_saved_without_a_pause", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        pause().await;
+        let comment = stage.get::<gtk::TextView>("detail-comment");
+        for _ in 0..40 {
+            add(&comment, "word ");
+            glib::timeout_future(Duration::from_millis(100)).await;
+        }
+        // Not closed, but killed: only what the backend has by now is left.
+        let saved = stage.backend.load_local(format!("draft/{}", task.0)).await.unwrap();
+        let kept = saved.unwrap_or_default().matches("word").count();
+        assert!(kept >= 15, "only {kept} of 40 words survived");
+    });
+}
+
+/// A comment of the user that can still be changed, with a reply of a colleague.
+async fn discuss(stage: &Stage, task: TaskId) -> model::CommentId {
+    let edit = Edit::AddComment { task, markup: "First thought".to_owned(), reply_to: None };
+    stage.context.edits.submit_one("Comment added", edit);
+    until("the comment", || stage.words().contains("First thought")).await;
+    let detail = stage.detail(task).await;
+    detail.comments.iter().find(|comment| comment.markup == "First thought").unwrap().id
+}
+
+#[test]
+fn cap_comments__write_change_keeps_what_is_typed_while_it_is_saved() {
+    on_screen(
+        "cap_comments__write_change_keeps_what_is_typed_while_it_is_saved",
+        |stage| async move {
+            let task = tasks::SHORELINE_DRIFT;
+            stage.open(task).await;
+            discuss(&stage, task).await;
+            let mut change = None;
+            walk(stage.window.upcast_ref(), &mut |widget| {
+                if widget.tooltip_text().is_some_and(|text| text == "Change this comment")
+                    && widget.is_mapped()
+                {
+                    change = widget.downcast_ref::<gtk::Button>().cloned();
+                }
+            });
+            change.expect("a button to change it").emit_clicked();
+            let field = stage.get::<gtk::TextView>("detail-change-comment");
+            add(&field, ", better");
+            stage.click("detail-change-comment-send");
+            add(&field, " and longer");
+            pause().await;
+            let field = stage.get::<gtk::TextView>("detail-change-comment");
+            assert_eq!(text(&field), "First thought, better and longer");
+        },
+    );
+}
+
+#[test]
+fn cap_comments__write_reply_outlives_the_comment_it_was_for() {
+    on_screen("cap_comments__write_reply_outlives_the_comment_it_was_for", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        let id = discuss(&stage, task).await;
+        stage.click(&format!("reply-{}", id.0));
+        add(&stage.get("detail-reply"), "A long answer");
+        pause().await;
+        stage.context.edits.submit_one("Comment deleted", Edit::DeleteComment(id));
+        until("the comment is gone", || !stage.words().contains("First thought")).await;
+        assert!(stage.words().contains("A long answer"), "{}", stage.words());
+        let stage = stage.again();
+        stage.open(task).await;
+        until("it is still there", || stage.words().contains("A long answer")).await;
+    });
+}
+
+#[test]
+fn cap_task_detail__description_that_was_only_opened_is_never_sent() {
+    let name = "cap_task_detail__description_that_was_only_opened_is_never_sent";
+    on_screen(name, |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        stage.click("detail-edit-description");
+        let theirs = Edit::SetDescription(task, "Theirs".to_owned());
+        stage.backend.colleague(people::THEO, &theirs).unwrap();
+        pause().await;
+        stage.click("detail-description-save");
+        pause().await;
+        assert_eq!(stage.detail(task).await.description, "Theirs");
+    });
+}
+
+#[test]
+fn cap_task_detail__description_saved_while_typing_goes_on_is_no_conflict() {
+    let name = "cap_task_detail__description_saved_while_typing_goes_on_is_no_conflict";
+    on_screen(name, |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        stage.click("detail-edit-description");
+        let editor = stage.get::<gtk::TextView>("detail-description-editor");
+        add(&editor, " One.");
+        stage.click("detail-description-save");
+        add(&editor, " Two.");
+        pause().await;
+        assert!(stage.detail(task).await.description.contains("One."));
+        assert!(text(&editor).ends_with(" One. Two."));
+        assert!(!stage.words().contains("changed in Wrike"), "{}", stage.words());
+    });
+}
+
+#[test]
+fn cap_task_detail__checklist_takes_quick_ticks() {
+    on_screen("cap_task_detail__checklist_takes_quick_ticks", |stage| async move {
+        let clock = Clock::fixed();
+        let options = Options { latency: Duration::from_millis(100), ..Options::default() };
+        stage.window.destroy();
+        let stage = Stage::new(DemoBackend::with(DataSet::new(&clock), clock, options));
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        let before = stage.detail(task).await.description;
+        let was: Vec<_> = Document::parse(&before).checks().iter().map(|c| c.checked).collect();
+        let ticks = || {
+            let mut boxes = Vec::new();
+            walk(&find(stage.window.upcast_ref(), "detail-description").unwrap(), &mut |widget| {
+                boxes.extend(widget.downcast_ref::<gtk::CheckButton>().cloned());
+            });
+            boxes
+        };
+        // The pane is reading the task again when the first box is ticked.
+        stage.backend.colleague(people::THEO, &Edit::SetTitle(task, "Other".to_owned())).unwrap();
+        glib::timeout_future(Duration::from_millis(50)).await;
+        assert_ne!(text(&stage.get("detail-title")), "Other", "it is not read yet");
+        ticks()[0].set_active(!was[0]);
+        until("the new title", || text(&stage.get("detail-title")) == "Other").await;
+        ticks()[1].set_active(!was[1]);
+        pause().await;
+        pause().await;
+        let wanted = markup::set_checkbox(&before, 0, !was[0]).unwrap();
+        let wanted = markup::set_checkbox(&wanted, 1, !was[1]).unwrap();
+        assert_eq!(stage.detail(task).await.description, wanted);
+    });
+}
+
+#[test]
+fn deleted_task_gives_back_what_was_written() {
+    on_screen("deleted_task_gives_back_what_was_written", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        add(&stage.get("detail-comment"), "Half a thought");
+        stage.backend.colleague(people::THEO, &Edit::DeleteTask(task)).unwrap();
+        until("the task is gone", || stage.words().contains("This task is gone")).await;
+        stage.click_label("Copy what you wrote");
+        let copied = stage.window.clipboard().read_text_future().await.unwrap().unwrap();
+        assert!(copied.contains("Half a thought"), "{copied}");
+    });
+}
+
+#[test]
+fn cap_task_detail__fields_title_is_saved_when_the_window_closes() {
+    on_screen(
+        "cap_task_detail__fields_title_is_saved_when_the_window_closes",
+        |stage| async move {
+            let task = tasks::SHORELINE_DRIFT;
+            stage.open(task).await;
+            let title = stage.get::<gtk::TextView>("detail-title");
+            title.grab_focus();
+            title.buffer().set_text("Another title");
+            stage.window.close();
+            pause().await;
+            assert_eq!(stage.detail(task).await.task.title, "Another title");
+        },
+    );
+}
+
+#[test]
+fn cap_create_task__dialog_with_a_title_leaves_the_unfinished_one() {
+    let name = "cap_create_task__dialog_with_a_title_leaves_the_unfinished_one";
+    on_screen(name, |stage| async move {
+        let ask = |draft: Draft| {
+            let context = &stage.context;
+            let draft = Draft { folder: Some(folders::HARBOR_DRONE), ..draft };
+            ui_detail::new_task(&stage.window, &context.data, &context.edits, draft, |_| {});
+        };
+        ask(Draft::default());
+        stage.get::<gtk::Entry>("new-task-title").set_text("Order spare");
+        add(&stage.get("new-task-description"), "Ask three yards");
+        glib::timeout_future(Duration::from_millis(800)).await;
+        let close = || {
+            stage.window.visible_dialog().unwrap().close();
+        };
+        close();
+        until("it closed", || !stage.has::<gtk::Widget>("new-task-title", |_| true)).await;
+        ask(Draft { title: "A subtask".to_owned(), ..Draft::default() });
+        pause().await;
+        stage.click("new-task-create");
+        until("it closed", || !stage.has::<gtk::Widget>("new-task-title", |_| true)).await;
+        ask(Draft::default());
+        until("the first one is back", || {
+            stage.has("new-task-title", |entry: &gtk::Entry| entry.text() == "Order spare")
+                && stage.has("new-task-description", |view| text(view) == "Ask three yards")
+        })
+        .await;
+    });
+}
+
+#[test]
+fn cap_task_detail__fields_keep_their_editor_when_a_colleague_clears_one() {
+    let name = "cap_task_detail__fields_keep_their_editor_when_a_colleague_clears_one";
+    on_screen(name, |stage| async move {
+        let task = tasks::EVERY_FIELD;
+        stage.open(task).await;
+        let values = stage.detail(task).await.task.fields;
+        let field = *values.iter().find(|(_, v)| matches!(v, FieldValue::Text(_))).unwrap().0;
+        let catalog = stage.backend.catalog();
+        for other in values.keys().filter(|id| **id != field && !catalog.fields[*id].read_only) {
+            stage.backend.colleague(people::THEO, &Edit::SetField(task, *other, None)).unwrap();
+        }
+        // Only then a cleared field goes out of sight.
+        until("fields are hidden", || stage.words().contains("empty fields")).await;
+        let value = format!("field-{}", field.0);
+        stage.click(&value);
+        let mut found = None;
+        walk(&stage.get(&value), &mut |widget| {
+            found = widget.downcast_ref::<gtk::TextView>().cloned().or(found.take());
+        });
+        let editor = found.expect("a field to type in");
+        add(&editor, " and more");
+        stage.backend.colleague(people::THEO, &Edit::SetField(task, field, None)).unwrap();
+        pause().await;
+        assert!(editor.is_mapped(), "the editor is gone with what was typed");
     });
 }
 
