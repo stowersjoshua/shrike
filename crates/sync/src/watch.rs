@@ -80,9 +80,10 @@ impl Watched {
     }
 
     /// The same when a later edit of the user has just arrived that can have moved it as well.
-    /// `updated` is when the task was last changed before that.
+    /// `before` and `updated` are the dates and the time of the last change from before that.
     fn cause_after(
         &self,
+        before: &Schedule,
         arrived: Option<Timestamp>,
         changed: Option<Timestamp>,
         updated: Option<Timestamp>,
@@ -90,11 +91,16 @@ impl Watched {
         let Some(changed) = changed else { return Cause::Follows };
         let apart = |mover: &Timestamp| (changed.as_second() - mover.as_second()).abs();
         let earlier = self.movers.iter().map(apart).min().filter(|apart| *apart <= TOGETHER);
+        // If it is known to have been somewhere else already, more than one edit has moved it.
+        let is_alone = same_schedule(&self.after, before);
+        let by_later = if is_alone { Cause::Follows } else { Cause::Unknown };
         match (earlier, arrived) {
-            (None, _) => Cause::Follows,
+            (None, _) => by_later,
+            // It had moved before the later edit was there.
+            (Some(_), Some(arrived)) if changed.as_second() < arrived.as_second() => Cause::Wrike,
             // An edit from before moved it, only later than we looked.
             (Some(earlier), Some(arrived)) if earlier < apart(&arrived) => Cause::Wrike,
-            (Some(_), Some(_)) => Cause::Follows,
+            (Some(_), Some(_)) => by_later,
             (Some(_), None) if updated == Some(changed) => Cause::Wrike,
             // Wrike does not say when it takes in a link.
             (Some(_), None) => Cause::Unknown,
@@ -127,7 +133,7 @@ impl Engine {
                     && !same_schedule(&before, &after)
                     && self.is_in_place(view, known.edit, &before)?
                 {
-                    match known.cause_after(arrived, view.changed_at(task)?, updated) {
+                    match known.cause_after(&before, arrived, view.changed_at(task)?, updated) {
                         Cause::Follows => return Ok(()),
                         Cause::Unknown => known.is_doubtful = true,
                         Cause::Wrike => {}
@@ -279,5 +285,40 @@ impl Engine {
             tx.ask_again(&ask, wall)
         })?;
         self.notice_edits(store)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_edits_that_can_have_moved_a_task_are_told_apart() {
+        let at = |second: i64| Timestamp::from_second(1_000 + second).unwrap();
+        let watched = |movers: Vec<Timestamp>| Watched {
+            edit: Some(EditId(1)),
+            before: Schedule::UNSCHEDULED,
+            after: Schedule::UNSCHEDULED,
+            movers,
+            later_movers: Vec::new(),
+            is_doubtful: false,
+            updated: None,
+            waiting: None,
+            last: None,
+        };
+        let cause = |movers: Vec<Timestamp>, arrived: i64, changed: i64| {
+            let before = Schedule::UNSCHEDULED;
+            watched(movers).cause_after(&before, Some(at(arrived)), Some(at(changed)), None)
+        };
+        assert!(
+            matches!(cause(vec![at(0)], 2, 1), Cause::Wrike),
+            "before the later edit was there"
+        );
+        assert!(matches!(cause(vec![at(0)], 2, 2), Cause::Follows), "with the later edit");
+        assert!(matches!(cause(vec![], 2, 1), Cause::Follows), "nothing else can have done it");
+        let elsewhere = Schedule::Milestone { due: jiff::civil::date(2026, 3, 2).at(17, 0, 0, 0) };
+        let now = Some(at(2));
+        let cause = watched(vec![at(2)]).cause_after(&elsewhere, now, now, None);
+        assert!(matches!(cause, Cause::Unknown), "an earlier edit has moved it as well");
     }
 }

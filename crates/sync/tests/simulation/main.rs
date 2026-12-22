@@ -135,6 +135,13 @@ fn regression_no_description_is_skipped() {
     simulate_all(harsh, &[2957]);
 }
 
+/// An earlier and a later move of the user come so close together that one of them got the blame for
+/// what both had moved, or for what had moved before it.
+#[test]
+fn regression_moves_within_one_second_are_told_apart() {
+    simulate_all(linked, &[7114, 7119]);
+}
+
 #[test]
 fn the_same_seed_gives_the_same_run() {
     let record = |seed, is_linked: bool| {
