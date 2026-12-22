@@ -1,0 +1,6 @@
+size 1280x900
+account 0
+first-sync my-work
+open my-work
+click "Choose spaces"
+expect "Field Robotics"

@@ -1,0 +1,13 @@
+window #trouble 0,0 560x760
+  presentation "dialog-error-symbolic" 231,179 96x96
+  label "Your data is from a newer version" 26,299 507x25
+  label "This version of Wrike Client cannot read it. Install the newest version, and everything is there again.\n\nYou can also keep a copy of the data and start again with this version." 26,336 507x83
+  button [focused] 141,443 277x44
+    label "Try again" 173,453 213x24
+  button 141,499 277x44
+    label "Keep a copy and start again…" 173,509 213x24
+  button 141,555 277x71
+    label "Details" 157,555 48x18
+    label "The data on this computer could not be used: the local data was written by a newer version (format 9, this version knows 4)" 141,573 277x53
+  button 520,6 34x34
+    presentation "window-close-symbolic" 525,11 24x24

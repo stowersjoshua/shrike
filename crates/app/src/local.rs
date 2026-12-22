@@ -9,7 +9,7 @@ use gtk::glib;
 use model::{Backend, FolderId, Scope, TaskId, ViewSettings};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use ui_kit::{Preferences, Signal, Subscription, ViewKind};
+use ui_kit::{Preferences, Saving, Signal, Subscription, ViewKind};
 
 use crate::history::Page;
 
@@ -119,10 +119,13 @@ impl Local {
         let Ok(text) = serde_json::to_string(value) else { return };
         let reply = self.inner.backend.save_local(key.to_owned(), text);
         let key = key.to_owned();
+        let saving = Saving::begin();
         glib::spawn_future_local(async move {
+            // Not worth keeping the window open for: it is only where things were.
             if let Err(error) = reply.await {
                 tracing::warn!(key, %error, "could not save local state");
             }
+            saving.done();
         });
     }
 

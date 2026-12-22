@@ -179,6 +179,9 @@ impl Sidebar {
         nodes.extend(stars.into_iter().map(|(item, title)| Node::Star { item, title }));
         nodes.push(Node::Heading("Spaces"));
         let spaces = inner.catalog.borrow().spaces.clone();
+        if spaces.is_empty() {
+            nodes.push(Node::Hint("They appear with the first sync"));
+        }
         nodes.extend(spaces.into_iter().map(|space| Node::Folder { path: vec![space] }));
         inner.show(&nodes);
         inner.mark_current();

@@ -1,0 +1,3 @@
+size 360x640
+window sign-in
+expect "Connect to Wrike"

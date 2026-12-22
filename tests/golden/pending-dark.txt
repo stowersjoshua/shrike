@@ -1,0 +1,114 @@
+window 0,0 960x900
+  label "You are offline. Everything you change is kept and sent later." 403,58 390x16
+  generic #pending 236,86 724x814
+    label "2 edits waiting to be sent" 296,104 604x16
+    label "You are offline. They are kept, and sent as soon as you are not." 296,122 604x16
+    label "These need a decision" 296,148 604x16
+    generic #detail-problem 296,179 604x110
+      img "dialog-warning-symbolic" 308,189 16x16
+      label "This task may have been created already" 331,189 557x16
+      label "“Order spare rotor blades”" 308,209 580x16
+      label "Look for it in Wrike first. Creating it again could make a second one." 308,229 580x16
+      button [focused] 308,253 102x26
+        label "Create again" 318,253 82x26
+      button 416,253 106x26
+        label "Do not create" 426,253 86x26
+    button 296,304 216x24
+      label "Alert when a boat stops reporting" 296,304 216x24
+    generic #detail-problem 296,335 604x110
+      img "dialog-warning-symbolic" 308,345 16x16
+      label "Also changed in Wrike" 331,345 557x16
+      label "Yours: Alert when a boat stops reporting for 5 min" 308,365 580x16
+      label "In Wrike: Alert when a boat stops reporting" 308,385 580x16
+      button 308,409 88x26
+        label "Keep mine" 318,409 68x26
+      button 402,409 86x26
+        label "Use theirs" 412,409 66x26
+    button 296,460 215x24
+      label "Keep raw packets for ninety days" 296,460 215x24
+    generic #detail-problem 296,491 604x106
+      img "dialog-warning-symbolic" 308,501 16x16
+      label "Wrike refused this edit" 331,501 557x16
+      label "Wrike did not accept the status “Done” because the field “Reviewers” is empty. Fill it in, then try again." 308,521 580x32
+      button 308,561 80x26
+        label "Try again" 318,561 60x26
+      button 394,561 69x26
+        label "Discard" 404,561 49x26
+    button 296,612 281x24
+      label "Answer the harbor office about data access" 296,612 281x24
+    generic #detail-problem 296,643 604x110
+      img "dialog-warning-symbolic" 308,653 16x16
+      label "This comment may have been sent already" 331,653 557x16
+      label "“Read-only access is fine. @Mara Okafor can you set it up?”" 308,673 580x16
+      label "Sending it again could notify people twice." 308,693 580x16
+      button 308,717 92x26
+        label "Send again" 318,717 72x26
+      button 406,717 97x26
+        label "Do not send" 416,717 77x26
+    button 296,768 271x24
+      label "Move the old dashboard to the new server" 296,768 271x24
+    generic #detail-problem 296,799 604x90
+      img "dialog-warning-symbolic" 308,809 16x16
+      label "Not saved in Wrike" 331,809 557x16
+      label "The task was deleted in Wrike." 308,829 580x16
+      button 308,853 120x26
+        label "Discard my edit" 318,853 100x26
+    scrollbar 936,86 24x814
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Pending edits" #page-title 317,0 88x46
+  button "5 edits need you" #problems 738,10 28x26
+    img "dialog-warning-symbolic" 744,10 16x26
+  button "Offline, 2 edits waiting" #sync 768,10 28x26
+    togglebutton 768,10 28x26
+      img "network-offline-symbolic" 774,10 16x26
+  button "New task" #new-task 802,8 101x30
+    img "list-add-symbolic" 812,10 16x26
+    label "New task" 834,10 59x26
+  button 915,0 34x46
+    presentation "window-close-symbolic" 920,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button [current] 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "7" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 186x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 186x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          label "Personal" 36,314 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

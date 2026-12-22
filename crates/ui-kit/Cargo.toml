@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 adw.workspace = true
+async-channel.workspace = true
 gtk.workspace = true
 jiff.workspace = true
 model.workspace = true

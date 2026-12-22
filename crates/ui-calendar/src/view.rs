@@ -210,6 +210,14 @@ impl Calendar {
         let on_tasks = changed.clone();
         data.on_tasks(move |_: &TasksChange| on_tasks()).tie(&self.root);
         data.on_catalog(changed.clone()).tie(&self.root);
+        // During the first sync, the hint in an empty calendar says why it is empty.
+        let (empty, on_sync) = (data.clone(), changed.clone());
+        data.on_sync(move || {
+            if empty.tasks().tasks.is_empty() {
+                on_sync();
+            }
+        })
+        .tie(&self.root);
         self.context.options.on_change(changed).tie(&self.root);
         let title = self.call(Self::show_title);
         self.canvas.on_scroll(move || title(&())).tie(&self.root);
@@ -319,10 +327,11 @@ impl Calendar {
         };
         let plan = Plan::new(&tasks.tasks, &settings, self.days, &context);
         tracing::debug!(us = started.elapsed().as_micros(), tasks = tasks.tasks.len(), "planned");
+        let loading = ui_kit::why_missing(data).map(|(title, text)| format!("{title}. {text}"));
         let hint = match (plan.entries.is_empty(), plan.undated.is_empty()) {
             (false, _) => None,
             (true, _) if tasks.tasks.is_empty() => {
-                Some("No tasks here. Drag across days to add one.")
+                Some(loading.as_deref().unwrap_or("No tasks here. Drag across days to add one."))
             }
             (true, true) if settings.filter != model::Filter::default() => {
                 Some("Nothing matches the filter.")

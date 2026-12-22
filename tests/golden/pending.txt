@@ -1,33 +1,48 @@
 window 0,0 1440x900
-  generic #pending [focused] 236,46 1204x854
+  generic #pending 236,46 1204x854
     label "2 edits waiting to be sent" 477,64 721x16
-    label "Needs a decision" 477,90 721x16
-    button 489,128 216x24
-      label "Alert when a boat stops reporting" 489,128 216x24
-    label "Also changed in Wrike.\nYours: Alert when a boat stops reporting for 5 min\nIn Wrike: Alert when a boat stops reporting" 489,160 697x48
-    button 489,216 102x34
-      label "Keep mine" 506,221 68x24
-    button 599,216 100x34
-      label "Use theirs" 616,221 66x24
-    button 489,284 215x24
-      label "Keep raw packets for ninety days" 489,284 215x24
-    label "Wrike refused this edit: Wrike did not accept the status “Done” because the field “Reviewers” is empty. Fill it in, then try again." 489,316 697x32
-    button 489,356 94x34
-      label "Try again" 506,361 60x24
-    button 591,356 83x34
-      label "Discard" 608,361 49x24
-    button 489,424 281x24
-      label "Answer the harbor office about data access" 489,424 281x24
-    label "This comment may have been sent already. Sending it again could notify people twice." 489,456 697x16
-    button 489,480 106x34
-      label "Send again" 506,485 72x24
-    button 603,480 111x34
-      label "Do not send" 620,485 77x24
-    button 489,548 271x24
-      label "Move the old dashboard to the new server" 489,548 271x24
-    label "The task was deleted in Wrike." 489,580 697x16
-    button 489,604 134x34
-      label "Discard my edit" 506,609 100x24
+    label "They are on their way." 477,82 721x16
+    label "These need a decision" 477,108 721x16
+    button [focused] 477,134 216x24
+      label "Alert when a boat stops reporting" 477,134 216x24
+    generic #detail-problem 477,165 721x110
+      img "dialog-warning-symbolic" 489,175 16x16
+      label "Also changed in Wrike" 512,175 674x16
+      label "Yours: Alert when a boat stops reporting for 5 min" 489,195 697x16
+      label "In Wrike: Alert when a boat stops reporting" 489,215 697x16
+      button 489,239 88x26
+        label "Keep mine" 499,239 68x26
+      button 583,239 86x26
+        label "Use theirs" 593,239 66x26
+    button 477,290 215x24
+      label "Keep raw packets for ninety days" 477,290 215x24
+    generic #detail-problem 477,321 721x90
+      img "dialog-warning-symbolic" 489,331 16x16
+      label "Wrike refused this edit" 512,331 674x16
+      label "Wrike did not accept the status “Done” because the field “Reviewers” is empty. Fill it in, then try again." 489,351 697x16
+      button 489,375 80x26
+        label "Try again" 499,375 60x26
+      button 575,375 69x26
+        label "Discard" 585,375 49x26
+    button 477,426 281x24
+      label "Answer the harbor office about data access" 477,426 281x24
+    generic #detail-problem 477,457 721x110
+      img "dialog-warning-symbolic" 489,467 16x16
+      label "This comment may have been sent already" 512,467 674x16
+      label "“Read-only access is fine. @Mara Okafor can you set it up?”" 489,487 697x16
+      label "Sending it again could notify people twice." 489,507 697x16
+      button 489,531 92x26
+        label "Send again" 499,531 72x26
+      button 587,531 97x26
+        label "Do not send" 597,531 77x26
+    button 477,582 271x24
+      label "Move the old dashboard to the new server" 477,582 271x24
+    generic #detail-problem 477,613 721x90
+      img "dialog-warning-symbolic" 489,623 16x16
+      label "Not saved in Wrike" 512,623 674x16
+      label "The task was deleted in Wrike." 489,643 697x16
+      button 489,667 120x26
+        label "Discard my edit" 499,667 100x26
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use anyhow::{Context, Result, bail};
-use app::{Options, Page, Window};
+use app::{Account, Options, Page};
 use demo::DemoBackend;
 use gtk::{gdk, gio, glib};
 use model::Backend;
@@ -16,6 +16,7 @@ use ui_kit::{Clock, Density, Palette, Preferences, Style, ViewKind};
 
 use crate::input::{Input, LEFT, RIGHT};
 use crate::scene::{Scene, Step, ThemeChange};
+use crate::stage::{self, Shown, Staged, StandIn};
 use crate::{Job, tree};
 
 pub fn run(job: &Job) -> Result<()> {
@@ -84,7 +85,7 @@ const TURNS_ALLOWED: u32 = 100;
 
 struct Player {
     input: Input,
-    window: Window,
+    window: Shown,
     backend: DemoBackend,
     frames: Rc<Cell<u64>>,
     /// Turns of the main loop since the theme file was last changed, at most one in [`TURN`].
@@ -107,7 +108,18 @@ async fn play(
 
     let demo = DemoBackend::new();
     let clock = Clock::fixed(demo.clock().now());
-    let backend: Arc<dyn Backend> = Arc::new(demo.clone());
+    stage::prepare(&demo, scene.first_sync.as_ref());
+    let backend: Arc<dyn Backend> = Arc::new(Staged {
+        demo: demo.clone(),
+        first_sync: scene.first_sync.clone(),
+        is_uncertain: scene.is_uncertain,
+    });
+    let account: Rc<dyn Account> = Rc::new(StandIn {
+        person: scene.account.map(|_| stage::person()),
+        unsent: scene.account.unwrap_or(0),
+        answer: scene.answer.clone(),
+        backend: backend.clone(),
+    });
     // The scene has a home of its own, so this is not the user's file.
     let theme = ui_kit::theme_path();
     if let Some(file) = job.theme.as_ref().or(scene.theme.as_ref()) {
@@ -121,8 +133,19 @@ async fn play(
             style: if scene.dark { Style::Dark } else { Style::Light },
             density: if scene.comfortable { Density::Comfortable } else { Density::Compact },
         }),
+        account: scene.account.map(|_| account.clone()),
     };
-    let window = app::open(application, options).await;
+    let window = match &scene.page {
+        Some(page) => {
+            let style = match scene.dark {
+                true => adw::ColorScheme::ForceDark,
+                false => adw::ColorScheme::ForceLight,
+            };
+            adw::StyleManager::default().set_color_scheme(style);
+            Shown::Page(stage::open(page, application, account, &demo)?)
+        }
+        None => Shown::Main(Box::new(app::open(application, options).await)),
+    };
     let frames = Rc::new(Cell::new(0));
     window.window().connect_realize({
         let frames = frames.clone();
@@ -164,6 +187,7 @@ impl Player {
         // Five seconds at most: something that never stops moving is part of the picture.
         for _ in 0..250 {
             let before = self.frames.get();
+            tree::stop_spinners(self.window.window().upcast_ref());
             display.sync();
             glib::timeout_future(Duration::from_millis(20)).await;
             quiet = if self.frames.get() == before { quiet + 1 } else { 0 };
@@ -189,10 +213,10 @@ impl Player {
         match step {
             Step::Open(place, view) => self.open(place, view.as_deref())?,
             Step::Task(title) => {
-                let set = self.window.context().data.tasks();
+                let set = self.window.main()?.context().data.tasks();
                 let task = set.tasks.iter().find(|task| task.title == *title);
                 let id = task.with_context(|| format!("no task {title} here"))?.id;
-                self.window.show_task(id);
+                self.window.main()?.show_task(id);
             }
             Step::Click(target, click) => {
                 let at = tree::find(&self.root(), target)?;
@@ -285,7 +309,7 @@ impl Player {
                 Page::Folder(folder.id, kind)
             }
         };
-        self.window.go(page);
+        self.window.main()?.go(page);
         Ok(())
     }
 

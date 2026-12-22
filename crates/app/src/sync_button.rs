@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use model::{SyncPhase, SyncStatus};
-use ui_kit::{Clock, Notice, describe, format};
+use ui_kit::{Clock, LiveData, Notice, describe, format};
 
 /// Edits that need the user are a button of their own, so that they never hide how the sync is
 /// doing, and one click leads to them.
@@ -92,9 +92,13 @@ impl SyncButton {
         self.button.set_visible(!spare);
     }
 
-    /// `attention` counts the edits that need the user. The status does not include them.
-    pub fn set(&self, status: &SyncStatus, attention: usize) {
-        let look = Look::of(status, &self.clock);
+    /// Shows how the sync is doing, and how many edits need the user.
+    pub fn set(&self, data: &LiveData) {
+        let (status, attention) = (&data.sync(), data.attention());
+        let look = Look::of(status, &self.clock, data.is_connecting());
+        if self.text.text() != look.text {
+            tracing::debug!(state = look.text, attention, "sync");
+        }
         self.icon.set_icon_name(Some(look.icon));
         self.icon.set_css_classes(&[look.class]);
         self.text.set_text(&look.text);
@@ -208,7 +212,7 @@ struct Look {
 }
 
 impl Look {
-    fn of(status: &SyncStatus, clock: &Clock) -> Self {
+    fn of(status: &SyncStatus, clock: &Clock, is_connecting: bool) -> Self {
         let look = |icon, class, title: &'static str, about: &str| Self {
             icon,
             class,
@@ -216,7 +220,21 @@ impl Look {
             title,
             about: about.to_owned(),
         };
+        let is_first = status.last_success.is_none();
         match &status.phase {
+            _ if is_connecting => {
+                let about = "Everything on this computer can be used already.";
+                look("syncing-symbolic", "dimmed", "Connecting", about)
+            }
+            SyncPhase::Syncing { done, .. } if is_first => {
+                let about = "Everything is loaded from Wrike once. You can work with what is here \
+                             already.";
+                let mut look = look("syncing-symbolic", "dimmed", "First sync", about);
+                if *done > 0 {
+                    look.text = format!("Getting tasks: {}", grouped(*done));
+                }
+                look
+            }
             SyncPhase::Idle => match status.last_success {
                 Some(at) => Self {
                     text: format!("Synced {}", format::ago(at, clock.timestamp())),
@@ -236,7 +254,7 @@ impl Look {
             },
             SyncPhase::Syncing { done, total } => {
                 let about = "You can keep working in the meantime.";
-                let mut look = look("emblem-synchronizing-symbolic", "dimmed", "Syncing", about);
+                let mut look = look("syncing-symbolic", "dimmed", "Syncing", about);
                 if let Some(total) = total.filter(|total| *total > 0) {
                     let percent = u64::from(*done) * 100 / u64::from(total);
                     look.text = format!("Syncing {}%", percent.min(100));
@@ -262,7 +280,7 @@ impl Look {
                 "dialog-password-symbolic",
                 "error",
                 "Sign in again",
-                "Wrike no longer accepts the access token. Your edits are kept.",
+                "Wrike needs a new access token. Your edits are kept, and sent after that.",
             ),
             SyncPhase::Failed { message } => {
                 look("dialog-error-symbolic", "error", "Sync failed", message)
@@ -271,15 +289,33 @@ impl Look {
     }
 }
 
+/// 12345 as "12,345".
+fn grouped(n: u32) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 /// The bar above the content, for what the user has to know or can do something about.
-pub fn show_notice(notice: &Notice, phase: &SyncPhase) {
-    match phase {
+pub fn show_notice(notice: &Notice, data: &LiveData) {
+    match data.sync().phase {
+        _ if data.is_connecting() => notice.hide(),
+        SyncPhase::Syncing { .. } if !data.is_complete() => notice.show(
+            "Loading your tasks for the first time. You can already work with what is here.",
+            Some(("Choose spaces", "win.choose-spaces")),
+        ),
         SyncPhase::Offline => {
             notice.show("You are offline. Everything you change is kept and sent later.", None);
         }
         SyncPhase::NeedsSignIn => notice.show(
-            "Wrike no longer accepts the access token. Your edits are kept.",
-            Some(("Preferences", "win.preferences")),
+            "Wrike needs a new access token. Your edits are kept.",
+            Some(("Enter a new token", "win.sign-in")),
         ),
         SyncPhase::Failed { message } => {
             notice.show(&format!("Sync failed: {message}"), Some(("Try again", "win.sync-now")));
@@ -296,7 +332,7 @@ mod tests {
     fn the_state_of_the_sync_in_a_few_words() {
         let clock = Clock::system();
         let text = |phase, last_success, pending| {
-            Look::of(&SyncStatus { phase, last_success, pending }, &clock).text
+            Look::of(&SyncStatus { phase, last_success, pending }, &clock, false).text
         };
         let now = clock.timestamp();
         assert_eq!(text(SyncPhase::Idle, None, 0), "Not synced yet");
@@ -304,7 +340,12 @@ mod tests {
         assert_eq!(text(SyncPhase::Idle, Some(earlier), 2), "Synced 5 min ago");
         let part = SyncPhase::Syncing { done: 8, total: Some(20) };
         assert_eq!(text(part, Some(now), 0), "Syncing 40%");
-        assert_eq!(text(SyncPhase::Syncing { done: 0, total: None }, None, 0), "Syncing");
+        assert_eq!(text(SyncPhase::Syncing { done: 0, total: None }, Some(now), 0), "Syncing");
+        assert_eq!(text(SyncPhase::Syncing { done: 0, total: None }, None, 0), "First sync");
+        let many = SyncPhase::Syncing { done: 12_345, total: None };
+        assert_eq!(text(many, None, 0), "Getting tasks: 12,345");
+        let unknown = SyncStatus { phase: SyncPhase::Offline, last_success: None, pending: 0 };
+        assert_eq!(Look::of(&unknown, &clock, true).text, "Connecting");
         assert_eq!(text(SyncPhase::Offline, Some(now), 0), "Offline");
         assert_eq!(text(SyncPhase::Offline, Some(now), 3), "Offline, 3 edits waiting");
         assert_eq!(text(SyncPhase::NeedsSignIn, Some(now), 3), "Sign in again");

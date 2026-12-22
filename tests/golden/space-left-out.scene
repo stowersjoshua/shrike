@@ -1,0 +1,7 @@
+# Its tasks are only in Wrike, which is not the same as having none.
+open "Autumn surveys" table
+key ctrl+comma
+click "Spaces"
+click "Field Robotics"
+key Escape
+expect "Not kept on this computer"

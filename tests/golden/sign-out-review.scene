@@ -1,0 +1,8 @@
+account 3
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+click "Sign out…"
+key Return
+expect "Pending edits"
+expect-not "Account"

@@ -1,0 +1,6 @@
+# Wrike no longer takes the token: the notice leads to a new one for the same account.
+account 2
+open "Harbor Drone" table
+sync sign-in
+click "Enter a new token"
+expect "Sign in again"

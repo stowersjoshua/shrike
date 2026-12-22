@@ -1,0 +1,7 @@
+size 560x860
+window sign-in
+answer no-keyring
+click token
+type "invented-token"
+key Return
+expect problem

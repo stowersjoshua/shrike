@@ -1,0 +1,9 @@
+style dark
+account 0
+answer locked
+open my-work
+key ctrl+comma
+click "Account"
+click "Sign out…"
+click "Sign out"
+expect "Not signed out"

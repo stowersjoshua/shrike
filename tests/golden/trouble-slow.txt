@@ -1,0 +1,5 @@
+window 0,0 560x760
+  label "Opening your data" 26,346 507x25
+  label "This takes longer than usual." 26,383 507x21
+  button 520,6 34x34
+    presentation "window-close-symbolic" 525,11 24x24

@@ -1,0 +1,8 @@
+account 0
+answer never
+open my-work
+key ctrl+comma
+click "Account"
+click "Sign out…"
+click "Sign out"
+expect "Signing out…"

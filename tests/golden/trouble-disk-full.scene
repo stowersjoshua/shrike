@@ -1,0 +1,3 @@
+size 560x760
+window disk-full
+expect-not "Keep a copy and start again…"

@@ -1,0 +1,31 @@
+window #sign-in 0,0 360x640
+  heading "Connect to Wrike" 18,52 324x33
+  label "Your tasks are kept on this computer, so everything opens at once and works offline." 18,91 324x42
+  label "1" 32,165 10x18
+  label "Open Wrike's page for access tokens." 52,165 276x18
+  button #open-wrike 52,189 224x34
+    label "Open Wrike in the browser" 69,194 190x24
+  label "2" 32,229 10x18
+  label "Create an app there, with any name, or open one that you have." 52,229 276x36
+  label "3" 32,271 10x18
+  label "Create a permanent access token in it, and copy it. Wrike shows it only once." 52,271 276x36
+  list 18,333 324x54
+    listitem #address 18,333 324x54
+      label "Address" 32,342 48x15
+      label "Address" 32,342 48x15
+      textbox "www.wrike.com" 32,335 256x50
+      presentation "adw-entry-edit-symbolic" 294,343 34x34
+  label "What your browser shows while Wrike is open, such as app-eu.wrike.com. You can paste a whole link." 18,387 324x71
+  list 18,458 324x54
+    listitem #token 18,458 324x54
+      label "Permanent access token" 32,467 143x15
+      label "Permanent access token" 32,467 143x15
+      textbox [focused] 32,460 256x50
+      button 294,468 34x34
+        presentation "view-reveal-symbolic" 299,477 24x16
+  label "It is like a password: whoever has it can see and change everything that you can. It is kept in your keyring and nowhere else." 18,512 324x71
+  button #connect 117,595 125x44
+    label "Connect" 149,605 61x24
+  scrollbar 336,46 24x594
+  button 320,6 34x34
+    presentation "window-close-symbolic" 325,11 24x24

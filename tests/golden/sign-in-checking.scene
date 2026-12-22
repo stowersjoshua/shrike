@@ -1,0 +1,9 @@
+# The token stays hidden, and there is a way back.
+size 560x760
+window sign-in
+answer never
+click token
+type "invented-token"
+key Return
+expect "Asking www.wrike.com…"
+expect cancel-checking

@@ -9,6 +9,11 @@
 //! text-scale 1.5
 //! density comfortable
 //! start-theme FILE           # the user's theme file; FILE is in tests/golden/themes
+//! account 3                  # somebody is signed in, with so many edits that Wrike lacks
+//! answer refused             # to a token or to signing out: ok, never, or a name in stage.rs
+//! first-sync my-work Harbor  # has not finished: only these have tasks; nothing: no spaces yet
+//! uncertain                  # nobody knows whether a new task was created
+//! window sign-in "news"      # instead of the main window: also running, slow, or a problem
 //!
 //! open "Harbor Drone" gantt  # a folder in a view, or: my-work, recent, pending
 //! task "Shoreline drift model"   # opens the detail pane
@@ -22,7 +27,7 @@
 //! scroll TARGET 120          # wheel, in pixels; negative is up
 //! type "text"
 //! key ctrl+k                 # GTK names: Return, Escape, Left, F9, space, comma
-//! sync offline               # or: idle, syncing 40, sign-in, failed "what happened"
+//! sync offline               # or: idle, syncing 40, slow, sign-in, failed "what happened"
 //! wait 200                   # milliseconds; rarely needed, every step waits until all is drawn
 //! theme FILE                 # replaces the theme file while the window is open, by renaming
 //! theme-in-place FILE        # writes into the same file instead
@@ -42,6 +47,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use model::SyncPhase;
 
+use crate::stage::{FirstSync, Page};
+
 #[derive(Clone, Debug)]
 pub struct Scene {
     pub size: (i32, i32),
@@ -50,6 +57,12 @@ pub struct Scene {
     pub text_scale: f64,
     pub comfortable: bool,
     pub theme: Option<PathBuf>,
+    /// How many edits signing out would lose, if somebody is signed in.
+    pub account: Option<usize>,
+    pub answer: String,
+    pub first_sync: Option<FirstSync>,
+    pub is_uncertain: bool,
+    pub page: Option<Page>,
     pub steps: Vec<Step>,
 }
 
@@ -134,6 +147,11 @@ impl Scene {
             text_scale: 1.0,
             comfortable: false,
             theme: None,
+            account: None,
+            answer: "ok".to_owned(),
+            first_sync: None,
+            is_uncertain: false,
+            page: None,
             steps: Vec::new(),
         };
         for line in lines {
@@ -181,6 +199,29 @@ impl Scene {
                 self.theme = Some(themes.join(first()?));
                 return Ok(());
             }
+            "account" => {
+                self.account = Some(first()?.parse()?);
+                return Ok(());
+            }
+            "answer" => {
+                first()?.clone_into(&mut self.answer);
+                return Ok(());
+            }
+            "first-sync" => {
+                self.first_sync = Some(match first()? {
+                    "nothing" => FirstSync::Nothing,
+                    _ => FirstSync::Only(rest.to_vec()),
+                });
+                return Ok(());
+            }
+            "uncertain" => {
+                self.is_uncertain = true;
+                return Ok(());
+            }
+            "window" => {
+                self.page = Some(Page { name: first()?.to_owned(), news: rest.get(1).cloned() });
+                return Ok(());
+            }
             "theme" => Step::Theme(ThemeChange::Rename(themes.join(first()?))),
             "theme-in-place" => Step::Theme(ThemeChange::InPlace(themes.join(first()?))),
             "theme-none" => Step::Theme(ThemeChange::Delete),
@@ -210,6 +251,7 @@ impl Scene {
                 "idle" => SyncPhase::Idle,
                 "offline" => SyncPhase::Offline,
                 "sign-in" => SyncPhase::NeedsSignIn,
+                "slow" => SyncPhase::Throttled,
                 "syncing" => {
                     let done = rest.get(1).context("how many percent?")?.parse()?;
                     SyncPhase::Syncing { done, total: Some(100) }

@@ -816,26 +816,27 @@ window 0,0 1180x1700
         button "Link to another task" #detail-add-link 1134,1332 26x26
           presentation "list-add-symbolic" 1134,1338 26x14
         label "Not linked to other tasks" 825,1360 335x16
-      generic #detail-attachments 825,1390 335x83
+      generic #detail-attachments 825,1390 335x91
         heading "Attachments" 825,1401 83x26
         label "1" 914,1401 214x26
         button "Attach files" #detail-attach 1134,1401 26x26
           presentation "list-add-symbolic" 1134,1407 26x14
-        img "image-x-generic-symbolic" 825,1443 16x16
-        button "overview.png" 847,1431 271x24
-          label "overview.png" 853,1432 259x22
-        label "512 kB · Ines Sato · 19 days ago" 847,1455 271x16
-        button "Save overview.png as…" 1124,1434 36x34
-          presentation "document-save-symbolic" 1134,1443 16x16
-      generic #detail-comments 825,1487 335x91
-        heading "Comments" 825,1498 70x26
-        label 901,1498 259x26
-        label "No comments yet" 825,1526 335x16
-        textbox "Write a comment…" #detail-comment 826,1549 333x28
-        label "Write a comment…" 826,1549 333x28
-      label "Created 50 days ago by Ravi Venn\nUpdated 22 h ago\nFollowed by Ravi Venn" 825,1596 335x58
-      button 817,1654 103x28
-        label "Open in Wrike" 825,1657 87x22
+        img 825,1434 52x42
+        button "overview.png" 883,1431 235x24
+          label "overview.png" 889,1432 223x22
+        label "512 kB · Ines Sato · 19 days ago" 883,1455 235x16
+        button "Save overview.png as…" 1124,1438 36x34
+          presentation "document-save-symbolic" 1134,1447 16x16
+      generic #detail-comments 825,1495 335x91
+        heading "Comments" 825,1506 70x26
+        label 901,1506 259x26
+        label "No comments yet" 825,1534 335x16
+        textbox "Write a comment…" #detail-comment 826,1557 333x28
+        label "Write a comment…" 826,1557 333x28
+      label "Created 50 days ago by Ravi Venn\nUpdated 22 h ago\nFollowed by Ravi Venn" 825,1604 335x58
+      button 817,1662 103x28
+        label "Open in Wrike" 825,1665 87x22
+      scrollbar 1156,46 24x1654
     label "Estuary Mapper / Survey planning" 820,0 210x46
     button "Open in Wrike" [focused] 1051,8 36x30
       presentation "adw-external-link-symbolic" 1061,15 16x16

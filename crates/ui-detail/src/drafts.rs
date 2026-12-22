@@ -9,7 +9,7 @@ use std::time::Duration;
 use gtk::glib;
 use model::{CommentId, TaskId};
 use serde::{Deserialize, Serialize};
-use ui_kit::{LiveData, Signal, Subscription};
+use ui_kit::{LiveData, Saving, Signal, Subscription};
 
 /// Changes this close together are saved once.
 const PAUSE: Duration = Duration::from_millis(200);
@@ -162,20 +162,26 @@ impl Drafts {
                 if !entry.read { None } else { serde_json::to_string(&entry.drafts).ok() }
             };
             let this = self.clone();
+            let saving = Saving::begin();
             let Some(text) = text else {
                 // Older drafts are still being read; they must not be overwritten.
                 glib::spawn_future_local(async move {
                     this.read(task).await;
                     this.0.changed.borrow_mut().insert(task);
                     this.save();
+                    saving.done();
                 });
                 continue;
             };
             let reply = self.0.data.backend().save_local(key(task), text);
             glib::spawn_future_local(async move {
                 match reply.await {
-                    Ok(()) => this.0.trouble.emit(&None),
+                    Ok(()) => {
+                        this.0.trouble.emit(&None);
+                        saving.done();
+                    }
                     Err(error) => {
+                        saving.failed(&error.to_string());
                         tracing::error!(%error, "could not save a draft");
                         // Tried again with the next change.
                         this.0.changed.borrow_mut().insert(task);

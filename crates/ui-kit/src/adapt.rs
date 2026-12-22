@@ -17,6 +17,7 @@ thread_local! {
 ///
 /// Make all breakpoints with this. While the layout changes, libadwaita hides the content for a
 /// frame, and GTK hands the focus to the first button that it finds. This gives it back.
+#[expect(clippy::disallowed_methods, reason = "this is what others are to use")]
 pub fn max_width(content: &impl IsA<gtk::Widget>, width: f64) -> adw::Breakpoint {
     let breakpoint = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
         adw::BreakpointConditionLengthType::MaxWidth,

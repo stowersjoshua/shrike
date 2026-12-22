@@ -1,8 +1,12 @@
 //! What to show instead of content, and above it: empty pages, notices, key hints.
 
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::rc::Rc;
+
 use gtk::glib;
 use gtk::prelude::*;
-use model::{Filter, Scope};
+use model::{Filter, Scope, SyncPhase};
 
 use crate::{Draft, LiveData, ViewContext, ViewKind, describe};
 
@@ -18,13 +22,22 @@ pub fn empty_state(icon: &str, title: &str, description: &str) -> adw::StatusPag
 
 /// Adds the way out to an empty page, such as "Clear filters".
 pub fn add_way_out(page: &adw::StatusPage, label: &str, run: impl Fn() + 'static) {
+    way_out(page, label).connect_clicked(move |_| run());
+}
+
+/// The same for something that the application does, such as `win.sync-now`.
+fn add_action(page: &adw::StatusPage, label: &str, action: &str) {
+    way_out(page, label).set_action_name(Some(action));
+}
+
+fn way_out(page: &adw::StatusPage, label: &str) -> gtk::Button {
     let button = gtk::Button::builder()
         .label(label)
         .halign(gtk::Align::Center)
         .css_classes(["pill"])
         .build();
-    button.connect_clicked(move |_| run());
     page.set_child(Some(&button));
+    button
 }
 
 /// For [`crate::Load::Failed`], with a button that reads the tasks again.
@@ -35,39 +48,180 @@ pub fn load_failed(data: &LiveData, error: &str) -> adw::StatusPage {
     page
 }
 
-/// Says why a view has no task to show, and offers the way out: a new task, no filter, or the
-/// completed ones.
-pub fn nothing_to_show(context: &ViewContext, kind: ViewKind) -> adw::StatusPage {
-    let options = context.options.clone();
-    let has_tasks = !context.data.tasks().tasks.is_empty();
-    if has_tasks && options.get().filter != Filter::default() {
-        let text = "There are tasks here, but the filter hides all of them.";
-        let page = empty_state("edit-find-symbolic", "Nothing matches the filter", text);
-        add_way_out(&page, "Clear filters", move || {
-            options.update(|settings| settings.filter = Filter::default());
-        });
-        page
-    } else if kind == ViewKind::MyWork {
-        let text = "Active tasks that are assigned to you appear here.";
-        empty_state("object-select-symbolic", "Nothing to do", text)
-    } else if has_tasks {
-        let text = "Completed and canceled tasks are hidden.";
-        let page = empty_state("object-select-symbolic", "Everything is done", text);
-        add_way_out(&page, "Show completed tasks", move || {
-            options.update(|settings| settings.show_completed = true);
-        });
-        page
-    } else {
-        let page = empty_state(kind.icon(), "No tasks yet", "New tasks appear here.");
-        let navigate = context.navigate.clone();
-        let folder = match context.data.scope() {
-            Some(Scope::Folder(id)) => Some(id),
-            _ => None,
+/// Why a view has nothing to show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Reason {
+    Filtered,
+    /// The user left out the space.
+    NotSynced,
+    /// The first sync has not finished, so there may be tasks.
+    NotLoaded(SyncPhase, bool),
+    NothingToDo,
+    AllDone,
+    NoTasks,
+}
+
+impl Reason {
+    fn of(context: &ViewContext, kind: ViewKind) -> Self {
+        let data = &context.data;
+        let has_tasks = !data.tasks().tasks.is_empty();
+        if has_tasks && context.options.get().filter != Filter::default() {
+            Self::Filtered
+        } else if !has_tasks && is_left_out(data) {
+            Self::NotSynced
+        } else if !has_tasks && !data.is_complete() {
+            Self::NotLoaded(data.sync().phase, data.is_connecting())
+        } else if kind == ViewKind::MyWork {
+            Self::NothingToDo
+        } else if has_tasks {
+            Self::AllDone
+        } else {
+            Self::NoTasks
+        }
+    }
+}
+
+/// Whether what is shown is only in spaces that are not kept on this computer.
+fn is_left_out(data: &LiveData) -> bool {
+    let catalog = data.catalog();
+    let folder = match data.scope() {
+        Some(Scope::Folder(folder)) => folder,
+        Some(Scope::MyWork) => return !catalog.spaces.is_empty() && catalog.synced.is_empty(),
+        None => return false,
+    };
+    let mut above = vec![folder];
+    let mut seen = HashSet::from([folder]);
+    let mut spaces = Vec::new();
+    while let Some(id) = above.pop() {
+        if catalog.spaces.contains(&id) {
+            spaces.push(id);
+        }
+        let parents = catalog.folders.get(&id).map(|folder| folder.parents.as_slice());
+        above.extend(parents.unwrap_or_default().iter().filter(|id| seen.insert(**id)));
+    }
+    !spaces.is_empty() && !spaces.iter().any(|space| catalog.synced.contains(space))
+}
+
+/// If a list without tasks does not mean that there are none, a title and a sentence that say why:
+/// the first sync has not finished, or the user left out the space. Otherwise `None`.
+pub fn why_missing(data: &LiveData) -> Option<(&'static str, String)> {
+    if is_left_out(data) {
+        let text = match data.scope() {
+            Some(Scope::MyWork) => "You left out all spaces, so your tasks are only in Wrike.",
+            _ => "You left out this space, so its tasks are only in Wrike.",
         };
-        add_way_out(&page, "New task", move || {
-            navigate.new_task(Draft { folder, ..Draft::default() });
-        });
-        page
+        return Some(("Not kept on this computer", text.to_owned()));
+    }
+    if data.is_complete() {
+        return None;
+    }
+    if data.is_connecting() {
+        return Some(("Connecting to Wrike", "Tasks appear here in a moment.".to_owned()));
+    }
+    Some(match data.sync().phase {
+        SyncPhase::Idle | SyncPhase::Syncing { .. } => (
+            "Tasks are still on their way",
+            "This is the first sync. What belongs here appears by itself.".to_owned(),
+        ),
+        SyncPhase::Offline => (
+            "Not loaded yet",
+            "There is no connection to Wrike. What belongs here appears once there is one."
+                .to_owned(),
+        ),
+        SyncPhase::Throttled => (
+            "Tasks are still on their way",
+            "Wrike asked for fewer requests. The first sync goes on by itself in a moment."
+                .to_owned(),
+        ),
+        SyncPhase::NeedsSignIn => (
+            "Not loaded yet",
+            "Wrike no longer accepts the access token, so the first sync could not finish."
+                .to_owned(),
+        ),
+        SyncPhase::Failed { message } => ("Not loaded yet", message),
+    })
+}
+
+/// Says why a view has no task to show, and offers the way out: a new task, no filter, or the
+/// completed ones. The page follows the first sync by itself.
+pub fn nothing_to_show(context: &ViewContext, kind: ViewKind) -> adw::StatusPage {
+    let page = empty_state("", "", "");
+    let shown = Rc::new(RefCell::new(None));
+    let update = {
+        let (context, page) = (context.clone(), page.downgrade());
+        move || {
+            let Some(page) = page.upgrade() else { return };
+            let reason = Reason::of(&context, kind);
+            if shown.borrow().as_ref() != Some(&reason) {
+                explain(&page, &context, kind, &reason);
+                shown.replace(Some(reason));
+            }
+        }
+    };
+    update();
+    context.data.on_sync(update.clone()).tie(&page);
+    context.data.on_catalog(update).tie(&page);
+    page
+}
+
+fn explain(page: &adw::StatusPage, context: &ViewContext, kind: ViewKind, reason: &Reason) {
+    let options = context.options.clone();
+    let say = |icon: &str, title: &str, description: &str| {
+        page.set_icon_name(Some(icon));
+        page.set_title(&glib::markup_escape_text(title));
+        page.set_description(Some(&glib::markup_escape_text(description)));
+        page.set_child(gtk::Widget::NONE);
+    };
+    match reason {
+        Reason::Filtered => {
+            let text = "There are tasks here, but the filter hides all of them.";
+            say("edit-find-symbolic", "Nothing matches the filter", text);
+            add_way_out(page, "Clear filters", move || {
+                options.update(|settings| settings.filter = Filter::default());
+            });
+        }
+        Reason::NotSynced => {
+            let (title, text) = why_missing(&context.data).unwrap_or_default();
+            say("space-symbolic", title, &text);
+            add_action(page, "Choose spaces", "win.choose-spaces");
+        }
+        Reason::NotLoaded(phase, _) => {
+            let (title, text) = why_missing(&context.data).unwrap_or_default();
+            let icon = match phase {
+                SyncPhase::NeedsSignIn => "dialog-password-symbolic",
+                SyncPhase::Failed { .. } => "dialog-error-symbolic",
+                SyncPhase::Offline if !context.data.is_connecting() => "network-offline-symbolic",
+                _ => "syncing-symbolic",
+            };
+            say(icon, title, &text);
+            match phase {
+                SyncPhase::NeedsSignIn => add_action(page, "Enter a new token", "win.sign-in"),
+                SyncPhase::Failed { .. } => add_action(page, "Try again", "win.sync-now"),
+                _ => {}
+            }
+        }
+        Reason::NothingToDo => {
+            let text = "Active tasks that are assigned to you appear here.";
+            say("object-select-symbolic", "Nothing to do", text);
+        }
+        Reason::AllDone => {
+            let text = "Completed and canceled tasks are hidden.";
+            say("object-select-symbolic", "Everything is done", text);
+            add_way_out(page, "Show completed tasks", move || {
+                options.update(|settings| settings.show_completed = true);
+            });
+        }
+        Reason::NoTasks => {
+            say(kind.icon(), "No tasks yet", "New tasks appear here.");
+            let navigate = context.navigate.clone();
+            let folder = match context.data.scope() {
+                Some(Scope::Folder(id)) => Some(id),
+                _ => None,
+            };
+            add_way_out(page, "New task", move || {
+                navigate.new_task(Draft { folder, ..Draft::default() });
+            });
+        }
     }
 }
 

@@ -1,14 +1,16 @@
 //! Files on the task: open, save, and add them by choosing, dropping or pasting.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
-use model::{Attachment, AttachmentId, Edit, EditBatch, SyncState, TaskDetail, TaskId};
-use ui_kit::{format, icon_button};
+use model::{
+    Attachment, AttachmentId, BackendError, Edit, EditBatch, SyncState, TaskDetail, TaskId,
+};
+use ui_kit::{Saving, format, icon_button};
 
 use crate::cx::Cx;
 use crate::parts::{Section, Shown, Trouble, arrange, link_button, note};
@@ -18,6 +20,9 @@ use crate::value::file_size;
 /// Kinds of pictures that a clipboard may hold, best first, and their file endings.
 const PICTURES: [(&str, &str); 4] =
     [("image/png", "png"), ("image/jpeg", "jpg"), ("image/webp", "webp"), ("image/gif", "gif")];
+
+/// As tall as the two lines of text beside it.
+const PICTURE_SIZE: i32 = 34;
 
 pub(crate) struct Attachments {
     cx: Rc<Cx>,
@@ -30,6 +35,9 @@ pub(crate) struct Attachments {
 
 struct Row {
     root: gtk::Box,
+    /// What kind of file it is, or a small picture of it.
+    icon: gtk::Image,
+    has_picture: Rc<Cell<bool>>,
     about: gtk::Label,
     trouble: Trouble,
     open: gtk::Button,
@@ -102,6 +110,9 @@ impl Attachments {
                 row.about.set_tooltip_text(Some(&about));
             }
             row.save.set_visible(file.sync == SyncState::Synced);
+            if is_picture(file) && !row.has_picture.replace(true) {
+                self.show_picture(file.id, row);
+            }
             wanted.push(row.root.clone().upcast());
         }
         arrange(&self.list, &wanted);
@@ -169,7 +180,39 @@ impl Attachments {
                 });
             }
         });
-        Row { root, about, trouble, open, save, shown: Shown::new() }
+        Row {
+            root,
+            icon,
+            has_picture: Rc::default(),
+            about,
+            trouble,
+            open,
+            save,
+            shown: Shown::new(),
+        }
+    }
+
+    /// Puts a small picture in place of the icon. Without one, or without a network, the icon stays
+    /// and the next change tries again.
+    fn show_picture(&self, id: AttachmentId, row: &Row) {
+        let reply = self.cx.backend().attachment_preview(id);
+        let (icon, has_picture) = (row.icon.downgrade(), row.has_picture.clone());
+        glib::spawn_future_local(async move {
+            let picture = match reply.await {
+                // Decoding takes too long for the main thread.
+                Ok(path) => gio::spawn_blocking(move || gdk::Texture::from_filename(path)).await,
+                Err(error) => {
+                    has_picture.set(error == BackendError::NotFound);
+                    return;
+                }
+            };
+            if let (Ok(Ok(picture)), Some(icon)) = (picture, icon.upgrade()) {
+                icon.set_paintable(Some(&picture));
+                icon.set_pixel_size(PICTURE_SIZE);
+                icon.add_css_class("detail-picture");
+                icon.remove_css_class("dim-icon");
+            }
+        });
     }
 
     /// The local copy. Shows that it is being downloaded.
@@ -287,6 +330,7 @@ impl Attachments {
         let picture = PICTURES.iter().find(|(kind, _)| formats.contain_mime_type(kind));
         let Some((kind, ending)) = picture.filter(|_| !text) else { return false };
         let (this, clipboard) = (self.clone(), clipboard.clone());
+        let saving = Saving::begin();
         glib::spawn_future_local(async move {
             match keep_picture(&this.cx, &clipboard, kind, ending).await {
                 Ok(path) => {
@@ -294,10 +338,10 @@ impl Attachments {
                     this.attach(task, vec![path]);
                 }
                 Err(error) => {
-                    let text = format!("Could not take the picture: {}", error.message());
-                    this.trouble.set(Some(&text));
+                    this.trouble.set(Some(&format!("Could not take the picture: {error}")));
                 }
             }
+            saving.done();
         });
         true
     }
@@ -320,53 +364,34 @@ impl Attachments {
     }
 }
 
-/// Writes a picture from the clipboard to a file, because the backend attaches files. Nothing here
-/// waits: the clipboard and the file are read and written in the background.
+/// Hands a picture from the clipboard to the backend, which keeps it until it is uploaded.
 async fn keep_picture(
     cx: &Cx,
     clipboard: &gdk::Clipboard,
     kind: &str,
     ending: &str,
-) -> Result<PathBuf, glib::Error> {
-    let (from, _) = clipboard.read_future(&[kind], glib::Priority::DEFAULT).await?;
-    let folder = glib::user_data_dir().join("wrike-client").join("pasted");
-    make_folder(&gio::File::for_path(&folder)).await?;
+) -> Result<PathBuf, String> {
+    let read = async {
+        let (from, _) = clipboard.read_future(&[kind], glib::Priority::DEFAULT).await?;
+        let to = gio::MemoryOutputStream::new_resizable();
+        let flags =
+            gio::OutputStreamSpliceFlags::CLOSE_SOURCE | gio::OutputStreamSpliceFlags::CLOSE_TARGET;
+        to.splice_future(&from, flags, glib::Priority::DEFAULT).await?;
+        Ok(to.steal_as_bytes())
+    };
+    let bytes = read.await.map_err(|error: glib::Error| error.message().to_owned())?;
     let time = cx.data().clock().now().strftime("%Y-%m-%d %H.%M.%S").to_string();
-    // Two pictures in one second get different names.
-    for count in 1.. {
-        let more = if count == 1 { String::new() } else { format!(" ({count})") };
-        let path = folder.join(format!("Picture {time}{more}.{ending}"));
-        let file = gio::File::for_path(&path);
-        match file.create_future(gio::FileCreateFlags::PRIVATE, glib::Priority::DEFAULT).await {
-            Ok(to) => {
-                let flags = gio::OutputStreamSpliceFlags::CLOSE_SOURCE
-                    | gio::OutputStreamSpliceFlags::CLOSE_TARGET;
-                to.splice_future(&from, flags, glib::Priority::DEFAULT).await?;
-                return Ok(path);
-            }
-            Err(error) if error.matches(gio::IOErrorEnum::Exists) && count < 100 => {}
-            Err(error) => return Err(error),
-        }
-    }
-    Err(glib::Error::new(gio::IOErrorEnum::Exists, "too many pictures at once"))
-}
-
-/// Creates a folder and those above it.
-async fn make_folder(folder: &gio::File) -> Result<(), glib::Error> {
-    match folder.make_directory_future(glib::Priority::DEFAULT).await {
-        Err(error) if error.matches(gio::IOErrorEnum::Exists) => Ok(()),
-        Err(error) if error.matches(gio::IOErrorEnum::NotFound) => {
-            let Some(parent) = folder.parent() else { return Err(error) };
-            Box::pin(make_folder(&parent)).await?;
-            folder.make_directory_future(glib::Priority::DEFAULT).await
-        }
-        result => result,
-    }
+    let name = format!("Picture {time}.{ending}");
+    cx.backend().keep_file(name, bytes.to_vec()).await.map_err(|error| error.to_string())
 }
 
 /// Closing a dialog is not an error.
 fn given_up(error: &glib::Error) -> bool {
     error.kind::<gtk::DialogError>().is_some_and(|kind| kind != gtk::DialogError::Failed)
+}
+
+fn is_picture(file: &Attachment) -> bool {
+    icon(file) == "image-x-generic-symbolic"
 }
 
 fn icon(file: &Attachment) -> &'static str {

@@ -1,0 +1,329 @@
+//! What a scene needs around the window: an account, a first sync, and the pages that come before
+//! there is anything to show.
+
+use std::future::{pending, ready};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use anyhow::{Context, Result, bail};
+use app::{Account, Person, Trouble};
+use demo::DemoBackend;
+use gtk::glib;
+use model::{
+    AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderId,
+    Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
+    SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+};
+use runtime::{AccountError, Later};
+
+/// How far the first sync is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FirstSync {
+    /// Not even the spaces are known.
+    Nothing,
+    /// The spaces are known. Tasks are only in these folders, or in `my-work`.
+    Only(Vec<String>),
+}
+
+/// The demo with something added that it does not have itself.
+pub struct Staged {
+    pub demo: DemoBackend,
+    pub first_sync: Option<FirstSync>,
+    /// Nobody knows whether a new task arrived.
+    pub is_uncertain: bool,
+}
+
+impl Staged {
+    fn is_empty(&self, scope: Scope) -> bool {
+        match (&self.first_sync, scope) {
+            (None, _) => false,
+            (Some(FirstSync::Nothing), _) => true,
+            (Some(FirstSync::Only(there)), Scope::MyWork) => !there.iter().any(|n| n == "my-work"),
+            (Some(FirstSync::Only(there)), Scope::Folder(id)) => {
+                let catalog = self.demo.catalog();
+                !catalog.folders.get(&id).is_some_and(|folder| there.contains(&folder.title))
+            }
+        }
+    }
+
+    fn status(&self, mut status: SyncStatus) -> SyncStatus {
+        if self.first_sync.is_some() {
+            status.last_success = None;
+        }
+        status
+    }
+}
+
+fn new_task(title: String) -> NewTask {
+    NewTask {
+        title,
+        folder: None,
+        parent: None,
+        status: None,
+        schedule: Schedule::Backlog { duration: None },
+        assignees: Vec::new(),
+        importance: Importance::Normal,
+        description: String::new(),
+    }
+}
+
+impl Backend for Staged {
+    fn catalog(&self) -> Arc<Catalog> {
+        match self.first_sync {
+            Some(FirstSync::Nothing) => Arc::default(),
+            _ => self.demo.catalog(),
+        }
+    }
+
+    fn tasks(&self, scope: Scope) -> Reply<TaskSet> {
+        if self.is_empty(scope) {
+            return Box::pin(ready(Ok(TaskSet::default())));
+        }
+        self.demo.tasks(scope)
+    }
+
+    fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
+        self.demo.patch(scope, ids)
+    }
+
+    fn detail(&self, task: TaskId) -> Reply<TaskDetail> {
+        self.demo.detail(task)
+    }
+
+    fn search(&self, query: SearchQuery) -> Reply<Vec<SearchHit>> {
+        self.demo.search(query)
+    }
+
+    fn submit(&self, batch: EditBatch) -> Reply<Receipt> {
+        self.demo.submit(batch)
+    }
+
+    fn undo(&self, token: UndoToken) -> Reply<Receipt> {
+        self.demo.undo(token)
+    }
+
+    fn attention(&self) -> Reply<Vec<AttentionItem>> {
+        let (items, is_uncertain) = (self.demo.attention(), self.is_uncertain);
+        Box::pin(async move {
+            let mut items = items.await?;
+            if is_uncertain {
+                let title = "Order spare rotor blades".to_owned();
+                items.insert(
+                    0,
+                    AttentionItem {
+                        id: EditId(9_000),
+                        task: None,
+                        task_title: title.clone(),
+                        edit: Edit::CreateTask(new_task(title)),
+                        problem: Problem::MaybeSent,
+                    },
+                );
+            }
+            Ok(items)
+        })
+    }
+
+    fn resolve(&self, edit: EditId, how: Resolution) -> Reply<()> {
+        self.demo.resolve(edit, how)
+    }
+
+    fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>) {
+        self.demo.set_viewing(scope, task);
+    }
+
+    fn sync_now(&self) {
+        self.demo.sync_now();
+    }
+
+    fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()> {
+        self.demo.set_synced(spaces)
+    }
+
+    fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        self.demo.attachment_file(attachment)
+    }
+
+    fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        self.demo.attachment_preview(attachment)
+    }
+
+    fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
+        self.demo.keep_file(name, bytes)
+    }
+
+    fn load_local(&self, key: String) -> Reply<Option<String>> {
+        self.demo.load_local(key)
+    }
+
+    fn save_local(&self, key: String, value: String) -> Reply<()> {
+        self.demo.save_local(key, value)
+    }
+
+    fn sync_status(&self) -> SyncStatus {
+        self.status(self.demo.sync_status())
+    }
+
+    fn subscribe(&self) -> async_channel::Receiver<Event> {
+        let events = self.demo.subscribe();
+        if self.first_sync.is_none() {
+            return events;
+        }
+        let (sender, receiver) = async_channel::unbounded();
+        // The window subscribes on the main thread, where this may run too.
+        glib::spawn_future_local(async move {
+            while let Ok(mut event) = events.recv().await {
+                if let Event::Sync(status) = &mut event {
+                    status.last_success = None;
+                }
+                if sender.send(event).await.is_err() {
+                    break;
+                }
+            }
+        });
+        receiver
+    }
+}
+
+/// An account that answers what the scene wants.
+pub struct StandIn {
+    pub person: Option<Person>,
+    pub unsent: usize,
+    pub answer: String,
+    pub backend: Arc<dyn Backend>,
+}
+
+/// The invented user of the demo.
+pub fn person() -> Person {
+    Person {
+        name: "Mara Okafor".to_owned(),
+        company: "Tidewater Robotics".to_owned(),
+        host: "app-eu.wrike.com".to_owned(),
+    }
+}
+
+/// By the words of a scene: `answer refused`.
+fn problem(answer: &str, host: String) -> Result<AccountError> {
+    Ok(match answer {
+        "refused" => AccountError::Refused { host },
+        "address" => AccountError::Address,
+        "token" => AccountError::Token,
+        "unreachable" => AccountError::Unreachable { host },
+        "not-wrike" => AccountError::NotWrike { host },
+        "unavailable" => AccountError::Unavailable,
+        "other" => AccountError::OtherAccount { current: person().to_string() },
+        "no-keyring" => AccountError::NoKeyring,
+        "locked" => AccountError::KeyringLocked,
+        "keyring" => AccountError::Keyring("it closed the connection".to_owned()),
+        "disk-full" => AccountError::Storage("No space left on device (os error 28)".to_owned()),
+        "damaged" => {
+            AccountError::Storage("the database failed: file is not a database".to_owned())
+        }
+        "newer" => AccountError::Storage(
+            "the local data was written by a newer version (format 9, this version knows 4)"
+                .to_owned(),
+        ),
+        "not-allowed" => AccountError::Storage("Permission denied (os error 13)".to_owned()),
+        "no-home" => AccountError::Storage("there is no home directory; set HOME".to_owned()),
+        "broken" => AccountError::Storage("the database failed: database is locked".to_owned()),
+        other => bail!("{other} is not a problem"),
+    })
+}
+
+impl Account for StandIn {
+    fn person(&self) -> Option<Person> {
+        self.person.clone()
+    }
+
+    fn connect(&self, address: String, _token: String) -> Later<Arc<dyn Backend>> {
+        match self.answer.as_str() {
+            "never" => Box::pin(pending()),
+            "ok" => Box::pin(ready(Ok(self.backend.clone()))),
+            answer => {
+                let error = problem(answer, address);
+                let error = error.unwrap_or_else(|e| AccountError::Storage(e.to_string()));
+                Box::pin(ready(Err(error)))
+            }
+        }
+    }
+
+    fn unsent(&self) -> usize {
+        self.unsent
+    }
+
+    fn sign_out(&self) -> Later<()> {
+        match self.answer.as_str() {
+            "never" => Box::pin(pending()),
+            "ok" => Box::pin(ready(Ok(()))),
+            _ => Box::pin(ready(Err(AccountError::KeyringLocked))),
+        }
+    }
+
+    fn close(&self) -> Later<()> {
+        Box::pin(ready(Ok(())))
+    }
+}
+
+/// A window other than the main one, and what it needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    pub name: String,
+    pub news: Option<String>,
+}
+
+pub fn open(
+    page: &Page,
+    application: &adw::Application,
+    account: Rc<dyn Account>,
+    demo: &DemoBackend,
+) -> Result<adw::ApplicationWindow> {
+    Ok(match page.name.as_str() {
+        "sign-in" => app::sign_in_window(application, &account, page.news.as_deref(), |_| {}),
+        "running" => app::already_running(application, || {}),
+        "slow" => app::patience(application),
+        name => {
+            let error = problem(name, String::new()).context("which window?")?;
+            app::trouble_window(
+                application,
+                Trouble {
+                    error,
+                    folder: glib::user_data_dir().join("wrike-client"),
+                    free: None,
+                    today: demo.clock().today(),
+                    again: Rc::new(|| {}),
+                    moved: Rc::new(|_| {}),
+                },
+            )
+        }
+    })
+}
+
+/// Starts as the scene wants it, before the window subscribes.
+pub fn prepare(demo: &DemoBackend, first_sync: Option<&FirstSync>) {
+    if let Some(first_sync) = first_sync {
+        let done = if *first_sync == FirstSync::Nothing { 0 } else { 1_240 };
+        demo.set_phase(SyncPhase::Syncing { done, total: None });
+    }
+}
+
+/// The window of a scene.
+pub enum Shown {
+    Main(Box<app::Window>),
+    Page(adw::ApplicationWindow),
+}
+
+impl Shown {
+    pub fn window(&self) -> &adw::ApplicationWindow {
+        match self {
+            Self::Main(window) => window.window(),
+            Self::Page(window) => window,
+        }
+    }
+
+    pub fn main(&self) -> Result<&app::Window> {
+        match self {
+            Self::Main(window) => Ok(window),
+            Self::Page(_) => bail!("this scene has no main window"),
+        }
+    }
+}

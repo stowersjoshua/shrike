@@ -1,0 +1,4 @@
+size 560x760
+window sign-in
+expect "Connect to Wrike"
+expect "Open Wrike in the browser"

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gtk::glib;
 use model::{Backend, Edit, EditBatch, TaskId, UndoToken};
 
-use crate::{Signal, Subscription, Toasts};
+use crate::{Saving, Signal, Subscription, Toasts};
 
 /// More than anyone steps back through; older entries are forgotten.
 const HISTORY: usize = 100;
@@ -58,9 +58,12 @@ impl Edits {
     pub fn submit(&self, done: impl Into<String>, batch: EditBatch) {
         let this = self.clone();
         let done = done.into();
+        // Before the future runs for the first time, so that quitting right now waits for it.
+        let saving = Saving::begin();
         glib::spawn_future_local(async move {
             // The error is already on screen.
             let _shown = this.submit_and_wait(done, batch).await;
+            saving.done();
         });
     }
 
@@ -88,10 +91,12 @@ impl Edits {
             return Some(Vec::new());
         }
         let inner = &self.inner;
+        let saving = Saving::begin();
         let first = match inner.backend.submit(batch).await {
             Ok(receipt) => receipt,
             Err(error) => {
                 inner.toasts.error(&format!("Not saved: {error}"));
+                saving.failed(&error.to_string());
                 return None;
             }
         };
@@ -102,6 +107,10 @@ impl Edits {
                 Ok(second) => tokens.push(second.undo),
                 Err(error) => problem = Some(error),
             }
+        }
+        match &problem {
+            None => saving.done(),
+            Some(error) => saving.failed(&error.to_string()),
         }
         push(&inner.undo, Step { done: done.clone(), tokens });
         inner.redo.borrow_mut().clear();
@@ -144,6 +153,7 @@ impl Edits {
         let Some(mut step) = step else { return };
         let this = self.clone();
         self.inner.toasts.dismiss_undo();
+        let saving = Saving::begin();
         glib::spawn_future_local(async move {
             let (undo, redo) = (&this.inner.undo, &this.inner.redo);
             let (from, to, word) = match direction {
@@ -173,6 +183,7 @@ impl Edits {
                     push(from, step);
                 }
             }
+            saving.done();
             this.inner.changed.emit(&());
         });
     }

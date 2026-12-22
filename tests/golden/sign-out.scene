@@ -1,0 +1,6 @@
+account 0
+open "Harbor Drone" table
+key ctrl+comma
+click "Account"
+click "Sign out…"
+expect "Sign out?"

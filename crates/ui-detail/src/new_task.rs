@@ -11,8 +11,8 @@ use model::{
 };
 use serde::{Deserialize, Serialize};
 use ui_kit::{
-    Draft, Edits, KeyHint, LiveData, Pick, describe, folder_picker, icon_button, person_picker,
-    places, pop_at, status_picker,
+    Draft, Edits, KeyHint, LiveData, Pick, Saving, describe, folder_picker, icon_button,
+    person_picker, places, pop_at, status_picker,
 };
 
 use crate::dates::DatesForm;
@@ -301,6 +301,13 @@ impl Form {
                 }
             }
         });
+        // The window can go away with the dialog in it.
+        let weak = Rc::downgrade(self);
+        self.dialog.connect_unmap(move |_| {
+            if let Some(form) = weak.upgrade() {
+                form.save();
+            }
+        });
         self.create.connect_clicked(move |_| {
             let form = keep.borrow().clone();
             if let Some(form) = form {
@@ -367,10 +374,12 @@ impl Form {
         let Ok(text) = serde_json::to_string(&self.unfinished()) else { return };
         let reply = self.data.backend().save_local(DRAFT.to_owned(), text);
         let trouble = self.trouble.clone();
+        let saving = Saving::begin();
         glib::spawn_future_local(async move {
             if let Err(error) = reply.await {
                 tracing::error!(%error, "could not save an unfinished task");
                 trouble.set(Some(&format!("What you typed is not saved yet: {error}.")));
+                saving.failed(&error.to_string());
             }
         });
     }

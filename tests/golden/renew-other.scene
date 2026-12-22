@@ -1,0 +1,10 @@
+style dark
+size 960x800
+account 2
+answer other
+open "Harbor Drone" table
+sync sign-in
+click "Enter a new token"
+click token
+type "invented-token"
+key Return

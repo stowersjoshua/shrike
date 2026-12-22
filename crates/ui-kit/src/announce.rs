@@ -8,6 +8,7 @@ use gtk::prelude::*;
 /// Never call GTK's own `announce`. Without a bus for assistive technology, GTK 4.24 stands in a
 /// class made for tests that has no code for announcements, and calls it all the same. That ends
 /// the process as soon as the widget had the focus once.
+#[expect(clippy::disallowed_methods, reason = "this is what others are to use")]
 pub fn announce(widget: &impl IsA<gtk::Widget>, text: &str) {
     // The window speaks, because GTK drops what comes from a widget that never had the focus.
     let Some(window) = widget.root() else { return };

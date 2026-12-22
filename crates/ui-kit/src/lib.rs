@@ -11,7 +11,8 @@
 //! | A layout for narrow windows | [`max_width`], which keeps the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
-//! | Nothing to show, or a lasting state | [`empty_state`], [`Notice`] |
+//! | Nothing to show, or a lasting state | [`empty_state`], [`nothing_to_show`], [`Notice`] |
+//! | Save something the user typed | [`Saving`], so that quitting waits for it |
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | Dates and durations as text | [`format`] |
@@ -37,6 +38,7 @@ mod palette;
 mod picker;
 pub mod places;
 mod prefs;
+mod saving;
 mod search_list;
 mod selection;
 mod signal;
@@ -58,6 +60,7 @@ pub use marks::*;
 pub use palette::*;
 pub use picker::*;
 pub use prefs::*;
+pub use saving::{Saving, all_saved, forget_problems};
 pub use search_list::*;
 pub use selection::*;
 pub use signal::*;

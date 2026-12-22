@@ -1,0 +1,6 @@
+style dark
+size 960x900
+uncertain
+sync offline
+open pending
+expect "This task may have been created already"

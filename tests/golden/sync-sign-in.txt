@@ -1,7 +1,7 @@
 window 0,0 1280x800
-  label "Wrike no longer accepts the access token. Your edits are kept." 559,61 399x16
-  button 1162,52 112x34
-    label "Preferences" 1179,57 78x24
+  label "Wrike needs a new access token. Your edits are kept." 588,61 340x16
+  button [disabled] 1125,52 149x34
+    label "Enter a new token" 1142,57 115x24
   generic #filter-bar 236,92 1044x39
     button "Filter by title" 248,94 36x34
       presentation "system-search-symbolic" 258,104 16x14

@@ -21,4 +21,8 @@ disallowed-methods = [
   { path = "jiff::ZonedDateTime::now", allow-invalid = true, reason = "the result changes with every run. Take today as a parameter; only the runtime reads the clock" },
   # Drawing
   { path = "gtk4::prelude::SnapshotExt::append_cairo", allow-invalid = true, reason = "it draws on the CPU and uploads a texture for every frame. Use append_color, rounded clips, append_layout or a gsk::Path" },
+  # Layout
+  { path = "libadwaita::Breakpoint::new", allow-invalid = true, reason = "while such a layout changes, GTK hands the focus to the first button it finds. Use ui_kit::max_width, which gives it back" },
+  # Screen readers
+  { path = "gtk4::prelude::AccessibleExt::announce", allow-invalid = true, reason = "without a bus for screen readers it ends the process. Use ui_kit::announce, which looks first" },
 ]
