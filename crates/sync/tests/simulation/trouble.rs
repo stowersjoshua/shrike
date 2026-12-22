@@ -59,7 +59,11 @@ impl Broken {
 impl Scenario {
     /// A world in which everything goes wrong that can go wrong.
     pub fn harsh(seed: u64) -> Self {
-        let mut scenario = Self::new(seed, Quirks::random(seed));
+        Self::new(seed, Quirks::random(seed)).with_trouble()
+    }
+
+    pub fn with_trouble(self) -> Self {
+        let mut scenario = self;
         let broken = scenario.broken.clone();
         scenario.run.disturb = Some(Box::new(move |request| {
             broken.borrow().iter().find(|part| part.concerns(request)).map(|part| part.fault)
@@ -79,15 +83,20 @@ impl Scenario {
         let trouble = [0.0, 0.02, 0.1, 0.25][rng.below(4)];
         self.run.sim.faults().rates(Rates::evenly(trouble));
         for _ in 0..20 + rng.below(60) {
-            let now = self.run.sim.now();
-            self.broken.borrow_mut().retain(|part| part.until > now);
+            self.heal();
             self.go_wrong(&mut rng);
             self.act();
         }
         self.run.step(Input::Activity(Activity::Active));
     }
 
-    fn go_wrong(&mut self, rng: &mut Rng) {
+    /// Ends what has failed for long enough.
+    pub fn heal(&mut self) {
+        let now = self.run.sim.now();
+        self.broken.borrow_mut().retain(|part| part.until > now);
+    }
+
+    pub fn go_wrong(&mut self, rng: &mut Rng) {
         match rng.below(100) {
             0..3 => {
                 let sent = rng.pick(&self.run.sent).map(|sent| endpoint(&sent.request));

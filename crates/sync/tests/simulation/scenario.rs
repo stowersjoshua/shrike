@@ -5,13 +5,14 @@ use std::time::Duration;
 
 use jiff::SignedDuration;
 use model::{
-    Edit, FieldKind, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution, Schedule,
-    Scope, Side, Task, UndoToken,
+    AttentionItem, Edit, FieldKind, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution,
+    Schedule, Scope, Side, Task, UndoToken,
 };
 use sim::{Fault, Quirks, Rates, Rng, Sim};
 use sync::{Activity, Input, Options};
 
 use crate::common::Run;
+use crate::record::{Record, every_task};
 use crate::trouble::AllBroken;
 
 /// What the user did, to compare with what Wrike got.
@@ -33,6 +34,10 @@ pub struct Scenario {
     pub typed: Typed,
     /// What fails whenever it is asked for.
     pub broken: AllBroken,
+    /// How many seconds it takes at most until reads show all that came of a write.
+    pub lag: i64,
+    /// Only kept where linked tasks are moved.
+    pub record: Option<Record>,
 }
 
 impl Scenario {
@@ -42,15 +47,21 @@ impl Scenario {
     }
 
     pub fn new(seed: u64, quirks: Quirks) -> Self {
+        Self::with(seed, quirks, Sim::generated)
+    }
+
+    /// `generate` makes a world from a seed and a number of tasks.
+    pub fn with(seed: u64, quirks: Quirks, generate: fn(u64, usize) -> Sim) -> Self {
         let mut rng = Rng::stream(seed, 1);
+        let lag = (quirks.read_delay + quirks.cascade_delay).as_secs() as i64;
         let count = 8 + rng.below(40);
-        let sim = Sim::generated(seed, count).with_quirks(quirks);
+        let sim = generate(seed, count).with_quirks(quirks);
         let mut options = Options::new(seed);
         options.page_size = [3, 7, 20, 1000][rng.below(4)];
         options.text_page_size = [2, 5, 200][rng.below(3)];
         let mut run = Run::new(sim, options);
         run.clock_ahead = SignedDuration::from_mins([0, 0, 90, -90][rng.below(4)]);
-        Self { run, rng, typed: Typed::default(), broken: AllBroken::default() }
+        Self { run, rng, typed: Typed::default(), broken: AllBroken::default(), lag, record: None }
     }
 
     /// Like `play`, but the clock of the computer is wrong now and then.
@@ -86,9 +97,7 @@ impl Scenario {
             83..88 => self.look_around(),
             88..92 => self.decide(),
             92..95 => {
-                if let Some(token) = self.typed.undo.pop() {
-                    self.run.undo(token);
-                }
+                self.undo();
             }
             95..97 => {
                 let activity = [Activity::Active, Activity::Idle, Activity::Suspended];
@@ -102,7 +111,29 @@ impl Scenario {
         self.run.pass(pause);
     }
 
+    /// Does something as the user, and takes it down if there is a record.
+    pub fn as_user<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.record.is_some().then(|| self.run.edits().len());
+        if let Some(record) = &mut self.record {
+            record.look(&self.run);
+        }
+        let result = act(self);
+        if let (Some(record), Some(before)) = (&mut self.record, before) {
+            record.note(before, &self.run);
+        }
+        result
+    }
+
+    pub fn undo(&mut self) {
+        if let Some(token) = self.typed.undo.pop() {
+            self.as_user(|own| own.run.undo(token));
+        }
+    }
+
     pub fn tasks(&self) -> Vec<Task> {
+        if self.record.is_some() {
+            return every_task(&self.run);
+        }
         let view = self.run.view();
         let mut tasks = BTreeMap::new();
         for space in &view.catalog().unwrap().spaces {
@@ -127,7 +158,7 @@ impl Scenario {
             self.typed.titles.insert(title.clone(), task.title.clone());
         }
         // An edit that makes no sense is refused at once, and the user knows.
-        if let Ok(receipt) = self.run.try_submit(edit) {
+        if let Ok(receipt) = self.as_user(|own| own.run.try_submit(edit)) {
             self.typed.undo.push(receipt.undo);
         }
     }
@@ -282,7 +313,19 @@ impl Scenario {
             }
         }
         let how = if mine { Resolution::UseMine } else { Resolution::Discard };
-        self.run.resolve(item.id, how);
+        self.answer(item, how);
+    }
+
+    fn answer(&mut self, item: &AttentionItem, how: Resolution) {
+        self.as_user(|own| {
+            if let Some(record) = &mut own.record {
+                record.decide(item, &own.run);
+            }
+            own.run.resolve(item.id, how);
+            if let Some(record) = &mut own.record {
+                record.decided(item.id, &own.run);
+            }
+        });
     }
 
     /// Lets everything come to rest, with an answer to every question.
@@ -296,7 +339,7 @@ impl Scenario {
             self.run.settle();
         }
         while let Some(item) = self.run.attention().first() {
-            self.run.resolve(item.id, Resolution::Discard);
+            self.answer(item, Resolution::Discard);
         }
         self.run.settle();
     }
@@ -319,7 +362,7 @@ impl Scenario {
                 self.decide();
             }
             while let Some(item) = self.run.attention().first().filter(|_| round >= 2) {
-                self.run.resolve(item.id, Resolution::Discard);
+                self.answer(item, Resolution::Discard);
             }
         }
         self.run.pass(3 * 3600);
