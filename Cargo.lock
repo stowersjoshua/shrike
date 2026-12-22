@@ -724,6 +724,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "jiff",
+ "model",
  "proptest",
  "serde",
  "thiserror",

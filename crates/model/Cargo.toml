@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# A test suite for implementations of `Backend`. Enable it in dev-dependencies only.
+conformance = []
+
 [dependencies]
 async-channel.workspace = true
 jiff.workspace = true
@@ -14,6 +18,8 @@ thiserror.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]
+# Itself, so that its own tests always have the suite.
+model = { path = ".", features = ["conformance"] }
 proptest.workspace = true
 
 [lints]
