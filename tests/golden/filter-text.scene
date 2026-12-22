@@ -1,0 +1,5 @@
+open "Harbor Drone" table
+key ctrl+f
+type "drift"
+wait 300
+expect-not "Airframe"

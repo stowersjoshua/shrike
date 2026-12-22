@@ -1,0 +1,11 @@
+# F6 goes to the current page; Right opens a folder, Left closes it or goes up.
+open "Harbor Drone" table
+key F6
+key Down
+key Down
+key Right
+expect "Tidepool Rover"
+key Up
+key Left
+key Left
+expect-not "Estuary Mapper"

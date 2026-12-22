@@ -1,0 +1,240 @@
+//! Inside the compositor: opens the window, follows the steps and takes the picture.
+
+use std::cell::{Cell, RefCell};
+use std::process::Command;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use anyhow::{Context, Result, bail};
+use app::{Options, Page, Window};
+use demo::DemoBackend;
+use gtk::{gio, glib};
+use model::Backend;
+use ui_kit::{Clock, Density, Preferences, Style, ViewKind};
+
+use crate::input::{Input, LEFT, RIGHT};
+use crate::scene::{Scene, Step};
+use crate::{Job, tree};
+
+pub fn run(job: &Job) -> Result<()> {
+    let scene = job.scene()?;
+    let (width, height) = scene.size;
+    let mode = format!("{width}x{height}");
+    let status = Command::new("wlr-randr")
+        .args(["--output", "HEADLESS-1", "--custom-mode", &mode])
+        .status()
+        .context("could not start wlr-randr")?;
+    if !status.success() {
+        bail!("the compositor refused the size {mode}");
+    }
+    let mut input = Input::connect(scene.size)?;
+    // Out of the way, so that nothing is hovered.
+    input.move_to((f64::from(width), f64::from(height)))?;
+
+    let application = adw::Application::builder()
+        .application_id(app::APP_ID)
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let result = Rc::new(RefCell::new(None));
+    let start = RefCell::new(Some((input, scene, job.clone())));
+    application.connect_startup(|_| app::init());
+    application.connect_activate({
+        let result = result.clone();
+        move |application| {
+            let Some((input, scene, job)) = start.take() else { return };
+            let (application, result) = (application.clone(), result.clone());
+            let hold = application.hold();
+            glib::spawn_future_local(async move {
+                let outcome = play(&application, input, &scene, &job).await;
+                result.replace(Some(outcome));
+                drop(hold);
+                application.quit();
+            });
+        }
+    });
+    application.run_with_args::<&str>(&[]);
+    let outcome = result.take();
+    outcome.unwrap_or_else(|| bail!("the application ended too early"))
+}
+
+struct Player {
+    input: Input,
+    window: Window,
+    backend: Arc<dyn Backend>,
+    frames: Rc<Cell<u64>>,
+}
+
+async fn play(
+    application: &adw::Application,
+    input: Input,
+    scene: &Scene,
+    job: &Job,
+) -> Result<()> {
+    let settings = gtk::Settings::default().context("no display")?;
+    settings.set_gtk_enable_animations(false);
+    settings.set_gtk_cursor_blink(false);
+    // GNOME's defaults, which nothing provides here.
+    settings.set_gtk_decoration_layout(Some("appmenu:close"));
+    settings.set_gtk_font_name(Some("Adwaita Sans 11"));
+    settings.set_gtk_xft_dpi((96.0 * 1024.0 * scene.text_scale).round() as i32);
+
+    let demo = DemoBackend::new();
+    let clock = Clock::fixed(demo.clock().now());
+    let backend: Arc<dyn Backend> = Arc::new(demo);
+    let options = Options {
+        backend: backend.clone(),
+        clock,
+        theme: job.theme.clone(),
+        preferences: Some(Preferences {
+            style: if scene.dark { Style::Dark } else { Style::Light },
+            density: if scene.comfortable { Density::Comfortable } else { Density::Compact },
+        }),
+    };
+    let window = app::open(application, options).await;
+    let frames = Rc::new(Cell::new(0));
+    window.window().connect_realize({
+        let frames = frames.clone();
+        move |window| {
+            if let Some(clock) = window.frame_clock() {
+                let frames = frames.clone();
+                clock.connect_after_paint(move |_| frames.set(frames.get() + 1));
+            }
+        }
+    });
+    window.window().present();
+    let mut player = Player { input, window, backend, frames };
+    player.settle().await;
+    for step in &scene.steps {
+        player.step(step).await.with_context(|| format!("step {step:?}"))?;
+        // Two clicks on the same place are a double click only when asked for.
+        player.input.pause();
+    }
+    player.capture(job, scene)
+}
+
+impl Player {
+    fn root(&self) -> gtk::Widget {
+        self.window.window().clone().upcast()
+    }
+
+    /// Waits until nothing has been drawn for a while.
+    async fn settle(&self) {
+        let display = WidgetExt::display(self.window.window());
+        let mut quiet = 0;
+        // Five seconds at most: something that never stops moving is part of the picture.
+        for _ in 0..250 {
+            let before = self.frames.get();
+            display.sync();
+            glib::timeout_future(Duration::from_millis(20)).await;
+            quiet = if self.frames.get() == before { quiet + 1 } else { 0 };
+            if quiet == 3 {
+                break;
+            }
+        }
+    }
+
+    async fn go_to(&mut self, to: (f64, f64)) -> Result<()> {
+        let from = self.input.position();
+        // Small steps, because drags and hover effects follow the path.
+        for step in 1..=8 {
+            let t = f64::from(step) / 8.0;
+            self.input.move_to((from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t))?;
+            glib::timeout_future(Duration::from_millis(5)).await;
+        }
+        self.settle().await;
+        Ok(())
+    }
+
+    async fn step(&mut self, step: &Step) -> Result<()> {
+        match step {
+            Step::Open(place, view) => self.open(place, view.as_deref())?,
+            Step::Task(title) => {
+                let set = self.window.context().data.tasks();
+                let task = set.tasks.iter().find(|task| task.title == *title);
+                let id = task.with_context(|| format!("no task {title} here"))?.id;
+                self.window.show_task(id);
+            }
+            Step::Click(target, click) => {
+                let at = tree::find(&self.root(), target)?;
+                self.go_to(at).await?;
+                let button = if click.right { RIGHT } else { LEFT };
+                let modifiers: Vec<_> = click.modifier.into_iter().collect();
+                self.input.modifiers(&modifiers, true)?;
+                for _ in 0..if click.double { 2 } else { 1 } {
+                    self.input.button(button, true)?;
+                    self.input.button(button, false)?;
+                }
+                self.input.modifiers(&modifiers, false)?;
+            }
+            Step::Hover(target) => {
+                let at = tree::find(&self.root(), target)?;
+                self.go_to(at).await?;
+            }
+            Step::Press(target) => {
+                let at = tree::find(&self.root(), target)?;
+                self.go_to(at).await?;
+                self.input.button(LEFT, true)?;
+            }
+            Step::Release => self.input.button(LEFT, false)?,
+            Step::Scroll(target, distance) => {
+                let at = tree::find(&self.root(), target)?;
+                self.go_to(at).await?;
+                self.input.scroll(*distance)?;
+            }
+            Step::Type(text) => {
+                for c in text.chars() {
+                    self.input.type_char(c)?;
+                }
+            }
+            Step::Key(key) => self.input.key(key)?,
+            Step::Wait(ms) => glib::timeout_future(Duration::from_millis(*ms)).await,
+            Step::Expect(target, wanted) => match (tree::find(&self.root(), target), wanted) {
+                (Err(error), true) => return Err(error),
+                (Ok(_), false) => bail!("it is on screen"),
+                _ => {}
+            },
+        }
+        self.settle().await;
+        Ok(())
+    }
+
+    fn open(&self, place: &str, view: Option<&str>) -> Result<()> {
+        let page = match place {
+            "my-work" => Page::MyWork,
+            "recent" => Page::Recent,
+            "pending" => Page::Pending,
+            title => {
+                let catalog = self.backend.catalog();
+                let mut found: Vec<_> =
+                    catalog.folders.values().filter(|folder| folder.title == title).collect();
+                found.sort_by_key(|folder| folder.id);
+                let folder = found.first().with_context(|| format!("no folder {title}"))?;
+                let view = view.unwrap_or("table");
+                let kind = ViewKind::from_id(view).with_context(|| format!("no view {view}"))?;
+                Page::Folder(folder.id, kind)
+            }
+        };
+        self.window.go(page);
+        Ok(())
+    }
+
+    fn capture(&self, job: &Job, scene: &Scene) -> Result<()> {
+        let window = self.window.window();
+        let mut dump = tree::dump(window.upcast_ref());
+        if (window.width(), window.height()) != scene.size {
+            // A tiling compositor would cut this off.
+            dump.insert_str(
+                0,
+                &format!("window does not fit: {}x{}\n", window.width(), window.height()),
+            );
+        }
+        std::fs::write(job.out.with_extension("txt"), dump)?;
+        let status = Command::new("grim").args(["-t", "png"]).arg(&job.out).status();
+        if !status.context("could not start grim")?.success() {
+            bail!("the picture could not be taken");
+        }
+        Ok(())
+    }
+}

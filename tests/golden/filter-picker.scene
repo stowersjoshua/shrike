@@ -1,0 +1,6 @@
+open "Harbor Drone" table
+click add-filter
+type "assi"
+key Return
+wait 50
+type "rav"

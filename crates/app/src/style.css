@@ -1,0 +1,70 @@
+/* The window around the views. Colours come from ui-kit/src/style.css. */
+
+/* Header bars: 46 px, as tall as the sidebar's. */
+headerbar.main { min-height: 46px; padding: 0 6px; }
+headerbar.main > windowhandle > box { padding: 0 6px; }
+headerbar.main button { min-height: 26px; padding-top: 2px; padding-bottom: 2px; }
+headerbar.main .location { padding: 0 8px; }
+headerbar.main .history button { min-width: 24px; padding: 0 2px; }
+headerbar.main button.new-task { padding: 2px 10px; font-weight: 600; }
+headerbar.main .sync label { font-size: 0.92em; font-weight: normal; }
+headerbar.main .sync button { padding: 0 6px; }
+.view-area { background: var(--view-bg-color); color: var(--view-fg-color); }
+.filter-bar { background: var(--view-bg-color); }
+
+/* Sidebar */
+button.search label { font-weight: normal; }
+.navigation-list { background: none; padding: 0 6px 12px; }
+.navigation-list > row { padding: 0; border-radius: 7px; background: none; }
+.navigation-list .place { min-height: var(--row-height); padding: 0 8px; border-radius: 7px; }
+.navigation-list > row.activatable:hover .place { background: var(--hover-color); }
+.navigation-list .place.current {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-weight: 600;
+}
+.navigation-list indent { min-width: 14px; }
+.navigation-list expander { min-width: 14px; min-height: 14px; margin-right: 4px; -gtk-icon-size: 12px; }
+.navigation-list image { -gtk-icon-size: 14px; }
+.navigation-list .count { font-size: 0.85em; font-weight: normal; opacity: 0.6; }
+.navigation-list .heading-row { font-size: 0.85em; font-weight: 600; opacity: 0.65; margin-top: 8px; }
+.navigation-list .hint-row { font-size: 0.85em; opacity: 0.6; }
+
+/* Detail pane */
+.detail-pane { background: var(--window-bg-color); border-left: 1px solid var(--line-color); }
+.detail { padding: 14px 16px; }
+
+/* Command palette */
+.palette-shade { background: alpha(black, 0.12); }
+.palette-position { padding: 72px 12px 24px; }
+.palette-card {
+  background: var(--popover-bg-color);
+  color: var(--popover-fg-color);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--line-color), 0 12px 50px alpha(black, 0.45);
+}
+.palette-card .search-field { padding: 13px 14px; font-size: 1.2em; }
+.palette-card .search-results > row { min-height: 36px; padding: 0 10px; }
+
+/* Pages of the application itself */
+.page { padding: 18px 16px; }
+.page > * { margin-bottom: 10px; }
+.attention { padding: 12px; }
+.attention > button.flat { padding: 0; min-height: 24px; background: none; }
+.attention > button.flat:hover { text-decoration: underline; }
+.new-task { padding: 6px 18px 18px; }
+
+/* Placeholders */
+.placeholder { padding: 14px 12px; }
+.placeholder .summary { margin: 8px 0 12px; }
+button.task-row {
+  min-height: var(--row-height);
+  padding: 0 8px;
+  border-radius: 7px;
+  font-weight: normal;
+}
+button.task-row:selected { background: var(--selected-color); color: inherit; }
+
+@media (prefers-contrast: more) {
+  .navigation-list .heading-row, .navigation-list .hint-row, .navigation-list .count { opacity: 0.9; }
+  .dim-icon { opacity: 0.9; }
+}

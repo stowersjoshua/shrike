@@ -1,0 +1,4 @@
+# The three panes at the size of the mockups.
+style dark
+open "Harbor Drone" gantt
+task "Shoreline drift model"

@@ -1,0 +1,4 @@
+# Ctrl+D stars the folder, and the toast says that this stays on this computer.
+open "Harbor Drone" table
+key ctrl+d
+expect "Starred on this computer"

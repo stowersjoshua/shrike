@@ -1,0 +1,5 @@
+open "Estuary Mapper" table
+open "Harbor Drone" table
+task "Depth filter tuning"
+key F9
+open recent

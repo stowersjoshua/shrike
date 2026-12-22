@@ -1,0 +1,4 @@
+size 360x640
+open "Harbor Drone" gantt
+click toggle-sidebar
+expect sidebar-list

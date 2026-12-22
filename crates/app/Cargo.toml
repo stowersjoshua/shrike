@@ -11,9 +11,22 @@ default-run = "wrike-client"
 name = "wrike-client"
 path = "src/main.rs"
 
+[lib]
+name = "app"
+
+[[example]]
+name = "shot"
+test = true
+
 [dependencies]
 adw.workspace = true
+async-channel.workspace = true
 gtk.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 model.workspace = true
 demo.workspace = true
 runtime.workspace = true
@@ -23,6 +36,13 @@ ui-board.workspace = true
 ui-gantt.workspace = true
 ui-detail.workspace = true
 ui-calendar.workspace = true
+
+# Only for the screenshot tool, which is an example so that none of this ends up in the program.
+[dev-dependencies]
+anyhow.workspace = true
+wayland-client.workspace = true
+wayland-protocols-misc.workspace = true
+wayland-protocols-wlr.workspace = true
 
 [lints]
 workspace = true

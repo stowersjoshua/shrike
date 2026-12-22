@@ -1,0 +1,4 @@
+# A third of a small screen: one pane at a time, views at the bottom.
+size 360x640
+open "Harbor Drone" gantt
+expect toggle-sidebar
