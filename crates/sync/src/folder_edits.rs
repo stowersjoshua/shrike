@@ -125,12 +125,13 @@ impl Judge<'_> {
         Ok(at > self.now)
     }
 
-    /// Whether the user has deleted something in a folder before it, and Wrike does not have that
-    /// yet. What was taken out of it names the folder, so the deletion waits for that anyway.
+    /// Whether the user has deleted something in a folder, or taken it out, and Wrike does not have
+    /// that yet. After an undo and a redo, such an edit can come after the deletion of the folder.
     fn is_being_emptied(&self, intent: &Intent, folder: FolderId) -> Result<bool> {
-        let earlier = self.push.line.all().take_while(|other| other.id < intent.id);
-        for other in earlier.filter(|other| other.state.is_live()) {
+        let others = self.push.line.all().filter(|other| other.id != intent.id);
+        for other in others.filter(|other| other.state.is_live()) {
             let is_inside = match other.edit {
+                Edit::RemoveFolder(_, place) => place == folder,
                 Edit::DeleteTask(task) => {
                     let there = self.view.server_task(task)?;
                     there.is_some_and(|task| task.folders.contains(&folder))

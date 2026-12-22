@@ -93,6 +93,12 @@ fn is_deleted(folder: &wire::Folder) -> bool {
 
 impl Engine {
     pub(crate) fn folders_request(&mut self, all: bool) -> Request {
+        if all && self.folders.walk.is_none() {
+            // This list answers what was wished for so far, also at this very moment.
+            if let Some(at) = self.wished_at.get_mut(&What::AllFolders) {
+                *at = (*at).min(self.now - 1);
+            }
+        }
         let (since, token) = if all {
             let start = Walk { began: self.now, ..Walk::default() };
             (long_ago(), self.folders.walk.get_or_insert(start).token.clone())
@@ -174,11 +180,9 @@ impl Engine {
         let mut is_missing = false;
         // Not in the list, but perhaps only because lists lag behind.
         let mut is_late = false;
-        for known in view.catalog()?.folders.keys().filter(|known| !listed.contains(known)) {
-            if view.is_folder_here(*known)? {
-                is_missing = true;
-                is_late |= self.is_new_change(store, *known)?;
-            }
+        for known in view.folders_here()?.into_iter().filter(|known| !listed.contains(known)) {
+            is_missing = true;
+            is_late |= self.is_new_change(store, known)?;
         }
         if walk.pages > 1 && is_missing && !walk.is_second {
             // Pages are offsets into a living list, so a folder can slip through once.
@@ -211,6 +215,8 @@ impl Engine {
                 is_old = true;
             }
         }
+        // First, because what is wished for now has to wait, and not what led to this list.
+        self.finish_round(What::AllFolders, walk.began);
         if is_old || is_late {
             // The rest of the list may be old as well.
             self.hurry(What::AllFolders, MINUTE);
@@ -220,7 +226,6 @@ impl Engine {
         if !told.too_old.is_empty() {
             self.hurry(What::AllFolders, MINUTE);
         }
-        self.finish_round(What::AllFolders, walk.began);
         self.tidy_reads();
         // No space contains these, so no scan would notice that one is gone.
         self.probe_loose(&store.view())

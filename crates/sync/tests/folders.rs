@@ -754,3 +754,67 @@ fn undoing_a_creation_does_not_take_what_a_colleague_put_into_the_folder() {
     run.resolve(item.id, Resolution::Discard);
     done(&mut run);
 }
+
+/// A folder is deleted by an undo before the task that is in it. That is the order of the edits, but
+/// Wrike must get them the other way around.
+#[test]
+fn cap_folders__empty_only_in_the_order_that_empties_the_folder() {
+    let (mut run, ids) = at_rest();
+    let (boatyard, garden) = (lid(&run, &ids.boatyard), lid(&run, &ids.garden));
+    run.offline = true;
+    run.step(Input::Network(false));
+    let rigging = new_folder(garden, "Rigging");
+    let jib = new_task_in(FolderId::in_batch(0), "Sew the jib");
+    let made = run.try_submit_all(vec![rigging, jib]).unwrap();
+    let (rigging, jib) = (made.folders[0], made.created[0]);
+    let moves = vec![
+        new_folder(boatyard, "Sails"),
+        Edit::AddFolder(jib, FolderId::in_batch(0)),
+        Edit::RemoveFolder(jib, rigging),
+    ];
+    let moved = run.try_submit_all(moves).unwrap();
+    // Now the task is to be made in the second folder. Wrike refuses the first one.
+    let gone = run.submit(Edit::DeleteFolder(rigging));
+    assert!(run.undo(gone.undo));
+    run.sim.outside().set_access(&ids.garden, Some(Access::Read)).unwrap();
+    go_online(&mut run);
+    run.pass(60);
+    assert_eq!(folders_with(&run, "Rigging"), []);
+    let [task] = tasks_with(&run, "Sew the jib").try_into().unwrap();
+    assert_eq!(task.parent_ids, Some(vec![folders_with(&run, "Sails")[0].id.clone()]));
+
+    run.offline = true;
+    run.step(Input::Network(false));
+    assert!(run.undo(moved.undo) && run.undo(made.undo));
+    let edits = run.edits();
+    let at = |edit: Edit| edits.iter().rposition(|intent| intent.edit == edit).unwrap();
+    assert!(at(Edit::DeleteFolder(moved.folders[0])) < at(Edit::DeleteTask(jib)));
+    run.sim.faults().next_write(Fault::RequestLost);
+    go_online(&mut run);
+    run.pass(300);
+    assert_eq!(run.attention(), [], "nothing was in the way");
+    assert!(!is_live(&folders_with(&run, "Sails")[0]));
+    assert_eq!(folders_with(&run, "Rigging"), []);
+    let [task] = tasks_with(&run, "Sew the jib").try_into().unwrap();
+    assert_eq!(task.scope, Some(ItemScope::RbTask));
+    done(&mut run);
+}
+
+/// The user does not see the folder any more when a list of all folders lacks it, because it is
+/// about to be deleted. That is no reason to believe that it is gone in Wrike.
+#[test]
+fn a_new_folder_that_a_list_lacks_is_deleted_after_all() {
+    let (mut run, ids) = at_rest();
+    run.sim.faults().next_write(Fault::HiddenFromLists(Duration::from_secs(100)));
+    let boatyard = lid(&run, &ids.boatyard);
+    let (folder, _) = make(&mut run, boatyard, "Rigging");
+    run.pass(2);
+    let [made] = folders_with(&run, "Rigging").try_into().unwrap();
+    // The first request is lost, and in the meantime a folder of a colleague leads to a full list.
+    run.sim.faults().next_write(Fault::RequestLost);
+    run.submit(Edit::DeleteFolder(folder));
+    run.sim.outside().create_folder(&ids.boatyard, "Theirs").unwrap();
+    run.pass(300);
+    assert!(!is_live(&there(&run, &made.id)));
+    done(&mut run);
+}

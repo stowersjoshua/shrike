@@ -15,7 +15,8 @@
   what the folder says about its own folders, and which tasks are in it or below it. Both answers must be at
   most 5 seconds old when the deletion leaves. What they say is compared with what the store has, and
   whatever does not fit is read by its id. A folder that Wrike names but does not show counts as one. If in
-  doubt, the folder is not empty, and the user gets the edit back.
+  doubt, the folder is not empty, and the user gets the edit back. The deletion waits for every edit that
+  takes something out of the folder, also one that the user made after deleting it.
 - **"Not found" can mean "not yet".** For two minutes after a folder was changed, an answer that lacks it
   does not count, whatever the clock of the computer shows.
 - **Rows carry the number of their request.** A list that left before our own write takes nothing back.
@@ -24,7 +25,10 @@
 - **Giving up a refused folder** gives up the moves of the same action, and what these moves had replaced
   counts again. If anything else is in the folder, the user has to move or delete that first.
 - **Undo never hides anything.** It is refused if a folder with something in it would go, or if a task or a
-  folder would come back where nobody finds it.
+  folder would come back where nobody finds it, also because the user is about to delete that folder.
+- **Nothing counts as seen that nobody showed.** If a colleague renames a new folder or task before the
+  application knows that it arrived, a rename by the user becomes a question. So does an old edit that the
+  user sends once more while its task or folder is in the recycle bin.
 
 **Why.** A folder that is made twice is a nuisance, but one that is deleted with the work of a colleague is
 a loss that this user may not even see. Between the last look and the deletion there is still a moment that
