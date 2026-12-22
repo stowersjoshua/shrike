@@ -548,7 +548,8 @@ fn minutes(text: &str) -> Option<i64> {
     let (hours, minutes) = text.split_once(':')?;
     let minutes: i64 = Some(minutes).filter(|m| m.len() == 2)?.parse().ok()?;
     let hours: i64 = hours.parse().ok()?;
-    (hours >= 0 && (0..60).contains(&minutes)).then(|| hours * 60 + minutes)
+    let valid = hours >= 0 && (0..60).contains(&minutes);
+    hours.checked_mul(60)?.checked_add(minutes).filter(|_| valid)
 }
 
 #[cfg(test)]

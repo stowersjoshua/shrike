@@ -8,7 +8,7 @@ use std::sync::Arc;
 use api::{Id, wire};
 use jiff::Timestamp;
 use model::{
-    Approval, ApprovalId, AttentionItem, Catalog, ContactId, EditId, FolderId, Link, Scope,
+    Approval, ApprovalId, AttentionItem, Catalog, ContactId, Edit, EditId, FolderId, Link, Scope,
     StatusGroup, Task, TaskDetail, TaskId, TaskPatch, TaskSet,
 };
 use rusqlite::types::FromSql;
@@ -76,11 +76,21 @@ pub(crate) fn root_folder(conn: &Connection) -> Result<Option<String>> {
     meta(conn, "root_folder")
 }
 
+/// The text that a created task carries. The time is part of it, because after a backup was
+/// restored, numbers are given out again that already have a task in Wrike.
+fn mark(device: &str, seq: i64, created: Timestamp) -> String {
+    format!("{device}-{seq}-{}", created.as_second())
+}
+
 /// The edit whose mark this is, if this database made it.
-pub(crate) fn seq_of_mark(conn: &Connection, mark: &str) -> Result<Option<i64>> {
+pub(crate) fn seq_of_mark(conn: &Connection, text: &str) -> Result<Option<i64>> {
     let device: String = meta(conn, "device")?.unwrap_or_default();
-    let seq = mark.strip_prefix(&device).and_then(|rest| rest.strip_prefix('-'));
-    Ok(seq.and_then(|seq| seq.parse().ok()))
+    let numbers = text.strip_prefix(&device).and_then(|rest| rest.strip_prefix('-'));
+    let seq = numbers.and_then(|rest| rest.split_once('-')).and_then(|(seq, _)| seq.parse().ok());
+    let Some(seq) = seq else { return Ok(None) };
+    let created = value(conn, "SELECT created FROM outbox WHERE seq = ?1", [seq])?;
+    let Some(created) = created.map(record::time).transpose()? else { return Ok(None) };
+    Ok((mark(&device, seq, created) == text).then_some(seq))
 }
 
 /// Whether comments, files and approvals were all loaded once. There is nothing to load for a
@@ -395,37 +405,68 @@ impl View<'_> {
 
     /// Edits that can be sent now, oldest first. Several edits of one task can share a request.
     ///
-    /// An edit is held back while something it names has no id in Wrike yet, while an earlier
-    /// edit of the same thing is on its way, or while its time has not come.
+    /// An edit is held back while something it names has no id in Wrike yet or is still to be
+    /// restored, while another edit of the same thing is on its way, while an earlier one waits,
+    /// or while its time has not come.
     pub fn sendable(&self, now: Timestamp) -> Result<Vec<Intent>> {
-        let mut busy: HashSet<(i64, i64)> = HashSet::new();
-        let mut ready = Vec::new();
-        for waiting in entries(self.conn, "WHERE o.state <= 2 AND o.state <= 4", [])? {
-            let named = collect(
+        let mut waiting = Vec::new();
+        for entry in entries(self.conn, "WHERE o.state <= 4", [])? {
+            let mut named = collect(
                 self.conn,
                 "SELECT kind, lid FROM outbox_target WHERE seq = ?1",
-                [waiting.id.0],
+                [entry.id.0],
                 |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
             )?;
-            let own = waiting.entity.code();
-            let all = || named.iter().copied().chain([own]);
-            let on_its_way = waiting.state != IntentState::Queued;
-            let not_yet = waiting.next_at.is_some_and(|at| at > now);
-            if on_its_way || not_yet || all().any(|item| busy.contains(&item)) {
-                busy.extend(all());
+            named.push(entry.entity.code());
+            waiting.push((entry, named));
+        }
+        // An older edit can wait behind a newer one that is on its way, if the user decided to
+        // send it after all.
+        let mut busy: HashSet<(i64, i64)> = HashSet::new();
+        let mut restored: HashSet<(i64, i64)> = HashSet::new();
+        for (entry, named) in &waiting {
+            if entry.state.is_live() && entry.state != IntentState::Queued {
+                busy.extend(named);
+            } else if entry.state.is_live() && matches!(entry.edit, Edit::RestoreTask(_)) {
+                restored.insert(entry.entity.code());
+            }
+        }
+        // Creates that only go on after a decision of the user.
+        let mut stuck: HashSet<(i64, i64)> = HashSet::new();
+        let mut ready = Vec::new();
+        for (entry, named) in waiting {
+            let own = entry.entity.code();
+            if entry.state != IntentState::Queued {
+                if entry.state.needs_attention() && entry.creates() {
+                    stuck.insert(own);
+                }
+                continue;
+            }
+            let restores = matches!(entry.edit, Edit::RestoreTask(_));
+            if !restores && named.iter().any(|item| restored.contains(item)) {
+                continue;
+            }
+            let not_yet = entry.next_at.is_some_and(|at| at > now);
+            if not_yet || named.iter().any(|item| busy.contains(item)) {
+                busy.extend(named);
                 continue;
             }
             let mut nameless = false;
-            for item in all().filter(|item| !(waiting.creates() && *item == own)) {
+            for item in named.iter().filter(|item| !(entry.creates() && **item == own)) {
                 let entity = Entity::from_code(item.0, item.1)?;
                 nameless |= self.remote_id(entity)?.is_none();
             }
             if nameless {
-                // It waits for a create. Other edits of the tasks it names need not wait for it.
-                busy.insert(own);
+                // It waits for a create. Other edits of the tasks it names need not wait for it,
+                // and if that create needs the user, neither do later ones of the same task.
+                if !named.iter().any(|item| stuck.contains(item)) {
+                    busy.insert(own);
+                } else if entry.creates() {
+                    stuck.insert(own);
+                }
                 continue;
             }
-            ready.push(waiting);
+            ready.push(entry);
         }
         self.intents(ready)
     }
@@ -439,7 +480,7 @@ impl View<'_> {
         let device: String = meta(self.conn, "device")?.unwrap_or_default();
         Ok(Intent {
             wanted: target(&edit, entry.rank.as_deref()).1,
-            mark: format!("{device}-{}", entry.id.0),
+            mark: mark(&device, entry.id.0, entry.created),
             id: entry.id,
             entity: entry.entity,
             slot: entry.slot,

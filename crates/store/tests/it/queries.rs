@@ -154,3 +154,19 @@ fn local_state_is_kept() {
     assert_eq!(w.store.view().load_local("stars").unwrap().as_deref(), Some("[1,2]"));
     assert_eq!(w.store.view().load_local("view/1").unwrap(), None);
 }
+
+#[test]
+fn any_pasted_text_can_be_searched_for() {
+    let mut w = World::with_tasks(1);
+    let mut told = task("T2", 10);
+    told.description = Some("Bring a long ladder".into());
+    w.fetch(&told);
+    let find = |text: &str| {
+        let query = SearchQuery { text: text.into(), limit: 9, full_text: true };
+        w.store.view().search(&query).unwrap().len()
+    };
+    assert_eq!(find("long\0ladder"), 1);
+    assert_eq!(find("\0"), 0);
+    assert_eq!(find(&"ladder ".repeat(2_000)), 1);
+    assert_eq!(find(&"x-\" ".repeat(2_000)), 0);
+}

@@ -5,13 +5,17 @@
 pub(crate) fn plain(markup: &str) -> String {
     let mut out = String::with_capacity(markup.len());
     let mut rest = markup;
+    let mut ends = true;
     while let Some(at) = rest.find(['<', '&']) {
         push(&mut out, &rest[..at]);
         rest = &rest[at..];
         if let Some(tag) = rest.strip_prefix('<') {
             let starts_tag =
                 tag.starts_with(|c: char| c.is_ascii_alphabetic() || c == '/' || c == '!');
-            match tag.find('>').filter(|_| starts_tag) {
+            // Text without any end of a tag is only searched for one once.
+            let end = if starts_tag && ends { tag.find('>') } else { None };
+            ends &= !starts_tag || end.is_some();
+            match end {
                 Some(end) => {
                     let name = tag[..end].trim_start_matches('/');
                     let name = name.split(|c: char| !c.is_ascii_alphanumeric()).next();
@@ -50,8 +54,8 @@ fn push(out: &mut String, text: &str) {
 
 /// The character at the start of `text`, which begins with `&`, and how many bytes it took.
 fn entity(text: &str) -> (char, usize) {
-    let named = text[1..].split_once(';').filter(|(name, _)| name.len() <= 8);
-    let decoded = named.and_then(|(name, _)| {
+    let end = text.bytes().take(10).position(|b| b == b';');
+    let decoded = end.map(|end| &text[1..end]).and_then(|name| {
         let c = match name {
             "amp" => '&',
             "lt" => '<',
@@ -90,5 +94,16 @@ mod tests {
         assert_eq!(plain("2 < 3 & 4 &unknown; <"), "2 < 3 & 4 &unknown; <");
         assert_eq!(plain("&"), "&");
         assert_eq!(plain("é&é;"), "é&é;");
+    }
+
+    #[test]
+    fn long_text_without_any_end_of_a_tag_is_read_in_one_pass() {
+        let start = std::time::Instant::now();
+        for piece in ["<a", "&", "<1", "<a &"] {
+            let text = piece.repeat(2_000_000 / piece.len());
+            assert_eq!(plain(&text), text);
+        }
+        // Looking for the end again at every start takes minutes.
+        assert!(start.elapsed() < std::time::Duration::from_secs(20));
     }
 }

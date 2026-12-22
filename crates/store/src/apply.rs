@@ -138,7 +138,8 @@ impl Tx<'_> {
             .ok_or(StoreError::NotFound)
     }
 
-    /// With `confirms`, the answer belongs to our own write and is applied whatever its age.
+    /// With `confirms`, the answer belongs to our own write, and only the time that Wrike gave it
+    /// can make it old.
     fn store_task(
         &mut self,
         lid: i64,
@@ -158,11 +159,19 @@ impl Tx<'_> {
                 return Ok(Applied::Refetch);
             }
             // An answer without a time is as new as its request.
-            let known = matches!(old.state, PRESENT | IN_BIN);
+            let known = old.state != UNKNOWN;
             let updated = updated.or(old.updated);
             if known && (updated, asked) <= (old.updated, old.fetched_no) {
                 return Ok(Applied::Older);
             }
+        } else if updated.is_some() && updated < old.updated {
+            // A list that left after our write was faster and shows what happened since.
+            run(
+                self.conn,
+                "UPDATE task_base SET acked_no = ?2, refetch = 1 WHERE lid = ?1",
+                [lid, RequestNo(self.requests).number()],
+            )?;
+            return Ok(Applied::Older);
         }
         let json = convert::merge_task(old.json.as_deref(), task)?;
         let merged: wire::Task = serde_json::from_str(&json)?;
@@ -190,20 +199,31 @@ impl Tx<'_> {
     }
 
     /// Takes in Wrike's answer to a write of ours.
-    pub(crate) fn confirm(&mut self, entry: &Entry, confirmed: &Confirmed) -> Result<()> {
+    pub(crate) fn confirm(&mut self, entry: &Entry, confirmed: &Confirmed) -> Result<Applied> {
         let entity = entry.entity;
         let now = RequestNo(self.requests);
         match *confirmed {
             Confirmed::Task(task) => {
-                self.bind(entity, &task.id)?;
                 let Entity::Task(lid) = entity else { return Err(mismatch(entry)) };
+                let bound = "SELECT 1 FROM task_base WHERE lid = ?1 AND remote_id != ?2";
+                if exists(self.conn, bound, params![lid.0, task.id.as_str()])? {
+                    if !entry.creates() {
+                        return Err(mismatch(entry));
+                    }
+                    // Two requests for one create arrived. We already work with the other task,
+                    // and this one must not take its place.
+                    let twin = self.lid(Known::Task, &task.id)?;
+                    return self.store_task(twin, task, now, false);
+                }
+                self.bind(entity, &task.id)?;
                 if matches!(entry.edit, Edit::CreateTask(_)) {
                     self.created_by_us(entity)?;
                 }
-                self.store_task(lid.0, task, now, true)?;
+                let applied = self.store_task(lid.0, task, now, true)?;
                 if task.dependency_ids.is_some() {
                     self.match_links(std::slice::from_ref(task), now)?;
                 }
+                return Ok(applied);
             }
             Confirmed::Link(link) => {
                 self.bind(entity, &link.id)?;
@@ -237,7 +257,7 @@ impl Tx<'_> {
                 run(self.conn, &sql, [lid])?;
             }
         }
-        Ok(())
+        Ok(Applied::Stored)
     }
 
     fn own_task(&self, entry: &Entry) -> Result<Option<i64>> {
@@ -910,9 +930,10 @@ impl Tx<'_> {
         let keep = self.has_unsettled(task)?;
         run(
             self.conn,
-            "UPDATE task_base SET state = ?2, refetch = 0, json = iif(?3, json, NULL)
-             WHERE lid = ?1",
-            params![task.0, GONE, keep],
+            "UPDATE task_base SET state = ?2, refetch = 0, json = iif(?3, json, NULL),
+               fetched_no = ?4 WHERE lid = ?1",
+            // Answers to requests that are still on their way must not bring it back.
+            params![task.0, GONE, keep, RequestNo(self.requests).number()],
         )?;
         self.work.tasks.insert(task.0);
         Ok(())
