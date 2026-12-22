@@ -2,7 +2,7 @@
 
 use api::{Id, wire};
 use jiff::Timestamp;
-use model::{Edit, EditId, LinkId, Schedule, Scope, TaskId};
+use model::{Edit, EditId, LinkId, Schedule, TaskId};
 
 use crate::apply::Confirmed;
 use crate::error::Result;
@@ -86,13 +86,16 @@ impl View<'_> {
         Ok(column::<String>(self.conn, LINKS_TO_FETCH, [])?.into_iter().map(Id::from).collect())
     }
 
-    /// All links we have, for reading their type and lag again.
-    pub fn known_links(&self, scope: Scope) -> Result<Vec<Id>> {
-        let mut out = Vec::new();
-        for link in self.tasks(scope)?.links {
-            out.extend(self.remote_id(Entity::Link(link.id))?);
-        }
-        Ok(out)
+    /// Which tasks are below which others: each subtask with its parent tasks, by Wrike's ids.
+    pub fn parents_of_subtasks(&self) -> Result<Vec<(Id, Id)>> {
+        let sql = "SELECT child.remote_id, parent.remote_id FROM task_parent p
+                   JOIN task_base child ON child.lid = p.child
+                   JOIN task_base parent ON parent.lid = p.parent
+                   WHERE child.remote_id IS NOT NULL AND parent.remote_id IS NOT NULL";
+        let pair =
+            |row: &rusqlite::Row<'_>| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?));
+        let pairs = collect(self.conn, sql, [], pair)?;
+        Ok(pairs.into_iter().map(|(child, parent)| (child.into(), parent.into())).collect())
     }
 
     /// Tasks whose first missing answer waits for a second look.

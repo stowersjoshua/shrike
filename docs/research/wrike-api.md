@@ -1180,6 +1180,9 @@ failed to parse, no row had an unknown status, and `Store::verify` found no diff
 |---|---|
 | Whole account, account-wide task list | 8 pages of 1000 with all list fields except descriptions, 0.3 to 0.6 s each, descending by `updatedDate` |
 | Everything needed to work (reference data, folders, tasks, links) | 26 requests, 7.4 s, one after another |
+| Tasks in no space | 31 %. They are in folders at the account's top level, or directly in its root folder (`rootFolderId`), which is then in their `parentIds`. Old accounts have such folders, and a folder can be shared without its space |
+| `/folders/{rootFolderId}/tasks?descendants=true` | Every task of the account exactly once, in and out of spaces, 1,000 per page. 5.7 s for 7,441 tasks |
+| An id that Wrike cannot decode: `/tasks/{id}`, `/folders/{id}`, `/dependencies/{id}`, `/comments/{id}`, `/tasks/{id}/comments` | `400` with `"error":"invalid_request"` and `"errorDescription":"Invalid Task ID"` (or Folder, Dependency, Comment). One such id in a batch refuses the whole batch the same way, so the engine splits a refused batch until the bad id is alone |
 | P28 `/attachments/{id}/download` and `/preview` | Answer 200 directly with `Content-Length`. No redirect. `/url` points to another host under `wrike.com` |
 
 Description markup, by how often it occurs: `br` (used far more than `p`), `li`, `label`, `input`, `b`, `ul`, `a`,

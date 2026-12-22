@@ -8,8 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::{Id, wire};
-use model::Scope;
-use store::{Entity, StoreError, View};
+use store::{StoreError, View};
 
 use crate::Engine;
 
@@ -36,16 +35,12 @@ impl Family {
         }
         // Data from before this was noted, or none at all.
         let mut family = Self { is_changed: true, ..Self::default() };
-        for space in &view.catalog()?.spaces {
-            for task in view.tasks(Scope::Folder(*space))?.tasks {
-                let mut parents = Vec::new();
-                for parent in &task.parents {
-                    parents.extend(view.remote_id(Entity::Task(*parent))?);
-                }
-                if let Some(id) = view.remote_id(Entity::Task(task.id))? {
-                    family.set(&id, parents);
-                }
-            }
+        let mut parents: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
+        for (subtask, parent) in view.parents_of_subtasks()? {
+            parents.entry(subtask).or_default().push(parent);
+        }
+        for (subtask, parents) in parents {
+            family.set(&subtask, parents);
         }
         Ok(family)
     }

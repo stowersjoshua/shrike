@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use api::{Id, wire};
-use model::{CommentId, Edit, FolderId, LinkId, TaskId};
+use model::{CommentId, Edit, LinkId, TaskId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{Result, StoreError};
@@ -43,16 +43,6 @@ pub enum Confirmed<'a> {
     Removed,
     /// A later answer that was already applied shows the effect.
     Seen,
-}
-
-/// The result of comparing a full list of ids with what we have.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ScanDiff {
-    /// Tasks we do not know, or know only in an older state.
-    pub fetch: Vec<Id>,
-    /// Tasks we have in this folder that the list does not name. Only suspects: read them by id
-    /// before removing anything.
-    pub missing: Vec<(TaskId, Id)>,
 }
 
 struct BaseRow {
@@ -875,41 +865,6 @@ impl Tx<'_> {
         let after = other_state(self.conn, task)?;
         self.work.other_pairs.entry(task.0).or_insert((before, String::new())).1 = after;
         Ok(())
-    }
-
-    /// Compares a full list of a folder's tasks, with at least their ids and times, to what we
-    /// have there. Changes nothing.
-    pub fn compare_scan(&mut self, folder: FolderId, listed: &[wire::Task]) -> Result<ScanDiff> {
-        self.settle()?;
-        let have = collect(
-            self.conn,
-            "SELECT DISTINCT b.lid, b.remote_id, b.updated FROM folder_closure c
-             JOIN task_home h ON h.folder = c.descendant JOIN task_base b ON b.lid = h.task
-             WHERE c.ancestor = ?1 AND b.state = 1
-               AND NOT EXISTS (
-                 SELECT 1 FROM outbox o WHERE o.entity_kind = 0 AND o.entity = b.lid
-                   AND o.state <= 4 AND (o.slot LIKE 'folder:%' OR o.slot LIKE 'parent:%'))",
-            [folder.0],
-            |row| Ok((row.get::<_, String>(1)?, row.get::<_, i64>(0)?)),
-        )?;
-        let mut missing: HashMap<String, i64> = have.into_iter().collect();
-        let mut diff = ScanDiff::default();
-        for task in listed {
-            missing.remove(task.id.as_str());
-            let known: Option<(i64, Option<i64>)> = self
-                .conn
-                .prepare_cached("SELECT state, updated FROM task_base WHERE remote_id = ?1")?
-                .query_row([task.id.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))
-                .optional()?;
-            let listed_at = task.updated_date.map(|t| t.as_second());
-            if !matches!(known, Some((PRESENT, updated)) if updated >= listed_at) {
-                diff.fetch.push(task.id.clone());
-            }
-        }
-        diff.missing =
-            missing.into_iter().map(|(remote, lid)| (TaskId(lid), Id::from(remote))).collect();
-        diff.missing.sort_by_key(|(id, _)| *id);
-        Ok(diff)
     }
 }
 

@@ -5,6 +5,9 @@ use jiff::{Span, Timestamp};
 
 use crate::build::{FIELD_TYPES, MATERIALS, STAGES, days_before, seconds_before, utc_date};
 use crate::calendar::{Calendar, at_opening};
+use crate::words::{
+    FIRST_NAMES, LAST_NAMES, PIXEL, REMARKS, SPACES, STAGES_OF_WORK, THEMES, THINGS, VERBS,
+};
 use crate::world::{AttachmentRow, Binned, ExclusionRow, Kind, TaskRow, World, add};
 use crate::{Quirks, Rng, START};
 
@@ -16,95 +19,17 @@ pub struct WorldSpec {
     pub tasks: usize,
     /// The present: most dates are some weeks around it, and nothing was changed after it.
     pub start: Timestamp,
+    /// Many tasks are in no space, as in accounts from before there were spaces: they are in
+    /// folders at the top, or directly in the account's root folder.
+    pub is_scattered: bool,
 }
 
 impl WorldSpec {
-    /// Starts at [`START`](crate::START).
+    /// Starts at [`START`](crate::START), with everything in spaces.
     pub fn new(seed: u64, tasks: usize) -> Self {
-        Self { seed, tasks, start: START }
+        Self { seed, tasks, start: START, is_scattered: false }
     }
 }
-
-const FIRST_NAMES: [&str; 12] =
-    ["Robin", "Kim", "Sascha", "Noor", "Jules", "Mika", "Toni", "Remy", "Ash", "Lou", "Ira", "Bo"];
-const LAST_NAMES: [&str; 10] =
-    ["Vale", "Marsh", "Holm", "Quill", "Reed", "Thorn", "Birch", "Lark", "Stone", "Wells"];
-const SPACES: [&str; 8] = [
-    "Boatyard",
-    "Garden",
-    "Workshop",
-    "Orchard",
-    "Observatory",
-    "Bakery",
-    "Lighthouse",
-    "Print room",
-];
-const THEMES: [&str; 12] = [
-    "Greenhouse",
-    "Rowing boat",
-    "Clock tower",
-    "Bird hide",
-    "Stone oven",
-    "Telescope mount",
-    "Kite festival",
-    "Harbor map",
-    "Cider press",
-    "Wooden bridge",
-    "Reading corner",
-    "Bee hives",
-];
-const STAGES_OF_WORK: [&str; 6] =
-    ["Plans", "First build", "Repairs", "Opening", "Upkeep", "Trials"];
-const VERBS: [&str; 14] = [
-    "Measure",
-    "Sand",
-    "Paint",
-    "Order",
-    "Sketch",
-    "Assemble",
-    "Check",
-    "Clean",
-    "Repair",
-    "Label",
-    "Carry",
-    "Polish",
-    "Test",
-    "Photograph",
-];
-const THINGS: [&str; 16] = [
-    "the hull",
-    "the oak bench",
-    "the window frames",
-    "the brass fittings",
-    "the signs",
-    "the roof tiles",
-    "the canvas",
-    "the shelves",
-    "the rope ladder",
-    "the seed trays",
-    "the lamp housing",
-    "the gate",
-    "the water tank",
-    "the tool rack",
-    "the map case",
-    "the stove",
-];
-const REMARKS: [&str; 6] = [
-    "Looks good.",
-    "Can this wait until <b>Thursday</b>?",
-    "The delivery is late.",
-    "I moved the tools to the shed.",
-    "Two pieces are missing.",
-    "Done, please have a look.",
-];
-
-/// The smallest PNG there is: one gray pixel.
-const PIXEL: &[u8] = &[
-    0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0,
-    1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0x3A, 0x7E, 0x9B, 0x55, 0, 0, 0, 10, b'I', b'D', b'A', b'T',
-    0x78, 0x9C, 0x63, 0x68, 0, 0, 0, 0x82, 0, 0x81, 0x77, 0xCD, 0x72, 0xB6, 0, 0, 0, 0, b'I', b'E',
-    b'N', b'D', 0xAE, 0x42, 0x60, 0x82,
-];
 
 /// From this size on, many tasks share one second of `updatedDate`, as after an import.
 const IMPORT_FROM: usize = 3000;
@@ -121,6 +46,9 @@ struct Generator {
     projects: Vec<Id>,
     categories: Vec<Id>,
     item_type: Id,
+    /// Decides what is outside of all spaces. Its own numbers, so that everything else is the same
+    /// as without it.
+    scatter: Option<Rng>,
 }
 
 impl World {
@@ -144,6 +72,7 @@ impl World {
             projects: Vec::new(),
             categories: Vec::new(),
             item_type: Id::default(),
+            scatter: spec.is_scattered.then(|| Rng::stream(spec.seed, 0x0F)),
             world,
         };
         generator.reference_data(spec.tasks);
@@ -258,6 +187,15 @@ impl Generator {
             }
             places.push(space);
         }
+        let mut top = Vec::new();
+        if self.scatter.is_some() {
+            for title in ["Old projects", "Shared with us"] {
+                let root = self.world.root.clone();
+                let row = self.world.new_folder(title, &[root], long_ago);
+                top.push(row.id.clone());
+                self.world.add_folder(row);
+            }
+        }
         for n in 0..(tasks / 25).max(1) {
             let theme = THEMES[n % THEMES.len()];
             let title = format!("{theme} {}", n / THEMES.len() + 1);
@@ -268,6 +206,11 @@ impl Generator {
             if self.rng.chance(0.08) {
                 parents.extend(self.rng.pick(&places).cloned());
                 parents.dedup();
+            }
+            if let Some(scatter) = &mut self.scatter
+                && scatter.chance(0.4)
+            {
+                parents = scatter.pick(&top).cloned().into_iter().collect();
             }
             let created = days_before(self.world.start, 200 + self.rng.below(150) as i64);
             let mut row = self.world.new_folder(&title, &parents, created);
@@ -332,6 +275,10 @@ impl Generator {
                 continue;
             }
             self.homes(&mut row, &project, &siblings);
+            let leaves = self.scatter.as_mut().is_some_and(|rng| rng.chance(0.1));
+            if leaves && !row.parents.is_empty() {
+                row.parents = vec![self.world.root.clone()];
+            }
             let after = last_planned.clone().filter(|_| self.rng.chance(0.45));
             self.dates(&mut row, after.as_ref().map(|(_, due)| *due));
             self.progress(&mut row, &project);

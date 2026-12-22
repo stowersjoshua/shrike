@@ -15,6 +15,7 @@
 
 mod apply;
 mod catalog;
+mod compare;
 mod display;
 mod error;
 mod folder_counts;
@@ -47,7 +48,7 @@ use model::{
 };
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
-pub use apply::{Applied, Confirmed, RequestNo, ScanDiff};
+pub use apply::{Applied, Confirmed, RequestNo};
 pub use error::StoreError;
 pub use intent::{Entity, Intent, IntentState, Slot, Value};
 pub use outbox::Trouble;

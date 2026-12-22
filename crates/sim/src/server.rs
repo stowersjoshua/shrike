@@ -102,6 +102,12 @@ impl Sim {
         Self::new(World::generate(&WorldSpec::new(seed, tasks)), seed)
     }
 
+    /// The same, but many tasks are in no space.
+    pub fn scattered(seed: u64, tasks: usize) -> Self {
+        let spec = WorldSpec { is_scattered: true, ..WorldSpec::new(seed, tasks) };
+        Self::new(World::generate(&spec), seed)
+    }
+
     pub fn with_quirks(mut self, quirks: Quirks) -> Self {
         self.quirks = quirks;
         self

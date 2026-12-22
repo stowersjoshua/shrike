@@ -38,7 +38,7 @@ A full sync is the same walk from the epoch, so it resumes after a crash. Bounds
 | Dependency type or lag changed | Refetch `/dependencies/{ids}`: open Gantt every 60 s, others with the scan |
 | Comments, attachments | `createdDate` windows of 7 and 30 days; edits and deletions only on refetching a task |
 
-**ID scan.** List the root with minimal fields, one request per 1,000 tasks. Fetch unknown or newer IDs. *Missing* IDs are only suspects, because offset paging can skip. Probe them, bisecting when one erased ID fails the batch **[obs]**:
+**ID scan.** List the root folder with minimal fields, one request per 1,000 tasks. Fetch unknown or newer IDs. *Missing* IDs are only suspects, because offset paging can skip. Probe them, bisecting when one erased ID fails the batch **[obs]**:
 
 - `WsTask` elsewhere: remove the membership; drop the task when no root holds it.
 - `RbTask`: tombstone.
