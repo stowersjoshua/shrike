@@ -10,8 +10,9 @@ use adw::prelude::*;
 use anyhow::{Context, Result, bail};
 use app::{Account, Options, Page};
 use demo::DemoBackend;
+use demo::known::people;
 use gtk::{gdk, gio, glib};
-use model::Backend;
+use model::{Backend, Edit};
 use ui_kit::{Clock, Density, Palette, Preferences, Style, ViewKind};
 
 use crate::input::{Input, LEFT, RIGHT};
@@ -85,6 +86,8 @@ const TURNS_ALLOWED: u32 = 100;
 
 struct Player {
     input: Input,
+    application: adw::Application,
+    options: Options,
     window: Shown,
     backend: DemoBackend,
     frames: Rc<Cell<u64>>,
@@ -92,6 +95,8 @@ struct Player {
     turns: Rc<Cell<u32>>,
     /// A key made GTK show the ring around the focus, and no click came after it.
     ring: Rc<Cell<bool>>,
+    /// The user closed the window.
+    closed: Rc<Cell<bool>>,
 }
 
 async fn play(
@@ -147,24 +152,8 @@ async fn play(
             adw::StyleManager::default().set_color_scheme(style);
             Shown::Page(stage::open(page, application, account)?)
         }
-        None => Shown::Main(Box::new(app::open(application, options).await)),
+        None => Shown::Main(Box::new(app::open(application, options.clone()).await)),
     };
-    let frames = Rc::new(Cell::new(0));
-    window.window().connect_realize({
-        let frames = frames.clone();
-        move |window| {
-            if let Some(clock) = window.frame_clock() {
-                let frames = frames.clone();
-                clock.connect_after_paint(move |_| frames.set(frames.get() + 1));
-            }
-        }
-    });
-    let ring = Rc::new(Cell::new(false));
-    window.window().present();
-    window.window().connect_focus_visible_notify({
-        let ring = ring.clone();
-        move |window| ring.set(ring.get() || GtkWindowExt::gets_focus_visible(window))
-    });
     let turns = Rc::new(Cell::new(0));
     glib::timeout_add_local(TURN, {
         let turns = turns.clone();
@@ -173,7 +162,18 @@ async fn play(
             glib::ControlFlow::Continue
         }
     });
-    let mut player = Player { input, window, backend: demo, frames, turns, ring };
+    let mut player = Player {
+        input,
+        application: application.clone(),
+        options,
+        window,
+        backend: demo,
+        frames: Rc::default(),
+        turns,
+        ring: Rc::default(),
+        closed: Rc::default(),
+    };
+    player.present();
     player.settle().await;
     for step in &scene.steps {
         player.step(step).await.with_context(|| format!("step {step:?}"))?;
@@ -185,6 +185,75 @@ async fn play(
 }
 
 impl Player {
+    /// Shows the window and follows what happens to it.
+    fn present(&self) {
+        let window = self.window.window();
+        window.connect_realize({
+            let frames = self.frames.clone();
+            move |window| {
+                if let Some(clock) = window.frame_clock() {
+                    let frames = frames.clone();
+                    clock.connect_after_paint(move |_| frames.set(frames.get() + 1));
+                }
+            }
+        });
+        if let Shown::Main(main) = &self.window {
+            let (main, closed) = (main.clone(), self.closed.clone());
+            window.connect_close_request(move |_| {
+                // As the program does it.
+                main.let_go();
+                closed.set(true);
+                glib::Propagation::Stop
+            });
+        }
+        window.present();
+        window.connect_focus_visible_notify({
+            let ring = self.ring.clone();
+            move |window| ring.set(ring.get() || GtkWindowExt::gets_focus_visible(window))
+        });
+    }
+
+    /// Starts the application again with the same data.
+    async fn restart(&mut self) -> Result<()> {
+        if !self.closed.take() {
+            bail!("the window is still open");
+        }
+        if let Err(error) = ui_kit::all_saved().await {
+            bail!("something is not saved: {error}");
+        }
+        self.window.window().destroy();
+        let window = app::open(&self.application, self.options.clone()).await;
+        self.window = Shown::Main(Box::new(window));
+        self.present();
+        Ok(())
+    }
+
+    /// Somebody else changes a task.
+    fn colleague(&self, title: &str, what: &str, to: &str) -> Result<()> {
+        let context = self.window.main()?.context();
+        let (set, catalog) = (context.data.tasks(), context.data.catalog());
+        let task = set.tasks.iter().find(|task| task.title == title);
+        let task = task.with_context(|| format!("no task {title} here"))?;
+        let edit = match what {
+            "title" => Edit::SetTitle(task.id, to.to_owned()),
+            "start" => {
+                let schedule = catalog.calendar.set_start(task.schedule, Some(to.parse()?));
+                Edit::SetSchedule(task.id, schedule)
+            }
+            "due" => {
+                let schedule = catalog.calendar.set_due(task.schedule, Some(to.parse()?));
+                Edit::SetSchedule(task.id, schedule)
+            }
+            "status" => {
+                let known = catalog.statuses.values().find(|status| status.name == to);
+                Edit::SetStatus(task.id, known.with_context(|| format!("no status {to}"))?.id)
+            }
+            _ => bail!("{what} is not a value that a colleague can change"),
+        };
+        self.backend.colleague(people::MARA, &edit)?;
+        Ok(())
+    }
+
     fn root(&self) -> gtk::Widget {
         self.window.window().clone().upcast()
     }
@@ -280,6 +349,8 @@ impl Player {
             }
             Step::ExpectColor(name, wanted) => self.expect_color(name, wanted).await?,
             Step::Sync(phase) => self.backend.set_phase(phase.clone()),
+            Step::Colleague(title, what, to) => self.colleague(title, what, to)?,
+            Step::Restart => self.restart().await?,
             Step::Wait(ms) => glib::timeout_future(Duration::from_millis(*ms)).await,
             Step::Expect(target, wanted) => match (tree::find(&self.root(), target), wanted) {
                 (Err(error), true) => return Err(error),

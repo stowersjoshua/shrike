@@ -29,6 +29,8 @@
 //! type "text"
 //! key ctrl+k                 # GTK names: Return, Escape, Left, F9, space, comma
 //! sync offline               # or: idle, syncing 40, slow, sign-in, failed "what happened"
+//! colleague "Shoreline drift model" start 2027-02-01  # changes it: also title, due, status
+//! restart                    # after the window was closed, as by ctrl+q: starts again
 //! wait 200                   # milliseconds; rarely needed, every step waits until all is drawn
 //! theme FILE                 # replaces the theme file while the window is open, by renaming
 //! theme-in-place FILE        # writes into the same file instead
@@ -85,6 +87,9 @@ pub enum Step {
     Theme(ThemeChange),
     ExpectColor(String, String),
     Sync(SyncPhase),
+    /// Somebody else changes this task: which value, and the new one.
+    Colleague(String, String, String),
+    Restart,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -269,6 +274,11 @@ impl Scene {
                 }
                 other => bail!("{other} is not a state of the sync"),
             }),
+            "colleague" => {
+                let word = |at: usize| rest.get(at).cloned().context("write: task, value, new one");
+                Step::Colleague(word(0)?, word(1)?, word(2)?)
+            }
+            "restart" => Step::Restart,
             "wait" => Step::Wait(first()?.parse()?),
             "expect" => Step::Expect(target(0)?, true),
             "expect-not" => Step::Expect(target(0)?, false),

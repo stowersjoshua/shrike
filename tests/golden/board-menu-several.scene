@@ -1,0 +1,6 @@
+# The same menu as in the table, with the same entries disabled.
+style dark
+open "Harbor Drone" board
+ctrl-click card:"Accessibility pass"
+ctrl-click card:"Navigation"
+right-click card:"Navigation"

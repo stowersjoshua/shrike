@@ -1,0 +1,10 @@
+# The same with a picker open in the dialog.
+style dark
+open "Harbor Drone" board
+key ctrl+n
+type "Order spare thrusters"
+click new-task-assignees
+key ctrl+q
+restart
+key ctrl+n
+expect "Here is what you had not finished."

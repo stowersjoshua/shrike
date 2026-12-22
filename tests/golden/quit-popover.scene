@@ -1,0 +1,10 @@
+# Ctrl+Q while a picker is open over the table. What waits in the last row is still there.
+style dark
+open "Harbor Drone" table
+key n
+type "Order spare seals"
+click "Airframe"
+key l
+key ctrl+q
+restart
+expect "Order spare seals"

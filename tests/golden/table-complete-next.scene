@@ -1,0 +1,4 @@
+# After a task is completed, the frame shows where the next key works, also after a click.
+open "Harbor Drone" table
+click title:"Water-ingress test"
+key ctrl+Return

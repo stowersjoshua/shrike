@@ -1,0 +1,6 @@
+# N adds a task in My Work too, for today and for me.
+style dark
+open my-work
+key j
+key n
+type "Call the yard"
