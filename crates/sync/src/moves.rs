@@ -357,6 +357,13 @@ impl Engine {
     /// Compares the dates before and after.
     fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
         let mover = view.intent(note.by)?.edit.task();
+        // If the moved task is somewhere else by now, its time is that of a later move, and that
+        // one took the others along as well.
+        let mover = mover.map(|task| view.server_task(task)).transpose()?.flatten();
+        let mover = match mover {
+            Some(task) if self.is_in_place(view, Some(note.by), &task.schedule)? => Some(task.id),
+            _ => None,
+        };
         let by = mover.map(|task| view.changed_at(task)).transpose()?.flatten();
         for (task, before) in &note.before {
             if matches!(self.push.look(Subject::Task(*task), 0), Some(Found::Gone)) {

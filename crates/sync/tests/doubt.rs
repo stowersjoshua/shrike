@@ -362,6 +362,36 @@ fn longer_dates_of_a_colleague_are_not_taken_for_a_move_by_wrike() {
     assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
 }
 
+/// Right after the first task has moved, the connection breaks, and a colleague moves the same task
+/// somewhere else. Wrike moves the second one along again, but this time because of the colleague.
+#[test]
+fn what_moves_along_with_a_move_of_a_colleague_is_theirs() {
+    let (mut run, ids) = at_rest();
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass_until(60, |run| run.sent.iter().any(|sent| changes(&sent.request, &ids.sand)));
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| reads(request, &paint).then(|| error(503))));
+    run.pass_until(5, |run| run.edits()[0].state == store::IntentState::Acknowledged);
+    run.offline = true;
+    run.pass(90);
+    run.sim.outside().set_dates(&ids.sand, days(18)).unwrap();
+    let theirs = start_of(&run, &ids.paint);
+    assert!(theirs > date(2026, 3, 18), "Wrike moves it along: {theirs}");
+    go_online(&mut run);
+    // Until then, the application has only heard from the first one.
+    run.pass(30);
+    run.disturb = None;
+    run.pass(1200);
+    assert_eq!(start_of(&run, &ids.paint), theirs, "nobody has decided yet");
+    let items = run.attention();
+    let is_asked = |item: &&model::AttentionItem| item.task == Some(run.id(&ids.paint));
+    assert!(items.iter().any(|item| is_asked(&item)), "{items:?}");
+}
+
 /// A link that Wrike does not tell anything about must not hold up a move forever.
 #[test]
 fn a_link_that_cannot_be_read_holds_up_no_move_forever() {
