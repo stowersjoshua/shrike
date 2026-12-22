@@ -4,6 +4,7 @@ description = "The real Backend: threads, HTTP, timers, secrets and wiring."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

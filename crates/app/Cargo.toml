@@ -4,6 +4,7 @@ description = "The application: window, navigation, actions and preferences."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 default-run = "wrike-client"
 

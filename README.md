@@ -9,8 +9,8 @@ It cannot sign in yet. `wrike-client --demo` shows everything with invented data
 
 ## Install
 
-There is no public download, because the owner has not chosen a license. Build the package for Fedora
-44 or 45; the computer needs only git, and podman or docker:
+There is no download yet. Build the package for Fedora 44 or 45; the computer needs only git, and
+podman or docker:
 
 ```sh
 packaging/build.sh 45                                       # 44, or nothing for both
@@ -82,3 +82,7 @@ cargo xtask help                   # tasks, landing and the other commands
 ```
 
 Start with [AGENTS.md](AGENTS.md). Decisions are in [docs/adr](docs/adr).
+
+## License
+
+[MIT](LICENSE). The package also names the licenses of the libraries that are compiled into it.

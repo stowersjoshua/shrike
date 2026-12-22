@@ -12,10 +12,27 @@ Version:        0.1.0%{?snapshot:~%{snapshot}}
 Release:        1%{?dist}
 Summary:        Unofficial desktop client for Wrike
 
-# PLACEHOLDER: the owner has not chosen a license, so nobody else may distribute this package.
-# Replace it here and in the metainfo file in data/, and add the licenses of the crates in the
-# program, which LICENSE.dependencies lists.
-License:        LicenseRef-Not-Set
+# The program is MIT. The rest is for what is compiled into it: the crates, which
+# LICENSE.dependencies lists, and SQLite, which is in the public domain.
+License:        %{shrink:
+    MIT AND
+    (MIT OR Apache-2.0) AND
+    (0BSD OR MIT OR Apache-2.0) AND
+    (Apache-2.0 OR ISC) AND
+    (Apache-2.0 OR ISC OR MIT) AND
+    (Apache-2.0 OR ISC OR MIT-0) AND
+    (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT) AND
+    (MIT OR Apache-2.0 OR LGPL-2.1-or-later) AND
+    (MIT OR Zlib OR Apache-2.0) AND
+    (Unlicense OR MIT) AND
+    Apache-2.0 AND
+    BSD-3-Clause AND
+    CDLA-Permissive-2.0 AND
+    ISC AND
+    Unicode-3.0 AND
+    Zlib AND
+    LicenseRef-Fedora-Public-Domain
+    }
 URL:            https://github.com/stowersjoshua/wrike-client
 Source0:        %{name}-%{version}.tar.xz
 Source1:        %{name}-%{version}-vendor.tar.xz
@@ -79,7 +96,7 @@ grep -qF '#define SQLITE_VERSION        "%{sqlite_version}"' vendor/libsqlite3-s
 %{buildroot}%{_bindir}/%{name} --version
 
 %files
-%license LICENSE.dependencies cargo-vendor.txt
+%license LICENSE LICENSE.dependencies cargo-vendor.txt
 %doc README.md
 %{_bindir}/%{name}
 %{_datadir}/applications/%{app_id}.desktop

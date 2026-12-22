@@ -4,6 +4,7 @@ description = "Invented data set and an in-memory Backend for UI work and golden
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]
