@@ -41,6 +41,9 @@ pub struct Record {
     made: BTreeMap<EditId, Action>,
     /// When the user answered a question about an edit, knowing what Wrike has instead.
     decided: BTreeMap<EditId, Action>,
+    /// When the user answered a question about an older edit that this one has replaced. They know
+    /// what Wrike has since then, but that makes this edit no newer.
+    informed: BTreeMap<EditId, Action>,
     /// What was on the screen, and at which action for the first time.
     seen: BTreeMap<(TaskId, Field, String), Action>,
 }
@@ -199,7 +202,7 @@ impl Record {
     }
 
     /// Call it after the answer. If a later edit takes the place of the one that the user wants, the
-    /// answer counts for that one.
+    /// user has seen what that one replaces.
     pub fn decided(&mut self, id: EditId, run: &Run) {
         let edits = run.edits();
         let Some(edit) = edits.iter().find(|edit| edit.id == id) else { return };
@@ -207,7 +210,7 @@ impl Record {
             other.state.is_live() && (other.entity, other.slot) == (edit.entity, edit.slot)
         });
         if let Some(later) = later.filter(|_| edit.state == IntentState::Replaced) {
-            self.decided.insert(later.id, self.actions);
+            self.informed.insert(later.id, self.actions);
         }
     }
 
@@ -301,7 +304,10 @@ impl Scenario {
             let is_known = edits.iter().any(|edit| {
                 let wanted = field.wanted(&edit.edit);
                 wanted.is_some_and(|(on, wanted)| on == task && Some(wanted) == asked)
-                    && seen.is_some_and(|seen| seen <= self.known().action_of(edit, edits))
+                    && seen.is_some_and(|seen| {
+                        let informed = self.known().informed.get(&edit.id).copied().unwrap_or(0);
+                        seen <= informed.max(self.known().action_of(edit, edits))
+                    })
             });
             assert!(
                 is_known,
@@ -373,8 +379,15 @@ impl Scenario {
             return;
         }
         let since = self.known().action_of(last, edits);
-        let is_expected =
-            next.effect.what == What::Rescheduled && self.moved_since(next.effect.no, since, edits);
+        // A later move of the user takes it away. What happens after that is no matter, also if
+        // the task comes by the same dates once more.
+        let sent = turns.iter().rposition(asks).unwrap_or(turns.len());
+        let mut left = turns[sent..].iter().filter(|turn| turn.from == wanted).chain([next]);
+        let is_expected = left.any(|turn| {
+            turn.effect.by_client
+                && turn.effect.what == What::Rescheduled
+                && self.moved_since(turn.effect.no, since, edits)
+        });
         // If it takes a while until all is to be seen that came of a move, and the user moves
         // something else meanwhile, nobody can tell which of the two moved the task.
         let begin = arrived.map(|at| turns[at].effect.at.as_second()).unwrap_or(0);
