@@ -1,0 +1,4 @@
+# Titles in scripts that are taller than Latin fit on their cards.
+size 1000x500
+style light
+open "Site days 🌊" board

@@ -5,7 +5,7 @@
 
 mod scroll;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk::graphene::{Point, Rect};
@@ -315,9 +315,9 @@ impl Page {
                 let Some(cell) = cell else { continue };
                 let item = |index: &usize| {
                     let task = &tasks[*index];
-                    let lines = shared.measurer.estimate(cell, task.id, &task.title);
+                    let title = shared.measurer.estimate(cell, task.id, &task.title);
                     let details = shared.source.has_details(task, cx);
-                    Item { id: task.id, lines: lines.count, exact: lines.exact, details }
+                    Item { id: task.id, title: title.height, exact: title.exact, details }
                 };
                 cell.set_items(indices.iter().map(item).collect());
                 cell.refresh();
@@ -467,11 +467,6 @@ impl Page {
                 }
             }
         }
-    }
-
-    /// Tasks whose cards have a widget now.
-    pub fn in_view(&self) -> HashSet<TaskId> {
-        self.cells().flat_map(Cell::live).collect()
     }
 }
 

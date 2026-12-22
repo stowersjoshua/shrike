@@ -1,11 +1,11 @@
 //! What a card shows about its task.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use model::query::{Context, When};
 use model::{Color, Contact, Importance, Property, SyncState, Task, TaskId};
-use ui_kit::{Avatars, LiveData, Signal, Subscription, format};
+use ui_kit::{Avatars, LiveData, format};
 
 /// Everything a card draws, ready to use.
 #[derive(Clone, Debug, PartialEq)]
@@ -23,6 +23,7 @@ pub struct Facts {
     pub parent: Option<String>,
     /// Done and all.
     pub subtasks: Option<(usize, usize)>,
+    /// Those known here; see [`Task::comment_count`].
     pub comments: usize,
     pub sync: SyncState,
 }
@@ -88,22 +89,11 @@ pub struct Source {
     data: LiveData,
     by: Cell<Property>,
     subtasks: RefCell<HashMap<TaskId, (usize, usize)>>,
-    /// Loaded one by one for the cards that are seen, because a [`Task`] does not carry it.
-    comments: RefCell<HashMap<TaskId, usize>>,
-    wanted: RefCell<HashSet<TaskId>>,
-    on_wanted: Signal<()>,
 }
 
 impl Source {
     pub fn new(data: &LiveData) -> Self {
-        Self {
-            data: data.clone(),
-            by: Cell::new(Property::Status),
-            subtasks: RefCell::default(),
-            comments: RefCell::default(),
-            wanted: RefCell::default(),
-            on_wanted: Signal::new(),
-        }
+        Self { data: data.clone(), by: Cell::new(Property::Status), subtasks: RefCell::default() }
     }
 
     pub fn update(&self, by: Property, subtasks: HashMap<TaskId, (usize, usize)>) {
@@ -118,7 +108,7 @@ impl Source {
             || task.sync != SyncState::Synced
             || task.schedule.due().is_some()
             || task.assignees.iter().any(|id| cx.catalog.contacts.contains_key(id))
-            || self.comments.borrow().get(&task.id).is_some_and(|count| *count > 0)
+            || task.comment_count > 0
             || self.subtasks.borrow().contains_key(&task.id)
             || task.parents.iter().any(|parent| self.data.task(*parent).is_some())
     }
@@ -146,10 +136,6 @@ impl Source {
                 (status.name.clone(), status.color)
             })
         });
-        let comments = self.comments.borrow().get(&id).copied();
-        if comments.is_none() && self.wanted.borrow_mut().insert(id) {
-            self.on_wanted.emit(&());
-        }
         Some(Facts {
             id,
             people,
@@ -159,43 +145,9 @@ impl Source {
             status,
             parent: task.parents.iter().find_map(|id| self.data.task(*id)).map(|task| task.title),
             subtasks: self.subtasks.borrow().get(&id).copied(),
-            comments: comments.unwrap_or(0),
+            comments: task.comment_count as usize,
             sync: task.sync,
             title: task.title,
         })
-    }
-
-    /// Cards that were shown without knowing the number of their comments.
-    pub fn take_wanted(&self) -> Vec<TaskId> {
-        self.wanted.borrow_mut().drain().collect()
-    }
-
-    /// Called while a card is being shown, so only plan the work here.
-    pub fn on_wanted(&self, f: impl Fn() + 'static) -> Subscription {
-        self.on_wanted.connect(move |()| f())
-    }
-
-    /// The number may be out of date; it is asked for when the card is shown again.
-    pub fn forget(&self, id: TaskId) {
-        self.comments.borrow_mut().remove(&id);
-    }
-
-    /// Returns whether the card looks different now.
-    pub fn set_comments(&self, id: TaskId, count: usize) -> bool {
-        self.comments.borrow_mut().insert(id, count).unwrap_or(0) != count
-    }
-
-    /// Something about these tasks changed, perhaps a comment. The old number is shown until the
-    /// new one is known. Without ids it may be any task.
-    pub fn recount(&self, ids: &[TaskId]) {
-        {
-            let (mut wanted, known) = (self.wanted.borrow_mut(), self.comments.borrow());
-            if ids.is_empty() {
-                wanted.extend(known.keys());
-            } else {
-                wanted.extend(ids.iter().filter(|id| known.contains_key(id)));
-            }
-        }
-        self.on_wanted.emit(&());
     }
 }

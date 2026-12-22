@@ -64,7 +64,6 @@ pub struct Board {
     /// How far each folder was scrolled when it was left, the last one at the end.
     scrolled: RefCell<Vec<(Scope, Position, Scrolled)>>,
     restoring: RefCell<Option<Scrolled>>,
-    pub counting: Cell<bool>,
     pub measuring: Cell<bool>,
 }
 
@@ -133,7 +132,6 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         told: RefCell::default(),
         scrolled: RefCell::default(),
         restoring: RefCell::default(),
-        counting: Cell::new(false),
         measuring: Cell::new(false),
     });
     board.listen();
@@ -169,16 +167,6 @@ impl Board {
             .tie(&self.root);
         context.selection.on_change(self.call(Self::selection_changed)).tie(&self.root);
         context.data.on_sync(self.call(Self::check_moves)).tie(&self.root);
-        let weak = self.this.clone();
-        context
-            .data
-            .on_any_task(move |ids| {
-                if let Some(board) = weak.upgrade() {
-                    board.shared.source.recount(ids);
-                }
-            })
-            .tie(&self.root);
-        self.shared.source.on_wanted(self.call(Self::count_later)).tie(&self.root);
 
         let focus = gtk::EventControllerFocus::new();
         let weak = self.this.clone();

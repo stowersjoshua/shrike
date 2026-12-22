@@ -17,7 +17,7 @@
 //! | `moves` | Moving cards, by pointer or keyboard, as edits |
 //! | `keys` | Moving the cursor and the cards by keyboard, and the commands |
 //! | `cursor` | The card the keyboard is on, and the selection |
-//! | `idle` | Work that waits until a board is on screen: exact heights, numbers of comments |
+//! | `idle` | Work that waits until a board is on screen: exact heights |
 //! | `chips` | The controls in the filter bar |
 //! | `board` | Holds all of it and reacts to changes |
 //!
