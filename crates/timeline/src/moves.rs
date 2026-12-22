@@ -220,11 +220,14 @@ pub fn nudge(plan: &Plan, task: TaskId, command: Command) -> Option<Preview> {
     })
 }
 
-/// Moves a task by calendar days, as the pointer does. It snaps to a working day.
+/// Moves a task by calendar days, as the pointer does. It snaps to a working day in the direction
+/// of the move.
 pub(crate) fn drag_by(plan: &Plan, task: TaskId, days: i32, whole_chain: bool) -> Option<Preview> {
     let schedule = plan.task(task)?.schedule;
     let first = Days::of(&schedule)?.start;
-    let to = plan.calendar().move_to(schedule, date_of(first + days));
+    let calendar = plan.calendar();
+    let day = calendar.snap(&schedule, date_of(first), date_of(first + days));
+    let to = calendar.move_to(schedule, day);
     if !whole_chain {
         return replace(plan, Change::Move, task, to);
     }

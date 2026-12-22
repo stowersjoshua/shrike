@@ -117,6 +117,36 @@ fn cap_gantt_edit__move_snaps_to_working_days_and_keeps_the_duration() {
 }
 
 #[test]
+fn cap_gantt_edit__move_back_from_a_monday_snaps_to_friday() {
+    // The 18th is a Monday.
+    let tasks = vec![task(1, "Survey", planned((1, 18), (1, 19))), task(2, "Go", milestone(1, 18))];
+    let mut screen = Screen::new(plan(tasks, Vec::new()));
+    for days in [-1.0, -2.0, -3.0] {
+        let at = screen.at(1, day(1, 18));
+        let pointer = Pointer::press(&screen, at).days(&mut screen, days);
+        assert_eq!(edited(&pointer.release(&screen)), [(1, day(1, 15), day(1, 18))]);
+        screen.draw(None);
+        let at = screen.at(2, day(1, 18));
+        let pointer = Pointer::press(&screen, at).days(&mut screen, days);
+        assert_eq!(edited(&pointer.release(&screen)), [(2, day(1, 15), day(1, 15))]);
+        screen.draw(None);
+    }
+}
+
+#[test]
+fn cap_gantt_edit__resize_snaps_in_the_direction_of_the_drag() {
+    let tasks = vec![task(1, "Survey", planned((1, 11), (1, 18)))];
+    let mut screen = Screen::new(plan(tasks, Vec::new()));
+    let bar = screen.scene.bars[0].rect;
+    let grab = |x: f64| Point { x, y: bar.middle() };
+    let due = Pointer::press(&screen, grab(bar.right() - 2.0)).days(&mut screen, -1.0);
+    assert_eq!(edited(&due.release(&screen)), [(1, day(1, 11), day(1, 15))]);
+    screen.draw(None);
+    let start = Pointer::press(&screen, grab(bar.x + 2.0)).days(&mut screen, -1.0);
+    assert_eq!(edited(&start.release(&screen)), [(1, day(1, 8), day(1, 18))]);
+}
+
+#[test]
 fn the_conflict_mark_follows_the_dates_of_the_drag() {
     // The report starts after the survey, and a milestone never moves by itself.
     let mut screen = screen();
