@@ -110,7 +110,7 @@ impl Source for TableView {
             Some(Line::Heading(at)) => lines.table.sections.get(at).map(|s| self.heading(s)),
             Some(Line::Add(at)) => {
                 let key = at.and_then(|at| lines.table.sections.get(at)).map(|s| &s.label.key);
-                let draft = self.draft(key.cloned());
+                let draft = self.slot(key).and_then(|slot| self.drafts.get(&slot));
                 Some(Content {
                     kind: Kind::Add { draft: draft.is_some() },
                     title: draft.unwrap_or_else(|| "Add a task".to_owned()),

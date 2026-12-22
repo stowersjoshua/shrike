@@ -98,6 +98,10 @@ impl Editor {
         self.text.set_text(text);
     }
 
+    pub fn on_change(&self, f: impl Fn(&str) + 'static) {
+        self.text.connect_changed(move |text| f(&text.text()));
+    }
+
     pub fn focus(&self, select: bool) {
         if select {
             self.text.grab_focus();

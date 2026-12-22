@@ -323,19 +323,22 @@ fn retitle(stage: &Stage, id: TaskId, text: &str) -> gtk::Text {
     entry
 }
 
-/// The title that is stored, also of a task that is not in the scope.
-fn stored_title(stage: &Stage, id: TaskId) -> String {
-    let title = Rc::new(RefCell::new(None));
+/// A task as it is stored, also one that is not in the scope.
+fn stored(stage: &Stage, id: TaskId) -> Option<model::Task> {
+    let task = Rc::new(RefCell::new(None));
     let reply = stage.backend.detail(id);
     gtk::glib::spawn_future_local({
-        let title = title.clone();
+        let task = task.clone();
         async move {
-            let detail = reply.await;
-            title.replace(Some(detail.map(|detail| detail.task.title).unwrap_or_default()));
+            task.replace(Some(reply.await.ok().map(|detail| detail.task)));
         }
     });
-    wait_until("the title is read", || title.borrow().is_some());
-    title.take().unwrap_or_default()
+    wait_until("the task is read", || task.borrow().is_some());
+    task.take().flatten()
+}
+
+fn stored_title(stage: &Stage, id: TaskId) -> String {
+    stored(stage, id).map(|task| task.title).unwrap_or_default()
 }
 
 #[test]
@@ -441,6 +444,103 @@ fn a_half_typed_task_waits_in_the_folder_it_was_typed_in() {
         assert_eq!(type_here(None), "");
         stage.open(Scope::Folder(folders::HARBOR_DRONE));
         assert_eq!(type_here(None), "Order spare seals");
+    });
+}
+
+#[test]
+fn cap_table__inline_edit_of_new_tasks_waits_over_a_restart() {
+    in_compositor("cap_table__inline_edit_of_new_tasks_waits_over_a_restart", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let by_status = |stage: &Stage| {
+            stage.cx.options.update(|settings| settings.group = Some(Property::Status));
+            settle();
+        };
+        // In the group of this task.
+        let entry_at = |stage: &Stage, title: &str| {
+            stage.cx.selection.select_only(stage.task(title));
+            settle();
+            stage.run("add-here");
+            stage.named("cell-editor").and_downcast::<gtk::Text>().expect("an entry")
+        };
+        let (backlog, ready) = ("Certification paperwork", "Pilot readiness review");
+        by_status(&stage);
+        entry_at(&stage, backlog).set_text("Ask the insurer");
+        entry_at(&stage, ready).set_text("Order spare seals");
+
+        // The entry is still open when the window closes.
+        let stage = stage.again(ViewKind::Table);
+        stage.open(Scope::Folder(folders::ESTUARY_MAPPER));
+        by_status(&stage);
+        assert!(!stage.rows().contains(&"Order spare seals".to_owned()), "another folder");
+        stage.open(Scope::Folder(folders::HARBOR_DRONE));
+        wait_until("they are back", || stage.rows().contains(&"Ask the insurer".to_owned()));
+        assert_eq!(entry_at(&stage, backlog).text(), "Ask the insurer");
+        let entry = entry_at(&stage, ready);
+        assert_eq!(entry.text(), "Order spare seals");
+        entry.emit_activate();
+        settle();
+        assert!(stage.cx.data.tasks().tasks.iter().any(|task| task.title == "Order spare seals"));
+
+        // What was created is not brought back, the other one is.
+        let stage = stage.again(ViewKind::Table);
+        stage.open(Scope::Folder(folders::HARBOR_DRONE));
+        by_status(&stage);
+        wait_until("it is back", || stage.rows().contains(&"Ask the insurer".to_owned()));
+        assert_eq!(entry_at(&stage, ready).text(), "");
+    });
+}
+
+#[test]
+fn cap_bulk_edit__apply_leaves_every_task_in_a_folder() {
+    in_compositor("cap_bulk_edit__apply_leaves_every_task_in_a_folder", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let ids = ["Airframe", "Navigation"].map(|title| stage.task(title));
+        let homes = || ids.map(|id| stored(&stage, id).expect("a task").folders);
+        let before = homes();
+        assert!(before.iter().all(|homes| *homes == [folders::HARBOR_DRONE]));
+        stage.cx.selection.set(ids.into(), Some(ids[0]));
+        settle();
+        // The folder they are in is the first entry. What is chosen counts when the picker closes.
+        let choose = |entries: &[u32]| {
+            let button = stage.named("bulk-location").and_downcast::<gtk::Button>();
+            button.expect("a button").emit_clicked();
+            settle();
+            let picker = stage.choose(entries[0]);
+            entries[1..].iter().for_each(|at| drop(stage.choose(*at)));
+            picker.popdown();
+            settle();
+        };
+        choose(&[0]);
+        assert_eq!(homes(), before, "it is their only one");
+        assert_eq!(stage.cx.edits.can_undo(), None);
+        choose(&[0, 1]);
+        let after = homes();
+        assert_eq!(after[0], after[1]);
+        assert_eq!(after[0].len(), 1);
+        assert_ne!(after[0], [folders::HARBOR_DRONE]);
+    });
+}
+
+#[test]
+fn commands_are_enabled_if_one_of_the_tasks_would_change() {
+    in_compositor("commands_are_enabled_if_one_of_the_tasks_would_change", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let (done, open) = (stage.task("Airframe"), stage.task("Navigation"));
+        let select = |ids: &[TaskId]| stage.cx.selection.set(ids.to_vec(), ids.first().copied());
+        let change = |edit| stage.backend.colleague(people::THEO, &edit).expect("allowed");
+        change(Edit::SetStatus(done, statuses::DONE));
+        change(Edit::SetSchedule(done, Schedule::UNSCHEDULED));
+        settle();
+        for command in ["complete", "move-dates"] {
+            select(&[done]);
+            assert!(!stage.is_enabled(command), "{command} would do nothing");
+            select(&[done, open]);
+            assert!(stage.is_enabled(command), "{command} for one of the two");
+        }
+        select(&[]);
+        for command in ["complete", "move-dates", "copy-tasks", "copy-links", "delete-tasks"] {
+            assert!(!stage.is_enabled(command), "{command} without a task");
+        }
     });
 }
 

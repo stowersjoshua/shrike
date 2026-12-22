@@ -3035,6 +3035,7 @@ dependencies = [
  "jiff",
  "libadwaita",
  "model",
+ "serde_json",
  "tracing",
  "ui-kit",
 ]

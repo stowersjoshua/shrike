@@ -6,10 +6,12 @@ use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::query::{Key, When};
 use model::{
     Catalog, ContactId, Edit, Field, FieldId, FieldKind, FieldValue, FolderId, Importance,
-    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task, TaskId,
+    MINUTES_PER_DAY, NewTask, Property, Schedule, StatusId, Task,
 };
 use ui_kit::change::{Change, schedules};
 use ui_kit::{format, importance_text};
+
+use crate::members::Members;
 
 /// Tasks of another workflow do not have the status and stay as they are.
 pub fn status(tasks: &[Task], to: StatusId, catalog: &Catalog) -> Option<Change> {
@@ -35,43 +37,23 @@ pub fn common<T: Clone + PartialEq>(tasks: &[Task], of: impl Fn(&Task) -> &[T]) 
     shared
 }
 
-/// `after` replaces what the tasks had in common. What only some of them have stays.
-fn members<T: Copy + PartialEq>(
-    what: &str,
-    tasks: &[Task],
-    after: &[T],
-    of: impl Fn(&Task) -> &[T],
-    add: impl Fn(TaskId, T) -> Edit,
-    remove: impl Fn(TaskId, T) -> Edit,
-) -> Option<Change> {
-    let before = common(tasks, &of);
-    let mut edits = Vec::new();
-    let mut changed = 0;
-    for task in tasks {
-        let known = edits.len();
-        // Adding goes first: a task must never be without any place.
-        let added = after.iter().filter(|value| !before.contains(value));
-        edits.extend(added.filter(|v| !of(task).contains(v)).map(|value| add(task.id, *value)));
-        let removed = before.iter().filter(|value| !after.contains(value));
-        edits.extend(removed.map(|value| remove(task.id, *value)));
-        changed += usize::from(edits.len() > known);
-    }
-    Change::new(what, changed, edits)
+/// One change of several edits, counted by task.
+fn of_edits(what: &str, edits: Vec<Edit>) -> Option<Change> {
+    let mut tasks: Vec<_> = edits.iter().filter_map(Edit::task).collect();
+    tasks.sort_unstable();
+    tasks.dedup();
+    Change::new(what, tasks.len(), edits)
 }
 
-pub fn people(tasks: &[Task], after: &[ContactId]) -> Option<Change> {
-    members(
-        "Assignees changed",
-        tasks,
-        after,
-        |task| &task.assignees,
-        Edit::AddAssignee,
-        Edit::RemoveAssignee,
-    )
+/// `after` replaces `shown`, which the tasks had in common when the picker opened. What only some
+/// of them have stays.
+pub fn people(tasks: &[Task], shown: &[ContactId], after: &[ContactId]) -> Option<Change> {
+    of_edits("Assignees changed", Members::people(tasks, shown).pick(after))
 }
 
-pub fn folders(tasks: &[Task], after: &[FolderId]) -> Option<Change> {
-    members("Location changed", tasks, after, |t| &t.folders, Edit::AddFolder, Edit::RemoveFolder)
+/// Like [`people`]. The last folder of a task stays.
+pub fn folders(tasks: &[Task], shown: &[FolderId], after: &[FolderId]) -> Option<Change> {
+    of_edits("Location changed", Members::folders(tasks, shown).pick(after))
 }
 
 /// Sets the start or due date as typed. `None` clears it.
@@ -106,7 +88,7 @@ pub fn field(tasks: &[Task], field: &Field, to: &Option<FieldValue>) -> Option<C
     })
 }
 
-/// Like `members`, for a field that holds several values.
+/// Like [`people`], for a field that holds several values.
 fn merged<T: Clone + PartialEq>(now: &[T], before: &[T], after: &[T]) -> Vec<T> {
     let kept = now.iter().filter(|value| after.contains(value) || !before.contains(value));
     let mut merged: Vec<T> = kept.cloned().collect();

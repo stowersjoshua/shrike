@@ -190,7 +190,7 @@ fn cap_bulk_edit__apply_changes_only_the_people_and_places_the_user_touched() {
     two[0].assignees = vec![people::MARA, people::THEO];
     two[1].assignees = vec![people::MARA, people::INES];
     // The picker shows Mara, whom both have. The user swaps her for Ravi.
-    let change = change::people(&two, &[people::RAVI]).expect("something changes");
+    let change = change::people(&two, &[people::MARA], &[people::RAVI]).expect("something changes");
     assert_eq!(
         change.batch.edits,
         [
@@ -200,11 +200,12 @@ fn cap_bulk_edit__apply_changes_only_the_people_and_places_the_user_touched() {
             Edit::RemoveAssignee(two[1].id, people::MARA),
         ]
     );
-    assert_eq!(change::people(&two, &[people::MARA]), None);
+    assert_eq!(change::people(&two, &[people::MARA], &[people::MARA]), None);
 
     two[0].folders = vec![folders::HARBOR_DRONE];
     two[1].folders = vec![folders::HARBOR_DRONE];
-    let change = change::folders(&two[..1], &[folders::ERRANDS]).expect("it moves");
+    let change = change::folders(&two[..1], &[folders::HARBOR_DRONE], &[folders::ERRANDS])
+        .expect("it moves");
     // At no time is the task without a place.
     assert_eq!(
         change.batch.edits,

@@ -1,10 +1,13 @@
 //! Pickers for one property of some tasks, opened from a cell or from the bar for many tasks.
+//!
+//! What was picked is compared with the tasks as they are then, not as they were when the picker
+//! opened: a colleague may have been quicker.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use model::{Color, Field, FieldKind, FieldValue, Property, Task};
+use model::{Catalog, Color, Field, FieldKind, FieldValue, FolderId, Property, Task};
 use ui_kit::change::{current, submit};
 use ui_kit::{
     Choice, Mark, Pick, ViewContext, date_picker, folder_picker, importance_picker, person_picker,
@@ -12,11 +15,12 @@ use ui_kit::{
 };
 
 use crate::change::{self, Values, common};
+use crate::members::{Members, NEEDS_FOLDER};
 
 /// `None` if the property is typed instead, or cannot be changed.
 pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popover> {
     let catalog = cx.data.catalog();
-    let edits = cx.edits.clone();
+    let (edits, data) = (cx.edits.clone(), cx.data.clone());
     Some(match property {
         Property::Status => {
             let known = |task: &Task| Some(catalog.statuses.get(&task.status)?.workflow);
@@ -27,7 +31,7 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
             let all = catalog.clone();
             status_picker(&catalog, &workflows, now, Pick::One, move |picked| {
                 if let Some(status) = picked.first() {
-                    submit(&edits, change::status(&tasks, *status, &all));
+                    submit(&edits, change::status(&current(&tasks, &data), *status, &all));
                 }
             })
         }
@@ -35,24 +39,37 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
             let now = common(&tasks, |task| std::slice::from_ref(&task.importance));
             importance_picker(now, Pick::One, move |picked| {
                 if let Some(importance) = picked.first() {
-                    submit(&edits, change::importance(&tasks, *importance));
+                    submit(&edits, change::importance(&current(&tasks, &data), *importance));
                 }
             })
         }
         Property::Assignees => {
             let now = common(&tasks, |task| &task.assignees);
+            let shown = now.clone();
             many(
                 now.clone(),
                 |on_pick| person_picker(&catalog, now, Pick::Many, on_pick),
-                move |picked| submit(&edits, change::people(&tasks, picked)),
+                move |picked| {
+                    submit(&edits, change::people(&current(&tasks, &data), &shown, picked));
+                },
             )
         }
         Property::Folders => {
             let now = common(&tasks, |task| &task.folders);
+            let (shown, before) = (now.clone(), tasks.clone());
             many(
                 now.clone(),
-                |on_pick| folder_picker(&catalog, now, Pick::Many, on_pick),
-                move |picked| submit(&edits, change::folders(&tasks, picked)),
+                |on_pick| {
+                    folders(&catalog, now.clone(), move |picked| {
+                        on_pick(picked);
+                        let mut members = Members::folders(&before, &now);
+                        members.pick(picked);
+                        members.is_waiting(picked)
+                    })
+                },
+                move |picked| {
+                    submit(&edits, change::folders(&current(&tasks, &data), &shown, picked));
+                },
             )
         }
         Property::Start | Property::Due => {
@@ -63,7 +80,7 @@ pub fn property(property: Property, tasks: Vec<Task>, cx: &ViewContext) -> Optio
             let first = tasks.first().and_then(date);
             let same = first.filter(|_| tasks.iter().all(|task| date(task) == first));
             let clear = tasks.iter().any(|task| date(task).is_some());
-            let (today, data) = (cx.data.clock().today(), cx.data.clone());
+            let today = cx.data.clock().today();
             date_picker(cx.data.clock(), same, clear, move |picked| {
                 let tasks = current(&tasks, &data);
                 submit(&edits, change::date(&tasks, property, picked, &catalog, today));
@@ -98,7 +115,7 @@ fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popov
             picker(&hint, choices, selected, Pick::One, move |picked| {
                 if let Some(choice) = picked.first() {
                     let to = choice.clone().map(FieldValue::Choice);
-                    submit(&edits, change::field(&tasks, &field, &to));
+                    submit(&edits, change::field(&current(&tasks, &data), &field, &to));
                 }
             })
         }
@@ -145,11 +162,44 @@ fn custom(field: Field, tasks: Vec<Task>, cx: &ViewContext) -> Option<gtk::Popov
             let clear = tasks.iter().any(|task| task.fields.contains_key(&field.id));
             date_picker(cx.data.clock(), date, clear, move |picked| {
                 let to = picked.map(FieldValue::Date);
-                submit(&edits, change::field(&tasks, &field, &to));
+                submit(&edits, change::field(&current(&tasks, &data), &field, &to));
             })
         }
         _ => return None,
     })
+}
+
+/// Folders for tasks that are in some already. `on_pick` tells whether a task has to stay where it
+/// is until another folder is chosen, and then the picker says so.
+pub fn folders(
+    catalog: &Catalog,
+    selected: Vec<FolderId>,
+    on_pick: impl Fn(&[FolderId]) -> bool + 'static,
+) -> gtk::Popover {
+    let note = gtk::Label::builder()
+        .label(NEEDS_FOLDER)
+        .xalign(0.0)
+        .wrap(true)
+        .css_classes(["dimmed", "caption"])
+        .margin_start(12)
+        .margin_end(12)
+        .margin_top(8)
+        .margin_bottom(10)
+        .accessible_role(gtk::AccessibleRole::Alert)
+        .visible(false)
+        .build();
+    let popover = folder_picker(catalog, selected, Pick::Many, {
+        let note = note.clone();
+        move |picked| note.set_visible(on_pick(picked))
+    });
+    if let Some(list) = popover.child() {
+        popover.set_child(gtk::Widget::NONE);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.append(&list);
+        content.append(&note);
+        popover.set_child(Some(&content));
+    }
+    popover
 }
 
 fn mark(color: Option<Color>) -> Mark {
