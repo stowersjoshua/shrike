@@ -6,10 +6,13 @@ mod common;
 
 use common::*;
 use jiff::Timestamp;
+use jiff::civil::date;
+use model::calendar::add_days;
+use model::limits::{self, LONGEST, LONGEST_DAYS, Limit};
 use model::replay::{self, Context, Effect, Inverse};
 use model::{
-    Catalog, ContactId, Edit, FieldValue, FolderId, Importance, Link, LinkId, LinkKind, NewTask,
-    Schedule, Side, SyncState, TaskId, WorkCalendar,
+    BackendError, Catalog, ContactId, Edit, FieldValue, FolderId, Importance, Link, LinkId,
+    LinkKind, NewTask, Schedule, Side, SyncState, TaskId, WorkCalendar,
 };
 use proptest::prelude::*;
 
@@ -119,6 +122,35 @@ fn senseless_edits_are_refused() {
         assert!(replay::check(&edit).is_err(), "{edit:?}");
     }
     assert_eq!(replay::check(&Edit::CreateTask(new_task())), Ok(()));
+}
+
+#[test]
+fn dates_and_durations_that_wrike_refuses_are_told_apart() {
+    let calendar = WorkCalendar::default();
+    let plan = |first, last| calendar.plan(first, last, false);
+    let last = date(2099, 12, 31);
+    // 750 weeks of five days are one day too many.
+    let monday = date(2027, 1, 4);
+    let weeks = |count: i64| plan(monday, add_days(monday, count * 7 - 3));
+    for (schedule, limit) in [
+        (Schedule::UNSCHEDULED, None),
+        (plan(date(2099, 12, 1), last), None),
+        (plan(date(1970, 1, 1), date(1970, 1, 2)), None),
+        (weeks(749), None),
+        (Schedule::Backlog { duration: Some(LONGEST) }, None),
+        (plan(last, date(2100, 1, 1)), Some(Limit::Last)),
+        (Schedule::Milestone { due: date(2100, 1, 1).at(17, 0, 0, 0) }, Some(Limit::Last)),
+        (plan(date(1969, 12, 31), date(1970, 1, 2)), Some(Limit::First)),
+        (plan(monday, last), Some(Limit::Longest)),
+        (weeks(750), Some(Limit::Longest)),
+        (Schedule::Backlog { duration: Some(LONGEST + 1) }, Some(Limit::Longest)),
+    ] {
+        assert_eq!(limits::passed(&schedule), limit, "{schedule:?}");
+        let checked = replay::check(&Edit::SetSchedule(TaskId(1), schedule));
+        let reason = limit.map(|limit| BackendError::Invalid(format!("{limit}.")));
+        assert_eq!(checked.err(), reason, "{schedule:?}");
+    }
+    assert_eq!(LONGEST_DAYS, 3_749, "the text names it");
 }
 
 #[test]

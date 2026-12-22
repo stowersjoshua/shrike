@@ -8,7 +8,8 @@
 //!
 //! The logic that views and backends share sits in modules: [`replay`] (what an edit does to a
 //! task), [`query`] (filter, sort, group, arrange), [`calendar`] (working days, moving tasks),
-//! [`dates_input`] (typed dates and durations), [`fields_input`] (typed numbers and times) and [`search`] (ranking titles in the palette).
+//! [`limits`] (the dates Wrike accepts), [`dates_input`] (typed dates and durations),
+//! [`fields_input`] (typed numbers and times) and [`search`] (ranking titles in the palette).
 //! None of it reads a clock: today and the time zone are always parameters.
 //!
 //! With the feature `conformance` there is also a test suite that every [`Backend`] has to pass.
@@ -23,6 +24,7 @@ mod edit;
 pub mod fields_input;
 mod id_map;
 mod ids;
+pub mod limits;
 pub mod query;
 pub mod replay;
 mod schedule;

@@ -9,7 +9,7 @@ use jiff::Timestamp;
 
 use crate::{
     BackendError, Catalog, Edit, FieldValue, Link, LinkId, LinkKind, NewTask, Schedule, Side,
-    StatusGroup, StatusId, SyncState, Task, TaskId,
+    StatusGroup, StatusId, SyncState, Task, TaskId, limits,
 };
 
 /// What replaying needs besides the task and the edit.
@@ -383,23 +383,18 @@ fn check_title(title: &str) -> Result<(), BackendError> {
 }
 
 fn check_schedule(schedule: &Schedule) -> Result<(), BackendError> {
-    /// Wrike's limits.
-    const YEARS: std::ops::Range<i16> = 1970..2100;
-    const MAX_MINUTES: i64 = 1_800_000;
-
     if let Schedule::Planned { start, due, .. } = schedule
         && start > due
     {
         return invalid("The start must not be after the due date.");
     }
-    if schedule.duration().is_some_and(|minutes| !(0..MAX_MINUTES).contains(&minutes)) {
-        return invalid("The duration is out of range.");
+    if schedule.duration().is_some_and(|minutes| minutes < 0) {
+        return invalid("The duration must not be negative.");
     }
-    let years = schedule.span().map(|(first, last)| [first.year(), last.year()]);
-    if years.is_some_and(|years| years.iter().any(|year| !YEARS.contains(year))) {
-        return invalid("The date must be between 1970 and 2099.");
+    match limits::passed(schedule) {
+        Some(limit) => invalid(&format!("{limit}.")),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn invalid(message: &str) -> Result<(), BackendError> {
