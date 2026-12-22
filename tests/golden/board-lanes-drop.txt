@@ -81,25 +81,41 @@ window 0,0 1440x900
       img "Ines Sato" 275,140 20x20
       label "Ines Sato" 302,137 59x26
       label "2" 368,137 8x26
-    option "Sonar driver port, due Jan 20, assigned to Ines Sato, subtask of Navigation, 0 of 1 subtask done" 822,175 257x60
-      card "Sonar driver port" 822,175 257x60
-    option "Depth filter tuning, due Jan 20, high importance, assigned to Ines Sato, subtask of Sonar driver port" 822,242 257x60
-      card "Depth filter tuning" 822,242 257x60
+    group "Ines Sato, Backlog, 0 tasks" 248,167 273x147
+    group "Ines Sato, Ready, 0 tasks" 531,167 273x147
+    group "Ines Sato, In Progress, 2 tasks" 814,167 273x147
+      option "Sonar driver port, due Jan 20, assigned to Ines Sato, subtask of Navigation, 0 of 1 subtask done" 822,175 257x60
+        card "Sonar driver port" 822,175 257x60
+      option "Depth filter tuning, due Jan 20, high importance, assigned to Ines Sato, subtask of Sonar driver port" 822,242 257x60
+        card "Depth filter tuning" 822,242 257x60
+    group "Ines Sato, In Review, 0 tasks" 1097,167 273x147
+    group "Ines Sato, Blocked, 0 tasks" 1380,167 273x147
+    group "Ines Sato, Done, 0 tasks" 1663,167 273x147
+    group "Ines Sato, On Hold, 0 tasks" 1946,167 273x147
+    group "Ines Sato, Canceled, 0 tasks" 2229,167 273x147
     button "Collapse Mara Okafor, 5 tasks" 248,324 156x26
       img "pan-down-symbolic" 256,324 12x26
       img "Mara Okafor" 275,327 20x20
       label "Mara Okafor" 302,324 79x26
       label "5" 388,324 8x26
-    option "Accessibility pass, due Feb 14, assigned to Mara Okafor, subtask of Operator console" 256,362 257x60
-      card "Accessibility pass" 256,362 257x60
-    option "Seal supplier selected, due Jan 29, assigned to Mara Okafor, subtask of Airframe" 539,429 257x60
-      card "Seal supplier selected" 539,429 257x60
-    option "Alarm acknowledgement flow, due Feb 7, assigned to Mara Okafor, subtask of Operator console" 539,496 257x60
-      card "Alarm acknowledgement flow" 539,496 257x60
-    option "Harbor trial dry run, due Feb 18, assigned to Mara Okafor, subtask of Navigation" 539,362 257x60
-      card "Harbor trial dry run" [selected, cursor] 539,362 257x60
-    option "Live track overlay, due Jan 22, high importance, assigned to Mara Okafor, subtask of Operator console" 822,362 257x60
-      card "Live track overlay" 822,362 257x60
+    group "Mara Okafor, Backlog, 1 task" 248,354 273x214
+      option "Accessibility pass, due Feb 14, assigned to Mara Okafor, subtask of Operator console" 256,362 257x60
+        card "Accessibility pass" 256,362 257x60
+    group "Mara Okafor, Ready, 3 tasks" 531,354 273x214
+      option "Seal supplier selected, due Jan 29, assigned to Mara Okafor, subtask of Airframe" 539,429 257x60
+        card "Seal supplier selected" 539,429 257x60
+      option "Alarm acknowledgement flow, due Feb 7, assigned to Mara Okafor, subtask of Operator console" 539,496 257x60
+        card "Alarm acknowledgement flow" 539,496 257x60
+      option "Harbor trial dry run, due Feb 18, assigned to Mara Okafor, subtask of Navigation" 539,362 257x60
+        card "Harbor trial dry run" [selected, cursor] 539,362 257x60
+    group "Mara Okafor, In Progress, 1 task" 814,354 273x214
+      option "Live track overlay, due Jan 22, high importance, assigned to Mara Okafor, subtask of Operator console" 822,362 257x60
+        card "Live track overlay" 822,362 257x60
+    group "Mara Okafor, In Review, 0 tasks" 1097,354 273x214
+    group "Mara Okafor, Blocked, 0 tasks" 1380,354 273x214
+    group "Mara Okafor, Done, 0 tasks" 1663,354 273x214
+    group "Mara Okafor, On Hold, 0 tasks" 1946,354 273x214
+    group "Mara Okafor, Canceled, 0 tasks" 2229,354 273x214
     button "Show Ravi Venn, 3 tasks" 248,578 140x26
       img "pan-end-symbolic" 256,578 12x26
       img "Ravi Venn" 275,581 20x20
@@ -110,28 +126,44 @@ window 0,0 1440x900
       img "Theo Brandt" 275,615 20x20
       label "Theo Brandt" 302,612 78x26
       label "6" 387,612 8x26
-    option "Certification paperwork, due Feb 17, high importance, assigned to Theo Brandt, 0 of 2 subtasks done" 256,650 257x60
-      card "Certification paperwork" 256,650 257x60
-    option "Draft hazard log, due Feb 10, assigned to Theo Brandt, subtask of Certification paperwork" 256,717 257x60
-      card "Draft hazard log" 256,717 257x60
-    option "Insurance certificate, due Feb 17, assigned to Theo Brandt, subtask of Certification paperwork" 256,784 257x60
-      card "Insurance certificate" 256,784 257x60
-    option "Water-ingress test, due Jan 28, assigned to Theo Brandt, subtask of Airframe" 539,650 257x60
-      card "Water-ingress test" 539,650 257x60
-    option "Pilot readiness review, due Feb 19, assigned to Theo Brandt" 539,717 257x60
-      card "Pilot readiness review" 539,717 257x60
-    option "Machine prototype frame, due Jan 21, high importance, assigned to Theo Brandt, subtask of Airframe" 822,650 257x60
-      card "Machine prototype frame" 822,650 257x60
+    group "Theo Brandt, Backlog, 3 tasks" 248,642 273x214
+      option "Certification paperwork, due Feb 17, high importance, assigned to Theo Brandt, 0 of 2 subtasks done" 256,650 257x60
+        card "Certification paperwork" 256,650 257x60
+      option "Draft hazard log, due Feb 10, assigned to Theo Brandt, subtask of Certification paperwork" 256,717 257x60
+        card "Draft hazard log" 256,717 257x60
+      option "Insurance certificate, due Feb 17, assigned to Theo Brandt, subtask of Certification paperwork" 256,784 257x60
+        card "Insurance certificate" 256,784 257x60
+    group "Theo Brandt, Ready, 2 tasks" 531,642 273x214
+      option "Water-ingress test, due Jan 28, assigned to Theo Brandt, subtask of Airframe" 539,650 257x60
+        card "Water-ingress test" 539,650 257x60
+      option "Pilot readiness review, due Feb 19, assigned to Theo Brandt" 539,717 257x60
+        card "Pilot readiness review" 539,717 257x60
+    group "Theo Brandt, In Progress, 1 task" 814,642 273x214
+      option "Machine prototype frame, due Jan 21, high importance, assigned to Theo Brandt, subtask of Airframe" 822,650 257x60
+        card "Machine prototype frame" 822,650 257x60
+    group "Theo Brandt, In Review, 0 tasks" 1097,642 273x214
+    group "Theo Brandt, Blocked, 0 tasks" 1380,642 273x214
+    group "Theo Brandt, Done, 0 tasks" 1663,642 273x214
+    group "Theo Brandt, On Hold, 0 tasks" 1946,642 273x214
+    group "Theo Brandt, Canceled, 0 tasks" 2229,642 273x214
     button "Collapse Nobody assigned, 3 tasks" 248,866 161x26
       img "pan-down-symbolic" 256,866 12x26
       label "Nobody assigned" 275,866 111x26
       label "3" 393,866 8x26
-    option "Airframe, due Feb 5, 1 of 4 subtasks done" 822,904 257x60
-      card "Airframe" 822,904 257x60
-    option "Navigation, due Feb 18, 0 of 4 subtasks done" 822,971 257x60
-      card "Navigation" 822,971 257x60
-    option "Operator console, due Feb 17, 0 of 4 subtasks done" 822,1038 257x60
-      card "Operator console" 822,1038 257x60
+    group "Nobody assigned, Backlog, 0 tasks" 248,896 273x214
+    group "Nobody assigned, Ready, 0 tasks" 531,896 273x214
+    group "Nobody assigned, In Progress, 3 tasks" 814,896 273x214
+      option "Airframe, due Feb 5, 1 of 4 subtasks done" 822,904 257x60
+        card "Airframe" 822,904 257x60
+      option "Navigation, due Feb 18, 0 of 4 subtasks done" 822,971 257x60
+        card "Navigation" 822,971 257x60
+      option "Operator console, due Feb 17, 0 of 4 subtasks done" 822,1038 257x60
+        card "Operator console" 822,1038 257x60
+    group "Nobody assigned, In Review, 0 tasks" 1097,896 273x214
+    group "Nobody assigned, Blocked, 0 tasks" 1380,896 273x214
+    group "Nobody assigned, Done, 0 tasks" 1663,896 273x214
+    group "Nobody assigned, On Hold, 0 tasks" 1946,896 273x214
+    group "Nobody assigned, Canceled, 0 tasks" 2229,896 273x214
     scrollbar 236,889 1204x11
     scrollbar 1429,133 11x767
   button "Back" #back 247,10 28x26

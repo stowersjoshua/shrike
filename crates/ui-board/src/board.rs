@@ -18,6 +18,7 @@ use crate::cell::Shared;
 use crate::chips::Chips;
 use crate::drag::Drag;
 use crate::facts::Source;
+use crate::holder::Holder;
 use crate::layer::DragLayer;
 use crate::measure::{Measurer, Metrics};
 use crate::memory::Memory;
@@ -33,7 +34,7 @@ pub struct Board {
     pub layer: DragLayer,
     pub chips: Chips,
     notice: Notice,
-    holder: adw::Bin,
+    holder: Holder,
     page: RefCell<Option<Rc<Page>>>,
     plan: RefCell<Option<Rc<Plan>>>,
     /// `None` until it was loaded.
@@ -77,7 +78,9 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
     static STYLE: std::sync::Once = std::sync::Once::new();
     STYLE.call_once(|| ui_kit::add_style(include_str!("style.css")));
 
-    let holder = adw::Bin::builder().vexpand(true).hexpand(true).build();
+    let holder = Holder::default();
+    holder.set_vexpand(true);
+    holder.set_hexpand(true);
     let notice = Notice::new();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
     content.append(notice.widget());

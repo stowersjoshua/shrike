@@ -63,6 +63,7 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
         .env("GDK_DEBUG", "no-portals")
         .env("GSETTINGS_BACKEND", "memory")
         .env("GSK_RENDERER", "cairo")
+        .env("GTK_A11Y", "none")
         .stdin(Stdio::null())
         .output()
         .expect("run this with ./dev/run, which has the compositor");
@@ -73,6 +74,11 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
         println!("{measured}");
     }
     assert!(text.contains("1 passed"), "{text}\n{errors}");
+    let warnings: Vec<_> = errors
+        .lines()
+        .filter(|line| line.contains("-CRITICAL **") || line.contains("-WARNING **"))
+        .collect();
+    assert!(warnings.is_empty(), "GTK complained:\n{}", warnings.join("\n"));
 }
 
 pub async fn wait(milliseconds: u64) {

@@ -1,9 +1,9 @@
 //! What a drag, a key or a click changes, and what happens if somebody else is quicker.
 
+use adw::prelude::*;
 use demo::known::{folders, people, statuses, tasks};
 use demo::{Clock, DataSet, DemoBackend, Options};
 use gtk::gdk;
-use gtk::prelude::*;
 use model::{Backend, Edit, Property, Scope, TaskId, ViewSettings};
 use ui_kit::Position;
 
@@ -269,6 +269,41 @@ fn headings_stay_above_their_columns_in_a_wide_window() {
     });
 }
 
+/// As when the task pane opens: the board gets narrower, and a breakpoint takes a picture of it
+/// before the layout is finished. The stage fails if GTK complains that it had to leave out cells.
+#[test]
+fn cards_stay_on_screen_when_the_board_gets_another_size() {
+    play("pointer::cards_stay_on_screen_when_the_board_gets_another_size", || async {
+        let stage = Stage::open(DemoBackend::new(), HARBOR, (1200, 700)).await;
+        stage.window.set_child(gtk::Widget::NONE);
+        let content = adw::BreakpointBin::builder()
+            .width_request(100)
+            .height_request(100)
+            .child(&stage.meter)
+            .build();
+        let narrow = adw::BreakpointCondition::parse("max-width: 1000sp").expect("a condition");
+        content.add_breakpoint(adw::Breakpoint::new(narrow));
+        let split = adw::OverlaySplitView::builder()
+            .sidebar_position(gtk::PackType::End)
+            .min_sidebar_width(340.0)
+            .show_sidebar(false)
+            .sidebar(&gtk::Box::new(gtk::Orientation::Vertical, 0))
+            .content(&content)
+            .build();
+        split.settings().set_gtk_enable_animations(false);
+        stage.window.set_child(Some(&split));
+        wait(300).await;
+        let before = stage.in_view(0);
+        assert!(!before.is_empty());
+        for shown in [true, false] {
+            split.set_show_sidebar(shown);
+            wait(300).await;
+            assert_eq!(content.current_breakpoint().is_some(), shown);
+        }
+        assert_eq!(stage.in_view(0), before);
+    });
+}
+
 /// `cargo test --release -p ui-board --test board -- --ignored --nocapture`
 #[test]
 #[ignore = "measures time, which says something only in a release build"]
@@ -279,7 +314,7 @@ fn speed_of_dragging_5000_cards() {
         let demo = DemoBackend::with(data, clock, Options::default());
         let stage = Stage::open(demo, Scope::Folder(folders::GENERATED), (1440, 900)).await;
         wait(1000).await;
-        stage.run("select-all-cards").await;
+        stage.run("select-all").await;
         let count = stage.context.selection.len();
         let from = (130.0, 100.0);
         let started = std::time::Instant::now();

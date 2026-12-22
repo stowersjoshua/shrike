@@ -26,7 +26,7 @@ impl Board {
         let before = self.shared.cursor.replace(Some((cursor, spot)));
         let selection = &self.shared.context.selection;
         if selection.cursor() != Some(cursor) || before != *self.shared.cursor.borrow() {
-            self.follow.set(Some(cursor).filter(|_| !self.pointing.get()));
+            self.follow.set((!self.pointing.get()).then_some(cursor));
         }
         selection.set(ids, Some(cursor));
         // Also if only the spot is another one, of which the selection knows nothing.
