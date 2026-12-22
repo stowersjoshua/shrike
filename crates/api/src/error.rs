@@ -45,7 +45,7 @@ pub enum NetError {
     NotSent { reason: String },
 
     /// The request may or may not have taken effect: timeout, lost connection, unreadable answer.
-    /// Check by reading before sending a write again.
+    /// Check by reading before sending a write again. Also a download that could not be saved.
     #[error("no usable answer from Wrike: {reason}")]
     Ambiguous { reason: String },
 

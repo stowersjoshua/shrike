@@ -167,7 +167,7 @@ fn reference_data() {
         "exclusionType": "PublicHolidays"
     }));
     let _: wire::UserExclusion = lossless(&json!({
-        "id": "UE1", "userId": "KUAEXMP1", "fromDate": "2026-07-01", "toDate": "2026-07-10",
+        "id": "UX1", "userId": "KUAEXMP1", "fromDate": "2026-07-01", "toDate": "2026-07-10",
         "isWorkDays": false, "exclusionType": "VacationPTO"
     }));
 }
