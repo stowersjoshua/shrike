@@ -129,7 +129,11 @@ impl Engine {
             }
         }
         match result {
-            Ok(_) => self.budget.went_well(),
+            Ok(_) => {
+                self.network.unclear = 0;
+                self.network.well_at = self.now;
+                self.budget.went_well();
+            }
             Err(NetError::Status { code: 429, retry_after, .. }) => {
                 let wait = retry_after.and_then(|wait| Ms::try_from(wait.as_millis()).ok());
                 self.budget.slow_down(flight.at, wait, &mut self.rng);
@@ -151,7 +155,9 @@ impl Engine {
     ) -> Result<()> {
         self.note_health(flight, &result);
         let answer = result.map_err(|error| Failure::of(&error));
-        if !matches!(answer, Err(Failure::Unclear(_))) {
+        if matches!(answer, Err(Failure::Unclear(_))) {
+            self.network.unclear += 1;
+        } else {
             self.troubles.remove(&flight.job.key());
         }
         let odd = || Failure::Unclear(Some("an answer of another kind".into()));

@@ -1,7 +1,8 @@
 //! Reading tasks and links by id.
 //!
-//! One id that no longer exists makes Wrike refuse the whole list, so a refused batch is split
-//! until the culprit stands alone.
+//! One id that no longer exists makes Wrike refuse the whole list, and one that Wrike stumbles over
+//! makes it fail. So such a batch is split until the culprit stands alone. From then on it is
+//! asked for alone, with longer and longer waits, and holds up nothing else.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,8 +14,9 @@ use store::{Applied, Entity, RequestNo, Store};
 
 use crate::answers::Failure;
 use crate::job::{Flight, Found, Job, Subject, Want, What};
+use crate::rng::backoff;
 use crate::take::From;
-use crate::{Engine, HOUR, MINUTE, Ms, Priority, Result, SECOND};
+use crate::{Engine, HOUR, MINUTE, Ms, Priority, Result, SECOND, Setback};
 
 /// A little longer than the store insists on between two looks at a missing task.
 const SECOND_LOOK: Ms = 10 * MINUTE + 2 * SECOND;
@@ -34,9 +36,16 @@ pub(crate) struct Reads {
     useless: BTreeSet<TaskId>,
     /// Ids that are not read again before this time, except for an edit.
     rest: BTreeMap<Id, Ms>,
+    /// Ids that Wrike did not answer about even alone.
+    pub bad: BTreeMap<Id, Setback>,
 }
 
 impl Reads {
+    /// Whether an answer about this id is not to be expected soon.
+    pub fn is_bad(&self, id: &Id) -> bool {
+        self.bad.get(id).is_some_and(|setback| setback.count >= 3)
+    }
+
     /// Whether reading this id was tried lately and will not work now either.
     pub fn gave_up(&self, id: &Id, now: Ms) -> bool {
         self.rest.get(id).is_some_and(|until| *until > now)
@@ -56,6 +65,14 @@ impl Reads {
 fn batches(ids: BTreeSet<Id>) -> Vec<Vec<Id>> {
     let ids: Vec<Id> = ids.into_iter().collect();
     ids.chunks(MAX_IDS_PER_READ).map(<[Id]>::to_vec).collect()
+}
+
+/// What to ask for next.
+#[derive(Default)]
+struct Batches {
+    /// Ids that are on their way or in a batch already, or that have to wait.
+    taken: BTreeSet<Id>,
+    batches: Vec<(Priority, Vec<Id>)>,
 }
 
 fn halves(ids: Vec<Id>) -> [Vec<Id>; 2] {
@@ -84,15 +101,15 @@ impl Engine {
 
     fn want_tasks(&mut self, store: &Store, wants: &mut Vec<Want>) -> Result<()> {
         let view = store.view();
-        let mut taken: BTreeSet<Id> = BTreeSet::new();
+        let mut next = Batches::default();
         for flight in self.flights.values() {
             if let Job::Tasks(ids) = &flight.job {
-                taken.extend(ids.iter().cloned());
+                next.taken.extend(ids.iter().cloned());
             }
         }
         for (priority, ids) in &self.reads.tasks {
-            taken.extend(ids.iter().cloned());
-            wants.push(Want { priority: *priority, job: Job::Tasks(ids.clone()) });
+            next.taken.extend(ids.iter().cloned());
+            next.batches.push((*priority, ids.clone()));
         }
 
         let now = self.now;
@@ -101,7 +118,7 @@ impl Engine {
             if *at > now {
                 resting.push(*at);
                 // Until then the answer would be the same.
-                taken.extend(view.remote_id(Entity::Task(*task))?);
+                next.taken.extend(view.remote_id(Entity::Task(*task))?);
             }
         }
         for at in resting {
@@ -130,33 +147,51 @@ impl Engine {
         for (priority, ids) in
             [(Priority::Write, urgent), (Priority::Visible, visible), (Priority::Normal, normal)]
         {
-            let mut batch = BTreeSet::new();
+            let mut batch = Vec::new();
             for id in ids {
                 let rest = self.reads.rest.get(&id).copied().filter(|at| *at > now);
                 if let Some(until) = rest.filter(|_| priority != Priority::Write) {
                     self.wake_at(until);
-                } else if taken.insert(id.clone()) {
+                } else {
+                    batch.push(id);
+                }
+            }
+            self.add_batches(&mut next, priority, batch);
+        }
+        let jobs = next.batches.into_iter();
+        wants.extend(jobs.map(|(priority, ids)| Want { priority, job: Job::Tasks(ids) }));
+        Ok(())
+    }
+
+    /// Puts ids into batches. Those that failed before get a request of their own.
+    fn add_batches(&mut self, next: &mut Batches, priority: Priority, ids: Vec<Id>) {
+        let mut batch = BTreeSet::new();
+        for id in ids {
+            let not_before = self.reads.bad.get(&id).map(|setback| setback.not_before);
+            if let Some(at) = not_before.filter(|at| *at > self.now) {
+                self.wake_at(at);
+            } else if next.taken.insert(id.clone()) {
+                if not_before.is_some() {
+                    next.batches.push((priority, vec![id]));
+                } else {
                     batch.insert(id);
                 }
             }
-            for ids in batches(batch) {
-                wants.push(Want { priority, job: Job::Tasks(ids) });
-            }
         }
-        Ok(())
+        next.batches.extend(batches(batch).into_iter().map(|ids| (priority, ids)));
     }
 
     fn want_links(&mut self, store: &Store, wants: &mut Vec<Want>) -> Result<()> {
         let view = store.view();
-        let mut taken: BTreeSet<Id> = BTreeSet::new();
+        let mut next = Batches::default();
         for flight in self.flights.values() {
             if let Job::Links(ids) = &flight.job {
-                taken.extend(ids.iter().cloned());
+                next.taken.extend(ids.iter().cloned());
             }
         }
         for (priority, ids) in &self.reads.links {
-            taken.extend(ids.iter().cloned());
-            wants.push(Want { priority: *priority, job: Job::Links(ids.clone()) });
+            next.taken.extend(ids.iter().cloned());
+            next.batches.push((*priority, ids.clone()));
         }
         let mut urgent = Vec::new();
         self.reads.asked_links.clear();
@@ -169,21 +204,13 @@ impl Engine {
             }
         }
         let known = self.reads.known_links.iter().cloned().collect();
-        for (priority, ids, rests) in [
-            (Priority::Write, urgent, false),
-            (Priority::Normal, view.links_to_fetch()?, true),
-            (Priority::Background, known, false),
-        ] {
-            let mut batch = BTreeSet::new();
-            for id in ids {
-                if !(rests && self.reads.gave_up(&id, self.now)) && taken.insert(id.clone()) {
-                    batch.insert(id);
-                }
-            }
-            for ids in batches(batch) {
-                wants.push(Want { priority, job: Job::Links(ids) });
-            }
-        }
+        let mut unknown = view.links_to_fetch()?;
+        unknown.retain(|id| !self.reads.gave_up(id, self.now));
+        self.add_batches(&mut next, Priority::Write, urgent);
+        self.add_batches(&mut next, Priority::Normal, unknown);
+        self.add_batches(&mut next, Priority::Background, known);
+        let jobs = next.batches.into_iter();
+        wants.extend(jobs.map(|(priority, ids)| Want { priority, job: Job::Links(ids) }));
         Ok(())
     }
 
@@ -216,6 +243,9 @@ impl Engine {
             }
         };
         self.reads.useless.clear();
+        for id in ids {
+            self.reads.bad.remove(id);
+        }
         self.write(store, |engine, tx| {
             for task in &tasks {
                 engine.marks.probe.remove(&task.id);
@@ -250,21 +280,29 @@ impl Engine {
         ids: &[Id],
         failure: &Failure,
     ) -> Vec<(Priority, Vec<Id>)> {
-        let split = match failure {
-            Failure::Refused(_) => true,
-            Failure::Unclear(message) => {
-                self.set_back(&flight.job, message.clone());
-                // Perhaps Wrike stumbles over one of them.
-                self.troubles.get(&flight.job.key()).is_some_and(|trouble| trouble.count > 3)
+        let message = match failure {
+            Failure::Refused(_) => None,
+            Failure::Unclear(message) => message.clone(),
+            Failure::NotSent | Failure::SlowDown | Failure::SignIn => {
+                return vec![(flight.priority, ids.to_vec())];
             }
-            Failure::NotSent | Failure::SlowDown | Failure::SignIn => false,
         };
-        if !split {
-            return vec![(flight.priority, ids.to_vec())];
-        }
         if let [id] = ids {
-            self.reads.rest.insert(id.clone(), self.now + 5 * MINUTE);
+            // Whoever wants to know asks again after a while.
+            let setback = self.reads.bad.entry(id.clone()).or_default();
+            let wait = backoff(&mut self.rng, setback.count + 1, 2 * SECOND, 5 * MINUTE);
+            setback.again(self.now, self.network.well_at, wait, message.clone());
+            if self.is_wrike_ill() {
+                self.set_back(&flight.job, message);
+            }
             return Vec::new();
+        }
+        if matches!(failure, Failure::Unclear(_)) && self.is_wrike_ill() {
+            // More requests would not help. But perhaps it is one of these after all.
+            self.set_back(&flight.job, message);
+            if self.troubles.get(&flight.job.key()).is_none_or(|trouble| trouble.count <= 3) {
+                return vec![(flight.priority, ids.to_vec())];
+            }
         }
         halves(ids.to_vec()).into_iter().map(|ids| (flight.priority, ids)).collect()
     }
@@ -272,6 +310,7 @@ impl Engine {
     /// Wrike does not show us a task any more. It may only seem so, so a task that we have is
     /// removed only when this happens again later.
     fn task_missing(&mut self, store: &mut Store, remote: &Id, asked: Ms) -> Result<()> {
+        self.reads.bad.remove(remote);
         let view = store.view();
         let known = view.task_by_remote(remote)?;
         let is_here = match known {
@@ -332,6 +371,7 @@ impl Engine {
             if ids.len() == 1 { tx.links_gone(&gone, asked) } else { Ok(()) }
         })?;
         for id in ids {
+            self.reads.bad.remove(id);
             self.reads.known_links.remove(id);
             // A link whose other end we cannot see stays unknown.
             self.reads.rest.insert(id.clone(), self.now + 10 * MINUTE);
@@ -346,6 +386,24 @@ impl Engine {
         } else if let Some(id) = gone.first().and_then(|id| self.reads.asked_links.get(id)).copied()
         {
             self.saw(Subject::Link(id), flight.at, Found::Gone);
+        }
+        Ok(())
+    }
+
+    /// Counts anew how often something could not be read.
+    pub(crate) fn hope_again(&mut self, store: &Store, subject: Subject) -> Result<()> {
+        let entity = match subject {
+            Subject::Task(task) => Entity::Task(task),
+            Subject::Link(link) => Entity::Link(link),
+            _ => {
+                if let Some(job) = self.push.job_for(subject, 0) {
+                    self.troubles.remove(&job);
+                }
+                return Ok(());
+            }
+        };
+        if let Some(id) = self.push.line.remote(&store.view(), entity)? {
+            self.reads.bad.remove(&id);
         }
         Ok(())
     }

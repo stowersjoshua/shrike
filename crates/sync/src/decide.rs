@@ -1,17 +1,18 @@
 //! Judging one edit: what Wrike has, against what the user saw and what the user wants.
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 
 use api::{Id, wire};
 use model::{CommentId, Edit, LinkId, TaskId};
 use store::{Entity, Intent, Slot, Trouble, Value, View};
 
-use crate::job::{Found, Subject};
+use crate::job::{Found, Job, Subject};
 use crate::push::Push;
 use crate::reads::Reads;
 use crate::same::{same_markup, same_value};
 use crate::translate::file_name;
-use crate::{MINUTE, Ms, Result, SECOND};
+use crate::{MINUTE, Ms, Result, SECOND, Setback};
 
 /// What was read longer ago is read again before something is written over it.
 const FRESH: Ms = MINUTE;
@@ -26,6 +27,10 @@ const LINKED_OTHERWISE: &str =
     "These tasks are already linked in another way. Change that link instead.";
 const COMMENT_GONE: &str = "The comment that this answers was deleted in Wrike. \
     Copy your text if you need it, then discard the reply.";
+const UNREADABLE: &str = "Wrike has not been able to show this task for more than half an hour, so \
+    the change was not sent. Look at the task in Wrike, then try again or discard the change.";
+const UNREADABLE_SINCE: &str = "This change may have arrived, but Wrike has not been able to show \
+    the task since. Look at the task in Wrike, then try again or discard the change.";
 const ERASED: &str = "The task was erased in Wrike and cannot be brought back.";
 
 /// What to do about an edit.
@@ -70,6 +75,7 @@ pub(crate) struct Judge<'a> {
     pub view: &'a View<'a>,
     pub push: &'a Push,
     pub reads: &'a Reads,
+    pub troubles: &'a BTreeMap<Job, Setback>,
     /// The user's own id.
     pub me: Option<Id>,
     /// Until when the verdicts so far hold if nothing happens. After that a read is too old.
@@ -106,6 +112,7 @@ impl Judge<'_> {
             _ => aside(NOT_CONFIRMED),
         };
         Ok(match (verdict, refused) {
+            (Verdict::Look(subject, _), _) if self.is_hopeless(subject)? => aside(UNREADABLE),
             (Verdict::Send, Some((_, reason))) => {
                 aside(&format!("Wrike refused this change: {reason}"))
             }
@@ -273,8 +280,42 @@ impl Judge<'_> {
         }
     }
 
+    fn setback(&self, subject: Subject) -> Result<Option<&Setback>> {
+        let entity = match subject {
+            Subject::Task(task) => Entity::Task(task),
+            Subject::Link(link) => Entity::Link(link),
+            _ => return Ok(self.push.job_for(subject, 0).and_then(|job| self.troubles.get(&job))),
+        };
+        let id = self.push.line.remote(self.view, entity)?;
+        Ok(id.and_then(|id| self.reads.bad.get(&id)))
+    }
+
+    /// Whether Wrike answers about everything else, but not about this, and has not for long.
+    fn is_hopeless(&self, subject: Subject) -> Result<bool> {
+        Ok(self.setback(subject)?.is_some_and(Setback::is_hopeless))
+    }
+
+    /// Whether an edit waits for an answer that may not come soon.
+    pub fn is_slow(&self, verdict: &Verdict) -> Result<bool> {
+        let Verdict::Look(subject, _) = verdict else { return Ok(false) };
+        Ok(self.setback(*subject)?.is_some_and(|setback| setback.count >= 2))
+    }
+
     /// An edit that was sent and whose answer is missing.
     pub fn uncertain(&self, intent: &Intent) -> Result<Verdict> {
+        let verdict = self.outcome(intent)?;
+        Ok(match (&verdict, &intent.edit) {
+            // Sending one of these again could make a second one, so only a look can settle it.
+            (_, Edit::CreateTask(_) | Edit::AddAttachment { .. }) => verdict,
+            (Verdict::Look(subject, _), edit) if self.is_hopeless(*subject)? => match edit {
+                Edit::AddComment { .. } => Verdict::Do(Outcome::Aside(Trouble::MaybeSent)),
+                _ => aside(UNREADABLE_SINCE),
+            },
+            _ => verdict,
+        })
+    }
+
+    fn outcome(&self, intent: &Intent) -> Result<Verdict> {
         let lost = self.push.lost.get(&intent.id).copied().unwrap_or(0);
         // Requests can take effect after we gave up on them, and lists lag behind.
         let wait = match intent.edit {

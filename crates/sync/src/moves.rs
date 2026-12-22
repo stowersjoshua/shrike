@@ -274,7 +274,9 @@ impl Engine {
                     for (task, _) in &note.before {
                         let subject = Subject::Task(*task);
                         // One that cannot be read must not hold up the others.
-                        let is_readable = !self.reads.suspects.contains_key(task);
+                        let remote = self.push.line.remote(&view, Entity::Task(*task))?;
+                        let is_readable = !self.reads.suspects.contains_key(task)
+                            && !remote.is_some_and(|id| self.reads.is_bad(&id));
                         if self.push.look(subject, since).is_none() && is_readable {
                             self.push.need(subject, since);
                             is_known = false;

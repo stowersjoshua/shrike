@@ -72,6 +72,8 @@ const SECOND: Ms = 1000;
 const MINUTE: Ms = 60 * SECOND;
 const HOUR: Ms = 60 * MINUTE;
 
+/// If Wrike cannot show this many things, it is not because of the things.
+const MANY_BAD: usize = 20;
 /// An edit that failed is tried again within this time.
 const LONGEST_WAIT: Ms = 2 * MINUTE;
 
@@ -220,16 +222,46 @@ struct Network {
     retry_at: Ms,
     /// Requests in a row that got lost.
     doubts: u32,
+    /// Requests in a row without a clear answer.
+    unclear: u32,
+    /// When the last good answer came.
+    well_at: Ms,
     /// When the last request left that got an answer.
     good_at: Ms,
 }
 
-#[derive(Clone, Debug)]
+/// A request that failed. It waits before it is tried again.
+#[derive(Clone, Debug, Default)]
 struct Setback {
     count: u32,
     not_before: Ms,
     /// What Wrike said, if it said anything.
     message: Option<String>,
+    last: Ms,
+    /// How often it failed although Wrike answered something else in between, and since when.
+    alone: u32,
+    alone_since: Ms,
+}
+
+impl Setback {
+    fn again(&mut self, now: Ms, well_at: Ms, wait: Ms, message: Option<String>) {
+        if self.count > 0 && well_at > self.last {
+            if self.alone == 0 {
+                self.alone_since = now;
+            }
+            self.alone += 1;
+        }
+        self.count += 1;
+        self.last = now;
+        self.not_before = now + wait;
+        self.message = message;
+    }
+
+    /// Whether trying further makes no sense for an edit that waits for the answer. The user
+    /// should know then.
+    fn is_hopeless(&self) -> bool {
+        self.alone >= 6 && self.last - self.alone_since >= 30 * MINUTE
+    }
 }
 
 impl Engine {
@@ -315,7 +347,9 @@ impl Engine {
             Input::SignedIn => {
                 self.signed_out = false;
                 self.sign_ins += 1;
+                self.push.is_stirred = true;
                 self.troubles.clear();
+                self.reads.bad.clear();
                 self.forget_done(&[What::Changes, What::Bin, What::Reference]);
             }
         }
@@ -475,8 +509,13 @@ impl Engine {
 
     /// Waits before the same request is tried again.
     fn set_back(&mut self, job: &Job, message: Option<String>) {
-        let count = self.troubles.get(&job.key()).map_or(0, |trouble| trouble.count) + 1;
-        let not_before = self.now + backoff(&mut self.rng, count, 2 * SECOND, 5 * MINUTE);
-        self.troubles.insert(job.key(), Setback { count, not_before, message });
+        let setback = self.troubles.entry(job.key()).or_default();
+        let wait = backoff(&mut self.rng, setback.count + 1, 2 * SECOND, 5 * MINUTE);
+        setback.again(self.now, self.network.well_at, wait, message);
+    }
+
+    /// Whether it is Wrike that has a problem now, and not a single thing that we ask for.
+    fn is_wrike_ill(&self) -> bool {
+        self.network.unclear >= 3 || self.reads.bad.len() >= MANY_BAD
     }
 }

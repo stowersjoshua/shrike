@@ -60,7 +60,9 @@ impl Engine {
 
     pub(crate) fn check_everything(&mut self) {
         self.network.retry_at = self.now;
-        self.troubles.clear();
+        for setback in self.troubles.values_mut().chain(self.reads.bad.values_mut()) {
+            setback.not_before = self.now;
+        }
         self.forget_done(&[
             What::Changes,
             What::Bin,

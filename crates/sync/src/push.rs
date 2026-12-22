@@ -62,6 +62,21 @@ impl Push {
         self.looks.get(&subject).filter(|look| look.at >= since).map(|look| &look.found)
     }
 
+    /// The request that answers this. Tasks and links are read in batches, so not here.
+    pub fn job_for(&self, subject: Subject, since: Ms) -> Option<Job> {
+        Some(match subject {
+            Subject::Task(_) | Subject::Link(_) => return None,
+            Subject::LinksOf(task) => Job::LinksOf(task),
+            Subject::Comment(comment) => Job::Comment(comment),
+            Subject::Comments(task) => Job::Comments(task),
+            Subject::Replies(comment) => Job::Replies(comment),
+            Subject::Files(task) => Job::Files(task),
+            Subject::Created(edit) => {
+                Job::Created(edit, self.not_alive.get(&edit).is_some_and(|at| *at >= since))
+            }
+        })
+    }
+
     pub fn need(&mut self, subject: Subject, since: Ms) {
         let known = self.needs.entry(subject).or_insert(since);
         *known = (*known).max(since);
@@ -122,6 +137,10 @@ impl Engine {
             self.push.alone.remove(&intent.id);
             if is_settled {
                 self.edit_settled(store, &intent)?;
+            }
+            if let (Outcome::Aside(_), Some(subject)) = (&outcome, subject(&intent)) {
+                // If the user wants to try again, it has to be tried.
+                self.hope_again(store, subject)?;
             }
         }
         Ok(())
@@ -188,19 +207,9 @@ impl Engine {
     /// Reads that edits wait for, other than tasks and links by id.
     pub(crate) fn want_looks(&self, wants: &mut Vec<Want>) {
         for (subject, since) in &self.push.needs {
-            let job = match *subject {
-                Subject::Task(_) | Subject::Link(_) => continue,
-                Subject::LinksOf(task) => Job::LinksOf(task),
-                Subject::Comment(comment) => Job::Comment(comment),
-                Subject::Comments(task) => Job::Comments(task),
-                Subject::Replies(comment) => Job::Replies(comment),
-                Subject::Files(task) => Job::Files(task),
-                Subject::Created(edit) => {
-                    let alive = self.push.not_alive.get(&edit);
-                    Job::Created(edit, alive.is_some_and(|at| at >= since))
-                }
-            };
-            wants.push(Want { priority: Priority::Write, job });
+            if let Some(job) = self.push.job_for(*subject, *since) {
+                wants.push(Want { priority: Priority::Write, job });
+            }
         }
     }
 

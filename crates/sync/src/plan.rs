@@ -168,7 +168,9 @@ impl Engine {
             if matches!(verdict, Verdict::Send) {
                 room = room.saturating_sub(1);
             }
-            if matches!(verdict, Verdict::Look(..) | Verdict::Unsure | Verdict::Send) {
+            if matches!(verdict, Verdict::Look(..) | Verdict::Unsure | Verdict::Send)
+                && !judge.is_slow(&verdict)?
+            {
                 busy += 1;
             }
             verdicts.push((intent, verdict));
@@ -222,6 +224,7 @@ impl Engine {
             view,
             push: &self.push,
             reads: &self.reads,
+            troubles: &self.troubles,
             me,
             until: Cell::new(Ms::MAX),
         })
