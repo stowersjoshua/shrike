@@ -232,6 +232,7 @@ impl Engine {
 
     /// Changes which spaces are kept.
     pub(crate) fn set_synced(&mut self, store: &mut Store, wanted: &[FolderId]) -> Result<()> {
+        self.push.is_stirred = true;
         self.write(store, |engine, tx| {
             let view = tx.view()?;
             let catalog = view.catalog()?;
@@ -244,6 +245,7 @@ impl Engine {
                     if engine.marks.left_out.contains(&remote) {
                         // Its tasks were removed, and the ids tell which ones to load again.
                         engine.marks.scans.remove(&remote);
+                        engine.marks.taken_back.insert(remote.clone());
                         engine.scans.forget(&remote);
                     }
                     synced.push(*space);
@@ -254,6 +256,7 @@ impl Engine {
                     left_out.insert(remote);
                 }
             }
+            engine.marks.taken_back.retain(|space| !left_out.contains(space));
             engine.marks.left_out = left_out;
             tx.set_synced(&synced)?;
             for task in going {

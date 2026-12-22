@@ -23,12 +23,22 @@ pub(crate) struct Scans {
     refused: BTreeMap<Id, Ms>,
 }
 
+/// What is asked for besides the ids, and stored.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Rows {
+    /// Only what Wrike does not report as a change.
+    Links,
+    /// The first load has not reached these tasks yet. Their descriptions come after it.
+    Tasks,
+    /// The folder is new to us, and no other list will ever name its old tasks.
+    TasksWithText,
+}
+
 #[derive(Debug)]
 struct Run {
     token: Option<String>,
     pages: i64,
-    /// The first load has not reached these tasks yet, so they are stored right away.
-    with_rows: bool,
+    rows: Rows,
     listed: Vec<wire::Task>,
 }
 
@@ -81,9 +91,8 @@ impl Engine {
                 None => _ = due.insert(id),
             }
         }
-        for (ids, priority) in
-            [(self.marks.new_folders.clone(), Priority::Normal), (due, Priority::Background)]
-        {
+        let missing = &self.marks.new_folders | &self.marks.taken_back;
+        for (ids, priority) in [(missing, Priority::Normal), (due, Priority::Background)] {
             for id in ids {
                 let at = self.scans.refused.get(&id).copied().unwrap_or(0);
                 if at > self.now {
@@ -97,25 +106,35 @@ impl Engine {
     }
 
     pub(crate) fn scan_request(&mut self, folder: &Id) -> Request {
-        let with_rows = !self.marks.first.done || self.marks.new_folders.contains(folder);
-        let start = Run { token: None, pages: 0, with_rows, listed: Vec::new() };
-        let run = self.scans.runs.entry(folder.clone()).or_insert(start);
-        let fields = if run.with_rows {
-            list_fields(false)
+        let rows = if self.marks.new_folders.contains(folder) {
+            Rows::TasksWithText
+        } else if self.marks.first.done {
+            Rows::Links
         } else {
-            vec![
+            Rows::Tasks
+        };
+        let start = Run { token: None, pages: 0, rows, listed: Vec::new() };
+        let run = self.scans.runs.entry(folder.clone()).or_insert(start);
+        let fields = match run.rows {
+            Rows::Tasks => list_fields(false),
+            Rows::TasksWithText => list_fields(true),
+            Rows::Links => vec![
                 Field::ParentIds,
                 Field::SuperTaskIds,
                 Field::DependencyIds,
                 Field::AttachmentCount,
-            ]
+            ],
+        };
+        let page_size = match run.rows {
+            Rows::TasksWithText => self.options.text_page_size,
+            _ => self.options.page_size,
         };
         let query = TaskQuery {
             sub_tasks: true,
             // New tasks go to the end, so the pages before stay as they are.
             sort_field: Some(TaskSort::CreatedDate),
             sort_order: Some(SortOrder::Ascending),
-            page_size: Some(self.options.page_size),
+            page_size: Some(page_size),
             next_page_token: run.token.clone(),
             fields,
             ..Default::default()
@@ -139,7 +158,7 @@ impl Engine {
             _ => false,
         };
         self.write(store, |engine, tx| {
-            if run.with_rows {
+            if run.rows != Rows::Links {
                 engine.take_tasks(tx, &page.items, asked, From::Load)?;
             } else {
                 tx.apply_link_scan(&page.items, asked)?;
@@ -177,6 +196,7 @@ impl Engine {
                 let wall = engine.wall;
                 engine.marks.scans.insert(folder.clone(), wall);
                 engine.marks.new_folders.remove(folder);
+                engine.marks.taken_back.remove(folder);
             }
             if is_viewed {
                 // Large folders take several requests, so they are compared less often.
@@ -191,6 +211,7 @@ impl Engine {
         self.scans.runs.remove(folder);
         self.scans.refused.insert(folder.clone(), self.now + 10 * MINUTE);
         self.marks.new_folders.remove(folder);
+        self.marks.taken_back.remove(folder);
         // If the folder is gone, the list of all folders tells.
         self.hurry(What::AllFolders, 10 * MINUTE);
     }

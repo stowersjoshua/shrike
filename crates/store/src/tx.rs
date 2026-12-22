@@ -8,6 +8,7 @@ use model::{Attachment, Catalog, Changes, Comment, Link, StatusGroup, Task, Task
 use rusqlite::{Connection, params};
 
 use crate::error::{Result, StoreError};
+use crate::ledger::Ledger;
 use crate::record::{Record, column, exists, group_code, run, value};
 use crate::view::{CatalogCache, View};
 
@@ -281,13 +282,13 @@ impl<'a> Tx<'a> {
     }
 
     /// Recomputes what is left and reports the difference to the state before the write.
-    pub(crate) fn finish(mut self, before: Counts) -> Result<ChangeSet> {
+    pub(crate) fn finish(mut self, before: Counts, ledger: &mut Ledger) -> Result<ChangeSet> {
         if self.poisoned {
             return Err(StoreError::Poisoned);
         }
         self.settle()?;
         self.keep_news()?;
-        let after = Counts::read(self.conn)?;
+        let after = ledger.counts(self.conn)?;
         let tasks = self.changed_tasks()?;
         let work = &self.work;
         let mut out = ChangeSet {
@@ -427,7 +428,7 @@ impl<'a> Tx<'a> {
 }
 
 /// Numbers that views show, taken before and after a write.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Counts {
     pub attention: usize,
     pub pending: usize,

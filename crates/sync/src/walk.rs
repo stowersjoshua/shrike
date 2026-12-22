@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::request::{
-    CommentField, FolderQuery, RecentCommentQuery, SortOrder, TaskListField as Field, TaskQuery,
-    TaskScope, TaskSort,
+    CommentField, FolderQuery, MAX_PAGE_SIZE, RecentCommentQuery, SortOrder,
+    TaskListField as Field, TaskQuery, TaskScope, TaskSort,
 };
 use api::wire::{self, CommentType};
 use api::{Id, InstantRange, Page, Request};
@@ -17,7 +17,7 @@ use store::{RequestNo, Store};
 
 use crate::job::{Job, Want, What};
 use crate::take::From;
-use crate::{Activity, Engine, Priority, Result};
+use crate::{Activity, Engine, Ms, Priority, Result};
 
 /// Every check looks back this far, because Wrike counts whole seconds and lists can lag behind.
 const OVERLAP: SignedDuration = SignedDuration::from_secs(120);
@@ -45,12 +45,14 @@ const LIST_FIELDS: [Field; 11] = [
 pub(crate) struct Walks {
     first_token: Option<String>,
     texts_token: Option<String>,
+    /// How often the page with descriptions was doubled, see [`Engine::take_descent`].
+    texts_doubled: u32,
     changes: Option<Round>,
     bin: Option<Round>,
     comments: Option<Window>,
     /// Rows of the last checks. They come again because of the overlap, and are not new.
     pub seen: BTreeMap<Id, wire::Task>,
-    seen_comments: BTreeMap<Id, wire::Comment>,
+    pub seen_comments: BTreeMap<Id, wire::Comment>,
 }
 
 /// One check for changes, oldest first.
@@ -58,6 +60,8 @@ pub(crate) struct Walks {
 struct Round {
     since: Option<Timestamp>,
     token: Option<String>,
+    /// When its first request left.
+    began: Ms,
 }
 
 /// Comments of a week, read from the newest to the oldest.
@@ -68,6 +72,8 @@ struct Window {
     /// The end of the whole window, when only an older part of it is left to read.
     whole: Timestamp,
     newest: Option<Timestamp>,
+    /// When its first request left.
+    began: Ms,
 }
 
 pub(crate) fn earlier(at: Timestamp, by: SignedDuration) -> Timestamp {
@@ -92,7 +98,7 @@ impl Engine {
     pub(crate) fn want_pull(&mut self, store: &Store, wants: &mut Vec<Want>) -> Result<()> {
         let view = store.view();
         self.want_reference(wants);
-        if self.marks.times.iter().all(|(what, _)| *what != What::Reference) {
+        if !self.marks.named {
             // Without names and folders, tasks cannot be shown properly.
             self.want_viewed_scan(&view, wants)?;
             return Ok(());
@@ -145,6 +151,11 @@ impl Engine {
         Request::ListTasks { scope, query: TaskQuery { sub_tasks: true, page_size, ..query } }
     }
 
+    fn text_page_size(&self) -> u32 {
+        let doubled = 1_u32.checked_shl(self.walks.texts_doubled).unwrap_or(u32::MAX);
+        self.options.text_page_size.saturating_mul(doubled).min(MAX_PAGE_SIZE)
+    }
+
     pub(crate) fn descent_request(&self, with_text: bool) -> Request {
         let (walk, token) = if with_text {
             (&self.marks.texts, &self.walks.texts_token)
@@ -155,7 +166,7 @@ impl Engine {
             updated_date: walk.until.map(|end| InstantRange { start: None, end: Some(end) }),
             sort_field: Some(TaskSort::UpdatedDate),
             sort_order: Some(SortOrder::Descending),
-            page_size: with_text.then_some(self.options.text_page_size),
+            page_size: with_text.then(|| self.text_page_size()),
             next_page_token: token.clone(),
             fields: list_fields(with_text),
             ..Default::default()
@@ -178,9 +189,15 @@ impl Engine {
         // The rest of this second may be on the next page.
         walk.until = oldest.map(|at| later(at, ONE_SECOND)).or(was);
         walk.done = page.next_page_token.is_none();
-        let token = page.next_page_token.filter(|_| walk.until == was);
+        let is_stuck = walk.until == was;
+        let token = page.next_page_token.filter(|_| is_stuck);
         if with_text {
-            self.walks.texts_token = token;
+            // The whole page is from one second. A token is a place in the list, so when a task
+            // changes and leaves this second, the next page would skip another one, and nothing
+            // else ever asks for its description. A larger page of the same time has no gap.
+            let is_largest = self.text_page_size() >= MAX_PAGE_SIZE;
+            self.walks.texts_token = token.filter(|_| is_largest);
+            self.walks.texts_doubled = if is_stuck { self.walks.texts_doubled + 1 } else { 0 };
         } else {
             self.walks.first_token = token;
             if was.is_none() {
@@ -198,7 +215,8 @@ impl Engine {
         } else {
             (&mut self.walks.changes, self.marks.changes)
         };
-        let start = Round { since: cursor.map(|at| earlier(at, OVERLAP)), token: None };
+        let since = cursor.map(|at| earlier(at, OVERLAP));
+        let start = Round { since, token: None, began: self.now };
         let round = round.get_or_insert(start).clone();
         let scope = match (&self.marks.recycle_bin, bin) {
             (Some(id), true) => TaskScope::Folder { id: id.clone(), descendants: true },
@@ -230,10 +248,10 @@ impl Engine {
         };
         let last = newest(&page.items);
         *cursor = (*cursor).max(last);
-        let since = round.take().and_then(|round| round.since);
+        let Some(Round { since, began, .. }) = round.take() else { return Ok(()) };
         let more = page.next_page_token.map(|token| match last {
-            Some(last) if Some(last) != since => Round { since: Some(last), token: None },
-            _ => Round { since, token: Some(token) },
+            Some(last) if Some(last) != since => Round { since: Some(last), token: None, began },
+            _ => Round { since, token: Some(token), began },
         });
         let is_done = more.is_none();
         *round = more;
@@ -247,10 +265,7 @@ impl Engine {
             self.write(store, |engine, tx| engine.take_tasks(tx, &news, asked, from))?;
         }
         if is_done {
-            self.finish(if bin { What::Bin } else { What::Changes });
-            if !bin {
-                self.last_success = Some(self.wall);
-            }
+            self.finish_round(if bin { What::Bin } else { What::Changes }, began);
             let oldest = self.marks.changes.min(self.marks.bin);
             let needed = oldest.map(|at| earlier(at, OVERLAP));
             self.walks.seen.retain(|_, task| task.updated_date >= needed);
@@ -276,9 +291,14 @@ impl Engine {
         let window = match self.walks.comments {
             Some(window) => window,
             None => {
-                let start = earlier(self.marks.comments?, OVERLAP);
+                let mut from = self.marks.comments?;
+                if from <= long_ago() {
+                    // Nothing in this account had a time when the walk began.
+                    from = from.max(earlier(self.marks.wrike_time()?, WEEK));
+                }
+                let start = earlier(from, OVERLAP);
                 let end = later(start, WEEK);
-                Window { start, end, whole: end, newest: None }
+                Window { start, end, whole: end, newest: None, began: self.now }
             }
         };
         self.walks.comments = Some(window);
@@ -301,14 +321,15 @@ impl Engine {
             window.end = rest;
             self.walks.comments = Some(window);
         } else {
-            // A window that lies in the past is finished for good. The day is for clocks that are
-            // wrong.
+            // A window that lies in the past is finished for good. Our own clock may be wrong, so
+            // only what Wrike has said counts. The day is for lists that lag behind.
             let day = SignedDuration::from_hours(24);
-            let is_past = window.whole < earlier(self.wall, day);
+            let is_past =
+                self.marks.wrike_time().is_some_and(|now| window.whole < earlier(now, day));
             let reached = if is_past { Some(window.whole) } else { window.newest };
             self.marks.comments = self.marks.comments.max(reached);
             if !is_past {
-                self.finish(What::RecentComments);
+                self.finish_round(What::RecentComments, window.began);
             }
         }
         self.apply_comments(store, comments, asked)
@@ -319,12 +340,14 @@ impl Engine {
         store: &mut Store,
         comments: &[wire::Comment],
         asked: RequestNo,
+        left: Ms,
     ) -> Result<()> {
+        let newest = comments.iter().filter_map(|comment| comment.created_date).max();
+        self.marks.newest_comment = self.marks.newest_comment.max(newest);
         if self.marks.comments.is_none() {
-            let newest = comments.iter().filter_map(|comment| comment.created_date).max();
-            self.marks.comments = newest.or(self.marks.changes).or(Some(self.wall));
+            self.marks.comments = newest.or(self.marks.wrike_time()).or_else(|| Some(long_ago()));
         }
-        self.finish(What::LastWeek);
+        self.finish_round(What::LastWeek, left);
         self.apply_comments(store, comments, asked)?;
         // This is all that a check can return again.
         let ids: BTreeSet<&Id> = comments.iter().map(|comment| &comment.id).collect();

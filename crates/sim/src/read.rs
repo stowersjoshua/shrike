@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 use api::request::{
@@ -12,14 +11,10 @@ use jiff::Timestamp;
 use jiff::civil::DateTime;
 
 use crate::build::COLORS;
-use crate::table::{Row, Table};
+use crate::lag::Hidden;
 use crate::world::{Access, FolderRow, Kind, TaskRow, World, add, forbidden, gone, invalid};
 use crate::world::{not_allowed, refuse};
 use crate::{Quirks, Rng, text};
-
-/// Older versions of tasks that lists still show, with the time until which they do.
-/// `None` stands for "did not exist yet".
-pub(crate) type Hidden = BTreeMap<Id, Vec<(Timestamp, Option<TaskRow>)>>;
 
 /// Answers the requests that change nothing.
 pub(crate) struct Reader<'a> {
@@ -111,7 +106,7 @@ impl Reader<'_> {
             }
             Request::ListTasks { scope, query } => Reply::Tasks(self.tasks(scope, query)?),
             Request::GetTasks { ids, fields } => {
-                let rows = self.by_id(Kind::Task, ids, &world.tasks)?;
+                let rows = self.tasks_by_id(ids)?;
                 for row in &rows {
                     self.readable_task(row)?;
                 }
@@ -513,17 +508,6 @@ impl Reader<'_> {
         }
     }
 
-    /// The row that lists show, which can be older than the truth.
-    fn listed_row(&self, place: usize) -> Option<&TaskRow> {
-        let row = self.world.tasks.at(place)?;
-        if self.hidden.is_empty() {
-            return Some(row);
-        }
-        let old =
-            self.hidden.get(&row.id).into_iter().flatten().find(|(until, _)| *until > self.now);
-        old.map_or(Some(row), |(_, row)| row.as_ref())
-    }
-
     /// Marks, by place, the folder and, if asked, all folders below it.
     fn folders_below(&self, base: &FolderRow, descendants: bool) -> Vec<bool> {
         let folders = &self.world.folders;
@@ -650,42 +634,6 @@ impl Reader<'_> {
     }
 
     /// Finds rows by id. Fails as a whole, and answers in random order.
-    fn by_id<'r, T: Row>(
-        &mut self,
-        kind: Kind,
-        ids: &[Id],
-        rows: &'r Table<T>,
-    ) -> Result<Vec<&'r T>, NetError> {
-        check_id_list(ids)?;
-        if ids.len() > self.quirks.most_ids_per_read {
-            return Err(NetError::Status {
-                code: 400,
-                error: None,
-                description: "Bad request".into(),
-                retry_after: None,
-            });
-        }
-        let mut unique = Vec::with_capacity(ids.len());
-        let mut seen = std::collections::HashSet::new();
-        for id in ids {
-            self.world.check(kind, id, self.quirks)?;
-            if seen.insert(id) {
-                unique.extend(rows.get(id));
-            }
-        }
-        self.rng.shuffle(&mut unique);
-        Ok(unique)
-    }
-
-    fn copies<T: Row + Clone>(
-        &mut self,
-        kind: Kind,
-        ids: &[Id],
-        rows: &Table<T>,
-    ) -> Result<Vec<T>, NetError> {
-        Ok(self.by_id(kind, ids, rows)?.into_iter().cloned().collect())
-    }
-
     fn shuffled_comments(
         &mut self,
         mut rows: Vec<&wire::Comment>,

@@ -4,27 +4,42 @@
 //! and after a lost answer read again. The store remembers how far each edit is.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-use api::{Id, Reply, Request};
-use model::{Edit, EditId, LinkId, TaskId};
-use store::{Confirmed, Entity, Intent, IntentState, Slot, Store, StoreError, View};
+use api::{Reply, Request};
+use model::{Edit, EditId};
+use store::{
+    Confirmed, Entity, Intent, IntentState, RequestNo, Slot, Store, StoreError, Trouble, Tx,
+};
 
 use crate::answers::Failure;
-use crate::decide::{Judge, Outcome, Verdict, creates, named, subject};
+use crate::decide::{Outcome, creates, subject};
 use crate::job::{Flight, Found, Job, Look, Subject, Want, What};
+use crate::line::Line;
 use crate::marks::Notes;
-use crate::moves::{Moves, note};
+use crate::moves::Chains;
+use crate::plan::Plan;
 use crate::rng::backoff;
-use crate::translate::{self, moves_task, shares_request};
-use crate::{Engine, MINUTE, Ms, Priority, Result, SECOND};
+use crate::same::kept_the_old;
+use crate::translate::{self, moves_task};
+use crate::{Engine, LONGEST_WAIT, MINUTE, Ms, Priority, Result, SECOND};
 
-/// Writes on their way at once.
-const PARALLEL_WRITES: usize = 3;
-/// Edits to work on at once. The rest waits in the store.
-const MOST_AT_ONCE: usize = 60;
+/// After this many answers with the old value, the user is asked.
+const MOST_KEPT: u32 = 2;
+const KEPT: &str = "Wrike accepted this change, but kept the old value, twice. \
+    You may not be allowed to change it. Look at the task in Wrike, then try again or discard \
+    the change.";
 
 #[derive(Debug, Default)]
 pub(crate) struct Push {
+    /// All edits that are not settled.
+    pub line: Line,
+    pub chains: Chains,
+    pub plan: Plan,
+    /// Something happened that can change the plan.
+    pub is_stirred: bool,
+    /// When old reads were last forgotten.
+    tidied_at: Ms,
     pub notes: Notes,
     pub saved: Notes,
     /// When the answer to an edit was given up. Missing for edits from before the start.
@@ -32,7 +47,9 @@ pub(crate) struct Push {
     /// Edits that Wrike refused, and why.
     pub refused: BTreeMap<EditId, (Ms, String)>,
     /// Edits that get a request of their own, because one of several was refused.
-    alone: BTreeSet<EditId>,
+    pub alone: BTreeSet<EditId>,
+    /// How often Wrike answered to an edit as if all were well, but with the old value.
+    kept: BTreeMap<EditId, u32>,
     /// New tasks that Wrike refused next to their neighbor, so they are sent without a place.
     unplaced: BTreeSet<EditId>,
     /// The latest reads.
@@ -42,8 +59,6 @@ pub(crate) struct Push {
     pub settled_at: BTreeMap<EditId, Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
-    /// The later task of links that the user changed.
-    pub successors: BTreeMap<LinkId, TaskId>,
     /// Creates that were not found among the living tasks, and when that was asked.
     not_alive: BTreeMap<EditId, Ms>,
 }
@@ -56,6 +71,21 @@ impl Push {
     /// What a read has shown, if it was asked at this time or later.
     pub fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
         self.looks.get(&subject).filter(|look| look.at >= since).map(|look| &look.found)
+    }
+
+    /// The request that answers this. Tasks and links are read in batches, so not here.
+    pub fn job_for(&self, subject: Subject, since: Ms) -> Option<Job> {
+        Some(match subject {
+            Subject::Task(_) | Subject::Link(_) => return None,
+            Subject::LinksOf(task) => Job::LinksOf(task),
+            Subject::Comment(comment) => Job::Comment(comment),
+            Subject::Comments(task) => Job::Comments(task),
+            Subject::Replies(comment) => Job::Replies(comment),
+            Subject::Files(task) => Job::Files(task),
+            Subject::Created(edit) => {
+                Job::Created(edit, self.not_alive.get(&edit).is_some_and(|at| *at >= since))
+            }
+        })
     }
 
     pub fn need(&mut self, subject: Subject, since: Ms) {
@@ -73,158 +103,18 @@ impl Engine {
     }
 
     pub(crate) fn start_push(&mut self, store: &mut Store) -> Result<()> {
-        let mut lost = Vec::new();
-        for intent in store.view().unsettled()? {
-            if intent.state == IntentState::Sending {
-                lost.push(intent.id);
-            }
-        }
+        self.push.is_stirred = true;
+        self.push.line.refresh(store)?;
+        let sending = self.push.line.away().filter(|edit| edit.state == IntentState::Sending);
+        let lost: Vec<EditId> = sending.map(|edit| edit.id).collect();
         if lost.is_empty() { Ok(()) } else { self.write(store, |_, tx| tx.mark_uncertain(&lost)) }
     }
 
-    /// Lets edits go that wait for a time far in the future.
-    pub(crate) fn release_waiting_edits(&mut self, store: &mut Store) -> Result<()> {
-        let mut waiting = Vec::new();
-        for intent in store.view().unsettled()? {
-            if intent.state == IntentState::Queued && intent.next_at.is_some() {
-                waiting.push(intent.id);
-            }
-        }
-        if waiting.is_empty() {
-            return Ok(());
-        }
-        self.write(store, |_, tx| tx.requeue(&waiting, None, true))
-    }
-
-    /// Settles what can be settled from what we know, notes what has to be read, and returns the
-    /// edits that can be sent, one group per request.
-    pub(crate) fn settle_edits(&mut self, store: &mut Store) -> Result<Vec<Vec<EditId>>> {
-        loop {
-            let all = store.view().unsettled()?;
-            self.push.needs.clear();
-            self.follow_moves(store, &all)?;
-            self.forget_settled(&all);
-            if all.is_empty() {
-                return Ok(Vec::new());
-            }
-            self.note_successors(store, &all)?;
-            let verdicts = self.judge(store, &all)?;
-            let mut outcomes = Vec::new();
-            let mut ready = Vec::new();
-            for (intent, verdict) in verdicts {
-                match verdict {
-                    Verdict::Wait => {}
-                    Verdict::Look(subject, since) => self.push.need(subject, since),
-                    Verdict::Later(at) => self.wake_at(at),
-                    Verdict::Send => ready.push(intent),
-                    Verdict::Do(outcome) => outcomes.push((intent, outcome)),
-                }
-            }
-            if outcomes.is_empty() {
-                return Ok(self.groups(&ready));
-            }
-            self.carry_out(store, outcomes)?;
-        }
-    }
-
-    fn judge<'i>(&self, store: &Store, all: &'i [Intent]) -> Result<Vec<(&'i Intent, Verdict)>> {
-        let view = store.view();
-        let me = match view.catalog()?.me {
-            Some(me) => view.remote_contact(me)?,
-            None => None,
-        };
-        let mut judge = Judge {
-            now: self.now,
-            wall: self.wall.as_millisecond(),
-            view: &view,
-            push: &self.push,
-            all,
-            moves: Moves::new(&self.push.notes.moves, &self.push.successors),
-            me,
-            suspects: self.reads.suspects.keys().copied().collect(),
-        };
-        let sendable: BTreeSet<EditId> =
-            view.sendable(self.wall)?.into_iter().map(|intent| intent.id).collect();
-        let mut verdicts = Vec::new();
-        let mut busy = 0;
-        let mut begun = BTreeSet::new();
-        for intent in all {
-            let verdict = match intent.state {
-                IntentState::Uncertain => judge.uncertain(intent)?,
-                IntentState::Queued if sendable.contains(&intent.id) => {
-                    // All edits of a task are looked at together, because some have to stay
-                    // together.
-                    if busy >= MOST_AT_ONCE && !begun.contains(&intent.entity) {
-                        continue;
-                    }
-                    begun.insert(intent.entity);
-                    judge.queued(intent)?
-                }
-                _ => judge.due(intent).map_or(Verdict::Wait, Verdict::Later),
-            };
-            if matches!(verdict, Verdict::Look(..) | Verdict::Send) {
-                busy += 1;
-            }
-            verdicts.push((intent, verdict));
-        }
-
-        // A task must not lose its last place before it gets the new one.
-        let mut incomplete = BTreeSet::new();
-        for intent in all.iter().filter(|i| i.state.is_live() && moves_task(&i.edit)) {
-            let is_ready = verdicts.iter().any(|(judged, verdict)| {
-                judged.id == intent.id && matches!(verdict, Verdict::Send | Verdict::Do(_))
-            });
-            if !is_ready {
-                incomplete.insert(intent.entity);
-            }
-        }
-        for (intent, verdict) in &mut verdicts {
-            let is_held = moves_task(&intent.edit) && incomplete.contains(&intent.entity);
-            if is_held && matches!(verdict, Verdict::Send) {
-                *verdict = Verdict::Wait;
-            }
-        }
-        Ok(verdicts)
-    }
-
-    /// Puts edits of one task into one request, and lets only one request at a time name a task.
-    fn groups(&self, ready: &[&Intent]) -> Vec<Vec<EditId>> {
-        let flying = self.flights.values().filter(|f| matches!(f.job, Job::Write(_))).count();
-        let mut taken: BTreeSet<Entity> = BTreeSet::new();
-        let mut grouped = BTreeSet::new();
-        let mut groups = Vec::new();
-        for first in ready {
-            if groups.len() + flying >= PARALLEL_WRITES {
-                break;
-            }
-            if grouped.contains(&first.id) {
-                continue;
-            }
-            let fits = |other: &&&Intent| {
-                let is_alone = |intent: &Intent| self.push.alone.contains(&intent.id);
-                let both_move = moves_task(&first.edit) && moves_task(&other.edit);
-                other.id == first.id
-                    || (other.entity == first.entity
-                        && shares_request(&first.edit)
-                        && shares_request(&other.edit)
-                        && (both_move || !is_alone(first) && !is_alone(other)))
-            };
-            let group: Vec<&&Intent> = ready.iter().filter(fits).collect();
-            let mut entities: BTreeSet<Entity> = group.iter().map(|intent| intent.entity).collect();
-            for intent in &group {
-                entities.extend(named(&intent.edit).into_iter().map(Entity::Task));
-            }
-            grouped.extend(group.iter().map(|intent| intent.id));
-            if entities.is_disjoint(&taken) {
-                groups.push(group.iter().map(|intent| intent.id).collect());
-            }
-            // Also if the group has to wait: then what comes after it waits as well.
-            taken.extend(entities);
-        }
-        groups
-    }
-
-    fn carry_out(&mut self, store: &mut Store, outcomes: Vec<(&Intent, Outcome)>) -> Result<()> {
+    pub(crate) fn carry_out(
+        &mut self,
+        store: &mut Store,
+        outcomes: Vec<(Arc<Intent>, Outcome)>,
+    ) -> Result<()> {
         for (intent, outcome) in outcomes {
             // Settling an earlier one can change this one.
             if !store.view().intent(intent.id)?.state.is_live() {
@@ -233,7 +123,7 @@ impl Engine {
             let edit = [intent.id];
             let is_settled = !matches!(outcome, Outcome::Again | Outcome::Aside(_));
             let attempts = intent.attempts.max(1);
-            let wait = backoff(&mut self.rng, attempts, SECOND, 2 * MINUTE);
+            let wait = backoff(&mut self.rng, attempts, SECOND, LONGEST_WAIT);
             let next = self.wall.checked_add(jiff::SignedDuration::from_millis(wait)).ok();
             self.write(store, |engine, tx| {
                 match &outcome {
@@ -257,7 +147,11 @@ impl Engine {
             self.push.refused.remove(&intent.id);
             self.push.alone.remove(&intent.id);
             if is_settled {
-                self.edit_settled(store, intent)?;
+                self.edit_settled(store, &intent)?;
+            }
+            if let (Outcome::Aside(_), Some(subject)) = (&outcome, subject(&intent)) {
+                // If the user wants to try again, it has to be tried.
+                self.hope_again(store, subject)?;
             }
         }
         Ok(())
@@ -292,29 +186,32 @@ impl Engine {
     }
 
     /// Drops notes about edits that are settled.
-    fn forget_settled(&mut self, all: &[Intent]) {
-        let open: BTreeSet<EditId> = all.iter().map(|intent| intent.id).collect();
+    pub(crate) fn forget_settled(&mut self) {
         let push = &mut self.push;
-        push.notes.before.retain(|id, _| open.contains(id));
-        push.notes.moved.retain(|id, _| open.contains(id));
-        push.lost.retain(|id, _| open.contains(id));
-        push.refused.retain(|id, _| open.contains(id));
-        push.alone.retain(|id| open.contains(id));
-        push.unplaced.retain(|id| open.contains(id));
-        push.not_alive.retain(|id, _| open.contains(id));
+        let line = &push.line;
+        push.notes.before.retain(|id, _| line.contains(*id));
+        push.notes.moved.retain(|id, _| line.contains(*id));
+        push.lost.retain(|id, _| line.contains(*id));
+        push.refused.retain(|id, _| line.contains(*id));
+        push.alone.retain(|id| line.contains(*id));
+        push.kept.retain(|id, _| line.contains(*id));
+        push.unplaced.retain(|id| line.contains(*id));
+        push.not_alive.retain(|id, _| line.contains(*id));
+        push.chains.tidy(line);
         if push.notes.before.is_empty() {
             push.notes.ours.clear();
         }
         let moving: BTreeSet<EditId> = push.notes.moves.iter().map(|note| note.by).collect();
         push.settled_at.retain(|id, _| moving.contains(id));
-        if all.is_empty() {
-            push.successors.clear();
+        if self.now - push.tidied_at < MINUTE {
+            return;
         }
+        push.tidied_at = self.now;
         let old = self.now - 10 * MINUTE;
         push.looks.retain(|subject, look| {
             // The search for a new task has two steps, and there can be a long time in between.
             // It counts from the first one.
-            let is_search = matches!(subject, Subject::Created(edit) if open.contains(edit));
+            let is_search = matches!(subject, Subject::Created(edit) if line.contains(*edit));
             is_search || look.at >= old
         });
     }
@@ -322,19 +219,9 @@ impl Engine {
     /// Reads that edits wait for, other than tasks and links by id.
     pub(crate) fn want_looks(&self, wants: &mut Vec<Want>) {
         for (subject, since) in &self.push.needs {
-            let job = match *subject {
-                Subject::Task(_) | Subject::Link(_) => continue,
-                Subject::LinksOf(task) => Job::LinksOf(task),
-                Subject::Comment(comment) => Job::Comment(comment),
-                Subject::Comments(task) => Job::Comments(task),
-                Subject::Replies(comment) => Job::Replies(comment),
-                Subject::Files(task) => Job::Files(task),
-                Subject::Created(edit) => {
-                    let alive = self.push.not_alive.get(&edit);
-                    Job::Created(edit, alive.is_some_and(|at| at >= since))
-                }
-            };
-            wants.push(Want { priority: Priority::Write, job });
+            if let Some(job) = self.push.job_for(*subject, *since) {
+                wants.push(Want { priority: Priority::Write, job });
+            }
         }
     }
 
@@ -376,9 +263,10 @@ impl Engine {
         let mut moves = Vec::new();
         for intent in &intents {
             if matches!(intent.edit, Edit::AddComment { .. } | Edit::AddAttachment { .. }) {
-                before.insert(intent.id, self.alike(&view, &intents, intent)?);
+                before.insert(intent.id, self.judge_with(&view)?.alike_before(intent));
             }
-            moves.extend(note(&view, &self.push.successors, intent)?);
+            let Push { chains, line, .. } = &mut self.push;
+            moves.extend(chains.note(&view, line, &self.family, intent)?);
         }
         self.write(store, |engine, tx| {
             let notes = &mut engine.push.notes;
@@ -392,24 +280,6 @@ impl Engine {
             tx.mark_sending(edits)
         })?;
         Ok(Some(request))
-    }
-
-    fn alike(&self, view: &View<'_>, all: &[Intent], intent: &Intent) -> Result<Vec<Id>> {
-        let me = match view.catalog()?.me {
-            Some(me) => view.remote_contact(me)?,
-            None => None,
-        };
-        let judge = Judge {
-            now: self.now,
-            wall: self.wall.as_millisecond(),
-            view,
-            push: &self.push,
-            all,
-            moves: Moves::new(&[], &self.push.successors),
-            me,
-            suspects: BTreeSet::new(),
-        };
-        Ok(judge.alike_before(intent))
     }
 
     fn push_refused(&mut self, store: &mut Store, edits: &[Intent], reason: String) -> Result<()> {
@@ -444,7 +314,7 @@ impl Engine {
         &mut self,
         store: &mut Store,
         flight: &Flight,
-        edits: &[EditId],
+        (edits, asked): (&[EditId], RequestNo),
         answer: Result<Reply, Failure>,
     ) -> Result<()> {
         // A list that showed the mark of a new task can have been faster.
@@ -461,7 +331,7 @@ impl Engine {
         }
         let ids: Vec<EditId> = intents.iter().map(|intent| intent.id).collect();
         let failure = match answer {
-            Ok(reply) => match self.confirm(store, flight, &intents, &reply)? {
+            Ok(reply) => match self.confirm(store, (flight, asked), &intents, &reply)? {
                 true => return Ok(()),
                 false => Failure::Unclear(None),
             },
@@ -479,11 +349,26 @@ impl Engine {
         }
     }
 
+    /// Wrike said yes, but its answer still has the old value. The answer can be older than the
+    /// change, so look again a little later. If it stays like this, the user has to know.
+    fn not_taken(&mut self, tx: &mut Tx<'_>, edit: EditId) -> Result<()> {
+        let count = self.push.kept.entry(edit).or_default();
+        *count += 1;
+        if *count >= MOST_KEPT {
+            self.push.kept.remove(&edit);
+            self.push.lost.remove(&edit);
+            tx.set_aside(&[edit], &Trouble::Rejected(KEPT.to_owned()))
+        } else {
+            self.push.lost.insert(edit, self.now + 10 * SECOND);
+            tx.mark_uncertain(&[edit])
+        }
+    }
+
     /// Returns false if the answer does not fit.
     fn confirm(
         &mut self,
         store: &mut Store,
-        flight: &Flight,
+        (flight, asked): (&Flight, RequestNo),
         intents: &[Intent],
         reply: &Reply,
     ) -> Result<bool> {
@@ -505,8 +390,7 @@ impl Engine {
                 | (Some(Confirmed::Removed), Some(Entity::Link(_) | Entity::Comment(_)))
         );
         let Some(confirmed) = confirmed.filter(|_| fits) else { return Ok(false) };
-        let ids: Vec<EditId> = intents.iter().map(|intent| intent.id).collect();
-        self.write(store, |engine, tx| {
+        let taken = self.write(store, |engine, tx| {
             match confirmed {
                 Confirmed::Comment(comment) => {
                     engine.push.notes.ours.insert(comment.id.clone());
@@ -525,9 +409,27 @@ impl Engine {
                 }
                 _ => {}
             }
-            tx.acknowledge(&ids, &confirmed)
+            let mut taken = Vec::new();
+            for intent in intents {
+                let shown = tx.told_value(intent, &confirmed)?;
+                let Intent { slot, expected, wanted, .. } = intent;
+                if !creates(&intent.edit) && kept_the_old(*slot, expected, wanted, shown.as_ref()) {
+                    engine.not_taken(tx, intent.id)?;
+                } else {
+                    taken.push(intent);
+                }
+            }
+            let ids: Vec<EditId> = taken.iter().map(|intent| intent.id).collect();
+            match confirmed {
+                Confirmed::Task(told) if ids.is_empty() => _ = tx.apply_task(told, asked)?,
+                Confirmed::Link(told) if ids.is_empty() => {
+                    tx.apply_links(std::slice::from_ref(told), asked)?;
+                }
+                _ => tx.acknowledge(&ids, &confirmed)?,
+            }
+            Ok(taken)
         })?;
-        for intent in intents {
+        for intent in taken {
             self.edit_settled(store, intent)?;
         }
         if let (Confirmed::Task(told), Some(Entity::Task(task))) = (confirmed, entity) {

@@ -68,9 +68,16 @@ impl Engine {
             | Job::Comments(_)
             | Job::Replies(_)
             | Job::Comment(_)
-            | Job::MissingComments(_)
+            | Job::MissingComments(..)
             | Job::Files(_)
-            | Job::Approvals(_) => return self.part_request(store, job),
+            | Job::Approvals(_) => {
+                let request = self.part_request(store, job)?;
+                if let (Job::Replies(comment), None) = (job, &request) {
+                    // The comment is gone.
+                    self.thread_done(*comment);
+                }
+                return Ok(request);
+            }
             Job::Created(edit, bin) => return self.created_request(store, *edit, *bin),
             Job::First => self.descent_request(false),
             Job::Texts => self.descent_request(true),
@@ -129,7 +136,11 @@ impl Engine {
             }
         }
         match result {
-            Ok(_) => self.budget.went_well(),
+            Ok(_) => {
+                self.network.unclear = 0;
+                self.network.well_at = self.now;
+                self.budget.went_well();
+            }
             Err(NetError::Status { code: 429, retry_after, .. }) => {
                 let wait = retry_after.and_then(|wait| Ms::try_from(wait.as_millis()).ok());
                 self.budget.slow_down(flight.at, wait, &mut self.rng);
@@ -151,12 +162,14 @@ impl Engine {
     ) -> Result<()> {
         self.note_health(flight, &result);
         let answer = result.map_err(|error| Failure::of(&error));
-        if !matches!(answer, Err(Failure::Unclear(_))) {
+        if matches!(answer, Err(Failure::Unclear(_))) {
+            self.network.unclear += 1;
+        } else {
             self.troubles.remove(&flight.job.key());
         }
         let odd = || Failure::Unclear(Some("an answer of another kind".into()));
         match &flight.job {
-            Job::Write(edits) => return self.wrote(store, flight, edits, answer),
+            Job::Write(edits) => return self.wrote(store, flight, (edits, no), answer),
             Job::Tasks(ids) => {
                 let answer = answer.and_then(|reply| match reply {
                     Reply::Tasks(page) => Ok(page.items),
@@ -171,12 +184,12 @@ impl Engine {
                 });
                 return self.links_answered(store, flight, ids, no, answer);
             }
-            Job::MissingComments(_) => {
+            Job::MissingComments(task, ids) => {
                 let answer = answer.and_then(|reply| match reply {
                     Reply::Comments(comments) => Ok(comments),
                     _ => Err(odd()),
                 });
-                return self.missing_comments_answered(store, answer);
+                return self.missing_comments_answered(store, *task, ids, answer);
             }
             Job::Ping => return Ok(()),
             _ => {}
@@ -220,13 +233,17 @@ impl Engine {
                     })?;
                 }
             }
-            (Job::Folders, Reply::Folders(page)) => self.take_changed_folders(store, page)?,
-            (Job::AllFolders, Reply::Folders(page)) => self.take_all_folders(store, page)?,
+            (Job::Folders, Reply::Folders(page)) => {
+                self.take_changed_folders(store, page, flight.at)?;
+            }
+            (Job::AllFolders, Reply::Folders(page)) => {
+                self.take_all_folders(store, page, flight.at)?;
+            }
             (Job::RecentComments, Reply::Comments(comments)) => {
                 self.take_recent_comments(store, &comments, no)?;
             }
             (Job::LastWeek, Reply::Comments(comments)) => {
-                self.take_last_week(store, &comments, no)?;
+                self.take_last_week(store, &comments, no, flight.at)?;
             }
             (Job::Reference(item), reply) => return self.take_reference(store, item, reply),
             (Job::LinksOf(task), Reply::Dependencies(links)) => {

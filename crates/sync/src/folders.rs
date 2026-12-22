@@ -11,16 +11,26 @@ use store::{Entity, Store};
 
 use crate::job::What;
 use crate::walk::{earlier, folder_query, long_ago};
-use crate::{Engine, MINUTE, Result};
+use crate::{Engine, MINUTE, Ms, Result};
 
 const OVERLAP: SignedDuration = SignedDuration::from_secs(120);
+/// How long after a change a list can still lack it.
+const LAG: Ms = 2 * MINUTE;
 
 #[derive(Debug, Default)]
 pub(crate) struct Folders {
     check: Option<Check>,
     walk: Option<Walk>,
-    /// Rows of the last checks, which come again because of the overlap.
-    seen: BTreeMap<Id, wire::Folder>,
+    /// Rows of the last checks. They come again because of the overlap, and a list of all folders
+    /// that is on its way may be older.
+    seen: BTreeMap<Id, Seen>,
+}
+
+#[derive(Debug)]
+struct Seen {
+    folder: wire::Folder,
+    /// When it was asked for.
+    asked: Ms,
 }
 
 /// One look at the folders that changed lately.
@@ -29,14 +39,16 @@ struct Check {
     since: Timestamp,
     token: Option<String>,
     newest: Option<Timestamp>,
+    began: Ms,
 }
 
 /// A walk through all folders.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 struct Walk {
+    began: Ms,
     token: Option<String>,
     pages: u32,
-    listed: Vec<wire::Folder>,
+    listed: Vec<Seen>,
     /// The list is read a second time, because the first one may have skipped a folder.
     is_second: bool,
 }
@@ -66,10 +78,11 @@ fn is_deleted(folder: &wire::Folder) -> bool {
 impl Engine {
     pub(crate) fn folders_request(&mut self, all: bool) -> Request {
         let (since, token) = if all {
-            (long_ago(), self.folders.walk.get_or_insert_default().token.clone())
+            let start = Walk { began: self.now, ..Walk::default() };
+            (long_ago(), self.folders.walk.get_or_insert(start).token.clone())
         } else {
             let since = self.marks.folders.map_or_else(long_ago, |at| earlier(at, OVERLAP));
-            let start = Check { since, token: None, newest: None };
+            let start = Check { since, token: None, newest: None, began: self.now };
             let check = self.folders.check.get_or_insert(start);
             (check.since, check.token.clone())
         };
@@ -81,6 +94,7 @@ impl Engine {
         &mut self,
         store: &mut Store,
         page: Page<wire::Folder>,
+        asked: Ms,
     ) -> Result<()> {
         let Some(mut check) = self.folders.check.take() else { return Ok(()) };
         check.newest = check.newest.max(newest(&page.items));
@@ -89,20 +103,26 @@ impl Engine {
             self.folders.check = Some(check);
         } else {
             self.marks.folders = self.marks.folders.max(check.newest);
-            self.finish(What::Folders);
+            self.finish_round(What::Folders, check.began);
         }
 
-        let mut news = page.items;
-        news.retain(|folder| self.folders.seen.get(&folder.id) != Some(folder));
-        if !news.is_empty() {
-            self.folders.seen.extend(news.iter().map(|f| (f.id.clone(), f.clone())));
-            if self.take_folders(store, &news, false)? {
-                // What came or went along with it is not always reported.
-                self.hurry(What::AllFolders, 0);
+        let mut news = Vec::new();
+        for folder in page.items {
+            let seen = Seen { folder: folder.clone(), asked };
+            let old = self.folders.seen.insert(folder.id.clone(), seen);
+            if old.is_none_or(|old| old.folder != folder) {
+                news.push(folder);
             }
         }
+        if !news.is_empty() && self.take_folders(store, &news, false)? {
+            // What came or went along with it is not always reported.
+            self.hurry(What::AllFolders, 0);
+        }
         let needed = self.marks.folders.map(|at| earlier(at, OVERLAP));
-        self.folders.seen.retain(|_, folder| folder.updated_date >= needed);
+        let began = self.folders.walk.as_ref().map(|walk| walk.began - LAG);
+        self.folders.seen.retain(|_, seen| {
+            seen.folder.updated_date >= needed || began.is_some_and(|began| seen.asked >= began)
+        });
         Ok(())
     }
 
@@ -110,10 +130,11 @@ impl Engine {
         &mut self,
         store: &mut Store,
         page: Page<wire::Folder>,
+        asked: Ms,
     ) -> Result<()> {
         let Some(mut walk) = self.folders.walk.take() else { return Ok(()) };
         walk.pages += 1;
-        walk.listed.extend(page.items);
+        walk.listed.extend(page.items.into_iter().map(|folder| Seen { folder, asked }));
         walk.token = page.next_page_token;
         if walk.token.is_some() {
             self.folders.walk = Some(walk);
@@ -122,7 +143,7 @@ impl Engine {
         let view = store.view();
         let mut listed = BTreeSet::new();
         for folder in &walk.listed {
-            listed.extend(view.folder_by_remote(&folder.id)?);
+            listed.extend(view.folder_by_remote(&folder.folder.id)?);
         }
         let is_missing = view.catalog()?.folders.keys().any(|known| !listed.contains(known));
         if walk.pages > 1 && is_missing && !walk.is_second {
@@ -133,16 +154,37 @@ impl Engine {
             return Ok(());
         }
         if self.marks.folders.is_none() {
-            self.marks.folders = newest(&walk.listed).or_else(|| Some(long_ago()));
+            let times = walk.listed.iter().filter_map(|seen| seen.folder.updated_date);
+            self.marks.folders = times.max().or_else(|| Some(long_ago()));
         }
         // The second list is the newer one.
-        let mut last: BTreeMap<Id, wire::Folder> = BTreeMap::new();
-        for folder in walk.listed {
-            last.insert(folder.id.clone(), folder);
+        let mut last: BTreeMap<Id, Seen> = BTreeMap::new();
+        for seen in walk.listed {
+            last.insert(seen.folder.id.clone(), seen);
         }
-        let folders: Vec<wire::Folder> = last.into_values().collect();
+        // While the list was read, a check may have brought something newer.
+        let mut is_old = false;
+        for (id, seen) in &self.folders.seen {
+            let is_newer = match last.get(id) {
+                Some(listed) => {
+                    let age = |seen: &Seen| (seen.folder.updated_date, seen.asked);
+                    seen.folder != listed.folder && age(seen) > age(listed)
+                }
+                None => seen.asked >= walk.began - LAG,
+            };
+            if is_newer {
+                let seen = Seen { folder: seen.folder.clone(), asked: seen.asked };
+                last.insert(id.clone(), seen);
+                is_old = true;
+            }
+        }
+        if is_old {
+            // The rest of the list may be old as well.
+            self.hurry(What::AllFolders, MINUTE);
+        }
+        let folders: Vec<wire::Folder> = last.into_values().map(|seen| seen.folder).collect();
         self.take_folders(store, &folders, true)?;
-        self.finish(What::AllFolders);
+        self.finish_round(What::AllFolders, walk.began);
         self.tidy_reads();
         // No space contains these, so no scan would notice that one is gone.
         self.probe_loose(&store.view())

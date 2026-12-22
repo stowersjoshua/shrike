@@ -23,7 +23,7 @@ pub(crate) enum Job {
     Replies(CommentId),
     Comment(CommentId),
     /// Known comments that the list of their task did not name.
-    MissingComments(TaskId),
+    MissingComments(TaskId, Vec<Id>),
     Files(TaskId),
     Approvals(TaskId),
     /// Look for a task that may have been created, in the recycle bin or outside.

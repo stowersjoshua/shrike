@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 
 use api::{Id, wire};
-use jiff::{SignedDuration, Timestamp};
 use model::{CommentId, Edit, FolderId, LinkId, TaskId};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -56,9 +55,6 @@ pub struct ScanDiff {
     pub missing: Vec<(TaskId, Id)>,
 }
 
-/// How long a task must stay unreadable before it is removed.
-const SECOND_LOOK: SignedDuration = SignedDuration::from_mins(10);
-
 struct BaseRow {
     state: i64,
     updated: Option<i64>,
@@ -69,7 +65,7 @@ struct BaseRow {
 }
 
 impl RequestNo {
-    fn number(self) -> i64 {
+    pub(crate) fn number(self) -> i64 {
         i64::try_from(self.0).unwrap_or(i64::MAX)
     }
 }
@@ -194,7 +190,8 @@ impl Tx<'_> {
         run(
             self.conn,
             "UPDATE task_base SET state = ?2, updated = ?3, fetched_no = ?4, acked_no = ?5,
-               refetch = 0, missing_since = NULL, mine = ?6, json = ?7 WHERE lid = ?1",
+               refetch = 0, missing_since = NULL, mine = ?6, json = ?7,
+               loaded = iif(?8, loaded & ~1, loaded) WHERE lid = ?1",
             params![
                 lid,
                 state,
@@ -202,7 +199,9 @@ impl Tx<'_> {
                 fetched,
                 acked,
                 mine,
-                json
+                json,
+                // While it was away, its comments could not be read, and new ones were not told.
+                state == PRESENT && matches!(old.state, IN_BIN | GONE)
             ],
         )?;
         if old.state != state || old.json.as_deref() != Some(json.as_str()) {
@@ -598,10 +597,24 @@ impl Tx<'_> {
         comments: &[wire::Comment],
         asked: RequestNo,
     ) -> Result<()> {
+        self.apply_task_comments_but(task, comments, &[], asked)
+    }
+
+    /// The same if some comments could not be read. Those stay as they are.
+    pub fn apply_task_comments_but(
+        &mut self,
+        task: TaskId,
+        comments: &[wire::Comment],
+        unreadable: &[Id],
+        asked: RequestNo,
+    ) -> Result<()> {
         self.step(|tx| {
             let mut listed = HashSet::new();
             for comment in comments {
                 listed.insert(tx.store_new_comment(task.0, comment, asked)?);
+            }
+            for id in unreadable {
+                listed.extend(tx.by_remote("comment_base", id)?);
             }
             for lid in tx.unlisted("comment_base", task, &listed, asked)? {
                 tx.forget_entity(Entity::Comment(CommentId(lid)), asked)?;
@@ -887,74 +900,6 @@ impl Tx<'_> {
             missing.into_iter().map(|(remote, lid)| (TaskId(lid), Id::from(remote))).collect();
         diff.missing.sort_by_key(|(id, _)| *id);
         Ok(diff)
-    }
-
-    /// Wrike answered 403 or 404 for a task that was asked for alone. The first time this is only
-    /// noted. If it happens again at least ten minutes later, the task is removed; returns true.
-    /// A task with unsettled edits is hidden, but its content is kept for the user's decision.
-    pub fn report_missing(&mut self, task: TaskId, now: Timestamp) -> Result<bool> {
-        self.step(|tx| {
-            let since: Option<i64> =
-                value(tx.conn, "SELECT missing_since FROM task_base WHERE lid = ?1", [task.0])?
-                    .ok_or(StoreError::NotFound)?;
-            match since {
-                Some(since) if now.as_second() - since >= SECOND_LOOK.as_secs() => {
-                    tx.purge(task)?;
-                    Ok(true)
-                }
-                Some(_) => Ok(false),
-                None => {
-                    run(
-                        tx.conn,
-                        "UPDATE task_base SET missing_since = ?2 WHERE lid = ?1",
-                        [task.0, now.as_second()],
-                    )?;
-                    Ok(false)
-                }
-            }
-        })
-    }
-
-    /// Drops a task that is in none of the synced spaces any more. Returns false, and changes
-    /// nothing, if it still is in one, or if edits of the user are not settled.
-    pub fn remove_outside(&mut self, task: TaskId) -> Result<bool> {
-        self.step(|tx| {
-            tx.settle()?;
-            let inside = exists(
-                tx.conn,
-                "SELECT 1 FROM task_home h JOIN folder_closure c ON c.descendant = h.folder
-                 WHERE h.task = ?1 AND c.ancestor IN
-                   (SELECT value FROM json_each((SELECT value FROM meta WHERE key = 'synced')))",
-                [task.0],
-            )?;
-            if inside || tx.has_unsettled(task)? {
-                return Ok(false);
-            }
-            tx.purge(task)?;
-            Ok(true)
-        })
-    }
-
-    fn has_unsettled(&self, task: TaskId) -> Result<bool> {
-        exists(
-            self.conn,
-            "SELECT 1 FROM outbox_target x JOIN outbox o ON o.seq = x.seq
-             WHERE x.kind = 0 AND x.lid = ?1 AND o.state <= 4",
-            [task.0],
-        )
-    }
-
-    fn purge(&mut self, task: TaskId) -> Result<()> {
-        let keep = self.has_unsettled(task)?;
-        run(
-            self.conn,
-            "UPDATE task_base SET state = ?2, refetch = 0, json = iif(?3, json, NULL),
-               fetched_no = ?4 WHERE lid = ?1",
-            // Answers to requests that are still on their way must not bring it back.
-            params![task.0, GONE, keep, RequestNo(self.requests).number()],
-        )?;
-        self.work.tasks.insert(task.0);
-        Ok(())
     }
 }
 

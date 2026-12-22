@@ -36,16 +36,34 @@ impl Engine {
     /// Whether it is time for something. If not, asks to be called when it is.
     pub(crate) fn is_due(&mut self, what: What) -> bool {
         let Some(done) = self.done.get(&what).copied() else { return true };
-        let at = done + self.interval(what);
+        let wish = self.marks.wishes.iter().find(|(wished, _)| *wished == what);
+        let at = done + wish.map_or(Ms::MAX, |(_, wait)| *wait).min(self.interval(what));
         self.wake_at(at);
         at <= self.now
     }
 
     pub(crate) fn finish(&mut self, what: What) {
         self.done.insert(what, self.now);
+        self.note_time(what);
+    }
+
+    /// Notes for the next start that something was done.
+    pub(crate) fn note_time(&mut self, what: What) {
         if matches!(what, What::AllFolders | What::LastWeek | What::Reference | What::Tidy) {
             let wall = self.wall;
             self.marks.set_time(what, wall);
+        }
+    }
+
+    /// A list was read to its end. `began` is when its first request left.
+    pub(crate) fn finish_round(&mut self, what: What, began: Ms) {
+        self.finish(what);
+        self.rounds.insert(what, began);
+        // What was wished for later can be missing in the answers.
+        let is_open = self.wished_at.get(&what).is_some_and(|at| *at >= began);
+        if !is_open {
+            self.wished_at.remove(&what);
+            self.marks.wishes.retain(|(wished, _)| *wished != what);
         }
     }
 
@@ -54,8 +72,18 @@ impl Engine {
         self.done.retain(|known, _| !what.contains(known));
     }
 
-    /// Makes something due, unless it was done very recently.
+    /// Makes something due, but not before it was finished for this long.
     pub(crate) fn hurry(&mut self, what: What, not_within: Ms) {
+        self.wished_at.insert(what, self.now);
+        let wishes = &mut self.marks.wishes;
+        match wishes.iter_mut().find(|(wished, _)| *wished == what) {
+            Some((_, wait)) => *wait = not_within.min(*wait),
+            None => wishes.push((what, not_within)),
+        }
+    }
+
+    /// Makes something due, unless it was done very recently.
+    fn hurry_if_old(&mut self, what: What, not_within: Ms) {
         if self.done.get(&what).is_some_and(|done| self.now - done >= not_within) {
             self.done.remove(&what);
         }
@@ -63,7 +91,9 @@ impl Engine {
 
     pub(crate) fn check_everything(&mut self) {
         self.network.retry_at = self.now;
-        self.troubles.clear();
+        for setback in self.troubles.values_mut().chain(self.reads.bad.values_mut()) {
+            setback.not_before = self.now;
+        }
         self.forget_done(&[
             What::Changes,
             What::Bin,
@@ -77,9 +107,9 @@ impl Engine {
         ]);
         // These take many requests, and the user may press the key several times.
         for what in [What::AllFolders, What::LastWeek] {
-            self.hurry(what, 30 * SECOND);
+            self.hurry_if_old(what, 30 * SECOND);
         }
-        self.hurry(What::Reference, 10 * MINUTE);
+        self.hurry_if_old(What::Reference, 10 * MINUTE);
         self.hurry_scans(30 * SECOND);
     }
 

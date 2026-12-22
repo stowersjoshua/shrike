@@ -14,12 +14,12 @@ use api::{Id, NetError, Reply, Request};
 use jiff::{SignedDuration, Timestamp};
 use markup::Document;
 use model::{
-    AttentionItem, Edit, EditBatch, EditId, FieldValue, Importance, NewTask, Receipt, Resolution,
-    Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
+    AttentionItem, Edit, EditBatch, EditId, FieldValue, FolderId, Importance, NewTask, Receipt,
+    Resolution, Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
 };
 use sim::Sim;
 use store::{Entity, RequestNo, Store, View};
-use sync::{Activity, Engine, Input, Options, Priority, Start};
+use sync::{Activity, Engine, Input, Moment, Options, Priority, Start};
 use tempfile::TempDir;
 
 /// Every file the user attaches has the same content.
@@ -51,7 +51,19 @@ struct Delivery {
     result: Result<Reply, NetError>,
 }
 
+/// Makes certain requests fail or answer slowly, again and again.
+pub type Disturb = Box<dyn Fn(&Request) -> Option<sim::Fault>>;
+/// Changes an answer on its way.
+pub type Rewrite = Box<dyn Fn(&Request, Reply) -> Reply>;
+
 pub struct Run {
+    pub disturb: Option<Disturb>,
+    pub rewrite: Option<Rewrite>,
+    /// The longest time that one step took, and all of them together.
+    pub longest: Duration,
+    /// Steps of more than 50 ms.
+    pub slow: Vec<(Duration, String)>,
+    pub busy: Duration,
     pub sim: Sim,
     dir: TempDir,
     store: Option<Store>,
@@ -63,15 +75,32 @@ pub struct Run {
     pub life: usize,
     /// No request gets out.
     pub offline: bool,
+    /// The store may fail. Then the application ends and starts again.
+    pub is_fragile: bool,
     pub status: Option<SyncStatus>,
     /// How far the clock of this computer is ahead of Wrike's.
     pub clock_ahead: SignedDuration,
+    /// When it was set, and how far ahead it was from then on.
+    pub clock: Vec<(Timestamp, SignedDuration)>,
     steps: usize,
+    /// When the engine was started.
+    started: Timestamp,
 }
 
 impl Run {
-    pub fn new(sim: Sim, options: Options) -> Self {
+    pub fn new(sim: Sim, mut options: Options) -> Self {
+        options.verify = true;
+        Self::fast(sim, options)
+    }
+
+    /// Without the checks in every step, for measurements.
+    pub fn fast(sim: Sim, options: Options) -> Self {
         let mut run = Self {
+            disturb: None,
+            rewrite: None,
+            longest: Duration::ZERO,
+            slow: Vec::new(),
+            busy: Duration::ZERO,
             sim,
             dir: temporary_directory(),
             store: None,
@@ -82,9 +111,12 @@ impl Run {
             sent: Vec::new(),
             life: 0,
             offline: false,
+            is_fragile: false,
             status: None,
             clock_ahead: SignedDuration::ZERO,
+            clock: Vec::new(),
             steps: 0,
+            started: Timestamp::UNIX_EPOCH,
         };
         run.start();
         run
@@ -104,10 +136,41 @@ impl Run {
         self.sim.now().checked_add(self.clock_ahead).unwrap()
     }
 
+    fn moment(&self) -> Moment {
+        // As if the computer had started anew each time.
+        let steady = self.sim.now().duration_since(self.started);
+        Moment { wall: self.now(), steady: steady.unsigned_abs() }
+    }
+
+    /// Sets the clock of this computer, as the user or a time server would. The runtime notices,
+    /// gives up what is on its way.
+    pub fn set_clock(&mut self, ahead: SignedDuration) {
+        self.clock_ahead = ahead;
+        self.clock.push((self.sim.now(), ahead));
+        for delivery in std::mem::take(&mut self.on_their_way) {
+            let lost = Err(NetError::Ambiguous { reason: "the computer slept".into() });
+            self.step(Input::Reply(delivery.no, lost));
+        }
+        self.step(Input::Tick);
+    }
+
+    /// The same, but not even the runtime notices.
+    pub fn set_clock_unnoticed(&mut self, ahead: SignedDuration) {
+        self.clock_ahead = ahead;
+        self.clock.push((self.sim.now(), ahead));
+        self.step(Input::Tick);
+    }
+
+    pub fn dir(&self) -> &std::path::Path {
+        self.dir.path()
+    }
+
     fn start(&mut self) {
         self.life += 1;
         let mut store = Store::open(self.dir.path()).unwrap();
-        self.engine = Some(Engine::new(&mut store, self.options.clone(), self.now()).unwrap());
+        self.started = self.sim.now();
+        let now = self.moment();
+        self.engine = Some(Engine::new(&mut store, self.options.clone(), now).unwrap());
         self.store = Some(store);
         self.step(Input::Tick);
     }
@@ -131,15 +194,34 @@ impl Run {
     pub fn step(&mut self, input: Input) {
         self.steps += 1;
         assert!(self.steps < 200_000, "the engine never rests");
-        let now = self.now();
+        let now = self.moment();
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
-        let output = engine.step(store, input, now).unwrap();
-        assert!(output.wake_at.is_none_or(|at| at > now), "wakes at once");
-        self.wake = output.wake_at;
-        if output.status.is_some() {
-            self.status = output.status;
+        let started = std::time::Instant::now();
+        let kind = format!("{input:.90?}");
+        let output = match engine.step(store, input, now) {
+            Err(_) if self.is_fragile => return self.crash(),
+            output => output.unwrap(),
+        };
+        let took = started.elapsed();
+        if took > Duration::from_millis(50) {
+            self.slow.push((took, kind));
         }
-        for start in output.start {
+        self.longest = self.longest.max(took);
+        self.busy += took;
+        assert!(output.wake_at.is_none_or(|at| at > now.wall), "wakes at once");
+        self.wake = output.wake_at;
+        let start = output.start;
+        if let Some(status) = output.status {
+            // As the runtime does it.
+            if status.last_success > self.status.as_ref().and_then(|old| old.last_success) {
+                match self.store().synced_at(now.wall) {
+                    Err(_) if self.is_fragile => return self.crash(),
+                    noted => noted.unwrap(),
+                }
+            }
+            self.status = Some(status);
+        }
+        for start in start {
             self.send(start);
         }
     }
@@ -151,7 +233,13 @@ impl Run {
         let (result, took) = if self.offline {
             (Err(NetError::NotSent { reason: "no network".into() }), Duration::from_millis(5))
         } else {
-            let answer = self.sim.exchange(&request, &mut Attached);
+            if let Some(fault) = self.disturb.as_ref().and_then(|disturb| disturb(&request)) {
+                self.sim.faults().next(fault);
+            }
+            let mut answer = self.sim.exchange(&request, &mut Attached);
+            if let Some(rewrite) = &self.rewrite {
+                answer.result = answer.result.map(|reply| rewrite(&request, reply));
+            }
             (answer.result, answer.took.max(Duration::from_millis(1)))
         };
         self.on_their_way.push(Delivery { at: at.checked_add(took).unwrap(), no, result });
@@ -277,7 +365,7 @@ impl Run {
         assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 
-    fn differences(&self) -> Vec<String> {
+    pub fn differences(&self) -> Vec<String> {
         let mut differences = Vec::new();
         for intent in self.edits() {
             if intent.state.is_live() {
@@ -340,6 +428,35 @@ impl Run {
             }
         }
         missing
+    }
+
+    /// Opens every task as a user would, and compares its comments with Wrike's.
+    pub fn check_comments(&mut self) {
+        type Said = BTreeMap<Id, (Document, Option<Id>)>;
+        let mut there: BTreeMap<Id, Said> = BTreeMap::new();
+        for comment in self.sim.world().comments() {
+            let Some(task) = comment.task_id else { continue };
+            let text = Document::parse(&comment.text.unwrap_or_default());
+            let root = comment.root_comment_id.filter(|id| !id.is_empty());
+            there.entry(task).or_default().insert(comment.id, (text, root));
+        }
+        let ids: Vec<Id> = self.sim.world().tasks().into_iter().map(|task| task.id).collect();
+        for id in ids {
+            let Some(task) = self.task(&id).map(|task| task.id) else { continue };
+            self.open(&id);
+            self.pass(90);
+            let view = self.view();
+            let remote = |comment| view.remote_id(Entity::Comment(comment)).unwrap();
+            let comments = view.detail(task).unwrap().unwrap().comments;
+            let here: Said = comments
+                .into_iter()
+                .map(|own| {
+                    let root = own.reply_to.and_then(remote);
+                    (remote(own.id).unwrap_or_default(), (Document::parse(&own.markup), root))
+                })
+                .collect();
+            assert_eq!(here, there.remove(&id).unwrap_or_default(), "the comments of {id:?}");
+        }
     }
 
     /// Never more than 320 requests in 60 seconds, and never the same one again and again.
@@ -553,9 +670,13 @@ fn temporary_directory() -> TempDir {
 }
 
 pub fn new_task(run: &Run, title: &str, folder: &Id) -> Edit {
+    new_task_in(run.view().folder_by_remote(folder).unwrap().unwrap(), title)
+}
+
+pub fn new_task_in(folder: FolderId, title: &str) -> Edit {
     Edit::CreateTask(NewTask {
         title: title.into(),
-        folder: run.view().folder_by_remote(folder).unwrap(),
+        folder: Some(folder),
         parent: None,
         status: None,
         schedule: Schedule::UNSCHEDULED,

@@ -8,12 +8,26 @@ use api::request::{ContactQuery, SpaceQuery};
 use store::Store;
 
 use crate::job::{Item, Job, Want, What};
-use crate::{Engine, Priority, Result};
+use crate::{Engine, Ms, Priority, Result};
+
+/// How often an item can fail before the rest goes on without it.
+const PATIENCE: u32 = 3;
 
 #[derive(Debug, Default)]
 pub(crate) struct Reference {
     /// What is left of the current round.
     todo: Option<BTreeSet<Item>>,
+    began: Ms,
+    /// What failed again and again in the last round. It is still asked for.
+    pub late: BTreeSet<Item>,
+}
+
+impl Item {
+    /// Without these the recycle bin, the user or the spaces are not known, and no sync is
+    /// complete.
+    pub fn is_essential(&self) -> bool {
+        matches!(self, Self::Account | Self::Me | Self::Contacts | Self::Spaces)
+    }
 }
 
 pub(crate) fn me_request() -> Request {
@@ -22,10 +36,10 @@ pub(crate) fn me_request() -> Request {
 
 impl Engine {
     pub(crate) fn want_reference(&mut self, wants: &mut Vec<Want>) {
-        if self.reference.todo.is_none() {
-            if !self.is_due(What::Reference) {
-                return;
-            }
+        let is_due = self.reference.todo.is_none() && self.is_due(What::Reference);
+        if is_due {
+            self.reference.began = self.now;
+            self.reference.late.clear();
             self.reference.todo = Some(BTreeSet::from([
                 Item::Account,
                 Item::Me,
@@ -38,7 +52,8 @@ impl Engine {
                 Item::Types(None),
             ]));
         }
-        for item in self.reference.todo.iter().flatten() {
+        self.go_on_without_late_items();
+        for item in self.reference.todo.iter().flatten().chain(&self.reference.late) {
             let job = Job::Reference(item.clone());
             wants.push(Want { priority: Priority::Normal, job });
         }
@@ -119,12 +134,44 @@ impl Engine {
 
     /// Takes an item off the list, because it was read or because Wrike does not let us.
     pub(crate) fn reference_done(&mut self, item: &Item) {
+        if self.reference.late.remove(item) {
+            self.note_reference();
+        }
         if let Some(todo) = &mut self.reference.todo {
             todo.remove(item);
-            if todo.is_empty() {
-                self.reference.todo = None;
-                self.finish(What::Reference);
-            }
+            self.end_reference_round();
+        }
+    }
+
+    /// One item that Wrike cannot answer about must not stop everything else.
+    fn go_on_without_late_items(&mut self) {
+        let Some(todo) = &mut self.reference.todo else { return };
+        let is_late = |item: &Item| {
+            let trouble = self.troubles.get(&Job::Reference(item.clone()));
+            trouble.is_some_and(|trouble| trouble.count >= PATIENCE)
+        };
+        if todo.iter().all(is_late) {
+            self.reference.late.append(todo);
+            self.end_reference_round();
+        }
+    }
+
+    fn end_reference_round(&mut self) {
+        if self.reference.todo.as_ref().is_some_and(BTreeSet::is_empty) {
+            self.reference.todo = None;
+            self.finish_round(What::Reference, self.reference.began);
+            self.note_reference();
+        }
+    }
+
+    fn note_reference(&mut self) {
+        self.marks.named = true;
+        self.marks.known |= !self.reference.late.iter().any(Item::is_essential);
+        if self.reference.late.is_empty() {
+            self.note_time(What::Reference);
+        } else {
+            // After a restart, everything is asked for again.
+            self.marks.times.retain(|(what, _)| *what != What::Reference);
         }
     }
 }

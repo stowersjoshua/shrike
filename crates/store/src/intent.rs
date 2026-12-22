@@ -264,6 +264,10 @@ pub struct Intent {
     pub created: Timestamp,
     /// Unique text to put on a created task, so that it can be recognized if the answer is lost.
     pub mark: String,
+    /// Everything that must exist in Wrike before it can be sent, and the thing it changes.
+    pub names: Vec<Entity>,
+    /// The task that a new one was put next to, also if Wrike does not have that one yet.
+    pub beside: Option<TaskId>,
 }
 
 /// One outbox row.
