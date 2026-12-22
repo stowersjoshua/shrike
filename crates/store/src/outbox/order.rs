@@ -9,10 +9,12 @@ use std::collections::{BinaryHeap, HashMap};
 
 use jiff::Timestamp;
 use model::{Edit, EditId, TaskId};
+use rusqlite::Connection;
 
+use super::Trouble;
 use crate::error::{Result, StoreError};
 use crate::intent::{Entry, IntentState, entries, entry};
-use crate::record::column;
+use crate::record::{column, run, value};
 use crate::tx::Tx;
 
 fn moved(edit: &Edit) -> Option<TaskId> {
@@ -32,6 +34,12 @@ fn rearrange<T: Clone>(items: &mut [T], order: &[TaskId], task: impl Fn(&T) -> O
     for (at, item) in places.into_iter().zip(moves) {
         items[at] = item;
     }
+}
+
+/// The edit that was made last.
+fn newest(conn: &Connection) -> Result<EditId> {
+    let last: Option<i64> = value(conn, "SELECT max(seq) FROM outbox", [])?;
+    last.map(EditId).ok_or(StoreError::NotFound)
 }
 
 impl Tx<'_> {
@@ -135,20 +143,42 @@ impl Tx<'_> {
 
     /// Makes some moves of the user again, because Wrike moved the tasks away since. They belong
     /// to the same action as before, so undoing it goes back to where it began.
-    pub fn move_again(&mut self, edits: &[EditId], now: Timestamp) -> Result<()> {
+    pub fn move_again(&mut self, edits: &[EditId], now: Timestamp) -> Result<Vec<EditId>> {
         self.step(|tx| {
             let mut again = Vec::new();
             for id in edits {
                 again.push(entry(tx.conn, *id)?);
             }
             tx.entries_in_link_order(&mut again)?;
+            let mut made = Vec::new();
             for old in again {
                 match tx.push(&old.edit, old.batch, now, None, None) {
-                    Ok(_) | Err(StoreError::NotFound) => {}
+                    Ok(_) => {
+                        let new = newest(tx.conn)?;
+                        let sql = "UPDATE outbox SET insisted =
+                                     (SELECT insisted FROM outbox WHERE seq = ?2) WHERE seq = ?1";
+                        run(tx.conn, sql, [new.0, old.id.0])?;
+                        made.push(new);
+                    }
+                    Err(StoreError::NotFound) => {}
                     Err(error) => return Err(error),
                 }
             }
-            Ok(())
+            Ok(made)
+        })
+    }
+
+    /// The same, but it is not certain that it was Wrike who moved the tasks away. So the user
+    /// has to decide.
+    pub fn ask_again(&mut self, edits: &[EditId], now: Timestamp) -> Result<()> {
+        self.step(|tx| {
+            let mut waits = Vec::new();
+            for id in tx.move_again(edits, now)? {
+                if entry(tx.conn, id)?.state == IntentState::Queued {
+                    waits.push(id);
+                }
+            }
+            tx.set_aside(&waits, &Trouble::Conflict)
         })
     }
 

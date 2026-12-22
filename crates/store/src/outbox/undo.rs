@@ -313,6 +313,7 @@ impl Tx<'_> {
                 }
             }
         }
+        self.insist(top.id)?;
         if next.is_some() || later.is_empty() || top.creates() || top.problem.is_some() {
             self.bring_back(&top)?;
         } else {
@@ -385,7 +386,7 @@ impl Tx<'_> {
         Ok(())
     }
 
-    fn set_expected(&self, id: EditId, expected: &Value) -> Result<()> {
+    pub(super) fn set_expected(&self, id: EditId, expected: &Value) -> Result<()> {
         let expected = serde_json::to_string(expected)?;
         run(self.conn, "UPDATE outbox SET expected = ?2 WHERE seq = ?1", params![id.0, expected])?;
         Ok(())
@@ -440,6 +441,13 @@ impl Tx<'_> {
             || !self.later_of(entry)?.iter().any(|later| redone.contains(&later.batch)))
     }
 
+    /// Notes that an edit counts again because of what the user has done now. Other moves of this
+    /// action must not push the task away from the dates that come back with it.
+    pub(super) fn insist(&self, id: EditId) -> Result<()> {
+        let sql = "UPDATE outbox SET insisted = (SELECT max(id) FROM batch) WHERE seq = ?1";
+        run(self.conn, sql, [id.0]).map(|_| ())
+    }
+
     /// Makes an edit again, after the later ones of its slot that were undone.
     fn bring_forward(&mut self, entry: &Entry) -> Result<()> {
         self.settle()?;
@@ -450,6 +458,7 @@ impl Tx<'_> {
             other => other?,
         };
         self.set_seen(new.id, &entry.seen)?;
+        self.insist(new.id)?;
         run(
             self.conn,
             "UPDATE outbox SET replaced_by = ?2 WHERE replaced_by = ?1",

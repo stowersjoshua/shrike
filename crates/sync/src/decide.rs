@@ -224,7 +224,7 @@ impl Judge<'_> {
     /// A deletion takes away everything, so all of it has to be as the user saw it.
     fn deletion(&self, intent: &Intent) -> Result<Verdict> {
         let changes = self.view.changes_since_seen(intent.id)?;
-        let moved = self.push.notes.moved.get(&intent.id).map(|to| Value::Schedule(*to));
+        let moved = self.moved_to(intent);
         let is_known = |(slot, then, now): &(Slot, Value, Value)| {
             same_value(*slot, then, now)
                 || moved.as_ref().is_some_and(|moved| same_value(*slot, moved, now))
@@ -251,11 +251,25 @@ impl Judge<'_> {
         if same_value(intent.slot, &current, &intent.wanted) {
             return Ok(Verdict::Do(Outcome::Seen));
         }
-        let moved = self.push.notes.moved.get(&intent.id).map(|to| Value::Schedule(*to));
+        let moved = self.moved_to(intent);
         let is_expected = intent.slot == Slot::Place
             || same_value(intent.slot, &current, &intent.expected)
             || moved.is_some_and(|moved| same_value(intent.slot, &current, &moved));
         Ok(if is_expected { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
+    }
+
+    /// The dates that Wrike gave a task because of another edit, after the user made this one.
+    fn moved_to(&self, intent: &Intent) -> Option<Value> {
+        let notes = &self.push.notes;
+        let to = notes.moved.get(&intent.id).or_else(|| {
+            let task = intent.edit.task().filter(|_| intent.slot == Slot::Schedule)?;
+            // It takes back an edit that was still waiting when Wrike moved the task.
+            let known = notes.watched.get(&task).filter(|known| !known.is_doubtful)?;
+            let was_there =
+                same_value(Slot::Schedule, &intent.expected, &Value::Schedule(known.before));
+            was_there.then_some(&known.after)
+        });
+        to.map(|to| Value::Schedule(*to))
     }
 
     fn link(&self, intent: &Intent, link: LinkId, since: Ms, is_quick: bool) -> Result<Verdict> {

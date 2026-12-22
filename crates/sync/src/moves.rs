@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use api::Id;
 use jiff::Timestamp;
-use model::{Edit, EditId, LinkId, TaskId};
+use model::{Edit, EditId, LinkId, Schedule, TaskId};
 use store::{Entity, Intent, IntentState, Slot, Store, StoreError, Value, View};
 
 use crate::decide::FRESH;
@@ -27,14 +27,15 @@ use crate::job::{Found, Subject};
 use crate::line::Line;
 use crate::marks::Move;
 use crate::same::{same_schedule, same_value};
-use crate::{Engine, MINUTE, Ms, Result};
+use crate::{Engine, Ms, Result, SECOND};
 
 /// If more links than this changed at once, everything is asked for again.
 const MANY: usize = 200;
-/// If the dates were read again within this time after an edit left, Wrike has moved them.
-const AT_ONCE: Ms = MINUTE;
-/// Wrike moves other tasks this many seconds before or after the one that the user has moved.
-const TOGETHER: i64 = 15;
+/// If Wrike does not say when, dates that were read this soon after an edit left were moved by it.
+const AT_ONCE: Ms = 15 * SECOND;
+/// Wrike moves other tasks within this many seconds of the one that the user has moved. Whoever
+/// changes them later was somebody else, or Wrike took its time, and then the user is asked.
+pub(crate) const TOGETHER: i64 = 2;
 
 /// Which tasks wait for which in Wrike, as far as it was needed.
 #[derive(Debug, Default)]
@@ -273,7 +274,6 @@ impl Engine {
     pub(crate) fn follow_moves(&mut self, store: &mut Store) -> Result<()> {
         let view = store.view();
         let mut open = Vec::new();
-        let mut again = BTreeSet::new();
         for note in std::mem::take(&mut self.push.notes.moves) {
             let state = match view.intent(note.by) {
                 Ok(intent) => intent.state,
@@ -295,7 +295,7 @@ impl Engine {
                         }
                     }
                     if is_known {
-                        again.extend(self.close_move(&view, &note)?);
+                        self.close_move(&view, &note)?;
                     } else {
                         open.push(note);
                     }
@@ -305,12 +305,7 @@ impl Engine {
             }
         }
         self.push.notes.moves = open;
-        if again.is_empty() {
-            return Ok(());
-        }
-        let (again, wall): (Vec<EditId>, _) = (again.into_iter().collect(), self.wall);
-        self.write(store, |_, tx| tx.move_again(&again, wall))?;
-        self.notice_edits(store)
+        self.check_watched(store)
     }
 
     /// The note to keep while an edit is on its way, if it can move anything.
@@ -321,11 +316,15 @@ impl Engine {
         intent: &Intent,
     ) -> Result<Option<Move>> {
         let since = self.push.line.since(intent.id).max(self.now - FRESH);
-        let mut note = Move { by: intent.id, before: Vec::new(), updated: BTreeMap::new() };
+        let mut note = Move {
+            by: intent.id,
+            before: Vec::new(),
+            updated: BTreeMap::new(),
+            unseen: BTreeSet::new(),
+        };
         for task in chains.followers(view, &self.push.line, &self.family, intent)? {
-            // One that cannot be read now may have other dates than we know.
             if self.push.look(Subject::Task(task), since).is_none() {
-                continue;
+                note.unseen.insert(task);
             }
             if let Some(known) = view.server_task(task)? {
                 note.before.push((task, known.schedule));
@@ -343,64 +342,66 @@ impl Engine {
         by: Option<Timestamp>,
         task: TaskId,
     ) -> Result<bool> {
-        let look = self.push.looks.get(&Subject::Task(task));
-        let left = self.push.left.get(&note.by);
-        if matches!((look, left), (Some(look), Some(left)) if look.at - left <= AT_ONCE) {
+        let changed = view.changed_at(task)?;
+        if changed.is_some() && changed == note.updated.get(&task).copied() {
             return Ok(true);
         }
-        let changed = view.changed_at(task)?;
-        let is_together = changed
-            .zip(by)
-            .is_some_and(|(at, by)| (at.as_second() - by.as_second()).abs() <= TOGETHER);
-        Ok(is_together || changed == note.updated.get(&task).copied())
+        if let (Some(at), Some(by)) = (changed, by) {
+            return Ok((at.as_second() - by.as_second()).abs() <= TOGETHER);
+        }
+        let look = self.push.looks.get(&Subject::Task(task));
+        let left = self.push.left.get(&note.by);
+        Ok(matches!((look, left), (Some(look), Some(left)) if look.at - left <= AT_ONCE))
     }
 
-    /// Compares the dates before and after. Returns the edits that have to be made again, because
-    /// Wrike moved a task away from where the user had put it.
-    fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<Vec<EditId>> {
+    /// Compares the dates before and after.
+    fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
         let mover = view.intent(note.by)?.edit.task();
         let by = mover.map(|task| view.changed_at(task)).transpose()?.flatten();
-        let mut again = Vec::new();
         for (task, before) in &note.before {
             if matches!(self.push.look(Subject::Task(*task), 0), Some(Found::Gone)) {
                 continue;
             }
             let Some(after) = view.server_task(*task)?.map(|task| task.schedule) else { continue };
-            if same_schedule(before, &after) || !self.is_by_wrike(view, note, by, *task)? {
+            let is_moved = !same_schedule(before, &after);
+            let is_ours = !is_moved
+                || !note.unseen.contains(task) && self.is_by_wrike(view, note, by, *task)?;
+            if is_moved && is_ours {
+                self.moved_on(view, *task, before, after)?;
+            }
+            self.watch(view, note, by, is_ours, (*task, *before, after))?;
+        }
+        Ok(())
+    }
+
+    /// Wrike moved a task because of an edit. What the user did to it before that builds on the
+    /// new dates now.
+    fn moved_on(
+        &mut self,
+        view: &View<'_>,
+        task: TaskId,
+        before: &Schedule,
+        after: Schedule,
+    ) -> Result<()> {
+        for intent in self.push.line.naming(Entity::Task(task)) {
+            if !intent.state.is_live() || intent.entity != Entity::Task(task) {
                 continue;
             }
-            let mut is_open = false;
-            for intent in self.push.line.naming(Entity::Task(*task)) {
-                if !intent.state.is_live() || intent.entity != Entity::Task(*task) {
-                    continue;
-                }
-                let seen = match (&intent.edit, intent.slot) {
-                    (_, Slot::Schedule) => intent.expected.clone(),
-                    (Edit::DeleteTask(_), _) => match seen_dates(view, intent.id)? {
-                        Some(seen) => seen,
-                        None => continue,
-                    },
-                    _ => continue,
-                };
-                is_open = true;
-                let known = self.push.notes.moved.get(&intent.id);
-                if same_value(Slot::Schedule, &seen, &Value::Schedule(*before))
-                    || known.is_some_and(|known| same_schedule(known, before))
-                {
-                    self.push.notes.moved.insert(intent.id, after);
-                }
-            }
-            if is_open {
-                continue;
-            }
-            if let Some((edit, wanted)) = view.own_dates(*task, note.by)? {
-                let given = self.push.notes.given.get(&edit).unwrap_or(&wanted);
-                let was_there = same_schedule(before, &wanted) || same_schedule(before, given);
-                if was_there && !same_schedule(&after, &wanted) {
-                    again.push(edit);
-                }
+            let seen = match (&intent.edit, intent.slot) {
+                (_, Slot::Schedule) => intent.expected.clone(),
+                (Edit::DeleteTask(_), _) => match seen_dates(view, intent.id)? {
+                    Some(seen) => seen,
+                    None => continue,
+                },
+                _ => continue,
+            };
+            let known = self.push.notes.moved.get(&intent.id);
+            if same_value(Slot::Schedule, &seen, &Value::Schedule(*before))
+                || known.is_some_and(|known| same_schedule(known, before))
+            {
+                self.push.notes.moved.insert(intent.id, after);
             }
         }
-        Ok(again)
+        Ok(())
     }
 }

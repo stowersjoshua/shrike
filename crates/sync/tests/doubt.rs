@@ -132,6 +132,270 @@ fn trying_again_does_not_push_away_a_task_that_was_moved_along() {
     assert!(is_told || start_of(&run, &ids.paint) == date(2026, 3, 11), "it is somewhere else");
 }
 
+/// The same, but the second task has yet another edit waiting while the first one moves it away.
+/// The user takes that one back, and what counts then are the dates from before it.
+#[test]
+fn a_task_that_was_moved_along_returns_although_a_later_edit_was_waiting() {
+    // The later edit was certainly not taken, or nobody knows.
+    for code in [429, 500] {
+        moved_along_while_a_later_edit_waits(code);
+    }
+}
+
+fn moved_along_while_a_later_edit_waits(code: u16) {
+    let (mut run, ids) = at_rest();
+    let sand = ids.sand.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &sand).then(|| error(403))));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(11)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass(60);
+    let [item] = run.attention().try_into().unwrap();
+    // From now on, Wrike fails whenever the second task is to be changed.
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &paint).then(|| error(code))));
+    run.resolve(item.id, Resolution::UseMine);
+    let later = Edit::SetSchedule(run.id(&ids.paint), planned(24));
+    let receipt = submit_all(&mut run, vec![later]);
+    run.pass_until(300, |run| {
+        run.sent.iter().any(|sent| {
+            changes(&sent.request, &ids.paint)
+                && format!("{:?}", sent.request).contains("2026-03-24")
+        })
+    });
+    run.pass(5);
+    assert_ne!(start_of(&run, &ids.paint), date(2026, 3, 11), "Wrike moved it along");
+    run.undo(receipt.undo);
+    run.disturb = None;
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 11));
+    assert!(run.attention().is_empty(), "nothing is in doubt");
+}
+
+/// Undoing a move while the second task waits for its dates again. Wrike has moved it back to where
+/// it began already, so nothing has to be sent for it. That still is what the user wants last.
+#[test]
+fn a_task_stays_where_an_undo_wants_it_although_nothing_was_sent_for_it() {
+    let (mut run, ids) = at_rest();
+    let began = (start_of(&run, &ids.sand), start_of(&run, &ids.paint));
+    // The second task goes back by as many days as the first one goes forward. It arrives first.
+    let sand = ids.sand.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &sand).then(|| error(403))));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(4)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(2)),
+    ];
+    let receipt = submit_all(&mut run, edits);
+    run.pass(60);
+    let [item] = run.attention().try_into().unwrap();
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &paint).then(|| error(429))));
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(5);
+    assert_eq!(start_of(&run, &ids.paint), began.1, "Wrike moved it along");
+    run.undo(receipt.undo);
+    run.disturb = None;
+    run.pass(600);
+    assert_eq!((start_of(&run, &ids.sand), start_of(&run, &ids.paint)), began);
+    assert!(run.attention().is_empty(), "nothing is in doubt");
+}
+
+/// The application can stop at any point between two writes to the disk.
+#[test]
+fn a_crash_while_linked_tasks_move_leaves_all_of_them_where_they_belong() {
+    for undoes in [false, true] {
+        for writes in 0.. {
+            let (mut run, ids) = at_rest();
+            run.is_fragile = true;
+            let mut wanted = (start_of(&run, &ids.sand), start_of(&run, &ids.paint));
+            let edits = vec![
+                Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+                Edit::SetSchedule(run.id(&ids.paint), planned(11)),
+            ];
+            let receipt = submit_all(&mut run, edits);
+            if undoes {
+                run.pass(5);
+                run.undo(receipt.undo);
+            } else {
+                wanted = (date(2026, 3, 9), date(2026, 3, 11));
+            }
+            run.store().fail_after(writes);
+            let life = run.life;
+            run.pass(60);
+            let has_crashed = run.life != life;
+            run.store().fail_after(u32::MAX);
+            run.pass(600);
+            let found = (start_of(&run, &ids.sand), start_of(&run, &ids.paint));
+            assert_eq!(found, wanted, "after {writes} writes, with undo: {undoes}");
+            assert!(run.attention().is_empty(), "nothing is in doubt after {writes} writes");
+            if !has_crashed {
+                assert!(writes > 5, "it never crashed");
+                break;
+            }
+        }
+    }
+}
+
+/// A task moves with the one before it, and a colleague moves it half a minute later. The first
+/// look comes only after that, so Wrike's time of the change has to tell who it was.
+#[test]
+fn dates_that_a_colleague_gave_soon_after_a_move_are_not_replaced() {
+    let (mut run, ids) = at_rest();
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    // The connection breaks before the application has looked where Wrike moved the second one.
+    run.pass_until(60, |run| run.sent.iter().any(|sent| changes(&sent.request, &ids.sand)));
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| reads(request, &paint).then(|| error(503))));
+    run.pass_until(5, |run| run.edits()[0].state == store::IntentState::Acknowledged);
+    run.offline = true;
+    run.disturb = None;
+    run.pass(25);
+    run.sim.outside().set_dates(&ids.paint, days(24)).unwrap();
+    go_online(&mut run);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 24), "nobody has decided yet");
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12));
+}
+
+/// Wrike takes a few seconds to move the second task, and it cannot be read before the first one
+/// leaves. It is looked after anyway, and the user is asked because Wrike moved it so late.
+#[test]
+fn a_task_that_could_not_be_read_before_a_move_is_looked_after() {
+    let (mut run, ids) = at_rest();
+    run.sim.quirks().cascade_delay = Duration::from_secs(5);
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| reads(request, &paint).then(|| error(500))));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    let is_sent = |run: &Run| run.sent.iter().any(|sent| changes(&sent.request, &ids.sand));
+    run.pass_until(1200, is_sent);
+    assert!(is_sent(&run), "one bad task holds up no others");
+    run.disturb = None;
+    run.pass(1200);
+    for item in run.attention() {
+        run.resolve(item.id, Resolution::UseMine);
+    }
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12));
+}
+
+/// A colleague has given the second task other dates, and it cannot be read before the first one
+/// leaves. Wrike moves it from there, so that the last change of it is Wrike's own.
+#[test]
+fn dates_of_a_colleague_that_could_not_be_read_before_a_move_are_not_replaced() {
+    let (mut run, ids) = at_rest();
+    run.sim.outside().set_dates(&ids.paint, days(24)).unwrap();
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| {
+        let is_read = matches!(request, Request::ListTasks { .. }) || reads(request, &paint);
+        is_read.then(|| error(500))
+    }));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass_until(1200, |run| run.sent.iter().any(|sent| changes(&sent.request, &ids.sand)));
+    run.disturb = None;
+    run.pass(1200);
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
+    assert_ne!(start_of(&run, &ids.paint), date(2026, 3, 12), "nobody has decided yet");
+}
+
+/// Wrike moves the second task late, and meanwhile the user has linked it with yet another one. Wrike
+/// does not say which of the two moved it, so the user does.
+#[test]
+fn a_late_move_is_not_taken_for_the_effect_of_a_new_link() {
+    let (mut run, ids) = at_rest();
+    run.sim.quirks().cascade_delay = Duration::from_secs(2);
+    run.sim.outside().set_dates(&ids.beans, days(2)).unwrap();
+    run.pass(120);
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    let is_done = |edit: &store::Intent| edit.state == store::IntentState::Acknowledged;
+    run.pass_until(60, |run| run.edits().iter().all(is_done));
+    let (predecessor, successor) = (run.id(&ids.beans), run.id(&ids.paint));
+    let kind = model::LinkKind::FinishToStart;
+    run.submit(Edit::AddLink { predecessor, successor, kind, lag: 0 });
+    run.pass(600);
+    assert_ne!(start_of(&run, &ids.paint), date(2026, 3, 12), "Wrike moved it along");
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12));
+}
+
+/// A colleague moves a task and deletes it. The question about the deletion does not show the new
+/// dates, so its answer says nothing about them.
+#[test]
+fn bringing_a_task_back_does_not_replace_what_changed_before_it_was_deleted() {
+    let (mut run, ids) = at_rest();
+    run.offline = true;
+    run.submit(Edit::SetSchedule(run.id(&ids.paint), planned(12)));
+    run.sim.outside().set_dates(&ids.paint, days(24)).unwrap();
+    run.sim.outside().delete_task(&ids.paint).unwrap();
+    go_online(&mut run);
+    run.pass(1200);
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::TaskGone), "{item:?}");
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 24), "nobody has decided yet");
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12));
+}
+
+/// The user moves a task and later the one before it. The first move has to wait for the user, who
+/// insists on it after the second one. So that is where the task belongs.
+#[test]
+fn dates_that_the_user_insists_on_are_newer_than_a_move_made_before() {
+    let (mut run, ids) = at_rest();
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &paint).then(|| error(403))));
+    run.submit(Edit::SetSchedule(run.id(&ids.paint), planned(11)));
+    run.pass(60);
+    let [item] = run.attention().try_into().unwrap();
+    // Wrike takes the second move only after the answer about the first one has arrived.
+    let sand = ids.sand.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &sand).then(|| error(403))));
+    run.submit(Edit::SetSchedule(run.id(&ids.sand), planned(9)));
+    run.pass(60);
+    let waiting = run.attention();
+    let mover = waiting.iter().find(|other| other.id != item.id).unwrap().id;
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(60);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 11));
+    run.disturb = None;
+    run.resolve(mover, Resolution::UseMine);
+    run.pass(300);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 11));
+    assert!(run.attention().is_empty(), "nothing is in doubt");
+}
+
 /// The dates before the user's own edit come from the store, which can be old. The colleague's
 /// change then looks like something that Wrike did because of that edit.
 #[test]
@@ -519,4 +783,54 @@ fn a_task_from_an_earlier_action_follows_the_one_before_it() {
     run.pass(300);
     assert_eq!((run.attention(), run.pending()), (vec![], 0));
     assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 18), "as far as the first one");
+}
+
+/// The answer to an edit is lost, and the user has made another one on top of it. The question
+/// about the first one says nothing about the second.
+#[test]
+fn a_second_edit_does_not_replace_what_a_colleague_wrote_after_the_first() {
+    let (mut run, ids) = at_rest();
+    let task = run.id(&ids.paint);
+    run.sim.faults().next_write(Fault::AnswerLost);
+    run.submit(Edit::SetTitle(task, "First".into()));
+    run.pass_until(30, |run| count(run, |request| changes(request, &ids.paint)) == 1);
+    run.offline = true;
+    run.pass(120);
+    run.submit(Edit::SetTitle(task, "Second".into()));
+    run.sim.outside().set_title(&ids.paint, "Of a colleague").unwrap();
+    run.pass(60);
+    go_online(&mut run);
+    run.pass(600);
+    let title = run.sim.world().task(&ids.paint).unwrap().title.unwrap();
+    assert_eq!(title, "Of a colleague", "it was replaced without asking");
+    assert!(!run.attention().is_empty());
+}
+
+/// The same, but the old title is back. Either the first edit never arrived, or the colleague who
+/// changed the task has put the old title back. Nobody can tell, so the second edit waits as well.
+#[test]
+fn a_second_edit_waits_if_the_first_one_may_have_been_reversed() {
+    let (mut run, ids) = at_rest();
+    let task = run.id(&ids.paint);
+    run.sim.faults().next_write(error(500));
+    run.submit(Edit::SetTitle(task, "First".into()));
+    run.pass_until(30, |run| count(run, |request| changes(request, &ids.paint)) == 1);
+    let before = run.sim.world().task(&ids.paint).unwrap().title.unwrap();
+    run.offline = true;
+    run.pass(120);
+    run.submit(Edit::SetTitle(task, "Second".into()));
+    // Wrike has only one time for all changes of a task.
+    run.sim.outside().set_dates(&ids.paint, days(25)).unwrap();
+    run.pass(60);
+    go_online(&mut run);
+    run.pass(600);
+    let title = run.sim.world().task(&ids.paint).unwrap().title.unwrap();
+    assert_eq!(title, before);
+    let waiting = run.attention();
+    let second = waiting
+        .iter()
+        .find(|item| matches!(&item.edit, Edit::SetTitle(_, title) if title == "Second"));
+    run.resolve(second.unwrap().id, Resolution::UseMine);
+    run.pass(60);
+    assert_eq!(run.sim.world().task(&ids.paint).unwrap().title.unwrap(), "Second");
 }

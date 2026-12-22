@@ -6,7 +6,7 @@ use model::{Edit, EditId, LinkId, Schedule, TaskId};
 
 use crate::apply::Confirmed;
 use crate::error::Result;
-use crate::intent::{Entity, Intent, IntentState, Slot, Value, entries, entry};
+use crate::intent::{Entity, Intent, Slot, Value, entry};
 use crate::outbox::{first_made, task_value};
 use crate::record::{self, collect, column, value};
 use crate::tx::Tx;
@@ -33,16 +33,19 @@ impl View<'_> {
     }
 
     /// The tasks that directly wait for this one in Wrike, whatever the user's edits will change.
+    /// Also because of a link that is missing in a list and is asked for again.
     pub fn successors(&self, task: TaskId) -> Result<Vec<TaskId>> {
         let sql = "SELECT DISTINCT successor FROM link_base
-                   WHERE predecessor = ?1 AND state = 1 AND successor IS NOT NULL";
+                   WHERE predecessor = ?1 AND (state = 1 OR refetch = 1)
+                     AND successor IS NOT NULL";
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
     }
 
-    /// The tasks that this one directly waits for in Wrike.
+    /// The tasks that this one directly waits for in Wrike, because of the same links.
     pub fn predecessors(&self, task: TaskId) -> Result<Vec<TaskId>> {
         let sql = "SELECT DISTINCT predecessor FROM link_base
-                   WHERE successor = ?1 AND state = 1 AND predecessor IS NOT NULL";
+                   WHERE successor = ?1 AND (state = 1 OR refetch = 1)
+                     AND predecessor IS NOT NULL";
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
     }
 
@@ -52,26 +55,45 @@ impl View<'_> {
         value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(record::time).transpose()
     }
 
-    /// The dates that the user gave a task last, with the edit that did it, if Wrike has or had
-    /// them. Only if that edit belongs to the same action as `than` or to a later one: moving a
-    /// task moves those that wait for it, except where the user said otherwise.
-    pub fn own_dates(&self, task: TaskId, than: EditId) -> Result<Option<(EditId, Schedule)>> {
+    /// The dates that the user gave a task, with the edits that did it, oldest first. Only those
+    /// that Wrike has or had, and that belong to the same action as `than` or to a later one:
+    /// moving a task moves those that wait for it, except where the user said otherwise. An answer
+    /// to a question about an edit counts as made at that time.
+    pub fn own_dates(&self, task: TaskId, than: EditId) -> Result<Vec<(EditId, Schedule)>> {
         let since = first_made(self.conn, &entry(self.conn, than)?)?;
-        // The last one that was not replaced or taken back.
-        let made = entries(
-            self.conn,
-            "WHERE o.entity_kind = 0 AND o.entity = ?1 AND o.slot = 'schedule'
-               AND (o.state <= 5 OR o.state = 7)",
-            [task.0],
-        )?;
-        Ok(made.last().and_then(|last| match (last.state, &last.edit) {
-            (IntentState::Acknowledged | IntentState::Void, Edit::SetSchedule(_, dates))
-                if last.batch >= since =>
-            {
-                Some((last.id, *dates))
+        let sql = "SELECT seq FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
+                     AND state IN (5, 7) AND max(batch, ifnull(insisted, 0)) >= ?2
+                   ORDER BY max(batch, ifnull(insisted, 0)), ifnull(insisted, 0), seq";
+        let mut dates = Vec::new();
+        for id in column::<i64>(self.conn, sql, [task.0, since])? {
+            let entry = entry(self.conn, EditId(id))?;
+            if let Edit::SetSchedule(_, wanted) = entry.edit {
+                dates.push((entry.id, wanted));
             }
-            _ => None,
-        }))
+        }
+        Ok(dates)
+    }
+
+    /// The last edit that can still change the dates of a task or delete it, also if it waits for
+    /// the user.
+    pub fn waiting_dates(&self, task: TaskId) -> Result<Option<EditId>> {
+        let sql = "SELECT max(seq) FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot IN ('schedule', 'exists')
+                     AND state <= 4";
+        Ok(value::<Option<i64>>(self.conn, sql, [task.0])?.flatten().map(EditId))
+    }
+
+    /// The settled edit that has the last word about the dates of a task, if it was not taken back.
+    pub fn last_dates(&self, task: TaskId) -> Result<Option<EditId>> {
+        let sql = "SELECT seq FROM outbox
+                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
+                     AND state IN (5, 7, 9)
+                   ORDER BY max(batch, ifnull(insisted, 0)) DESC,
+                     ifnull(insisted, 0) DESC, -- An answer comes after the edits of that action.
+                     seq DESC
+                   LIMIT 1";
+        Ok(value::<i64>(self.conn, sql, [task.0])?.map(EditId))
     }
 
     /// Tasks whose last answer could not be used.

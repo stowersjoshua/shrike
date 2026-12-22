@@ -282,8 +282,14 @@ impl Run {
     }
 
     pub fn try_submit(&mut self, edit: Edit) -> Result<Receipt, store::StoreError> {
+        self.try_submit_all(vec![edit])
+    }
+
+    /// Several edits as one action of the user.
+    pub fn try_submit_all(&mut self, edits: Vec<Edit>) -> Result<Receipt, store::StoreError> {
         let now = self.now();
-        let (receipt, _) = self.store().submit(&EditBatch::one("Change it", edit), now)?;
+        let batch = EditBatch { label: "Change it".into(), edits };
+        let (receipt, _) = self.store().submit(&batch, now)?;
         self.step(Input::Tick);
         Ok(receipt)
     }
@@ -642,7 +648,7 @@ fn words(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn whole(schedule: Schedule) -> Schedule {
+pub fn whole(schedule: Schedule) -> Schedule {
     match schedule {
         Schedule::Backlog { duration } => {
             Schedule::Backlog { duration: duration.filter(|minutes| *minutes != 0) }
@@ -651,7 +657,7 @@ fn whole(schedule: Schedule) -> Schedule {
     }
 }
 
-fn schedule(dates: &wire::TaskDates) -> Schedule {
+pub fn schedule(dates: &wire::TaskDates) -> Schedule {
     match (&dates.kind, dates.start, dates.due) {
         (Some(DatesType::Milestone), _, Some(due)) => Schedule::Milestone { due },
         (Some(DatesType::Planned), Some(start), Some(due)) => Schedule::Planned {

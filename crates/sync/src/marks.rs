@@ -11,6 +11,7 @@ use store::{StoreError, Tx, View};
 
 use crate::Engine;
 use crate::job::What;
+use crate::watch::Watched;
 
 const MARKS: &str = "sync";
 const NOTES: &str = "sync-edits";
@@ -84,6 +85,8 @@ pub(crate) struct Notes {
     pub sent: BTreeMap<EditId, Option<Timestamp>>,
     /// Dates that Wrike made of those that the user asked for, where it had to correct them.
     pub given: BTreeMap<EditId, Schedule>,
+    /// Tasks that edits can have moved, until it is clear that they are where the user put them.
+    pub watched: BTreeMap<TaskId, Watched>,
 }
 
 /// An edit that can make Wrike move other tasks.
@@ -95,6 +98,9 @@ pub(crate) struct Move {
     /// When those tasks were last changed before.
     #[serde(default)]
     pub updated: BTreeMap<TaskId, Timestamp>,
+    /// Those that could not be read right before, so they may have had other dates than we know.
+    #[serde(default)]
+    pub unseen: BTreeSet<TaskId>,
 }
 
 impl Marks {

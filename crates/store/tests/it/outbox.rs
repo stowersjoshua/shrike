@@ -428,6 +428,27 @@ fn cap_offline_edits__conflict_offers_both_values() {
     w.check();
 }
 
+/// The user wants to keep the title of a colleague. That is no permission to replace it with another
+/// edit that waits.
+#[test]
+fn dropping_an_edit_does_not_let_a_later_one_replace_what_the_user_wants_to_keep() {
+    let mut w = World::with_tasks(1);
+    let theirs = |w: &mut World, title: &str, at: i64| {
+        let mut newer = task("T1", at);
+        newer.title = Some(title.into());
+        w.fetch(&newer);
+    };
+    w.rename("T1", "Oak");
+    let first = w.only().id;
+    theirs(&mut w, "Elm", 20);
+    w.store.write(|tx| tx.set_aside(&[first], &Trouble::Conflict)).unwrap();
+    w.rename("T1", "Beech");
+    theirs(&mut w, "Birch", 30);
+    w.store.write(|tx| tx.resolve(first, Resolution::Discard)).unwrap();
+    assert_eq!(w.only().expected, text("Elm"), "the user has not compared it with Birch");
+    w.check();
+}
+
 #[test]
 fn a_refused_edit_leaves_the_view_and_later_ones_go_on() {
     let mut w = World::with_tasks(1);
@@ -1526,7 +1547,7 @@ fn a_repeated_move_is_undone_with_its_action() {
     told.updated_date = Some(at(30));
     told.dates = Some(planned(day(4, 14), day(4, 15)));
     w.fetch(&told);
-    assert_eq!(w.store.view().own_dates(id, edit).unwrap(), Some((edit, dates(10))));
+    assert_eq!(w.store.view().own_dates(id, edit).unwrap(), [(edit, dates(10))]);
 
     let now = w.now;
     w.store.write(|tx| tx.move_again(&[edit], now)).unwrap();
@@ -1546,15 +1567,34 @@ fn only_dates_from_the_same_action_or_later_ones_are_kept() {
     arrive(&mut w, "T2", 10, 20);
     let receipt = w.edit(Edit::SetSchedule(first, dates(6)));
     let mover = arrive(&mut w, "T1", 6, 30);
-    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), None);
+    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), []);
 
     w.edit(Edit::SetSchedule(second, dates(20)));
     let later = arrive(&mut w, "T2", 20, 40);
-    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), Some((later, dates(20))));
+    assert_eq!(w.store.view().own_dates(second, mover).unwrap(), [(later, dates(20))]);
     // Taking the first move back is about the time of that move.
     w.undo(&receipt);
     let back = w.only().id;
-    assert_eq!(w.store.view().own_dates(second, back).unwrap(), Some((later, dates(20))));
+    assert_eq!(w.store.view().own_dates(second, back).unwrap(), [(later, dates(20))]);
+}
+
+/// An action takes the place of an older move, and undoing it brings that one back. So its dates are
+/// as new as the undo, and what else moves in it must not push the task away from them.
+#[test]
+fn a_move_that_an_undo_brings_back_counts_as_part_of_it() {
+    let mut w = chain(2);
+    let (first, second) = (w.id("T1"), w.id("T2"));
+    w.edit(Edit::SetSchedule(second, dates(10)));
+    let (now, edits) =
+        (w.now, vec![Edit::SetSchedule(first, dates(6)), Edit::SetSchedule(second, dates(14))]);
+    let batch = EditBatch { label: "Move".into(), edits };
+    let (receipt, _) = w.store.submit(&batch, now).unwrap();
+    arrive(&mut w, "T1", 6, 20);
+    w.undo(&receipt);
+    let back = w.unsettled().iter().find(|edit| edit.edit.task() == Some(first)).unwrap().id;
+    let brought = arrive(&mut w, "T2", 10, 30);
+    assert_eq!(w.store.view().own_dates(second, back).unwrap(), [(brought, dates(10))]);
+    assert_eq!(w.store.view().last_dates(second).unwrap(), Some(brought));
 }
 
 /// A deletion knows what the task looked like, except for what the user changes in the meantime.

@@ -50,6 +50,7 @@ mod take;
 mod timing;
 mod translate;
 mod walk;
+mod watch;
 
 pub use timing::HISTORY;
 
