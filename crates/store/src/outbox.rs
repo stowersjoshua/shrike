@@ -1,25 +1,28 @@
 //! Accepting, combining and settling the user's edits.
 
+mod order;
 pub(crate) mod place;
 pub(crate) mod retarget;
+mod saw;
+mod settle;
 mod undo;
+
+pub(crate) use undo::first_made;
 
 use jiff::Timestamp;
 use model::replay;
 use model::{
-    AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, Receipt, Resolution,
-    TaskId, UndoToken,
+    AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, Receipt, TaskId,
+    UndoToken,
 };
 use rusqlite::params;
 
-use crate::apply::{Applied, Confirmed};
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{
     Entity, Entry, IntentState, Slot, StoredProblem, Value, creates, entries, entry, set_state,
     target, unsettled_of,
 };
-use crate::project::{IN_BIN, PRESENT};
-use crate::record::{self, Record, column, exists, run, value};
+use crate::record::{self, Record, column, exists, run};
 use crate::tx::{Tx, descendants};
 
 /// Why an edit has to wait for the user.
@@ -61,7 +64,7 @@ impl Tx<'_> {
         self.step(|tx| {
             let id = tx.new_batch(&batch.label, now)?;
             let mut created = Vec::new();
-            for edit in &batch.edits {
+            for edit in &tx.in_link_order(&batch.edits)? {
                 if let Some(task) = tx.push(edit, id, now, None, None)? {
                     created.push(task);
                 }
@@ -153,7 +156,9 @@ impl Tx<'_> {
                 params![kind, lid, id.0, own],
             )?;
         }
-        entry(self.conn, id)
+        let new = entry(self.conn, id)?;
+        self.note_seen(&new)?;
+        Ok(new)
     }
 
     /// Checks that everything the edit names is there, and gives new things their id.
@@ -503,262 +508,6 @@ impl Tx<'_> {
             }
         }
         Ok(())
-    }
-
-    /// Records that a request with these edits is about to leave. Commit this before sending.
-    pub fn mark_sending(&mut self, edits: &[EditId]) -> Result<()> {
-        self.step(|tx| {
-            for id in edits {
-                tx.expect(*id, &[IntentState::Queued], IntentState::Sending)?;
-                run(
-                    tx.conn,
-                    "UPDATE outbox SET state = 1, attempts = attempts + 1, next_at = NULL,
-                       sent_upto = ifnull(sent_upto, (SELECT max(seq) FROM outbox))
-                     WHERE seq = ?1",
-                    [id.0],
-                )?;
-            }
-            Ok(())
-        })
-    }
-
-    /// The answer is missing: Wrike may have applied the edits or not.
-    pub fn mark_uncertain(&mut self, edits: &[EditId]) -> Result<()> {
-        self.step(|tx| {
-            for id in edits {
-                tx.expect(*id, &[IntentState::Sending], IntentState::Uncertain)?;
-                set_state(tx.conn, *id, IntentState::Uncertain)?;
-            }
-            Ok(())
-        })
-    }
-
-    /// Wrike certainly did not apply the edits; try again, not before `next_at`.
-    /// With `counted` false the attempt does not count, as after "slow down".
-    pub fn requeue(
-        &mut self,
-        edits: &[EditId],
-        next_at: Option<Timestamp>,
-        counted: bool,
-    ) -> Result<()> {
-        self.step(|tx| {
-            for id in edits {
-                let from = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
-                let entry = tx.expect(*id, &from, IntentState::Queued)?;
-                run(
-                    tx.conn,
-                    "UPDATE outbox SET next_at = ?2, attempts = max(attempts - ?3, 0)
-                     WHERE seq = ?1",
-                    params![id.0, next_at.map(|t| t.as_second()), i64::from(!counted)],
-                )?;
-                if entry.state != IntentState::Queued {
-                    tx.requeue_entry(&entry)?;
-                }
-            }
-            Ok(())
-        })
-    }
-
-    /// Wrike has the edits. `confirmed` is its answer, or what a check afterward found.
-    pub fn acknowledge(&mut self, edits: &[EditId], confirmed: &Confirmed) -> Result<()> {
-        self.step(|tx| {
-            let mut done = Vec::new();
-            for id in edits {
-                let entry = entry(tx.conn, *id)?;
-                // A list that showed our mark may have been faster than the answer.
-                if entry.state != IntentState::Acknowledged {
-                    let live = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
-                    done.push(tx.expect(*id, &live, IntentState::Acknowledged)?);
-                }
-            }
-            for entry in &done {
-                tx.assigned_by_us(entry)?;
-            }
-            let first = edits.first().map(|id| entry(tx.conn, *id)).transpose()?;
-            let applied = match &first {
-                Some(first) => tx.confirm(first, confirmed)?,
-                None => Applied::Stored,
-            };
-            for entry in done {
-                tx.settle_acknowledged(&entry)?;
-                if applied == Applied::Older {
-                    // Someone changed the task after our write. Later edits were made on top of
-                    // ours, so that they conflict if it was the same slot.
-                    tx.expect_from(&entry, entry.id.0 + 1, &tx.wanted(&entry))?;
-                }
-            }
-            Ok(())
-        })
-    }
-
-    pub(crate) fn settle_acknowledged(&mut self, entry: &Entry) -> Result<()> {
-        self.move_to(entry, IntentState::Acknowledged)?;
-        let carried = self.carried(entry.id)?;
-        if entry.creates() {
-            // Changes made after the first request left were not part of it. If there was a second
-            // one, nobody knows which of them arrived, so look at what is there.
-            let late: Vec<&Entry> =
-                carried.iter().filter(|e| Some(e.id.0) > entry.sent_upto).collect();
-            for change in late.iter().rev() {
-                let last = late.iter().rfind(|e| e.slot == change.slot).unwrap_or(change);
-                if self.server_value(entry.entity, change.slot)? != self.wanted(last) {
-                    self.requeue_entry(change)?;
-                    self.rebase(change, false)?;
-                }
-            }
-        }
-        self.rebase(entry, true)
-    }
-
-    /// Later edits of the same slot were made on top of this one. Now that it is settled, they
-    /// build on what Wrike has, so that we never conflict with ourselves.
-    fn rebase(&mut self, settled: &Entry, after: bool) -> Result<()> {
-        let server = self.server_value(settled.entity, settled.slot)?;
-        let from = if after { settled.id.0 + 1 } else { settled.id.0 };
-        self.expect_from(settled, from, &server)
-    }
-
-    /// Sets what the unsent and the unneeded edits of a slot from `from` on expect.
-    fn expect_from(&self, settled: &Entry, from: i64, expected: &Value) -> Result<()> {
-        let expected = serde_json::to_string(expected)?;
-        let (kind, lid) = settled.entity.code();
-        run(
-            self.conn,
-            "UPDATE outbox SET expected = ?5
-             WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq >= ?4
-               AND state IN (0, 6, 7)",
-            params![kind, lid, settled.slot.key(), from, expected],
-        )?;
-        Ok(())
-    }
-
-    /// Takes edits out of the views and asks the user about them. New things stay visible.
-    pub fn set_aside(&mut self, edits: &[EditId], trouble: &Trouble) -> Result<()> {
-        self.step(|tx| {
-            let problem = StoredProblem::from(trouble.clone());
-            let to = problem.state();
-            for id in edits {
-                let live = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
-                let entry = tx.expect(*id, &live, to)?;
-                run(
-                    tx.conn,
-                    "UPDATE outbox SET problem = ?2 WHERE seq = ?1",
-                    params![id.0, serde_json::to_string(&problem)?],
-                )?;
-                tx.move_to(&entry, to)?;
-                tx.forget_seen(&entry)?;
-            }
-            Ok(())
-        })
-    }
-
-    /// The next edit of the slot was made while this one was shown, but its value never became
-    /// true. Undoing the next one must therefore not return to it.
-    fn forget_seen(&mut self, dropped: &Entry) -> Result<()> {
-        self.rebase(dropped, true)?;
-        let (kind, lid) = dropped.entity.code();
-        let next: Option<i64> = value(
-            self.conn,
-            "SELECT seq FROM outbox
-             WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq > ?4 AND state IN (0, 6)
-             ORDER BY seq LIMIT 1",
-            params![kind, lid, dropped.slot.key(), dropped.id.0],
-        )?;
-        if let Some(next) = next.filter(|_| !dropped.creates()) {
-            self.return_to_server(EditId(next), dropped)?;
-        }
-        Ok(())
-    }
-
-    /// Lets an undo of `edit` go back to what Wrike has now in the slot of `like`.
-    fn return_to_server(&mut self, edit: EditId, like: &Entry) -> Result<()> {
-        let server = match (self.server_value(like.entity, like.slot)?, &like.seen) {
-            (Value::Place { rank, .. }, Value::Place { next, .. }) => {
-                Value::Place { rank, next: *next }
-            }
-            (server, _) => server,
-        };
-        run(
-            self.conn,
-            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
-            params![edit.0, serde_json::to_string(&server)?],
-        )?;
-        Ok(())
-    }
-
-    /// Carries out the user's decision about an edit that waits for them.
-    pub fn resolve(&mut self, edit: EditId, how: Resolution) -> Result<()> {
-        self.step(|tx| {
-            let waiting = [IntentState::Parked, IntentState::Failed];
-            let entry = tx.expect(edit, &waiting, IntentState::Queued)?;
-            match how {
-                Resolution::Discard => {
-                    if entry.creates() {
-                        for other in tx.dependents(entry.entity, None)? {
-                            tx.discard(&other)?;
-                        }
-                        Ok(())
-                    } else {
-                        tx.discard(&entry)
-                    }
-                }
-                Resolution::UseMine => {
-                    if entry.problem == Some(StoredProblem::TaskGone) {
-                        tx.restore_for(&entry)?;
-                    }
-                    let server = tx.server_value(entry.entity, entry.slot)?;
-                    run(
-                        tx.conn,
-                        "UPDATE outbox SET expected = ?2, attempts = 0, next_at = NULL
-                         WHERE seq = ?1",
-                        params![edit.0, serde_json::to_string(&server)?],
-                    )?;
-                    if !entry.creates()
-                        && !matches!(server, Value::Link(None) | Value::Comment(None))
-                    {
-                        // The user has now seen it, and it is what the edit replaces.
-                        tx.return_to_server(edit, &entry)?;
-                    }
-                    tx.requeue_entry(&entry)
-                }
-            }
-        })
-    }
-
-    fn discard(&mut self, entry: &Entry) -> Result<()> {
-        self.move_to(entry, IntentState::Discarded)?;
-        self.forget_seen(entry)
-    }
-
-    /// The user wants an edit on a task that is in the recycle bin: bring the task back first.
-    fn restore_for(&mut self, entry: &Entry) -> Result<()> {
-        for task in column::<i64>(
-            self.conn,
-            "SELECT lid FROM outbox_target WHERE seq = ?1 AND kind = 0",
-            [entry.id.0],
-        )? {
-            let state = value(self.conn, "SELECT state FROM task_base WHERE lid = ?1", [task])?;
-            match state {
-                Some(PRESENT) => {}
-                Some(IN_BIN) => {
-                    let batch =
-                        value(self.conn, "SELECT batch FROM outbox WHERE seq = ?1", [entry.id.0])?;
-                    let batch = batch.ok_or(StoreError::NotFound)?;
-                    self.push(&Edit::RestoreTask(TaskId(task)), batch, entry.created, None, None)?;
-                }
-                _ => return invalid("The task was erased in Wrike and cannot be brought back."),
-            }
-        }
-        Ok(())
-    }
-
-    fn expect(&self, id: EditId, from: &[IntentState], to: IntentState) -> Result<Entry> {
-        let entry = entry(self.conn, id)?;
-        if from.contains(&entry.state) {
-            Ok(entry)
-        } else {
-            Err(StoreError::WrongState { edit: id, from: entry.state.name(), to: to.name() })
-        }
     }
 
     /// Forgets settled edits of batches made before `before`. They can then no longer be undone.

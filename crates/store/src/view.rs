@@ -301,7 +301,13 @@ impl View<'_> {
             };
             let edit = folded(self.conn, &waiting)?;
             let mine = show(&target(&edit, waiting.rank.as_deref()).1);
-            let theirs = show(&self.server_value(waiting.entity, &waiting)?);
+            let mut theirs = show(&self.server_value(waiting.entity, &waiting)?);
+            if let Some(changes) = self.changes_since_seen(waiting.id)?.filter(|c| !c.is_empty()) {
+                let changes = changes.iter().map(|(slot, _, now)| {
+                    crate::display::change(*slot, now, &catalog, |id| self.title(id).ok().flatten())
+                });
+                theirs = changes.collect::<Vec<_>>().join(", ");
+            }
             let problem = waiting.problem.clone().ok_or_else(|| {
                 StoreError::Damaged(format!("edit {} has no problem", waiting.id.0))
             })?;
@@ -543,7 +549,7 @@ impl View<'_> {
 
     /// What reading stored answers needs. Everything that they name got its local id when they
     /// were stored, so nothing is written, and this also works on a read-only connection.
-    fn lookups(&self) -> Result<Cache> {
+    pub(crate) fn lookups(&self) -> Result<Cache> {
         self.catalog()?;
         Ok(Cache { catalog: self.catalog.copy(), ..Cache::default() })
     }

@@ -5,13 +5,23 @@
 
 use jiff::Timestamp;
 use model::{Edit, EditId, Receipt, UndoToken};
-use rusqlite::params;
+use rusqlite::{Connection, params};
 
 use super::same_value;
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{Entity, Entry, IntentState, Slot, Value, entries, entry, inverse};
 use crate::record::{self, exists, run, value};
 use crate::tx::Tx;
+
+/// The action in which the user first made an edit, if this one takes it back or makes it again.
+/// Later actions have higher numbers.
+pub(crate) fn first_made(conn: &Connection, entry: &Entry) -> Result<i64> {
+    let sql = "WITH RECURSIVE down(id) AS (
+                 VALUES (?1)
+                 UNION ALL SELECT b.id FROM batch b JOIN down d ON b.undone_by = d.id)
+               SELECT min(id) FROM down";
+    Ok(value(conn, sql, [entry.batch])?.unwrap_or(entry.batch))
+}
 
 impl Tx<'_> {
     /// Reverts a batch. Unsent edits vanish, others are reversed by new edits.
@@ -35,7 +45,9 @@ impl Tx<'_> {
             let again = entries(tx.conn, "WHERE o.canceled_by = ?1", [token.0])?;
             let touched: Vec<(Entity, Slot)> =
                 made.iter().chain(&again).map(|e| (e.entity, e.slot)).collect();
-            while let Some(old) = made.pop() {
+            made.reverse();
+            tx.entries_in_link_order(&mut made)?;
+            for old in made {
                 // An earlier step may have changed it.
                 tx.take_back(&entry(tx.conn, old.id)?, batch, now)?;
             }
@@ -91,16 +103,9 @@ impl Tx<'_> {
     /// Whether an edit that the user first made after this one is still in force. An older one that
     /// was made again meanwhile does not count.
     fn is_below_newer(&self, entry: &Entry) -> Result<bool> {
-        let made = |entry: &Entry| -> Result<i64> {
-            let sql = "WITH RECURSIVE down(id) AS (
-                         VALUES (?1)
-                         UNION ALL SELECT b.id FROM batch b JOIN down d ON b.undone_by = d.id)
-                       SELECT min(id) FROM down";
-            Ok(value(self.conn, sql, [entry.batch])?.unwrap_or(entry.batch))
-        };
-        let own = made(entry)?;
+        let own = first_made(self.conn, entry)?;
         for later in self.later_of(entry)? {
-            if made(&later)? > own && self.in_force(&later)? {
+            if first_made(self.conn, &later)? > own && self.in_force(&later)? {
                 return Ok(true);
             }
         }

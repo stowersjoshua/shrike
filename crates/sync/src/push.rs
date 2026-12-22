@@ -127,16 +127,16 @@ impl Engine {
             let next = self.wall.checked_add(jiff::SignedDuration::from_millis(wait)).ok();
             self.write(store, |engine, tx| {
                 match &outcome {
-                    Outcome::Seen => tx.acknowledge(&edit, &Confirmed::Seen)?,
-                    Outcome::Removed => tx.acknowledge(&edit, &Confirmed::Removed)?,
-                    Outcome::Link(link) => tx.acknowledge(&edit, &Confirmed::Link(link))?,
+                    Outcome::Seen => tx.acknowledge(&edit, &Confirmed::Seen, None)?,
+                    Outcome::Removed => tx.acknowledge(&edit, &Confirmed::Removed, None)?,
+                    Outcome::Link(link) => tx.acknowledge(&edit, &Confirmed::Link(link), None)?,
                     Outcome::Comment(comment) => {
                         engine.push.notes.ours.insert(comment.id.clone());
-                        tx.acknowledge(&edit, &Confirmed::Comment(comment))?;
+                        tx.acknowledge(&edit, &Confirmed::Comment(comment), None)?;
                     }
                     Outcome::File(file) => {
                         engine.push.notes.ours.insert(file.id.clone());
-                        tx.acknowledge(&edit, &Confirmed::Attachment(file))?;
+                        tx.acknowledge(&edit, &Confirmed::Attachment(file), None)?;
                     }
                     Outcome::Again => tx.requeue(&edit, next, true)?,
                     Outcome::Aside(trouble) => tx.set_aside(&edit, trouble)?,
@@ -425,7 +425,7 @@ impl Engine {
                 Confirmed::Link(told) if ids.is_empty() => {
                     tx.apply_links(std::slice::from_ref(told), asked)?;
                 }
-                _ => tx.acknowledge(&ids, &confirmed)?,
+                _ => tx.acknowledge(&ids, &confirmed, Some(asked))?,
             }
             Ok(taken)
         })?;

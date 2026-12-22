@@ -75,7 +75,7 @@ impl Tx<'_> {
     pub fn apply_task(&mut self, task: &wire::Task, asked: RequestNo) -> Result<Applied> {
         self.step(|tx| {
             let (lid, created) = tx.find_task(task)?;
-            let applied = tx.store_task(lid, task, asked, false)?;
+            let applied = tx.store_task(lid, task, asked, None)?;
             if let Some(entry) = created {
                 tx.settle_acknowledged(&entry)?;
             }
@@ -138,19 +138,24 @@ impl Tx<'_> {
             .ok_or(StoreError::NotFound)
     }
 
-    /// With `confirms`, the answer belongs to our own write, and only the time that Wrike gave it
-    /// can make it old.
+    /// `confirms` is the request with our own write, if this is the answer to it. Then only the
+    /// time that Wrike gave it can make it old, or a later request that shows the same second:
+    /// Wrike tells only whole seconds, and somebody else may have been quick.
     fn store_task(
         &mut self,
         lid: i64,
         task: &wire::Task,
         asked: RequestNo,
-        confirms: bool,
+        confirms: Option<RequestNo>,
     ) -> Result<Applied> {
         let old = self.base_row(lid)?;
+        let is_older = |write: RequestNo| {
+            (task.updated_date.map(|t| t.as_second()), write.number())
+                < (old.updated, old.fetched_no)
+        };
         let updated = task.updated_date.map(|t| t.as_second());
         let asked = asked.number();
-        if !confirms {
+        if confirms.is_none() {
             if asked <= old.acked_no {
                 if updated < old.updated {
                     return Ok(Applied::Older);
@@ -164,7 +169,7 @@ impl Tx<'_> {
             if known && (updated, asked) <= (old.updated, old.fetched_no) {
                 return Ok(Applied::Older);
             }
-        } else if updated.is_some() && updated < old.updated {
+        } else if updated.is_some() && confirms.is_some_and(is_older) {
             // A list that left after our write was faster and shows what happened since.
             run(
                 self.conn,
@@ -186,7 +191,7 @@ impl Tx<'_> {
         let mine = self.note_assignment(lid, task, old.state, old.mine)?;
         // While our own write is being confirmed, everything asked before now is out of date.
         let now = RequestNo(self.requests).number();
-        let (fetched, acked) = if confirms { (now, now) } else { (asked, old.acked_no) };
+        let (fetched, acked) = if confirms.is_some() { (now, now) } else { (asked, old.acked_no) };
         run(
             self.conn,
             "UPDATE task_base SET state = ?2, updated = ?3, fetched_no = ?4, acked_no = ?5,
@@ -211,7 +216,12 @@ impl Tx<'_> {
     }
 
     /// Takes in Wrike's answer to a write of ours.
-    pub(crate) fn confirm(&mut self, entry: &Entry, confirmed: &Confirmed) -> Result<Applied> {
+    pub(crate) fn confirm(
+        &mut self,
+        entry: &Entry,
+        confirmed: &Confirmed,
+        asked: Option<RequestNo>,
+    ) -> Result<Applied> {
         let entity = entry.entity;
         let now = RequestNo(self.requests);
         match *confirmed {
@@ -225,13 +235,13 @@ impl Tx<'_> {
                     // Two requests for one create arrived. We already work with the other task,
                     // and this one must not take its place.
                     let twin = self.lid(Known::Task, &task.id)?;
-                    return self.store_task(twin, task, now, false);
+                    return self.store_task(twin, task, now, None);
                 }
                 self.bind(entity, &task.id)?;
                 if matches!(entry.edit, Edit::CreateTask(_)) {
                     self.created_by_us(entity)?;
                 }
-                let applied = self.store_task(lid.0, task, now, true)?;
+                let applied = self.store_task(lid.0, task, now, Some(asked.unwrap_or(now)))?;
                 if task.dependency_ids.is_some() {
                     self.match_links(std::slice::from_ref(task), now)?;
                 }

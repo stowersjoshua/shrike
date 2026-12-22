@@ -9,6 +9,7 @@ use crate::error::{Result, StoreError};
 pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("schema/0001_server_state_and_outbox.sql"),
     include_str!("schema/0002_news.sql"),
+    include_str!("schema/0003_what_a_deletion_saw.sql"),
 ];
 
 const DERIVED: &str = include_str!("schema/derived.sql");
@@ -124,7 +125,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = fill(dir.path());
         let mut store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 3);
+        assert_eq!(version(&store.conn).unwrap(), 4);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
         assert_eq!(store.view().unsettled().unwrap().len(), 1);
@@ -168,7 +169,7 @@ mod tests {
         assert!(Store::open_with(dir.path(), &broken).is_err());
         // The first of the two steps was finished, so a version with only that one can go on.
         let store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 3);
+        assert_eq!(version(&store.conn).unwrap(), 4);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
     }
@@ -179,7 +180,7 @@ mod tests {
         fill(dir.path());
         drop(Store::open_with(dir.path(), &later()).unwrap());
         let error = Store::open(dir.path()).unwrap_err();
-        assert!(matches!(error, StoreError::TooNew { found: 3, known: 2 }), "{error}");
+        assert!(matches!(error, StoreError::TooNew { found: 4, known: 3 }), "{error}");
         assert!(Store::open_with(dir.path(), &later()).is_ok());
     }
 
