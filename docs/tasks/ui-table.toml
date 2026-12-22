@@ -1,6 +1,6 @@
 goal = "The table view and My Work: dense, sortable, grouped, editable from the keyboard"
 capabilities = ["table", "my_work", "bulk_edit", "saved_views"]
-owns = ["crates/ui-table/**", "tests/golden/table-*", "docs/screenshots/table-*", "crates/app/src/views.rs"]
+owns = ["crates/ui-kit/**", "crates/ui-table/**", "tests/golden/table-*", "docs/screenshots/table-*", "crates/app/src/views.rs"]
 needs = ["ui-foundation", "model-logic", "demo-backend"]
 out_of_scope = ["Opening the detail pane; call the navigation callback"]
 context = ["docs/guides/ui-views.md", "docs/research/product-ux.md", "docs/design/mockups/mock.html"]

@@ -1,6 +1,6 @@
 goal = "Month and week calendar"
 capabilities = ["calendar"]
-owns = ["crates/ui-calendar/**", "tests/golden/calendar-*", "docs/screenshots/calendar-*", "crates/app/src/views.rs"]
+owns = ["crates/ui-kit/**", "crates/ui-calendar/**", "tests/golden/calendar-*", "docs/screenshots/calendar-*", "crates/app/src/views.rs"]
 needs = ["ui-foundation", "model-logic", "demo-backend"]
 out_of_scope = []
 context = ["docs/guides/ui-views.md", "docs/research/product-ux.md"]
