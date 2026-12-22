@@ -49,7 +49,9 @@ impl Gantt {
             .collect();
         let patch = TaskPatch { generation: set.generation, present, absent, links };
         self.chart.borrow_mut().plan.apply(patch);
-        let arrived = self.chart.borrow().held().is_some_and(|held| ids.contains(&held.task));
+        let arrived = self.chart.borrow().held().is_some_and(|held| {
+            touched(&held.task) || held.own().any(|change| touched(&change.task))
+        });
         if arrived {
             self.let_go();
         }

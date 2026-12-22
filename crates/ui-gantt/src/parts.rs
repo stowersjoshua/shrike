@@ -99,7 +99,7 @@ impl Gantt {
             }
         }
         let note = match chart.interaction.preview() {
-            Some(preview) => Some(timeline::tooltip(&chart.plan, preview, chart.today)),
+            Some(preview) => Some(chart.explained(preview)),
             None => marks.note.as_ref().map(|note| note.0.clone()),
         };
         if let Some(lines) = note {

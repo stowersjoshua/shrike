@@ -1,0 +1,7 @@
+# A lag that is not understood stays in the field, with an example of what is.
+style light
+open "Harbor Drone" gantt
+click link:"Shoreline drift model → Replay harness for logs"
+click link-lag
+key ctrl+a
+type "soon"

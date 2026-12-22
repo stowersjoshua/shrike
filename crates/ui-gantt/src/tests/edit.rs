@@ -14,7 +14,7 @@ const CONTROL: ModifierType = ModifierType::CONTROL_MASK;
 /// Mon Jan 11 to Thu Jan 21, with tasks that wait for it.
 const TASK: TaskId = tasks::PROTOTYPE_FRAME;
 
-fn schedules(stage: &Stage) -> Vec<(TaskId, Schedule)> {
+pub fn schedules(stage: &Stage) -> Vec<(TaskId, Schedule)> {
     let chart = stage.gantt.chart.borrow();
     chart.plan.tasks().iter().map(|task| (task.id, task.schedule)).collect()
 }
@@ -254,14 +254,14 @@ fn a_step_back_answers_at_once_after_the_shortest_length() {
 }
 
 /// The form for a link, as long as it is open.
-fn link_form(stage: &Stage, link: LinkId) -> gtk::Popover {
+pub fn link_form(stage: &Stage, link: LinkId) -> gtk::Popover {
     stage.gantt.edit_link(link, None);
     stage.rest();
     let last = stage.gantt.canvas.last_child();
     last.and_downcast().expect("the form is open")
 }
 
-fn named<W: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, name: &str) -> W {
+pub fn named<W: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, name: &str) -> W {
     let mut open = vec![root.clone().upcast::<gtk::Widget>()];
     while let Some(widget) = open.pop() {
         if widget.widget_name() == name {
@@ -273,7 +273,7 @@ fn named<W: IsA<gtk::Widget>>(root: &impl IsA<gtk::Widget>, name: &str) -> W {
 }
 
 /// A link of the plan, with this lag.
-fn link_with_lag(stage: &Stage, lag: i64) -> LinkId {
+pub fn link_with_lag(stage: &Stage, lag: i64) -> LinkId {
     let link = stage.gantt.chart.borrow().plan.links()[0];
     let edit = Edit::ChangeLink { link: link.id, kind: link.kind, lag };
     stage.backend.colleague(people::MARA, &edit).unwrap();
@@ -281,7 +281,7 @@ fn link_with_lag(stage: &Stage, lag: i64) -> LinkId {
     link.id
 }
 
-fn lag_of(stage: &Stage, link: LinkId) -> i64 {
+pub fn lag_of(stage: &Stage, link: LinkId) -> i64 {
     stage.gantt.chart.borrow().plan.link(link).expect("the link is in the plan").lag
 }
 

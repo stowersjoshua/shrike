@@ -1,6 +1,6 @@
 //! A small invented plan and short ways to build others.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -223,6 +223,7 @@ pub struct Screen {
     pub scale: Scale,
     pub view: Viewport,
     pub scene: Scene,
+    pub selected: HashSet<TaskId>,
 }
 
 impl Screen {
@@ -236,6 +237,7 @@ impl Screen {
             scale: Scale::new(16.0, first, 0.0),
             view: Viewport { width: 800.0, height: 400.0, scroll: 0.0 },
             scene: Scene::default(),
+            selected: HashSet::new(),
         };
         screen.draw(None);
         screen
@@ -253,6 +255,7 @@ impl Screen {
             view: self.view,
             metrics: &METRICS,
             scene: &self.scene,
+            selected: &self.selected,
         }
     }
 

@@ -4,6 +4,7 @@
 //! and adds the frame around them: the task list, the headers and the scroll range.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
@@ -502,6 +503,13 @@ impl Chart {
         self.interaction.preview().or(self.held.as_ref())
     }
 
+    /// What a change does, in lines to show beside it.
+    pub fn explained(&self, preview: &Preview) -> Vec<String> {
+        let mut lines = timeline::tooltip(&self.plan, preview, self.today);
+        lines.extend(timeline::hidden_text(preview, &self.rows));
+        lines
+    }
+
     pub fn held(&self) -> Option<&Preview> {
         self.held.as_ref()
     }
@@ -520,7 +528,8 @@ impl Chart {
 
     // ---- The pointer ----
 
-    pub fn handle(&mut self, input: Input) -> Reaction {
+    /// Dragging one of the `selected` tasks moves all of them.
+    pub fn handle(&mut self, input: Input, selected: &HashSet<TaskId>) -> Reaction {
         let scene = self.live();
         let stage = Stage {
             plan: &self.plan,
@@ -529,6 +538,7 @@ impl Chart {
             view: self.view(),
             metrics: &self.metrics,
             scene: &scene,
+            selected,
         };
         let reaction = self.interaction.handle(&stage, input);
         if reaction.redraw || reaction.canceled || reaction.done.is_some() {
@@ -547,6 +557,7 @@ impl Chart {
             view: self.view(),
             metrics: &self.metrics,
             scene: &scene,
+            selected: &HashSet::new(), // No drag begins here.
         };
         self.interaction.scroll(&stage, elapsed)
     }

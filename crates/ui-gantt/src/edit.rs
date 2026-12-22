@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gtk::glib;
 use model::{Edit, EditBatch, Property, TaskId};
-use timeline::{Change, Command, Point, Preview, Rect, announce, dates, nudge, tooltip};
+use timeline::{Change, Command, Point, Preview, Rect, announce, dates, moved_text, nudge_all};
 use ui_kit::format::count;
 
 use crate::canvas::Layer;
@@ -25,32 +25,64 @@ pub enum Kind {
     Chain,
 }
 
+/// What a key moves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Movers {
+    /// The task that the preview is about.
+    task: TaskId,
+    /// What moves with it. Stays the same until the change is stored.
+    selected: Vec<TaskId>,
+    kind: Kind,
+}
+
 /// A change by key that can still grow.
 #[derive(Debug)]
 pub struct Nudge {
-    task: TaskId,
-    kind: Kind,
+    movers: Movers,
     days: i64,
     /// Waits for the next key. `None` while a popover asks for the number of days.
     timer: Option<glib::SourceId>,
 }
 
-impl Nudge {
-    fn preview(&self, plan: &timeline::Plan) -> Option<Preview> {
+impl Movers {
+    fn preview(&self, plan: &timeline::Plan, days: i64) -> Option<Preview> {
         let command = match self.kind {
-            Kind::Move => Command::Move(self.days),
-            Kind::Due => Command::Due(self.days),
-            Kind::Chain => Command::Chain(self.days),
+            Kind::Move => Command::Move(days),
+            Kind::Due => Command::Due(days),
+            Kind::Chain => Command::Chain(days),
         };
-        nudge(plan, self.task, command)
+        nudge_all(plan, self.task, &self.selected, command)
+    }
+
+    /// How many tasks were chosen to move.
+    pub fn count(&self) -> usize {
+        self.selected.len().max(1)
     }
 }
 
 impl Gantt {
-    /// Moves the task at the cursor by working days, a little more with each key.
+    /// What a key acts on: the selected tasks, or else the one at the cursor. A due date is
+    /// changed for the cursor only.
+    pub fn movers(&self, kind: Kind) -> Option<Movers> {
+        let cursor = self.context.selection.cursor();
+        let selected = if kind == Kind::Due { Vec::new() } else { self.context.selection.ids() };
+        let chart = self.chart.borrow();
+        let dated =
+            |id: &TaskId| chart.plan.task(*id).is_some_and(|task| task.schedule.span().is_some());
+        let at_cursor = cursor.filter(|id| selected.is_empty() || selected.contains(id));
+        // The preview is about a task that has dates, if there is one.
+        let task = at_cursor
+            .filter(&dated)
+            .or_else(|| selected.iter().copied().find(dated))
+            .or(at_cursor)
+            .or(cursor)?;
+        Some(Movers { task, selected, kind })
+    }
+
+    /// Moves the chosen tasks by working days, a little more with each key.
     pub fn nudge_by(&self, kind: Kind, days: i64) {
-        let Some(task) = self.context.selection.cursor() else { return };
-        let same = self.nudge.borrow().as_ref().is_some_and(|n| (n.task, n.kind) == (task, kind));
+        let Some(movers) = self.movers(kind) else { return };
+        let same = self.nudge.borrow().as_ref().is_some_and(|nudge| nudge.movers == movers);
         if !same {
             self.finish_nudge();
         }
@@ -61,15 +93,19 @@ impl Gantt {
             }
             nudge.days
         });
-        let ends = |days| {
-            let nudge = Nudge { task, kind, days, timer: None };
-            let preview = nudge.preview(&self.chart.borrow().plan)?;
-            preview.change_of(task).map(|change| change.to)
+        let (total, preview) = {
+            let chart = self.chart.borrow();
+            let preview = movers.preview(&chart.plan, before + days);
+            let dates = |preview: &Option<Preview>| {
+                let own = preview.iter().flat_map(Preview::own);
+                own.map(|change| change.to).collect::<Vec<_>>()
+            };
+            // A due date stops at the start, and everything where Wrike's dates end. Steps beyond
+            // that must not count, or the way back would begin with as many keys that do nothing.
+            let stuck = dates(&preview) == dates(&movers.preview(&chart.plan, before));
+            (if stuck { before } else { before + days }, preview)
         };
-        // A due date stops at the start. Steps beyond that must not count, or the way back would
-        // begin with as many keys that do nothing.
-        let total = if ends(before + days) == ends(before) { before } else { before + days };
-        if self.try_nudge(task, kind, total) {
+        if self.show_nudge(movers, total, preview) {
             let finish = self.call(|this| {
                 if let Some(nudge) = this.nudge.borrow_mut().as_mut() {
                     nudge.timer = None; // It is running right now.
@@ -82,23 +118,29 @@ impl Gantt {
         }
     }
 
-    /// Shows what a change by this many days does. False if the task has no dates to change.
-    pub fn try_nudge(&self, task: TaskId, kind: Kind, days: i64) -> bool {
-        let nudge = Nudge { task, kind, days, timer: None };
-        let (preview, text) = {
-            let chart = self.chart.borrow();
-            let preview = nudge.preview(&chart.plan);
-            let text = preview.as_ref().map(|p| announce(&chart.plan, p, chart.today));
-            (preview, text)
-        };
+    /// Shows what a change by this many days does. False if there are no dates to change.
+    pub fn try_nudge(&self, movers: Movers, days: i64) -> bool {
+        let preview = movers.preview(&self.chart.borrow().plan, days);
+        self.show_nudge(movers, days, preview)
+    }
+
+    fn show_nudge(&self, movers: Movers, days: i64, preview: Option<Preview>) -> bool {
         let Some(preview) = preview else {
             self.chart.borrow_mut().hold(None);
-            self.explain(vec!["This task has no dates yet. Press D to set a due date.".into()]);
+            self.explain(vec![if movers.count() > 1 {
+                "None of these tasks has dates yet. Press D to set a due date.".into()
+            } else {
+                "This task has no dates yet. Press D to set a due date.".into()
+            }]);
             return false;
         };
-        self.nudge.replace(Some(nudge));
+        let text = {
+            let chart = self.chart.borrow();
+            announce(&chart.plan, &preview, chart.today)
+        };
+        self.nudge.replace(Some(Nudge { movers, days, timer: None }));
         self.show_held(preview);
-        self.say(&text.unwrap_or_default());
+        self.say(&text);
         true
     }
 
@@ -107,7 +149,7 @@ impl Gantt {
         let task = preview.task;
         let lines = {
             let mut chart = self.chart.borrow_mut();
-            let lines = tooltip(&chart.plan, &preview, chart.today);
+            let lines = chart.explained(&preview);
             let span = preview.change_of(task).and_then(|c| timeline::Span::of(&c.to));
             chart.hold(Some(preview));
             if let Some(days) = span.map(timeline::Span::days) {
@@ -125,14 +167,12 @@ impl Gantt {
 
     /// After the plan changed below it.
     pub fn renew_nudge(&self) {
-        let task = self.nudge.borrow().as_ref().map(|nudge| nudge.task);
-        let Some(task) = task else { return };
-        let preview = {
-            let chart = self.chart.borrow();
-            self.nudge.borrow().as_ref().and_then(|nudge| nudge.preview(&chart.plan))
+        let preview = match self.nudge.borrow().as_ref() {
+            Some(nudge) => nudge.movers.preview(&self.chart.borrow().plan, nudge.days),
+            None => return,
         };
         if preview.is_none() {
-            tracing::debug!(?task, "the task being moved is gone");
+            tracing::debug!("the task being moved is gone");
             self.cancel_nudge();
         }
         self.chart.borrow_mut().hold(preview);
@@ -159,11 +199,19 @@ impl Gantt {
         if let Some(timer) = nudge.timer.take() {
             timer.remove();
         }
-        self.marks.borrow_mut().note = None;
-        let preview = nudge.preview(&self.chart.borrow().plan);
+        let note = self.marks.borrow_mut().note.take();
+        let (preview, stopped) = {
+            let chart = self.chart.borrow();
+            let shown = chart.held().and_then(|shown| timeline::stop_text(&chart.plan, shown));
+            (nudge.movers.preview(&chart.plan, nudge.days), shown)
+        };
         match preview {
             Some(preview) => self.commit(preview, false),
             None => self.let_go(),
+        }
+        // The last keys did nothing, and the preview that said why is gone now.
+        if let Some((reason, (_, at))) = stopped.zip(note) {
+            self.explain_at(vec![reason], at);
         }
     }
 
@@ -221,12 +269,16 @@ impl Gantt {
 
     /// Shows a message on the chart for a moment, and reads it out.
     pub fn explain(&self, lines: Vec<String>) {
-        self.say(&lines.join(". "));
         let at = {
             let pointer = self.marks.borrow().pointer;
             let cursor = self.context.selection.cursor().map(|task| self.beside(task));
             pointer.or(cursor).unwrap_or(Point { x: 24.0, y: 60.0 })
         };
+        self.explain_at(lines, at);
+    }
+
+    fn explain_at(&self, lines: Vec<String>, at: Point) {
+        self.say(&lines.join(". "));
         self.marks.borrow_mut().note = Some((lines, at));
         self.canvas.redraw(&[Layer::Front]);
         let hide = self.call(|this| {
@@ -330,6 +382,9 @@ fn done_text(chart: &crate::chart::Chart, preview: &Preview) -> String {
     let name = title(preview.task);
     if let Some((other, _)) = preview.link.and_then(|link| link.target) {
         return format!("Linked “{name}” to “{}”", title(other));
+    }
+    if let Some(moved) = moved_text(preview) {
+        return moved;
     }
     let Some(to) = preview.change_of(preview.task).map(|change| change.to) else {
         return format!("Changed “{name}”");

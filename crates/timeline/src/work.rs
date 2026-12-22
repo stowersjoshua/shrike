@@ -1,8 +1,8 @@
 //! Working time as a straight line, so that dates can be subtracted.
 
-use jiff::civil::{DateTime, Time};
-use model::calendar::{DAY_END, DAY_START, WorkDays};
-use model::{Link, LinkKind, MINUTES_PER_DAY, Schedule};
+use jiff::civil::{Date, DateTime, Time};
+use model::calendar::{DAY_END, DAY_START, WorkDays, add_days};
+use model::{Link, LinkKind, MINUTES_PER_DAY, Schedule, WorkCalendar};
 
 use crate::{Plan, date_of};
 
@@ -62,6 +62,35 @@ impl<'a> WorkLine<'a> {
                 Some(Interval { start, finish: at(due).max(start) })
             }
         }
+    }
+}
+
+/// The working day that is `count` working days away, as [`WorkDays::step`] finds it. That walks
+/// day by day, which is too slow for hundreds of tasks that move by years in every frame.
+pub(crate) fn step(calendar: &WorkCalendar, weekends: bool, day: Date, count: i64) -> Date {
+    let days = calendar.days(weekends);
+    let per_week = match calendar.workdays.iter().filter(|on| **on).count() {
+        some @ 1.. if !weekends => some as i64,
+        _ => 7, // Also without any working day, see `WorkCalendar::days`.
+    };
+    // Whole weeks first, but never the last working day, which decides where it ends.
+    let weeks = (count.abs() - 1).max(0) / per_week;
+    let (near, passed) = if count > 0 {
+        let near = add_days(day, weeks * 7);
+        (near, day.tomorrow().map_or(0, |next| days.count(next, near)))
+    } else {
+        let near = add_days(day, -weeks * 7);
+        (near, day.yesterday().map_or(0, |last| days.count(near, last)))
+    };
+    days.step(near, count - passed * count.signum())
+}
+
+/// Moves a task by its own working days.
+pub(crate) fn move_by(calendar: &WorkCalendar, schedule: Schedule, count: i64) -> Schedule {
+    let weekends = matches!(schedule, Schedule::Planned { work_on_weekends: true, .. });
+    match schedule.span().filter(|_| count != 0) {
+        Some((first, _)) => calendar.move_to(schedule, step(calendar, weekends, first, count)),
+        None => schedule,
     }
 }
 

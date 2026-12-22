@@ -1,0 +1,9 @@
+# Several selected bars in the middle of a drag, with a milestone, a summary task and estimates.
+style dark
+open "Harbor Drone" gantt
+click row:"Machine prototype frame"
+ctrl-click row:"Seal supplier selected"
+ctrl-click row:"Navigation"
+ctrl-click row:"Shoreline drift model"
+press bar:"Shoreline drift model"
+move bar:"Shoreline drift model"+48,0

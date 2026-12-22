@@ -3,11 +3,16 @@
 //! Only what the user moved becomes an edit. Wrike moves the dependents, so their new dates are an
 //! estimate for the preview (`docs/adr/2026-12-21-dates-decided-by-server.md`).
 
-use model::calendar::{MAX_DURATION, add_days, days_between};
+use std::collections::HashMap;
+
+use jiff::civil::Date;
+use model::calendar::MAX_DURATION;
 use model::{Edit, EditBatch, Link, LinkId, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
-use crate::work::WorkLine;
-use crate::{Days, End, LinkRefusal, Plan, Point, date_of};
+use crate::range::{Stop, inside};
+use crate::together::{Moved, RoomChange, move_all};
+use crate::work::{WorkLine, move_by, step};
+use crate::{Days, End, LinkRefusal, Plan, Point, Rows, date_of};
 
 /// What a drag or a key does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -26,6 +31,8 @@ pub enum Change {
 pub enum Role {
     /// The task under the pointer.
     Dragged,
+    /// Moves with it because it is selected too.
+    Selected,
     /// Moves with it as part of the chain.
     Chain,
     /// Our guess of what Wrike will do. Not sent.
@@ -38,6 +45,8 @@ pub struct TaskChange {
     pub from: Schedule,
     pub to: Schedule,
     pub role: Role,
+    /// Working days that it moves on beyond the others, to stay behind them. Zero for most.
+    pub extra: i64,
 }
 
 /// A link being dragged from a handle.
@@ -63,30 +72,62 @@ pub struct Preview {
     may_move: Vec<TaskId>,
     /// Whether each link of a changed task would be contradicted by the new dates. Sorted.
     conflicts: Vec<(LinkId, bool)>,
-    /// The new start is later than all links to the task need. Wrike then holds that start, so
+    /// A new start is later than all links to the task need. Wrike then holds that start, so
     /// the task will not follow if its predecessors move earlier.
     pub holds_start: bool,
+    /// The working days that several tasks move by. Zero for a change of one.
+    pub days: i64,
+    /// Selected tasks that stay because they have no dates.
+    pub without_dates: usize,
+    /// Why it does not go further.
+    pub stopped: Option<Stop>,
+    /// Links between moved tasks that get more or less room. Sorted.
+    rooms: Vec<RoomChange>,
     pub link: Option<PendingLink>,
 }
 
 impl Preview {
-    fn new(plan: &Plan, change: Change, task: TaskId, mut changes: Vec<TaskChange>) -> Self {
+    fn new(plan: &Plan, change: Change, task: TaskId, moved: Moved) -> Self {
+        let Moved { mut changes, days, stopped, rooms } = moved;
         let mut may_move = Vec::new();
         let mut holds_start = false;
         if change != Change::Chain && changes.iter().any(|c| c.from != c.to) {
-            may_move = estimate_dependents(plan, task, &mut changes);
-            let own = changes.iter().find(|c| c.task == task);
-            holds_start = own.is_some_and(|c| c.to.start() > c.from.start() && is_late(plan, c));
+            let own = changes.len();
+            may_move = estimate_dependents(plan, &mut changes);
+            holds_start = is_held(plan, &changes, own);
         }
         changes.sort_unstable_by_key(|c| c.task);
         let conflicts = conflicts(plan, &changes);
-        Self { change, task, changes, may_move, conflicts, holds_start, link: None }
+        let (without_dates, link) = (0, None);
+        Self {
+            change,
+            task,
+            changes,
+            may_move,
+            conflicts,
+            holds_start,
+            days,
+            without_dates,
+            stopped,
+            rooms,
+            link,
+        }
     }
 
     pub(crate) fn linking(task: TaskId, link: PendingLink) -> Self {
-        let (change, changes, may_move) = (Change::Link, Vec::new(), Vec::new());
-        let (conflicts, holds_start) = (Vec::new(), false);
-        Self { change, task, changes, may_move, conflicts, holds_start, link: Some(link) }
+        Self {
+            change: Change::Link,
+            task,
+            changes: Vec::new(),
+            may_move: Vec::new(),
+            conflicts: Vec::new(),
+            holds_start: false,
+            days: 0,
+            without_dates: 0,
+            stopped: None,
+            rooms: Vec::new(),
+            link: Some(link),
+        }
     }
 
     /// Every task drawn at new dates, estimates included.
@@ -100,6 +141,31 @@ impl Preview {
 
     pub fn change_of(&self, task: TaskId) -> Option<&TaskChange> {
         self.changes.binary_search_by_key(&task, |c| c.task).ok().map(|at| &self.changes[at])
+    }
+
+    /// Every task that the user moves, estimates left out.
+    pub fn own(&self) -> impl Iterator<Item = &TaskChange> {
+        self.changes.iter().filter(|c| c.role != Role::Estimate)
+    }
+
+    /// How many selected tasks move, the dragged one included.
+    pub fn selected(&self) -> usize {
+        self.own().filter(|c| c.role != Role::Chain).count()
+    }
+
+    /// How many moved tasks have no row, because a filter or a closed row hides them.
+    pub fn hidden(&self, rows: &Rows) -> usize {
+        self.own().filter(|c| rows.rows_of(c.task).next().is_none()).count()
+    }
+
+    /// Links between moved tasks that get more or less room, because one of them works at
+    /// weekends and the other does not.
+    pub fn rooms(&self) -> &[RoomChange] {
+        &self.rooms
+    }
+
+    pub fn room(&self, link: LinkId) -> Option<&RoomChange> {
+        self.rooms.binary_search_by_key(&link, |room| room.link).ok().map(|at| &self.rooms[at])
     }
 
     /// The dates to draw a task at, if they differ from the plan's.
@@ -121,8 +187,7 @@ impl Preview {
             let label = format!("Link {} to {}", quoted(plan, self.task), quoted(plan, other));
             return Some(EditBatch::one(label, edit));
         }
-        let own = self.changes.iter().filter(|c| c.role != Role::Estimate && c.from != c.to);
-        let mut own: Vec<&TaskChange> = own.collect();
+        let mut own: Vec<&TaskChange> = self.own().filter(|c| c.from != c.to).collect();
         if own.len() > 1 {
             // Wrike moves dependents after every edit. With predecessors first, each task still
             // gets its own dates last.
@@ -198,109 +263,173 @@ pub enum Command {
 /// Works out a keyboard command. Submit [`Preview::batch`] and announce the preview.
 /// `None` if the task is gone or has no dates.
 pub fn nudge(plan: &Plan, task: TaskId, command: Command) -> Option<Preview> {
-    let schedule = plan.task(task)?.schedule;
-    schedule.span()?;
-    let calendar = plan.calendar();
-    Some(match command {
-        Command::Move(days) => replace(plan, Change::Move, task, calendar.move_by(schedule, days))?,
-        Command::Due(days) => {
-            let to = match schedule {
-                Schedule::Planned { due, work_on_weekends, .. } if days != 0 => {
-                    let last = calendar.days(work_on_weekends).step(due.date(), days);
-                    calendar.resize_due(schedule, last)
-                }
-                _ => calendar.move_by(schedule, days),
-            };
-            replace(plan, Change::Due, task, to)?
-        }
-        Command::Chain(days) => chain(plan, task, move_along(plan, schedule, days), days)?,
-    })
+    nudge_all(plan, task, &[], command)
 }
 
-/// Moves a task by calendar days, as the pointer does. It snaps to a working day in the direction
-/// of the move.
-pub(crate) fn drag_by(plan: &Plan, task: TaskId, days: i32, whole_chain: bool) -> Option<Preview> {
+/// The same for several selected tasks. `task` is the one that the preview is about. A due date
+/// is changed for that one only.
+pub fn nudge_all(
+    plan: &Plan,
+    task: TaskId,
+    selected: &[TaskId],
+    command: Command,
+) -> Option<Preview> {
+    let schedule = plan.task(task)?.schedule;
+    schedule.span()?;
+    match command {
+        Command::Move(days) => together(plan, task, selected, days, None, false),
+        Command::Chain(days) => together(plan, task, selected, days, None, true),
+        Command::Due(days) => {
+            let Schedule::Planned { due, work_on_weekends, .. } = schedule else {
+                let mut moved = together(plan, task, &[], days, None, false)?;
+                moved.change = Change::Due;
+                return Some(moved);
+            };
+            if days == 0 {
+                return replace(plan, Change::Due, task, schedule, None);
+            }
+            resize(
+                plan,
+                task,
+                End::Finish,
+                step(plan.calendar(), work_on_weekends, due.date(), days),
+            )
+        }
+    }
+}
+
+/// Moves a task, and what is selected with it, by calendar days, as the pointer does. It snaps to
+/// a working day in the direction of the move, and the others move by as many working days.
+pub(crate) fn drag_by(
+    plan: &Plan,
+    task: TaskId,
+    selected: &[TaskId],
+    days: i32,
+    whole_chain: bool,
+) -> Option<Preview> {
     let schedule = plan.task(task)?.schedule;
     let first = Days::of(&schedule)?.start;
     let calendar = plan.calendar();
-    let day = calendar.snap(&schedule, date_of(first), date_of(first + days));
+    let day = calendar.snap(&schedule, date_of(first), date_of(first.saturating_add(days)));
     let to = calendar.move_to(schedule, day);
-    if !whole_chain {
-        return replace(plan, Change::Move, task, to);
-    }
-    chain(plan, task, to, WorkLine::new(plan).days_between(first, Days::of(&to)?.start))
+    let days = WorkLine::new(plan).days_between(first, Days::of(&to)?.start);
+    together(plan, task, selected, days, Some(to), whole_chain)
+}
+
+/// Moves one edge of a bar to a working day, or as far as Wrike accepts.
+pub(crate) fn resize(plan: &Plan, task: TaskId, end: End, day: Date) -> Option<Preview> {
+    let schedule = plan.task(task)?.schedule;
+    let Schedule::Planned { work_on_weekends, .. } = schedule else { return None };
+    let calendar = plan.calendar();
+    let (day, limit) = inside(&calendar.days(work_on_weekends), day);
+    let (change, to) = match end {
+        End::Start => (Change::Start, calendar.resize_start(schedule, day)),
+        End::Finish => (Change::Due, calendar.resize_due(schedule, day)),
+    };
+    replace(plan, change, task, to, limit.map(|limit| Stop { limit, task }))
+}
+
+/// Gives a task the days from one to the other, in either order.
+pub(crate) fn schedule(plan: &Plan, task: TaskId, a: Date, b: Date) -> Option<Preview> {
+    let calendar = plan.calendar();
+    let days = calendar.days(false);
+    let ((a, before), (b, after)) = (inside(&days, a), inside(&days, b));
+    let limit = after.or(before).map(|limit| Stop { limit, task });
+    replace(plan, Change::Schedule, task, calendar.plan(a, b, false), limit)
 }
 
 /// Previews one task with new dates.
-pub(crate) fn replace(plan: &Plan, change: Change, task: TaskId, to: Schedule) -> Option<Preview> {
+fn replace(
+    plan: &Plan,
+    change: Change,
+    task: TaskId,
+    to: Schedule,
+    stopped: Option<Stop>,
+) -> Option<Preview> {
     let from = plan.task(task)?.schedule;
-    let changes = vec![TaskChange { task, from, to, role: Role::Dragged }];
-    Some(Preview::new(plan, change, task, changes))
+    let own = TaskChange { task, from, to, role: Role::Dragged, extra: 0 };
+    Some(Preview::new(plan, change, task, Moved::one(own, stopped)))
 }
 
-/// Moves the task to its new dates and every active task linked to it by the same number of days.
-fn chain(plan: &Plan, task: TaskId, to: Schedule, days: i64) -> Option<Preview> {
+/// Moves the task, the selected ones and, for a chain, every active task linked to one of them.
+fn together(
+    plan: &Plan,
+    task: TaskId,
+    selected: &[TaskId],
+    days: i64,
+    dragged: Option<Schedule>,
+    whole_chain: bool,
+) -> Option<Preview> {
     let start = plan.position(task)?;
     let mut seen = vec![false; plan.tasks().len()];
     seen[start as usize] = true;
-    let mut todo = vec![start];
-    let mut changes = Vec::new();
-    while let Some(at) = todo.pop() {
-        let from = plan.at(at).schedule;
-        let (to, role) = if at == start {
-            (to, Role::Dragged)
+    let mut members = vec![(start, Role::Dragged)];
+    let mut without_dates = 0;
+    for at in selected.iter().filter_map(|id| plan.position(*id)) {
+        if std::mem::replace(&mut seen[at as usize], true) {
+            continue;
+        }
+        if plan.at(at).schedule.span().is_some() {
+            members.push((at, Role::Selected));
         } else {
-            (move_along(plan, from, days), Role::Chain)
-        };
-        changes.push(TaskChange { task: plan.at(at).id, from, to, role });
-        let linked = plan.graph.successors(at).chain(plan.graph.predecessors(at));
-        for (_, next) in linked {
-            if plan.is_active(next) && !std::mem::replace(&mut seen[next as usize], true) {
-                todo.push(next);
+            without_dates += 1;
+        }
+    }
+    let mut next = if whole_chain { 0 } else { members.len() };
+    while let Some(&(at, _)) = members.get(next) {
+        next += 1;
+        for (_, linked) in plan.graph.successors(at).chain(plan.graph.predecessors(at)) {
+            if plan.is_active(linked) && !std::mem::replace(&mut seen[linked as usize], true) {
+                members.push((linked, Role::Chain));
             }
         }
     }
-    Some(Preview::new(plan, Change::Chain, task, changes))
+    let change = if whole_chain { Change::Chain } else { Change::Move };
+    let moved = move_all(plan, &members, days, dragged);
+    Some(Preview { without_dates, ..Preview::new(plan, change, task, moved) })
 }
 
-/// Moves one task of a chain. A week has seven days for a task that is worked on at weekends and
-/// five for the others, so all of them move by the usual working days: its days off have to pass
-/// for it too, or it would fall behind the tasks around it. A Saturday stays the day after Friday.
-fn move_along(plan: &Plan, schedule: Schedule, working_days: i64) -> Schedule {
-    let calendar = plan.calendar();
-    match schedule {
-        Schedule::Planned { start, work_on_weekends: true, .. } if working_days != 0 => {
-            let days = calendar.days(false);
-            let base = days.on_or_before(start.date());
-            let after = days_between(base, start.date());
-            calendar.move_to(schedule, add_days(days.step(base, working_days), after))
-        }
-        _ => calendar.move_by(schedule, working_days),
-    }
-}
-
-/// Whether a task has links to it and starts later than any of them needs.
-fn is_late(plan: &Plan, change: &TaskChange) -> bool {
+/// Whether a moved task gets more room after the tasks it waits for than its links need.
+/// The first `own` changes are the user's, the others are estimates.
+fn is_held(plan: &Plan, changes: &[TaskChange], own: usize) -> bool {
     let line = WorkLine::new(plan);
-    let Some(at) = plan.position(change.task) else { return false };
-    let links = plan.graph.predecessors(at).filter(|(_, from)| plan.is_active(*from));
-    let room = links.filter_map(|(link, from)| {
-        line.slack(&plan.at(from).schedule, &change.to, &plan.links()[link as usize])
-    });
-    room.min().is_some_and(|room| room > 0)
+    let moved: HashMap<TaskId, &Schedule> = changes.iter().map(|c| (c.task, &c.to)).collect();
+    changes[..own].iter().filter(|c| c.to.start() > c.from.start()).any(|change| {
+        let Some(at) = plan.position(change.task) else { return false };
+        let links = || {
+            let links = plan.graph.predecessors(at).filter(|(_, from)| plan.is_active(*from));
+            links.map(|(link, from)| (plan.at(from), &plan.links()[link as usize]))
+        };
+        let after = links().filter_map(|(from, link)| {
+            let dates = moved.get(&from.id).copied().unwrap_or(&from.schedule);
+            line.slack(dates, &change.to, link)
+        });
+        let Some(after) = after.min().filter(|room| *room > 0) else { return false };
+        let before =
+            links().filter_map(|(from, link)| line.slack(&from.schedule, &change.from, link));
+        before.min().is_none_or(|before| after > before)
+    })
 }
 
-/// Finds the active tasks after `task` and adds estimates for those whose links no longer hold.
+/// Finds the active tasks after the moved ones and adds estimates for those whose links no longer hold.
 /// Milestones stay where they are, as in Wrike, and stop the wave.
-fn estimate_dependents(plan: &Plan, task: TaskId, changes: &mut Vec<TaskChange>) -> Vec<TaskId> {
-    let Some(start) = plan.position(task) else { return Vec::new() };
+fn estimate_dependents(plan: &Plan, changes: &mut Vec<TaskChange>) -> Vec<TaskId> {
     let follows =
         |at: u32| plan.is_active(at) && matches!(plan.at(at).schedule, Schedule::Planned { .. });
+    let mut moved: Vec<Option<Schedule>> = vec![None; plan.tasks().len()];
+    let mut todo = Vec::new();
+    for change in changes.iter() {
+        let Some(at) = plan.position(change.task) else { continue };
+        moved[at as usize] = Some(change.to);
+        todo.push(at);
+    }
+    // The user's own dates stand, so the wave passes around these tasks.
+    let mut own = vec![false; plan.tasks().len()];
+    todo.iter().for_each(|at| own[*at as usize] = true);
     let mut downstream = vec![false; plan.tasks().len()];
-    let mut todo = vec![start];
     while let Some(at) = todo.pop() {
         for (_, next) in plan.graph.successors(at) {
-            if next != start
+            if !own[next as usize]
                 && follows(next)
                 && !std::mem::replace(&mut downstream[next as usize], true)
             {
@@ -310,11 +439,9 @@ fn estimate_dependents(plan: &Plan, task: TaskId, changes: &mut Vec<TaskChange>)
     }
 
     let line = WorkLine::new(plan);
-    let mut moved: Vec<Option<Schedule>> = vec![None; plan.tasks().len()];
-    moved[start as usize] = changes.iter().find(|c| c.task == task).map(|c| c.to);
-    let groups = plan.graph.components(|at| at == start || downstream[at as usize]);
+    let groups = plan.graph.components(|at| downstream[at as usize]);
     let mut may_move = Vec::new();
-    for &at in groups.order.iter().rev().filter(|&&at| at != start) {
+    for &at in groups.order.iter().rev() {
         let current = plan.at(at);
         may_move.push(current.id);
         let links = || {
@@ -333,10 +460,10 @@ fn estimate_dependents(plan: &Plan, task: TaskId, changes: &mut Vec<TaskChange>)
         if missing > 0 {
             let days = missing.saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
             let days = days.min(MAX_DURATION / MINUTES_PER_DAY); // More is broken data.
-            let to = plan.calendar().move_by(current.schedule, days);
-            moved[at as usize] = Some(to);
             let from = current.schedule;
-            changes.push(TaskChange { task: current.id, from, to, role: Role::Estimate });
+            let to = move_by(plan.calendar(), from, days);
+            moved[at as usize] = Some(to);
+            changes.push(TaskChange { task: current.id, from, to, role: Role::Estimate, extra: 0 });
         }
     }
     may_move.sort_unstable();
