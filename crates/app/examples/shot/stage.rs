@@ -8,12 +8,13 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use app::{Account, Person, Trouble};
-use demo::DemoBackend;
+use demo::{Clock, DataSet, DemoBackend};
 use gtk::{gdk, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderCounts,
-    FolderId, Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
-    SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    FolderId, FolderKind, Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule,
+    Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
+    UndoToken,
 };
 use runtime::{AccountError, Later};
 
@@ -334,6 +335,20 @@ pub fn hide_scroll_bars() -> Result<()> {
     let priority = gtk::STYLE_PROVIDER_PRIORITY_USER + 1;
     gtk::style_context_add_provider_for_display(&display, &provider, priority);
     Ok(())
+}
+
+/// The demo, with one space turned into a folder that is in no space.
+pub fn demo(outside: Option<&str>) -> Result<DemoBackend> {
+    let Some(title) = outside else { return Ok(DemoBackend::new()) };
+    let clock = Clock::fixed();
+    let mut data = DataSet::new(&clock);
+    let catalog = &mut data.catalog;
+    let folder = catalog.folders.values_mut().find(|folder| folder.title == title);
+    let folder = folder.with_context(|| format!("no space is called {title}"))?;
+    folder.kind = FolderKind::Folder;
+    catalog.spaces.retain(|space| *space != folder.id);
+    catalog.synced.retain(|space| *space != folder.id);
+    Ok(DemoBackend::with(data, clock, demo::Options::default()))
 }
 
 /// Starts as the scene wants it, before the window subscribes.

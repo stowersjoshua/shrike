@@ -276,7 +276,7 @@ fn spaces(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
         .title("Spaces")
         .description(
             "Chosen spaces are kept on this computer and work offline. The tasks of the others \
-             are only in Wrike.",
+             are only in Wrike. Folders outside spaces are always kept.",
         )
         .build();
     let none_yet = adw::ActionRow::builder()

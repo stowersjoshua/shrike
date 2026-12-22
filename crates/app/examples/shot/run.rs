@@ -114,7 +114,7 @@ async fn play(
     settings.set_gtk_xft_dpi((96.0 * 1024.0 * scene.text_scale).round() as i32);
     stage::hide_scroll_bars()?;
 
-    let demo = DemoBackend::new();
+    let demo = stage::demo(scene.outside.as_deref())?;
     let clock = Clock::fixed(demo.clock().now());
     stage::prepare(&demo, scene.first_sync.as_ref());
     let backend: Arc<dyn Backend> = Arc::new(Staged {

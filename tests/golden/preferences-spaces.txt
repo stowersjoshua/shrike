@@ -329,7 +329,7 @@ window 0,0 1280x900
       label "Ctrl K" 164,15 51x16
   dialog #preferences 0,0 1280x900
     label "Spaces" 374,240 532x16
-    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike." 374,262 532x37
+    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike. Folders outside spaces are always kept." 374,262 532x37
     list 374,311 532x219
       listitem 374,311 532x55
         label "Field Robotics" 388,330 452x16

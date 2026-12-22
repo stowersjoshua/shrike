@@ -10,7 +10,8 @@ use crate::{ContactId, FieldId, FolderId, ItemTypeId, StatusId, WorkflowId};
 /// An immutable snapshot of the reference data. Replaced as a whole when any of it changes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Catalog {
-    /// Spaces, in display order. These are the roots of the folder graph.
+    /// Spaces, in display order. They are roots of the folder graph, like the folders
+    /// [`outside`](Self::outside) of them.
     pub spaces: Vec<FolderId>,
     pub folders: HashMap<FolderId, Folder>,
     pub contacts: HashMap<ContactId, Contact>,
@@ -57,6 +58,20 @@ impl Catalog {
     /// The folder itself and everything below it, each once, nearest first.
     pub fn folders_under(&self, folder: FolderId) -> Vec<FolderId> {
         self.walk(folder, |f| &f.children)
+    }
+
+    /// The topmost folders that are in no space, by title. Old accounts have them, and folders are
+    /// shared without the space they are in.
+    pub fn outside(&self) -> Vec<FolderId> {
+        let is_known = |id: &FolderId| self.folders.contains_key(id);
+        let mut found: Vec<&Folder> = self
+            .folders
+            .values()
+            .filter(|folder| !folder.parents.iter().any(is_known))
+            .filter(|folder| !self.spaces.contains(&folder.id))
+            .collect();
+        found.sort_by_cached_key(|folder| (folder.title.to_lowercase(), folder.id));
+        found.into_iter().map(|folder| folder.id).collect()
     }
 
     /// Where a folder is, such as "Field Robotics / Harbor Drone". Uses the first parent.

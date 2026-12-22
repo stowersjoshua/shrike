@@ -92,6 +92,19 @@ mod tests {
     }
 
     #[test]
+    fn cap_navigation__outside_folders_are_roots_like_spaces() {
+        // Folder 9 is known only as a parent, as the account's own root is.
+        let mut catalog = catalog(&[(1, &[2]), (2, &[]), (3, &[4]), (4, &[]), (5, &[])]);
+        catalog.spaces = vec![FolderId(1)];
+        for (id, title) in [(3, "tides"), (5, "Boats")] {
+            let folder = catalog.folders.get_mut(&FolderId(id)).unwrap();
+            folder.title = title.to_owned();
+            folder.parents = vec![FolderId(9)];
+        }
+        assert_eq!(catalog.outside(), [FolderId(5), FolderId(3)]);
+    }
+
+    #[test]
     fn cap_navigation__tree_does_not_loop() {
         let catalog = catalog(&[(1, &[2]), (2, &[3]), (3, &[1])]);
         let path = [FolderId(1), FolderId(2), FolderId(3)];

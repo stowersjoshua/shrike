@@ -1,0 +1,325 @@
+window 0,0 1100x700
+  generic #filter-bar 236,46 864x39
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    generic #group-by 844,53 108x24
+      button "Group by none" 845,54 106x22
+        label "Group by" 854,54 53x22
+        label "none" 912,54 30x22
+    button #columns 958,53 71x24
+      label "Columns" 968,54 51x22
+    button #saved-views 1035,53 55x24
+      label "Views" 1045,54 35x22
+  generic #table 236,85 864x615
+    treegrid "Table" #table [focused] 236,85 864x615
+      row "Salt-proof connector for all sensors" 236,115 864x28
+        box "Salt-proof connector for all sensors" 236,115 30x28
+        title "Salt-proof connector for all sensors" 266,115 260x28
+        status "Salt-proof connector for all sensors" [Ready] 526,115 130x28
+        assignee "Salt-proof connector for all sensors" [Pell Adeyinka] 656,115 150x28
+        start "Salt-proof connector for all sensors" [Jan 27] 806,115 104x28
+        due "Salt-proof connector for all sensors" [Feb 5] 910,115 104x28
+        days "Salt-proof connector for all sensors" [8] 1014,115 70x28
+        importance "Salt-proof connector for all sensors" [Normal] 1084,115 100x28
+        field "Salt-proof connector for all sensors / Budget" 1184,115 125x28
+      row "اختبار أجهزة الاستشعار في الميناء القديم" 236,143 864x28
+        box "اختبار أجهزة الاستشعار في الميناء القديم" 236,143 30x28
+        title "اختبار أجهزة الاستشعار في الميناء القديم" 266,143 260x28
+        status "اختبار أجهزة الاستشعار في الميناء القديم" [Scheduled] 526,143 130x28
+        assignee "اختبار أجهزة الاستشعار في الميناء القديم" [Ines Sato] 656,143 150x28
+        start "اختبار أجهزة الاستشعار في الميناء القديم" [Feb 2] 806,143 104x28
+        due "اختبار أجهزة الاستشعار في الميناء القديم" [Feb 4] 910,143 104x28
+        days "اختبار أجهزة الاستشعار في الميناء القديم" [3] 1014,143 70x28
+        importance "اختبار أجهزة الاستشعار في الميناء القديم" [Normal] 1084,143 100x28
+        field "اختبار أجهزة الاستشعار في الميناء القديم / Budget" 1184,143 125x28
+      row "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" 236,171 864x28
+        box "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" 236,171 30x28
+        title "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" 266,171 260x28
+        status "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [Requested] 526,171 130x28
+        assignee "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [Noor Castellane] 656,171 150x28
+        start "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [Feb 9] 806,171 104x28
+        due "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [Feb 9] 910,171 104x28
+        days "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [1] 1014,171 70x28
+        importance "סיור ברציף 7 עם Harbor Office (בשעה 14:30)" [Normal] 1084,171 100x28
+        field "סיור ברציף 7 עם Harbor Office (בשעה 14:30) / Budget" 1184,171 125x28
+      row "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 236,199 864x28
+        box "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 236,199 30x28
+        title "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 266,199 260x28
+        status "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Scheduled] 526,199 130x28
+        assignee "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Mara Okafor, Ravi Venn] 656,199 150x28
+        start "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Feb 17] 806,199 104x28
+        due "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Feb 17] 910,199 104x28
+        days "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [1] 1014,199 70x28
+        importance "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Normal] 1084,199 100x28
+        field "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f} / Budget" 1184,199 125x28
+      row "Yearly safety briefing for everybody on site" 236,227 864x28
+        box "Yearly safety briefing for everybody on site" 236,227 30x28
+        title "Yearly safety briefing for everybody on site" 266,227 260x28
+        status "Yearly safety briefing for everybody on site" [Scheduled] 526,227 130x28
+        assignee "Yearly safety briefing for everybody on site" [Mara Okafor, Theo Brandt, Ines Sato, Ravi Venn, Odalys Fenn, Bram Quist, Yuna Halloran, Pell Adeyinka, Noor Castellane, Wilhelmina-Josephine van der Oosterlaken-Montgomery, ليلى المرساوي, 林小舟, Zephyrine, Lotte Weir, Cosmo Janda, Tamsin Groth, Idris Malvern, Åse Fjordholm, Dario Pellucci, Hanne Overbeck, Kofi Trelawny, Saoirse Dunmore, Milo Varga-Reyes, Priya Lindgren, Jonas Achterberg, Efua Winterbourne, Rafael Osei, Greta Nakamura, Tobiah Lune, Çağla Örs] 656,227 150x28
+        start "Yearly safety briefing for everybody on site" [Jan 28] 806,227 104x28
+        due "Yearly safety briefing for everybody on site" [Jan 28] 910,227 104x28
+        days "Yearly safety briefing for everybody on site" [1] 1014,227 70x28
+        importance "Yearly safety briefing for everybody on site" [Normal] 1084,227 100x28
+        field "Yearly safety briefing for everybody on site / Budget" [0.00 EUR] 1184,227 125x28
+      row "港口水深测量现场说明会" 236,255 864x28
+        box "港口水深测量现场说明会" 236,255 30x28
+        title "港口水深测量现场说明会" 266,255 260x28
+        status "港口水深测量现场说明会" [Requested] 526,255 130x28
+        assignee "港口水深测量现场说明会" [林小舟] 656,255 150x28
+        start "港口水深测量现场说明会" [Feb 23] 806,255 104x28
+        due "港口水深测量现场说明会" [Feb 24] 910,255 104x28
+        days "港口水深测量现场说明会" [2] 1014,255 70x28
+        importance "港口水深测量现场说明会" [Normal] 1084,255 100x28
+        field "港口水深测量现场说明会 / Budget" 1184,255 125x28
+      row "Embedded developer" 236,283 864x28
+        box "Embedded developer" 236,283 30x28
+        arrow "Embedded developer" [open] 266,283 16x28
+        title "Embedded developer" 266,283 260x28
+        status "Embedded developer" [Under Way] 526,283 130x28
+        assignee "Embedded developer" [Noor Castellane] 656,283 150x28
+        start "Embedded developer" [Jan 4] 806,283 104x28
+        due "Embedded developer" [Mar 4] 910,283 104x28
+        days "Embedded developer" [44] 1014,283 70x28
+        importance "Embedded developer" [Normal] 1084,283 100x28
+        field "Embedded developer / Budget" 1184,283 125x28
+      row "Candidate A" 236,311 864x28
+        box "Candidate A" 236,311 30x28
+        title "Candidate A" 266,311 260x28
+        status "Candidate A" [On Site] 526,311 130x28
+        assignee "Candidate A" [Theo Brandt, Ravi Venn] 656,311 150x28
+        start "Candidate A" [Jan 20] 806,311 104x28
+        due "Candidate A" [Jan 20] 910,311 104x28
+        days "Candidate A" [1] 1014,311 70x28
+        importance "Candidate A" [Normal] 1084,311 100x28
+        field "Candidate A / Budget" 1184,311 125x28
+      row "Candidate B" 236,339 864x28
+        box "Candidate B" 236,339 30x28
+        title "Candidate B" 266,339 260x28
+        status "Candidate B" [Phone Call] 526,339 130x28
+        assignee "Candidate B" [Ravi Venn] 656,339 150x28
+        start "Candidate B" [Jan 18] 806,339 104x28
+        due "Candidate B" [Jan 18] 910,339 104x28
+        days "Candidate B" [1] 1014,339 70x28
+        importance "Candidate B" [Normal] 1084,339 100x28
+        field "Candidate B / Budget" 1184,339 125x28
+      row "Boat technician" 236,367 864x28
+        box "Boat technician" 236,367 30x28
+        arrow "Boat technician" [open] 266,367 16x28
+        title "Boat technician" 266,367 260x28
+        status "Boat technician" [Under Way] 526,367 130x28
+        assignee "Boat technician" [Noor Castellane] 656,367 150x28
+        start "Boat technician" [Jan 4] 806,367 104x28
+        due "Boat technician" [Feb 12] 910,367 104x28
+        days "Boat technician" [30] 1014,367 70x28
+        importance "Boat technician" [Normal] 1084,367 100x28
+        field "Boat technician / Budget" 1184,367 125x28
+      row "Candidate D" 236,395 864x28
+        box "Candidate D" 236,395 30x28
+        title "Candidate D" 266,395 260x28
+        status "Candidate D" [Offer] 526,395 130x28
+        assignee "Candidate D" [Bram Quist] 656,395 150x28
+        start "Candidate D" [Jan 15] 806,395 104x28
+        due "Candidate D" [Jan 22] 910,395 104x28
+        days "Candidate D" [6] 1014,395 70x28
+        importance "Candidate D" [Normal] 1084,395 100x28
+        field "Candidate D / Budget" 1184,395 125x28
+      row "Summer intern" 236,423 864x28
+        box "Summer intern" 236,423 30x28
+        title "Summer intern" 266,423 260x28
+        status "Summer intern" [Sourcing] 526,423 130x28
+        assignee "Summer intern" 656,423 150x28
+        start "Summer intern" 806,423 104x28
+        due "Summer intern" 910,423 104x28
+        days "Summer intern" 1014,423 70x28
+        importance "Summer intern" [Normal] 1084,423 100x28
+        field "Summer intern / Budget" 1184,423 125x28
+      row "Pack the electronics bench" 236,451 864x28
+        box "Pack the electronics bench" 236,451 30x28
+        title "Pack the electronics bench" 266,451 260x28
+        status "Pack the electronics bench" [Under Way] 526,451 130x28
+        assignee "Pack the electronics bench" [Lotte Weir] 656,451 150x28
+        start "Pack the electronics bench" [Jan 13] 806,451 104x28
+        due "Pack the electronics bench" [Jan 20] 910,451 104x28
+        days "Pack the electronics bench" [6] 1014,451 70x28
+        importance "Pack the electronics bench" [Normal] 1084,451 100x28
+        field "Pack the electronics bench / Budget" [300.00 EUR] 1184,451 125x28
+      row "Movers for the milling machine" 236,479 864x28
+        box "Movers for the milling machine" 236,479 30x28
+        title "Movers for the milling machine" 266,479 260x28
+        status "Movers for the milling machine" [Waiting on Somebody Outside the Company] 526,479 130x28
+        assignee "Movers for the milling machine" [Lotte Weir] 656,479 150x28
+        start "Movers for the milling machine" [Jan 21] 806,479 104x28
+        due "Movers for the milling machine" [Jan 22] 910,479 104x28
+        days "Movers for the milling machine" [2] 1014,479 70x28
+        importance "Movers for the milling machine" [Normal] 1084,479 100x28
+        field "Movers for the milling machine / Budget" [4,800.00 EUR] 1184,479 125x28
+      row "Hand back the old keys" 236,507 864x28
+        box "Hand back the old keys" 236,507 30x28
+        title "Hand back the old keys" 266,507 260x28
+        status "Hand back the old keys" [Scheduled] 526,507 130x28
+        assignee "Hand back the old keys" [Lotte Weir] 656,507 150x28
+        start "Hand back the old keys" 806,507 104x28
+        due "Hand back the old keys" [Jan 29] 910,507 104x28
+        days "Hand back the old keys" [Milestone] 1014,507 70x28
+        importance "Hand back the old keys" [Normal] 1084,507 100x28
+        field "Hand back the old keys / Budget" 1184,507 125x28
+      row "Label every single box" 236,535 864x28
+        box "Label every single box" 236,535 30x28
+        title "Label every single box" 266,535 260x28
+        status "Label every single box" [Under Way] 526,535 130x28
+        assignee "Label every single box" [Boat crew] 656,535 150x28
+        start "Label every single box" [Jan 14] 806,535 104x28
+        due "Label every single box" [Jan 20] 910,535 104x28
+        days "Label every single box" [5] 1014,535 70x28
+        importance "Label every single box" [Normal] 1084,535 100x28
+        field "Label every single box / Budget" 1184,535 125x28
+      row "Decide who gets the window seat" 236,563 864x28
+        box "Decide who gets the window seat" 236,563 30x28
+        title "Decide who gets the window seat" 266,563 260x28
+        status "Decide who gets the window seat" [Requested] 526,563 130x28
+        assignee "Decide who gets the window seat" 656,563 150x28
+        start "Decide who gets the window seat" 806,563 104x28
+        due "Decide who gets the window seat" 910,563 104x28
+        days "Decide who gets the window seat" 1014,563 70x28
+        importance "Decide who gets the window seat" [Normal] 1084,563 100x28
+        field "Decide who gets the window seat / Budget" 1184,563 125x28
+      row "Renew the harbor launch permit" 236,591 864x28
+        box "Renew the harbor launch permit" 236,591 30x28
+        title "Renew the harbor launch permit" 266,591 260x28
+        status "Renew the harbor launch permit" [Waiting on Somebody Outside the Company] 526,591 130x28
+        assignee "Renew the harbor launch permit" [Noor Castellane] 656,591 150x28
+        start "Renew the harbor launch permit" [Dec 29, 2026] 806,591 104x28
+        due "Renew the harbor launch permit" [Jan 21] 910,591 104x28
+        days "Renew the harbor launch permit" [17] 1014,591 70x28
+        importance "Renew the harbor launch permit" [Normal] 1084,591 100x28
+        field "Renew the harbor launch permit / Budget" 1184,591 125x28
+      row "Boat insurance for the season" 236,619 864x28
+        box "Boat insurance for the season" 236,619 30x28
+        title "Boat insurance for the season" 266,619 260x28
+        status "Boat insurance for the season" [Requested] 526,619 130x28
+        assignee "Boat insurance for the season" [Noor Castellane] 656,619 150x28
+        start "Boat insurance for the season" [Jan 25] 806,619 104x28
+        due "Boat insurance for the season" [Feb 4] 910,619 104x28
+        days "Boat insurance for the season" [9] 1014,619 70x28
+        importance "Boat insurance for the season" [Normal] 1084,619 100x28
+        field "Boat insurance for the season / Budget" 1184,619 125x28
+      row "Add a task" 236,647 864x28
+      row "Columns" #table-header 236,85 864x30
+        column "Title" 266,85 260x30
+        column "Status" 526,85 130x30
+        column "Assignee" 656,85 150x30
+        column "Start" 806,85 104x30
+        column "Due" 910,85 104x30
+        column "Days" 1014,85 70x30
+        column "Importance" 1084,85 100x30
+        column "Budget" 1184,85 125x30
+    scrollbar 236,689 864x11
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Operations" #page-title 317,0 71x46
+  generic #view-switcher 483,6 295x34
+    tablist 483,6 295x34
+      tab [checked] 486,9 64x28
+        label "Table" 494,15 48x16
+      separator 551,12 1x22
+      tab 553,9 66x28
+        label "Board" 561,15 50x16
+      separator 620,12 1x22
+      tab 622,9 63x28
+        label "Gantt" 630,15 47x16
+      separator 686,12 1x22
+      tab 688,9 87x28
+        label "Calendar" 696,15 71x16
+  button "4 edits need you" #problems 778,10 128x26
+    img "dialog-warning-symbolic" 784,10 16x26
+    label "4 edits need you" 805,10 95x26
+  button "Synced 8 s ago" #sync 908,10 28x26
+    togglebutton 908,10 28x26
+      img "sync-ok-symbolic" 914,10 16x26
+  button "New task" #new-task 942,8 101x30
+    img "list-add-symbolic" 952,10 16x26
+    label "New task" 974,10 59x26
+  button 1055,0 34x46
+    presentation "window-close-symbolic" 1060,11 24x24
+  group #sidebar 0,0 236x700
+    list "Places" #sidebar-list 0,46 236x654
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 163x28
+          label "26" 207,258 15x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Personal" 36,286 170x28
+          label "3" 214,286 8x28
+      listitem 6,314 224x36
+        button 6,322 224x28
+          label "Other folders" 14,322 208x28
+      listitem 6,350 224x28
+        button [current] 6,350 224x28
+          label "Operations" 36,350 163x28
+          label "19" 207,350 15x28
+      listitem 6,378 224x28
+        button 6,378 224x28
+          img "project-symbolic" 34,378 14x28
+          label "Q1 Hiring" 56,378 150x28
+          label "6" 214,378 8x28
+      listitem 6,406 224x28
+        button 6,406 224x28
+          img "project-symbolic" 34,406 14x28
+          label "Workshop move" 56,406 150x28
+          label "6" 214,406 8x28
+      listitem 6,434 224x28
+        button 6,434 224x28
+          img "folder-symbolic" 34,434 14x28
+          label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" 56,434 150x28
+          label "2" 214,434 8x28
+      listitem 6,462 224x28
+        button 6,462 224x28
+          img "folder-symbolic" 34,462 14x28
+          label "Site days 🌊" 56,462 150x28
+          label "5" 214,462 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16
