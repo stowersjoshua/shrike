@@ -1,0 +1,10 @@
+# Held at the right edge, the board scrolls to its last column and drops there.
+size 1440x900
+style dark
+open "Harbor Drone" board
+press card:"Harbor trial dry run"
+move @1425,300
+wait 1500
+expect drop:0
+release
+expect "Moved to Canceled"

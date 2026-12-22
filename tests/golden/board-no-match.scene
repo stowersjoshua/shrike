@@ -1,0 +1,7 @@
+size 1440x900
+style dark
+open "Harbor Drone" board
+key ctrl+f
+type "zebra"
+wait 500
+expect "Clear filters"

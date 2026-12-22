@@ -1,0 +1,7 @@
+# High contrast and large text: columns get an outline and everything grows with the text.
+size 1440x900
+style light
+contrast high
+text-scale 1.5
+open "Estuary Mapper" board
+click card:"Survey planning"

@@ -10,7 +10,14 @@ publish.workspace = true
 adw.workspace = true
 gtk.workspace = true
 model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
 ui-kit.workspace = true
+
+[dev-dependencies]
+demo.workspace = true
+jiff.workspace = true
 
 [lints]
 workspace = true

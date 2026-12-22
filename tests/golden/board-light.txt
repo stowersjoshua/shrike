@@ -1,0 +1,252 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    button "Group by status" 1233,54 112x22
+      label "Group by" 1242,54 53x22
+      label "status" 1300,54 36x22
+    button "Lanes off" 1353,54 74x22
+      label "Lanes" 1362,54 34x22
+      label "off" 1401,54 17x22
+  listbox "Board" #board [focused] 236,85 1204x815
+    group "Backlog, 28 tasks" 248,95 273x791
+      label "Backlog" 282,103 51x26
+      label "28" 340,103 16x26
+      button "Collapse Backlog" 467,104 24x24
+        presentation "pan-start-symbolic" 467,109 24x14
+      button "New task in Backlog" 491,104 24x24
+        presentation "list-add-symbolic" 491,109 24x14
+      option "Paint and cure, due Feb 10, assigned to Theo Brandt, subtask of Hull refit, 0 of 2 subtasks done" 256,135 257x60
+        card "Paint and cure" 256,135 257x60
+      option "Primer coat, due Jan 29, assigned to Theo Brandt, subtask of Paint and cure" 256,202 257x60
+        card "Primer coat" 256,202 257x60
+      option "Top coat, due Feb 8, assigned to Theo Brandt, subtask of Paint and cure" 256,269 257x60
+        card "Top coat" 256,269 257x60
+      option "Back in the water, due Feb 12, high importance, assigned to Theo Brandt, subtask of Hull refit" 256,336 257x60
+        card "Back in the water" 256,336 257x60
+      option "Patch test over the old ferry berth, due Feb 18, assigned to Yuna Halloran, Ines Sato, subtask of Sonar stack, 0 of 2 subtasks done" 256,403 257x60
+        card "Patch test over the old ferry berth" 256,403 257x60
+      option "Roll, due Feb 15, assigned to Yuna Halloran, subtask of Patch test over the old ferry berth" 256,470 257x60
+        card "Roll" 256,470 257x60
+      option "Pitch and yaw, due Feb 17, assigned to Yuna Halloran, subtask of Patch test over the old ferry berth" 256,537 257x60
+        card "Pitch and yaw" 256,537 257x60
+      option "Compare with last year's grid, due Feb 9, assigned to Odalys Fenn, subtask of Gridding with uncertainty" 256,604 257x60
+        card "Compare with last year's grid" 256,604 257x60
+      option "Chart symbols for wrecks, due Feb 18, low importance, assigned to 林小舟, subtask of Mapping software" 256,671 257x60
+        card "Chart symbols for wrecks" 256,671 257x60
+      option "Field season, due Apr 9, assigned to Ines Sato, 0 of 8 subtasks done" 256,738 257x60
+        card "Field season" 256,738 257x60
+      option "Load the van, due Feb 22, assigned to Boat crew, subtask of Field season" 256,805 257x60
+        card "Load the van" 256,805 257x60
+      option "Weekend survey at spring tide, due Mar 2, assigned to Ines Sato, Drone pilots, subtask of Field season" 256,872 257x60
+        card "Weekend survey at spring tide" 256,872 257x60
+      option "Lines 1 to 12, upstream, due Mar 10, assigned to Ines Sato, Theo Brandt, subtask of Field season" 256,939 257x60
+        card "Lines 1 to 12, upstream" 256,939 257x60
+      option "Lines 13 to 20, river mouth, due Mar 19, high importance, assigned to Ines Sato, Theo Brandt, subtask of Field season" 256,1006 257x60
+        card "Lines 13 to 20, river mouth" 256,1006 257x60
+      scrollbar 510,135 11x751
+    group "Ready, 10 tasks" 531,95 273x791
+      label "Ready" 565,103 40x26
+      label "10" 612,103 16x26
+      button "Collapse Ready" 750,104 24x24
+        presentation "pan-start-symbolic" 750,109 24x14
+      button "New task in Ready" 774,104 24x24
+        presentation "list-add-symbolic" 774,109 24x14
+      option "Survey plan approved, due Feb 5, assigned to Ines Sato, subtask of Survey planning" 539,135 257x60
+        card "Survey plan approved" 539,135 257x60
+      option "Anode replacement, due Jan 26, assigned to Bram Quist, subtask of Hull refit" 539,202 257x60
+        card "Anode replacement" 539,202 257x60
+      option "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again, due Jan 27, assigned to Wilhelmina-Josephine van der Oosterlaken-Montgomery, subtask of Hull refit" 539,269 257x92
+        card "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 539,269 257x92
+      option "Cable run through the deck gland, due Jan 25, assigned to Pell Adeyinka, subtask of Sonar stack" 539,368 257x60
+        card "Cable run through the deck gland" 539,368 257x60
+      option "Fix <b>\"depth & speed\"</b> labels when units = 'ft', due Jan 22, low importance, assigned to Ravi Venn, subtask of Sonar stack" 539,435 257x76
+        card "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 539,435 257x76
+      option "Drift logger battery swap, due Jan 26, assigned to Pell Adeyinka, subtask of Sonar stack, 1 of 1 subtask done" 539,518 257x60
+        card "Drift logger battery swap" 539,518 257x60
+      option "Release sonar firmware to the boat, due Feb 11, assigned to Yuna Halloran, subtask of Sonar stack" 539,585 257x60
+        card "Release sonar firmware to the boat" 539,585 257x60
+      option "Edge blending between lines, due Jan 29, assigned to Odalys Fenn, subtask of Gridding with uncertainty" 539,652 257x60
+        card "Edge blending between lines" 539,652 257x60
+      option "Contour export, due Feb 18, assigned to ليلى المرساوي, subtask of Mapping software" 539,719 257x60
+        card "Contour export" 539,719 257x60
+      option "Weekly battery check, due Today, assigned to Pell Adeyinka, subtask of Field season" 539,786 257x60
+        card "Weekly battery check" 539,786 257x60
+    group "In Progress, 13 tasks" 814,95 273x791
+      label "In Progress" 848,103 72x26
+      label "13" 927,103 16x26
+      button "Collapse In Progress" 1033,104 24x24
+        presentation "pan-start-symbolic" 1033,109 24x14
+      button "New task in In Progress" 1057,104 24x24
+        presentation "list-add-symbolic" 1057,109 24x14
+      option "Survey planning, due Feb 5, assigned to Ines Sato, 1 of 5 subtasks done" 822,135 257x60
+        card "Survey planning" 822,135 257x60
+      option "Survey plan for the spring campaign, due Jan 29, high importance, assigned to Ines Sato, Ravi Venn, subtask of Survey planning" 822,202 257x60
+        card "Survey plan for the spring campaign" 822,202 257x60
+      option "Bird nesting statement, due Jan 22, assigned to Noor Castellane, subtask of Permit for the nature reserve" 822,269 257x60
+        card "Bird nesting statement" 822,269 257x60
+      option "Hull refit, due Feb 12, assigned to Theo Brandt, 2 of 7 subtasks done" 822,336 257x60
+        card "Hull refit" [selected, cursor] 822,336 257x60
+      option "Replace the thruster seals, due Jan 21, high importance, assigned to Bram Quist, Theo Brandt, subtask of Hull refit" 822,403 257x60
+        card "Replace the thruster seals" 822,403 257x60
+      option "Sonar stack, due Mar 8, assigned to Yuna Halloran, 0 of 10 subtasks done" 822,470 257x60
+        card "Sonar stack" 822,470 257x60
+      option "Mount for the second transducer, due Jan 21, assigned to Pell Adeyinka, subtask of Sonar stack" 822,537 257x60
+        card "Mount for the second transducer" 822,537 257x60
+      option "Shared calibration target, due Jan 22, assigned to Cosmo Janda, subtask of Sonar stack" 822,604 257x60
+        card "Shared calibration target" 822,604 257x60
+      option "Sound velocity profiles, due Jan 22, assigned to Odalys Fenn, subtask of Sonar stack" 822,671 257x60
+        card "Sound velocity profiles" 822,671 257x60
+      option "Mapping software, due Mar 12, assigned to Ravi Venn, 1 of 6 subtasks done" 822,738 257x60
+        card "Mapping software" 822,738 257x60
+      option "Gridding with uncertainty, due Feb 11, assigned to Ravi Venn, Odalys Fenn, subtask of Mapping software, 0 of 3 subtasks done" 822,805 257x60
+        card "Gridding with uncertainty" 822,805 257x60
+      option "Outlier filter, due Today, assigned to Ravi Venn, subtask of Gridding with uncertainty" 822,872 257x60
+        card "Outlier filter" 822,872 257x60
+      option "Keep the tide gauge running, due Jan 19, 2028, assigned to Bram Quist" 822,939 257x60
+        card "Keep the tide gauge running" 822,939 257x60
+      scrollbar 1076,135 11x751
+    group "In Review, 4 tasks" 1097,95 273x791
+      label "In Review" 1131,103 61x26
+      label "4" 1199,103 8x26
+      button "Collapse In Review" 1316,104 24x24
+        presentation "pan-start-symbolic" 1316,109 24x14
+      button "New task in In Review" 1340,104 24x24
+        presentation "list-add-symbolic" 1340,109 24x14
+      option "Agree survey lines with the river authority, due Tomorrow, assigned to Ines Sato, subtask of Survey planning" 1105,135 257x76
+        card "Agree survey lines with the river authority" 1105,135 257x76
+      option "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin, due Jan 20, assigned to Yuna Halloran, subtask of Sonar stack" 1105,218 257x92
+        card "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 1105,218 257x92
+      option "Decide between one and two transducers, due Jan 20, assigned to Yuna Halloran, subtask of Sonar stack, 11 comments" 1105,317 257x76
+        card "Decide between one and two transducers" 1105,317 257x76
+      option "Color ramp that stays readable in sunlight, due Jan 22, assigned to Zephyrine, subtask of Mapping software" 1105,400 257x76
+        card "Color ramp that stays readable in sunlight" 1105,400 257x76
+    group "Blocked, 1 task" 1380,95 273x791
+      label "Blocked" 1414,103 51x26
+      label "1" 1472,103 8x26
+      button "Collapse Blocked" 1599,104 24x24
+        presentation "pan-start-symbolic" 1599,109 24x14
+      button "New task in Blocked" 1623,104 24x24
+        presentation "list-add-symbolic" 1623,109 24x14
+      option "Permit for the nature reserve, due Jan 29, assigned to Noor Castellane, subtask of Survey planning, 1 of 2 subtasks done" 1388,135 257x60
+        card "Permit for the nature reserve" 1388,135 257x60
+    group "Done, 0 tasks" 1663,95 273x791
+      label "Done" 1697,103 34x26
+      label "0" 1738,103 8x26
+      button "Collapse Done" 1882,104 24x24
+        presentation "pan-start-symbolic" 1882,109 24x14
+      button "New task in Done" 1906,104 24x24
+        presentation "list-add-symbolic" 1906,109 24x14
+    group "On Hold, 1 task" 1946,95 273x791
+      label "On Hold" 1980,103 52x26
+      label "1" 2039,103 8x26
+      button "Collapse On Hold" 2165,104 24x24
+        presentation "pan-start-symbolic" 2165,109 24x14
+      button "New task in On Hold" 2189,104 24x24
+        presentation "list-add-symbolic" 2189,109 24x14
+    group "Canceled, 0 tasks" 2229,95 273x791
+      label "Canceled" 2263,103 60x26
+      label "0" 2330,103 8x26
+      button "Collapse Canceled" 2448,104 24x24
+        presentation "pan-start-symbolic" 2448,109 24x14
+      button "New task in Canceled" 2472,104 24x24
+        presentation "list-add-symbolic" 2472,109 24x14
+    scrollbar 236,889 1204x11
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Estuary Mapper" #page-title 317,0 102x46
+  label "Field Robotics / Programs" 426,0 159x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab [checked] 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

@@ -1,0 +1,9 @@
+# A drop on another column: the card is there at once, between the two it was dropped between.
+size 1440x900
+style dark
+open "Harbor Drone" board
+drag card:"Harbor trial dry run" card:"Replay harness for logs"
+expect "Backlog, 4 tasks"
+expect "Ready, 6 tasks"
+expect "Moved to Ready"
+expect-not dragged:"Harbor trial dry run"

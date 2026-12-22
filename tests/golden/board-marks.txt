@@ -1,0 +1,208 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    button "Group by status" 1233,54 112x22
+      label "Group by" 1242,54 53x22
+      label "status" 1300,54 36x22
+    button "Lanes off" 1353,54 74x22
+      label "Lanes" 1362,54 34x22
+      label "off" 1401,54 17x22
+  listbox "Board" #board [focused] 236,85 1204x815
+    group "Triage (old), 1 task" 248,95 273x791
+      label "Triage (old)" 282,103 74x26
+      label "1" 363,103 8x26
+      button "Collapse Triage (old)" 491,104 24x24
+        presentation "pan-start-symbolic" 491,109 24x14
+      option "Turbidity sensor from the old rover, assigned to Gideon Sparrow" 256,135 257x60
+        card "Turbidity sensor from the old rover" [cursor] 256,135 257x60
+    group "Backlog, 10 tasks" 531,95 273x791
+      label "Backlog" 565,103 51x26
+      label "10" 623,103 16x26
+      button "Collapse Backlog" 750,104 24x24
+        presentation "pan-start-symbolic" 750,109 24x14
+      button "New task in Backlog" 774,104 24x24
+        presentation "list-add-symbolic" 774,109 24x14
+      option "Find out why the leak sensor hates Mondays" 539,135 257x50
+        card "Find out why the leak sensor hates Mondays" 539,135 257x50
+      option "Cheaper temperature probe, assigned to Odalys Fenn" 539,192 257x60
+        card "Cheaper temperature probe" 539,192 257x60
+      option "Shared time source for all sensors, assigned to Ravi Venn, Pell Adeyinka" 539,259 257x60
+        card "Shared time source for all sensors" 539,259 257x60
+      option "Hydrophone, just for fun, assigned to Zephyrine" 539,326 257x60
+        card "Hydrophone, just for fun" 539,326 257x60
+      option "Read the paper on tide prediction, assigned to Ravi Venn" 539,393 257x60
+        card "Read the paper on tide prediction" 539,393 257x60
+      option "Telemetry ready for the season, due Feb 19, assigned to Ravi Venn" 539,460 257x60
+        card "Telemetry ready for the season" 539,460 257x60
+      option "Load test with twenty simulated boats, due Feb 10, assigned to Cosmo Janda, Ravi Venn" 539,527 257x60
+        card "Load test with twenty simulated boats" 539,527 257x60
+      option "Labels that survive salt water, due Jan 29, assigned to Zephyrine, subtask of Label printer driver" 539,594 257x60
+        card "Labels that survive salt water" 539,594 257x60
+      option "Throw away the scripts nobody dares to touch" 539,661 257x50
+        card "Throw away the scripts nobody dares to touch" 539,661 257x50
+      option "Release 0.15, due Mar 3, assigned to Cosmo Janda" 539,718 257x60
+        card "Release 0.15" 539,718 257x60
+    group "Ready, 5 tasks" 814,95 273x791
+      label "Ready" 848,103 40x26
+      label "5" 895,103 8x26
+      button "Collapse Ready" 1033,104 24x24
+        presentation "pan-start-symbolic" 1033,109 24x14
+      button "New task in Ready" 1057,104 24x24
+        presentation "list-add-symbolic" 1057,109 24x14
+      option "Salt-proof connector for all sensors, due Feb 5, assigned to Pell Adeyinka" 822,135 257x60
+        card "Salt-proof connector for all sensors" 822,135 257x60
+      option "Compress positions before upload, due Jan 28, assigned to Cosmo Janda, subtask of Ingest" 822,202 257x60
+        card "Compress positions before upload" 822,202 257x60
+      option "Keep raw packets for ninety days, due Jan 26, assigned to Ravi Venn, a change failed" 822,269 257x60
+        card "Keep raw packets for ninety days" 822,269 257x60
+      option "Label printer driver, due Jan 22, assigned to Zephyrine, 0 of 1 subtask done" 822,336 257x60
+        card "Label printer driver" 822,336 257x60
+      option "Release 0.14, due Feb 3, assigned to Cosmo Janda" 822,403 257x60
+        card "Release 0.14" 822,403 257x60
+    group "In Progress, 5 tasks" 1097,95 273x791
+      label "In Progress" 1131,103 72x26
+      label "5" 1210,103 8x26
+      button "Collapse In Progress" 1316,104 24x24
+        presentation "pan-start-symbolic" 1316,109 24x14
+      button "New task in In Progress" 1340,104 24x24
+        presentation "list-add-symbolic" 1340,109 24x14
+      option "Ingest, due Feb 11, assigned to Ravi Venn, 0 of 3 subtasks done" 1105,135 257x60
+        card "Ingest" 1105,135 257x60
+      option "Drop duplicate packets at the gateway, overdue since Jan 4, assigned to Ravi Venn, subtask of Ingest, 1 comment" 1105,202 257x76
+        card "Drop duplicate packets at the gateway" 1105,202 257x76
+      option "Alert when a boat stops reporting, due Jan 21, assigned to Ravi Venn, a change failed" 1105,285 257x60
+        card "Alert when a boat stops reporting" 1105,285 257x60
+      option "Answer the harbor office about data access, due Jan 22, assigned to Ravi Venn, 1 comment, a change failed" 1105,352 257x76
+        card "Answer the harbor office about data access" 1105,352 257x76
+      option "One command to flash every board, due Jan 26, assigned to Cosmo Janda" 1105,435 257x60
+        card "One command to flash every board" 1105,435 257x60
+    group "In Review, 2 tasks" 1380,95 273x791
+      label "In Review" 1414,103 61x26
+      label "2" 1482,103 8x26
+      button "Collapse In Review" 1599,104 24x24
+        presentation "pan-start-symbolic" 1599,109 24x14
+      button "New task in In Review" 1623,104 24x24
+        presentation "list-add-symbolic" 1623,109 24x14
+      option "Shoreline drift model, due Jan 28, assigned to Ravi Venn, 3 comments" 1388,135 257x60
+        card "Shoreline drift model" 1388,135 257x60
+      option "Write down the packet format, due Today, assigned to Ravi Venn, subtask of Ingest" 1388,202 257x60
+        card "Write down the packet format" 1388,202 257x60
+    group "Blocked, 1 task" 1663,95 273x791
+      label "Blocked" 1697,103 51x26
+      label "1" 1755,103 8x26
+      button "Collapse Blocked" 1882,104 24x24
+        presentation "pan-start-symbolic" 1882,109 24x14
+      button "New task in Blocked" 1906,104 24x24
+        presentation "list-add-symbolic" 1906,109 24x14
+    group "Done, 0 tasks" 1946,95 273x791
+      label "Done" 1980,103 34x26
+      label "0" 2021,103 8x26
+      button "Collapse Done" 2165,104 24x24
+        presentation "pan-start-symbolic" 2165,109 24x14
+      button "New task in Done" 2189,104 24x24
+        presentation "list-add-symbolic" 2189,109 24x14
+    group "On Hold, 0 tasks" 2229,95 273x791
+      label "On Hold" 2263,103 52x26
+      label "0" 2322,103 8x26
+      button "Collapse On Hold" 2448,104 24x24
+        presentation "pan-start-symbolic" 2448,109 24x14
+      button "New task in On Hold" 2472,104 24x24
+        presentation "list-add-symbolic" 2472,109 24x14
+    group "Canceled, 0 tasks" 2512,95 273x791
+      label "Canceled" 2546,103 60x26
+      label "0" 2613,103 8x26
+      button "Collapse Canceled" 2731,104 24x24
+        presentation "pan-start-symbolic" 2731,109 24x14
+      button "New task in Canceled" 2755,104 24x24
+        presentation "list-add-symbolic" 2755,109 24x14
+    group "Waiting on Somebody Outside the Company, 1 task" 2795,95 273x791
+      label "Waiting on Somebody Outside the Company" 2829,103 194x26
+      label "1" 3030,103 8x26
+      button "Collapse Waiting on Somebody Outside the Company" 3038,104 24x24
+        presentation "pan-start-symbolic" 3038,109 24x14
+    group "Unknown status, 1 task" 3078,95 273x791
+      label "Unknown status" 3092,103 103x26
+      label "1" 3202,103 8x26
+      button "Collapse Unknown status" 3321,104 24x24
+        presentation "pan-start-symbolic" 3321,109 24x14
+    scrollbar 236,876 1204x24
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Platform" #page-title 317,0 55x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab [checked] 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button [current] 6,258 224x28
+          label "Platform" 36,258 186x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 186x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          label "Personal" 36,314 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

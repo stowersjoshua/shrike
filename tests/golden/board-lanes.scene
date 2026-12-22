@@ -1,0 +1,10 @@
+# Lanes by assignee. The drop changes the status and the assignee.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click "Lanes off"
+type "assignee"
+key Return
+press card:"Harbor trial dry run"
+move card:"Seal supplier selected"+0,20
+expect drop:0
