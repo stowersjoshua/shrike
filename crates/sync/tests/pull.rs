@@ -6,10 +6,11 @@ mod common;
 
 use std::time::Duration;
 
-use api::request::TaskScope;
-use api::{Id, Request};
+use api::request::{Dates, TaskScope};
+use api::{Id, Reply, Request};
 use common::{Run, Sent};
 use jiff::Timestamp;
+use jiff::civil::date;
 use model::{Edit, Scope, SyncPhase};
 use sim::{Access, Fault, Rates, Sim, SmallWorld};
 use sync::{Activity, Input, Options, Priority};
@@ -321,6 +322,96 @@ fn one_unknown_id_does_not_spoil_the_batch() {
         let there = run.sim.world().task(id).unwrap().title.unwrap();
         assert_eq!(there, format!("New name for {}", id.as_str()));
     }
+}
+
+/// For an id that Wrike cannot decode, it refuses the whole batch with 400 and "Invalid Task ID".
+#[test]
+fn an_id_that_wrike_cannot_decode_blocks_no_other_task_or_link() {
+    let (mut run, ids) = Run::small();
+    let dates = |day| Dates::span(date(2026, 3, day), date(2026, 3, day + 1));
+    run.sim.outside().set_dates(&ids.beans, dates(16)).unwrap();
+    run.sim.outside().set_dates(&ids.oar_rack, dates(18)).unwrap();
+    run.pass(300);
+    // From now on, the list of changes begins after those two.
+    run.sim.outside().set_title(&ids.paint, "Paint it blue").unwrap();
+    run.pass(300);
+    let (bad_task, bad_link) = (Id::from("no-task"), Id::from("no-link"));
+    let (task, link) = (bad_task.clone(), bad_link.clone());
+    run.rewrite = Some(Box::new(move |request, reply| match (request, reply) {
+        (Request::ListTasks { scope: TaskScope::Folder { .. }, .. }, Reply::Tasks(mut page)) => {
+            if let Some(first) = page.items.first_mut() {
+                first.dependency_ids.get_or_insert_default().push(link.clone());
+                page.items.push(api::wire::Task { id: task.clone(), ..Default::default() });
+            }
+            Reply::Tasks(page)
+        }
+        (_, reply) => reply,
+    }));
+    // Only the comparison of all ids shows these, so they are asked for together with the bad ones.
+    run.sim.outside().erase_task(&ids.launch).unwrap();
+    run.sim.outside().erase_task(&ids.sand).unwrap();
+    let new = run.sim.outside().link(&ids.beans, &ids.oar_rack).unwrap();
+    run.sent.clear();
+    run.pass(3600 + 1200);
+    let asked = |id: &Id| -> Vec<usize> {
+        let batch = |sent: &Sent| match &sent.request {
+            Request::GetTasks { ids, .. } | Request::GetDependencies { ids } => {
+                ids.contains(id).then_some(ids.len())
+            }
+            _ => None,
+        };
+        run.sent.iter().filter_map(batch).collect()
+    };
+    for bad in [&bad_task, &bad_link] {
+        let asked = asked(bad);
+        assert!(
+            asked[0] > 1 && asked.contains(&1),
+            "{bad:?} was asked for in batches of {asked:?}"
+        );
+        assert!(asked.len() < 12, "again and again: {asked:?}");
+    }
+    assert!(run.task(&ids.launch).is_none() && run.task(&ids.sand).is_none());
+    let links = run.view().detail(run.id(&ids.beans)).unwrap().unwrap().links;
+    let known = run.view().remote_id(store::Entity::Link(links[0].0.id)).unwrap();
+    assert_eq!(known, Some(new));
+    assert_eq!(run.status().phase, SyncPhase::Idle);
+    let last = run.status().last_success.unwrap();
+    assert!(run.now().duration_since(last) < jiff::SignedDuration::from_mins(3));
+}
+
+/// The same for comments that the list of a task no longer names.
+#[test]
+fn an_id_that_wrike_cannot_decode_blocks_no_other_comment() {
+    let (mut run, ids) = Run::small();
+    let bad = Id::from("no-comment");
+    let (id, on) = (bad.clone(), ids.sand.clone());
+    run.rewrite = Some(Box::new(move |request, reply| match (request, reply) {
+        (Request::ListComments { .. }, Reply::Comments(mut comments)) => {
+            if let Some(mut strange) = comments.first().cloned() {
+                assert_eq!(strange.task_id.as_ref(), Some(&on));
+                strange.id = id.clone();
+                comments.push(strange);
+            }
+            Reply::Comments(comments)
+        }
+        (_, reply) => reply,
+    }));
+    run.open(&ids.sand);
+    run.pass(30);
+    let count = |run: &Run| run.view().detail(run.id(&ids.sand)).unwrap().unwrap().comments.len();
+    assert_eq!(count(&run), 3);
+    run.rewrite = Some(Box::new(|request, reply| match request {
+        Request::ListComments { .. } => Reply::Comments(vec![]),
+        _ => reply,
+    }));
+    run.sent.clear();
+    run.pass(600);
+    let is_batch = |sent: &Sent| {
+        matches!(&sent.request,
+        Request::GetComments { ids, .. } if ids.len() == 3 && ids.contains(&bad))
+    };
+    assert!(run.sent.iter().any(is_batch));
+    assert_eq!(count(&run), 2, "the real ones are still there");
 }
 
 // Limits
