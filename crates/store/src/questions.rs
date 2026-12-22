@@ -1,13 +1,17 @@
 //! What only the sync engine asks.
 
-use api::Id;
+use api::{Id, wire};
 use jiff::Timestamp;
 use model::{LinkId, Scope, TaskId};
 
+use crate::apply::Confirmed;
 use crate::error::Result;
-use crate::intent::Entity;
+use crate::intent::{Entity, Intent, Slot, Value};
+use crate::outbox::task_value;
 use crate::record::{self, collect, column, value};
+use crate::tx::Tx;
 use crate::view::View;
+use crate::wire as convert;
 
 // The engine asks these in every step. Without the plus signs, SQLite prefers the index of
 // `remote_id` and goes through every task there is.
@@ -80,6 +84,43 @@ impl View<'_> {
     /// See [`crate::Tx::set_feed`].
     pub fn feed(&self, name: &str) -> Result<Option<String>> {
         value(self.conn, "SELECT state FROM feed WHERE name = ?1", [name])
+    }
+}
+
+impl Tx<'_> {
+    /// What the answer to an edit says about the slot of the edit. `None` if it does not say.
+    pub fn told_value(&mut self, edit: &Intent, told: &Confirmed<'_>) -> Result<Option<Value>> {
+        let (task, told) = match (told, edit.entity) {
+            (Confirmed::Task(told), Entity::Task(task)) => (task, *told),
+            (Confirmed::Link(told), Entity::Link(_)) => {
+                let kind = convert::link_kind(told.relation_type.as_ref());
+                return Ok(Some(Value::Link(Some((kind, told.lag_time.unwrap_or(0))))));
+            }
+            _ => return Ok(None),
+        };
+        let says = match edit.slot {
+            Slot::Exists => told.scope.is_some(),
+            Slot::Title => told.title.is_some(),
+            Slot::Status => told.custom_status_id.is_some(),
+            Slot::Importance => told.importance.is_some(),
+            Slot::Schedule => told.dates.is_some(),
+            Slot::Description => told.description.is_some(),
+            Slot::Field(_) => told.custom_fields.is_some(),
+            Slot::Assignee(_) => told.responsible_ids.is_some(),
+            Slot::Folder(_) => told.parent_ids.is_some(),
+            Slot::Parent(_) => told.super_task_ids.is_some(),
+            Slot::Place => told.priority.is_some(),
+            Slot::Whole => false,
+        };
+        if !says {
+            return Ok(None);
+        }
+        if edit.slot == Slot::Exists {
+            let is_deleted = told.scope.as_ref().is_some_and(wire::ItemScope::is_deleted);
+            return Ok(Some(Value::Exists(!is_deleted)));
+        }
+        let record = self.resolve_task(task.0, told.clone())?;
+        Ok(Some(task_value(edit.slot, Some(&record))))
     }
 }
 

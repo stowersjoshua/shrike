@@ -162,7 +162,7 @@ impl Engine {
         }
         let odd = || Failure::Unclear(Some("an answer of another kind".into()));
         match &flight.job {
-            Job::Write(edits) => return self.wrote(store, flight, edits, answer),
+            Job::Write(edits) => return self.wrote(store, flight, (edits, no), answer),
             Job::Tasks(ids) => {
                 let answer = answer.and_then(|reply| match reply {
                     Reply::Tasks(page) => Ok(page.items),

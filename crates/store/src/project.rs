@@ -47,7 +47,7 @@ impl Tx<'_> {
         Ok(Some((self.resolve_task(id, told)?, state == PRESENT)))
     }
 
-    fn resolve_task(&mut self, id: i64, told: wire::Task) -> Result<Record> {
+    pub(crate) fn resolve_task(&mut self, id: i64, told: wire::Task) -> Result<Record> {
         let contacts = |ids: Vec<i64>| ids.into_iter().map(ContactId).collect::<Vec<_>>();
         let status = self.status_lid(
             convert::given(&told.custom_status_id),

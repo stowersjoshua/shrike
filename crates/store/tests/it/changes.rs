@@ -125,3 +125,33 @@ fn writes_fail_when_a_test_says_so() {
     let w = w.reopen();
     assert_eq!(w.title("T1"), "Oak");
 }
+
+#[test]
+fn an_answer_says_what_it_has_in_the_slot_of_an_edit() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    w.edit(Edit::SetTitle(id, "Oak".into()));
+    w.edit(Edit::DeleteTask(id));
+    let edits: Vec<_> = [1, 2].map(|n| w.store.view().intent(EditId(n)).unwrap()).into();
+    let shown = wire::Task {
+        id: "T1".into(),
+        title: Some("Elm".into()),
+        scope: Some(wire::ItemScope::RbTask),
+        ..Default::default()
+    };
+    let empty = wire::Task { id: "T1".into(), ..Default::default() };
+    let (told, _) = w
+        .store
+        .write(|tx| {
+            let mut told = Vec::new();
+            for answer in [&shown, &empty] {
+                for edit in &edits {
+                    told.push(tx.told_value(edit, &Confirmed::Task(answer))?);
+                }
+            }
+            Ok(told)
+        })
+        .unwrap();
+    let expected = [Some(Value::Text("Elm".into())), Some(Value::Exists(false)), None, None];
+    assert_eq!(told, expected);
+}

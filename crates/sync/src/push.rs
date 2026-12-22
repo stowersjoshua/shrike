@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use api::{Reply, Request};
 use model::{Edit, EditId};
-use store::{Confirmed, Entity, Intent, IntentState, Slot, Store, StoreError};
+use store::{
+    Confirmed, Entity, Intent, IntentState, RequestNo, Slot, Store, StoreError, Trouble, Tx,
+};
 
 use crate::answers::Failure;
 use crate::decide::{Outcome, creates, subject};
@@ -18,8 +20,15 @@ use crate::marks::Notes;
 use crate::moves::Chains;
 use crate::plan::Plan;
 use crate::rng::backoff;
+use crate::same::kept_the_old;
 use crate::translate::{self, moves_task};
 use crate::{Engine, LONGEST_WAIT, MINUTE, Ms, Priority, Result, SECOND};
+
+/// After this many answers with the old value, the user is asked.
+const MOST_KEPT: u32 = 2;
+const KEPT: &str = "Wrike accepted this change, but kept the old value, twice. \
+    You may not be allowed to change it. Look at the task in Wrike, then try again or discard \
+    the change.";
 
 #[derive(Debug, Default)]
 pub(crate) struct Push {
@@ -39,6 +48,8 @@ pub(crate) struct Push {
     pub refused: BTreeMap<EditId, (Ms, String)>,
     /// Edits that get a request of their own, because one of several was refused.
     pub alone: BTreeSet<EditId>,
+    /// How often Wrike answered to an edit as if all were well, but with the old value.
+    kept: BTreeMap<EditId, u32>,
     /// New tasks that Wrike refused next to their neighbor, so they are sent without a place.
     unplaced: BTreeSet<EditId>,
     /// The latest reads.
@@ -183,6 +194,7 @@ impl Engine {
         push.lost.retain(|id, _| line.contains(*id));
         push.refused.retain(|id, _| line.contains(*id));
         push.alone.retain(|id| line.contains(*id));
+        push.kept.retain(|id, _| line.contains(*id));
         push.unplaced.retain(|id| line.contains(*id));
         push.not_alive.retain(|id, _| line.contains(*id));
         push.chains.tidy(line);
@@ -302,7 +314,7 @@ impl Engine {
         &mut self,
         store: &mut Store,
         flight: &Flight,
-        edits: &[EditId],
+        (edits, asked): (&[EditId], RequestNo),
         answer: Result<Reply, Failure>,
     ) -> Result<()> {
         // A list that showed the mark of a new task can have been faster.
@@ -319,7 +331,7 @@ impl Engine {
         }
         let ids: Vec<EditId> = intents.iter().map(|intent| intent.id).collect();
         let failure = match answer {
-            Ok(reply) => match self.confirm(store, flight, &intents, &reply)? {
+            Ok(reply) => match self.confirm(store, (flight, asked), &intents, &reply)? {
                 true => return Ok(()),
                 false => Failure::Unclear(None),
             },
@@ -337,11 +349,26 @@ impl Engine {
         }
     }
 
+    /// Wrike said yes, but its answer still has the old value. The answer can be older than the
+    /// change, so look again a little later. If it stays like this, the user has to know.
+    fn not_taken(&mut self, tx: &mut Tx<'_>, edit: EditId) -> Result<()> {
+        let count = self.push.kept.entry(edit).or_default();
+        *count += 1;
+        if *count >= MOST_KEPT {
+            self.push.kept.remove(&edit);
+            self.push.lost.remove(&edit);
+            tx.set_aside(&[edit], &Trouble::Rejected(KEPT.to_owned()))
+        } else {
+            self.push.lost.insert(edit, self.now + 10 * SECOND);
+            tx.mark_uncertain(&[edit])
+        }
+    }
+
     /// Returns false if the answer does not fit.
     fn confirm(
         &mut self,
         store: &mut Store,
-        flight: &Flight,
+        (flight, asked): (&Flight, RequestNo),
         intents: &[Intent],
         reply: &Reply,
     ) -> Result<bool> {
@@ -363,8 +390,7 @@ impl Engine {
                 | (Some(Confirmed::Removed), Some(Entity::Link(_) | Entity::Comment(_)))
         );
         let Some(confirmed) = confirmed.filter(|_| fits) else { return Ok(false) };
-        let ids: Vec<EditId> = intents.iter().map(|intent| intent.id).collect();
-        self.write(store, |engine, tx| {
+        let taken = self.write(store, |engine, tx| {
             match confirmed {
                 Confirmed::Comment(comment) => {
                     engine.push.notes.ours.insert(comment.id.clone());
@@ -383,9 +409,27 @@ impl Engine {
                 }
                 _ => {}
             }
-            tx.acknowledge(&ids, &confirmed)
+            let mut taken = Vec::new();
+            for intent in intents {
+                let shown = tx.told_value(intent, &confirmed)?;
+                let Intent { slot, expected, wanted, .. } = intent;
+                if !creates(&intent.edit) && kept_the_old(*slot, expected, wanted, shown.as_ref()) {
+                    engine.not_taken(tx, intent.id)?;
+                } else {
+                    taken.push(intent);
+                }
+            }
+            let ids: Vec<EditId> = taken.iter().map(|intent| intent.id).collect();
+            match confirmed {
+                Confirmed::Task(told) if ids.is_empty() => _ = tx.apply_task(told, asked)?,
+                Confirmed::Link(told) if ids.is_empty() => {
+                    tx.apply_links(std::slice::from_ref(told), asked)?;
+                }
+                _ => tx.acknowledge(&ids, &confirmed)?,
+            }
+            Ok(taken)
         })?;
-        for intent in intents {
+        for intent in taken {
             self.edit_settled(store, intent)?;
         }
         if let (Confirmed::Task(told), Some(Entity::Task(task))) = (confirmed, entity) {

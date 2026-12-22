@@ -329,6 +329,9 @@ impl Judge<'_> {
         {
             return Ok(Verdict::Wait);
         }
+        if self.now < lost {
+            return Ok(Verdict::Later(lost));
+        }
         let Some(found) = self.push.look(subject, lost) else {
             return Ok(Verdict::Look(subject, lost));
         };
