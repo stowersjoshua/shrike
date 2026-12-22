@@ -1,0 +1,4 @@
+size 1280x800
+open "Harbor Drone" calendar
+sync sign-in
+expect "Sign in again"

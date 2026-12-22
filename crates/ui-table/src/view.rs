@@ -93,7 +93,7 @@ impl TableView {
         let settings = cx.options.get();
 
         let this = Rc::new_cyclic(|this: &Weak<Self>| {
-            let tools = Tools::new(this, &cx, my_work);
+            let tools = Tools::new(this, my_work);
             let bulk = Bulk::new(this);
             Self {
                 this: this.clone(),
@@ -521,7 +521,7 @@ impl View for TableView {
         self.root.clone().upcast()
     }
 
-    fn set_scope(&self, scope: Scope) {
+    fn set_scope(&self, _: Scope) {
         self.close_editor();
         self.folds.replace(Folds::default());
         self.cursor.replace(None);
@@ -532,10 +532,6 @@ impl View for TableView {
         self.awaited.set(None);
         self.settings.replace(self.cx.options.get());
         self.wanted.set(Some(Position::default()));
-        self.tools.saved.set_folder(match scope {
-            Scope::Folder(id) => Some(id),
-            Scope::MyWork => None,
-        });
         self.update();
     }
 

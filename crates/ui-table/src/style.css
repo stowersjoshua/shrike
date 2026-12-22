@@ -27,8 +27,3 @@
 
 .my-work-count { color: color-mix(in srgb, currentColor 58%, transparent); padding: 0 4px; }
 
-.saved-views { padding: 8px; min-width: 240px; }
-.saved-views .hint { padding: 4px 4px 0; }
-.saved-views button { font-weight: normal; min-height: 26px; padding: 0 8px; }
-.saved-views button.image-button { min-width: 26px; padding: 0; opacity: 0.6; }
-.saved-views button.image-button:hover, .saved-views button.image-button:focus { opacity: 1; }

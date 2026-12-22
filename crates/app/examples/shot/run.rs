@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use adw::prelude::*;
 use anyhow::{Context, Result, bail};
@@ -75,13 +75,20 @@ fn change_theme(change: &ThemeChange) -> Result<()> {
     Ok(())
 }
 
+/// How often the main loop is asked whether it gets to run.
+const TURN: Duration = Duration::from_millis(10);
+/// "Within a second" is what the capability promises. Counting turns instead of reading a clock
+/// means a second in which the program could work: on a machine that is busy with other things
+/// both get slower together, and an application that waits too long still fails.
+const TURNS_ALLOWED: u32 = 100;
+
 struct Player {
     input: Input,
     window: Window,
-    backend: Arc<dyn Backend>,
+    backend: DemoBackend,
     frames: Rc<Cell<u64>>,
-    /// When the theme file was last changed.
-    themed: Instant,
+    /// Turns of the main loop since the theme file was last changed, at most one in [`TURN`].
+    turns: Rc<Cell<u32>>,
 }
 
 async fn play(
@@ -100,14 +107,14 @@ async fn play(
 
     let demo = DemoBackend::new();
     let clock = Clock::fixed(demo.clock().now());
-    let backend: Arc<dyn Backend> = Arc::new(demo);
+    let backend: Arc<dyn Backend> = Arc::new(demo.clone());
     // The scene has a home of its own, so this is not the user's file.
     let theme = ui_kit::theme_path();
     if let Some(file) = job.theme.as_ref().or(scene.theme.as_ref()) {
         change_theme(&ThemeChange::Rename(file.clone()))?;
     }
     let options = Options {
-        backend: backend.clone(),
+        backend,
         clock,
         theme: Some(theme),
         preferences: Some(Preferences {
@@ -127,7 +134,15 @@ async fn play(
         }
     });
     window.window().present();
-    let mut player = Player { input, window, backend, frames, themed: Instant::now() };
+    let turns = Rc::new(Cell::new(0));
+    glib::timeout_add_local(TURN, {
+        let turns = turns.clone();
+        move || {
+            turns.set(turns.get() + 1);
+            glib::ControlFlow::Continue
+        }
+    });
+    let mut player = Player { input, window, backend: demo, frames, turns };
     player.settle().await;
     for step in &scene.steps {
         player.step(step).await.with_context(|| format!("step {step:?}"))?;
@@ -213,10 +228,11 @@ impl Player {
             }
             Step::Key(key) => self.input.key(key)?,
             Step::Theme(change) => {
-                self.themed = Instant::now();
+                self.turns.set(0);
                 change_theme(change)?;
             }
             Step::ExpectColor(name, wanted) => self.expect_color(name, wanted).await?,
+            Step::Sync(phase) => self.backend.set_phase(phase.clone()),
             Step::Wait(ms) => glib::timeout_future(Duration::from_millis(*ms)).await,
             Step::Expect(target, wanted) => match (tree::find(&self.root(), target), wanted) {
                 (Err(error), true) => return Err(error),
@@ -246,10 +262,10 @@ impl Player {
             if now.to_str() == wanted.to_str() {
                 return Ok(());
             }
-            if self.themed.elapsed() > Duration::from_secs(1) {
+            if self.turns.get() > TURNS_ALLOWED {
                 bail!("{name} is still {} after a second", now.to_str());
             }
-            glib::timeout_future(Duration::from_millis(10)).await;
+            glib::timeout_future(TURN).await;
         }
     }
 

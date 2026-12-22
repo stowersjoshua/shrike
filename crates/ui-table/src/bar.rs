@@ -5,26 +5,23 @@ use std::rc::{Rc, Weak};
 use gtk::gdk;
 use gtk::prelude::*;
 use model::Property;
-use ui_kit::{Chip, ViewContext, chip_button, describe, format, icon_button, property_text};
+use ui_kit::{Chip, chip_button, describe, format, icon_button, property_text};
 
 use crate::pick;
-use crate::saved::SavedViews;
 use crate::view::TableView;
 
 /// The chips at the end of the filter bar.
 #[derive(Debug)]
 pub struct Tools {
-    pub saved: SavedViews,
     group: Chip,
     columns: gtk::Button,
-    views: gtk::Button,
     /// How much there is to do, in My Work.
     count: gtk::Label,
     my_work: bool,
 }
 
 impl Tools {
-    pub fn new(view: &Weak<TableView>, cx: &ViewContext, my_work: bool) -> Self {
+    pub fn new(view: &Weak<TableView>, my_work: bool) -> Self {
         let call = |run: fn(&Tools, &Rc<TableView>)| {
             let view = view.clone();
             move || {
@@ -40,24 +37,15 @@ impl Tools {
         columns.set_widget_name("columns");
         let open = call(Self::open_columns);
         columns.connect_clicked(move |_| open());
-        let views = chip_button("Views");
-        views.set_widget_name("saved-views");
-        views.set_tooltip_text(Some("Saved views"));
-        let open = call(Self::open_saved);
-        views.connect_clicked(move |_| open());
         let count = gtk::Label::builder().css_classes(["my-work-count"]).build();
-        Self { saved: SavedViews::new(cx.clone()), group, columns, views, count, my_work }
+        Self { group, columns, count, my_work }
     }
 
     pub fn widgets(&self) -> Vec<gtk::Widget> {
         if self.my_work {
             return vec![self.count.clone().upcast()];
         }
-        vec![
-            self.group.widget().clone(),
-            self.columns.clone().upcast(),
-            self.views.clone().upcast(),
-        ]
+        vec![self.group.widget().clone(), self.columns.clone().upcast()]
     }
 
     pub fn show(&self, view: &TableView) {
@@ -77,10 +65,6 @@ impl Tools {
 
     pub fn open_columns(&self, view: &Rc<TableView>) {
         open(view, &view.column_picker(), self.columns.upcast_ref());
-    }
-
-    pub fn open_saved(&self, view: &Rc<TableView>) {
-        open(view, &self.saved.popover(), self.views.upcast_ref());
     }
 }
 

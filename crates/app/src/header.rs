@@ -1,9 +1,11 @@
 //! The bar above the content: history, title, view switcher, sync state and New task.
 
 use adw::prelude::*;
-use gtk::{gio, glib};
-use model::{SyncPhase, SyncStatus};
-use ui_kit::{Clock, describe, format, icon_button};
+use gtk::glib;
+use ui_kit::{Clock, describe, icon_button};
+
+use crate::sync_button::SyncButton;
+use crate::window::max_width;
 
 #[derive(Clone, Debug)]
 pub struct Header {
@@ -12,15 +14,11 @@ pub struct Header {
     /// Shown while the sidebar, which has the same command in its menu, is not.
     pub sidebar: gtk::Button,
     pub location: gtk::Label,
-    pub sync_text: gtk::Label,
+    pub sync: SyncButton,
     pub new_text: gtk::Label,
     content: gtk::CenterBox,
     title: gtk::Label,
     star: gtk::Image,
-    sync_icon: gtk::Image,
-    sync_menu: gio::Menu,
-    sync_button: gtk::MenuButton,
-    clock: Clock,
 }
 
 impl Header {
@@ -80,26 +78,14 @@ impl Header {
         new.set_widget_name("new-task");
         describe::set_label(&new, "New task");
 
-        let sync_icon = gtk::Image::from_icon_name("sync-ok-symbolic");
-        let sync_text = gtk::Label::builder().css_classes(["dimmed"]).build();
-        let sync = gtk::Box::new(gtk::Orientation::Horizontal, 5);
-        sync.append(&sync_icon);
-        sync.append(&sync_text);
-        let sync_menu = gio::Menu::new();
-        let sync_button = gtk::MenuButton::builder()
-            .child(&sync)
-            .menu_model(&sync_menu)
-            .valign(gtk::Align::Center)
-            .css_classes(["flat", "sync"])
-            .build();
-        sync_button.set_widget_name("sync");
+        let sync = SyncButton::new(clock);
 
         let start = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         start.append(&sidebar);
         start.append(&history);
         start.append(&place);
         let end = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        end.append(&sync_button);
+        end.append(sync.widget());
         end.append(&new);
         // Unlike a header bar, this shortens the title and location before the switcher.
         let content = gtk::CenterBox::builder()
@@ -113,20 +99,36 @@ impl Header {
         fill.set_layout_manager(Some(FillLayout::default()));
         bar.add_css_class("main");
         bar.pack_start(&fill);
-        Self {
-            bar,
-            content,
-            sidebar,
-            switcher,
-            location,
-            sync_text,
-            new_text,
-            title,
-            star,
-            sync_icon,
-            sync_menu,
-            sync_button,
-            clock: clock.clone(),
+        Self { bar, content, sidebar, switcher, location, sync, new_text, title, star }
+    }
+
+    /// Lets go of what is least needed when the content gets narrow. The view switcher goes to
+    /// `bottom`.
+    pub fn adapt(&self, content: &adw::BreakpointBin, bottom: &adw::ViewSwitcherBar) {
+        let location = self.location.upcast_ref::<gtk::Widget>();
+        let (status, problems) =
+            (self.sync.text.upcast_ref(), self.sync.problems_text.upcast_ref());
+        let new = self.new_text.upcast_ref();
+        let medium = max_width(810.0);
+        let small = max_width(700.0);
+        let narrow = max_width(560.0);
+        for (breakpoint, hidden) in [
+            (&medium, &[location, status, problems][..]),
+            (&small, &[location, status, problems, new]),
+            (&narrow, &[location, status, problems, new, self.switcher.upcast_ref()]),
+        ] {
+            for widget in hidden {
+                breakpoint.add_setter(*widget, "visible", Some(&false.to_value()));
+            }
+        }
+        narrow.add_setter(bottom, "reveal", Some(&true.to_value()));
+        for breakpoint in [&small, &narrow] {
+            let (sync, again) = (self.sync.clone(), self.sync.clone());
+            breakpoint.connect_apply(move |_| sync.set_narrow(true));
+            breakpoint.connect_unapply(move |_| again.set_narrow(false));
+        }
+        for breakpoint in [medium, small, narrow] {
+            content.add_breakpoint(breakpoint);
         }
     }
 
@@ -140,65 +142,6 @@ impl Header {
         self.title.set_text(title);
         self.location.set_text(location);
         self.star.set_visible(starred);
-    }
-
-    pub fn set_sync(&self, status: &SyncStatus, attention: usize) {
-        let (icon, class, text) = describe_sync(status, attention, &self.clock);
-        self.sync_icon.set_icon_name(Some(icon));
-        self.sync_icon.set_css_classes(&[class]);
-        self.sync_text.set_text(&text);
-        let mut lines = vec![text];
-        if status.pending > 0 {
-            let edits = format::count(status.pending, "edit");
-            lines.push(format!("{edits} waiting to be sent"));
-        }
-        self.sync_button.set_tooltip_text(Some(&lines.join("\n")));
-        describe::set_label(&self.sync_button, &lines.join(", "));
-        self.sync_menu.remove_all();
-        let facts = gio::Menu::new();
-        facts.append(Some(&lines.join(" · ")), None);
-        self.sync_menu.append_section(None, &facts);
-        let actions = gio::Menu::new();
-        actions.append(Some("Sync now"), Some("win.sync-now"));
-        actions.append(Some("Pending edits"), Some("win.view-pending"));
-        self.sync_menu.append_section(None, &actions);
-    }
-}
-
-/// Icon, its style class, and a few words.
-fn describe_sync(
-    status: &SyncStatus,
-    attention: usize,
-    clock: &Clock,
-) -> (&'static str, &'static str, String) {
-    match &status.phase {
-        SyncPhase::Idle if attention > 0 => (
-            "dialog-warning-symbolic",
-            "warning",
-            if attention == 1 {
-                "1 edit needs you".into()
-            } else {
-                format!("{attention} edits need you")
-            },
-        ),
-        SyncPhase::Idle => {
-            let text = match status.last_success {
-                Some(at) => format!("Synced {}", format::ago(at, clock.timestamp())),
-                None => "Not synced yet".into(),
-            };
-            ("sync-ok-symbolic", "success", text)
-        }
-        SyncPhase::Syncing { done, total: Some(total) } if *total > 0 => {
-            let percent = u64::from(*done) * 100 / u64::from(*total);
-            ("emblem-synchronizing-symbolic", "dimmed", format!("Syncing {}%", percent.min(100)))
-        }
-        SyncPhase::Syncing { .. } => {
-            ("emblem-synchronizing-symbolic", "dimmed", "Syncing".to_owned())
-        }
-        SyncPhase::Offline => ("network-offline-symbolic", "dimmed", "Offline".to_owned()),
-        SyncPhase::Throttled => ("sync-ok-symbolic", "warning", "Waiting for Wrike".to_owned()),
-        SyncPhase::NeedsSignIn => ("dialog-password-symbolic", "error", "Sign in again".to_owned()),
-        SyncPhase::Failed { .. } => ("dialog-error-symbolic", "error", "Sync failed".to_owned()),
     }
 }
 
@@ -248,23 +191,5 @@ mod imp {
                 child.allocate(width, height, baseline, None);
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn problems_are_named_before_the_time_of_the_last_sync() {
-        let clock = Clock::system();
-        let idle = SyncStatus { phase: SyncPhase::Idle, last_success: None, pending: 0 };
-        assert_eq!(describe_sync(&idle, 0, &clock).2, "Not synced yet");
-        assert_eq!(describe_sync(&idle, 1, &clock).2, "1 edit needs you");
-        let syncing = SyncPhase::Syncing { done: 5, total: Some(20) };
-        assert_eq!(
-            describe_sync(&SyncStatus { phase: syncing, ..idle }, 0, &clock).2,
-            "Syncing 25%"
-        );
     }
 }

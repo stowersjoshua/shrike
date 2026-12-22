@@ -1,0 +1,5 @@
+open my-work
+sync offline
+expect "Offline, 2 edits waiting"
+click sync
+expect "Waiting to be sent"

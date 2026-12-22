@@ -1,0 +1,4 @@
+style dark
+open my-work
+sync syncing 40
+expect "Syncing 40%"

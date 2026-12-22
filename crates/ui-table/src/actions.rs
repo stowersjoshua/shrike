@@ -92,8 +92,6 @@ impl TableView {
             command("group-by", "Group by…", View, &["g"], |t| t.tools.open_groups(t)),
             command("columns", "Show or hide columns", View, &["c"], |t| t.tools.open_columns(t))
                 .also("fields"),
-            command("saved-views", "Saved views", View, &["v"], |t| t.tools.open_saved(t))
-                .also("keep arrangement"),
             command("sort-column", "Sort by this column", View, &["o"], |this| {
                 this.sort_by(this.column.get());
             })
