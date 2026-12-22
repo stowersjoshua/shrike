@@ -276,7 +276,12 @@ impl Engine {
         let window = match self.walks.comments {
             Some(window) => window,
             None => {
-                let start = earlier(self.marks.comments?, OVERLAP);
+                let mut from = self.marks.comments?;
+                if from <= long_ago() {
+                    // Nothing in this account had a time when the walk began.
+                    from = from.max(earlier(self.marks.wrike_time()?, WEEK));
+                }
+                let start = earlier(from, OVERLAP);
                 let end = later(start, WEEK);
                 Window { start, end, whole: end, newest: None }
             }
@@ -301,10 +306,11 @@ impl Engine {
             window.end = rest;
             self.walks.comments = Some(window);
         } else {
-            // A window that lies in the past is finished for good. The day is for clocks that are
-            // wrong.
+            // A window that lies in the past is finished for good. Our own clock may be wrong, so
+            // only what Wrike has said counts. The day is for lists that lag behind.
             let day = SignedDuration::from_hours(24);
-            let is_past = window.whole < earlier(self.wall, day);
+            let is_past =
+                self.marks.wrike_time().is_some_and(|now| window.whole < earlier(now, day));
             let reached = if is_past { Some(window.whole) } else { window.newest };
             self.marks.comments = self.marks.comments.max(reached);
             if !is_past {
@@ -320,9 +326,10 @@ impl Engine {
         comments: &[wire::Comment],
         asked: RequestNo,
     ) -> Result<()> {
+        let newest = comments.iter().filter_map(|comment| comment.created_date).max();
+        self.marks.newest_comment = self.marks.newest_comment.max(newest);
         if self.marks.comments.is_none() {
-            let newest = comments.iter().filter_map(|comment| comment.created_date).max();
-            self.marks.comments = newest.or(self.marks.changes).or(Some(self.wall));
+            self.marks.comments = newest.or(self.marks.wrike_time()).or_else(|| Some(long_ago()));
         }
         self.finish(What::LastWeek);
         self.apply_comments(store, comments, asked)?;

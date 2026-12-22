@@ -16,7 +16,7 @@ use crate::marks::Notes;
 use crate::moves::{Moves, note};
 use crate::rng::backoff;
 use crate::translate::{self, moves_task, shares_request};
-use crate::{Engine, MINUTE, Ms, Priority, Result, SECOND};
+use crate::{Engine, LONGEST_WAIT, MINUTE, Ms, Priority, Result, SECOND};
 
 /// Writes on their way at once.
 const PARALLEL_WRITES: usize = 3;
@@ -80,20 +80,6 @@ impl Engine {
             }
         }
         if lost.is_empty() { Ok(()) } else { self.write(store, |_, tx| tx.mark_uncertain(&lost)) }
-    }
-
-    /// Lets edits go that wait for a time far in the future.
-    pub(crate) fn release_waiting_edits(&mut self, store: &mut Store) -> Result<()> {
-        let mut waiting = Vec::new();
-        for intent in store.view().unsettled()? {
-            if intent.state == IntentState::Queued && intent.next_at.is_some() {
-                waiting.push(intent.id);
-            }
-        }
-        if waiting.is_empty() {
-            return Ok(());
-        }
-        self.write(store, |_, tx| tx.requeue(&waiting, None, true))
     }
 
     /// Settles what can be settled from what we know, notes what has to be read, and returns the
@@ -233,7 +219,7 @@ impl Engine {
             let edit = [intent.id];
             let is_settled = !matches!(outcome, Outcome::Again | Outcome::Aside(_));
             let attempts = intent.attempts.max(1);
-            let wait = backoff(&mut self.rng, attempts, SECOND, 2 * MINUTE);
+            let wait = backoff(&mut self.rng, attempts, SECOND, LONGEST_WAIT);
             let next = self.wall.checked_add(jiff::SignedDuration::from_millis(wait)).ok();
             self.write(store, |engine, tx| {
                 match &outcome {

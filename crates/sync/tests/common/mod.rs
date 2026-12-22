@@ -19,7 +19,7 @@ use model::{
 };
 use sim::Sim;
 use store::{Entity, RequestNo, Store, View};
-use sync::{Activity, Engine, Input, Options, Priority, Start};
+use sync::{Activity, Engine, Input, Moment, Options, Priority, Start};
 use tempfile::TempDir;
 
 /// Every file the user attaches has the same content.
@@ -81,6 +81,8 @@ pub struct Run {
     /// When it was set, and how far ahead it was from then on.
     pub clock: Vec<(Timestamp, SignedDuration)>,
     steps: usize,
+    /// When the engine was started.
+    started: Timestamp,
 }
 
 impl Run {
@@ -105,6 +107,7 @@ impl Run {
             clock_ahead: SignedDuration::ZERO,
             clock: Vec::new(),
             steps: 0,
+            started: Timestamp::UNIX_EPOCH,
         };
         run.start();
         run
@@ -122,6 +125,12 @@ impl Run {
 
     pub fn now(&self) -> Timestamp {
         self.sim.now().checked_add(self.clock_ahead).unwrap()
+    }
+
+    fn moment(&self) -> Moment {
+        // As if the computer had started anew each time.
+        let steady = self.sim.now().duration_since(self.started);
+        Moment { wall: self.now(), steady: steady.unsigned_abs() }
     }
 
     /// Sets the clock of this computer, as the user or a time server would. The runtime notices,
@@ -143,7 +152,9 @@ impl Run {
     fn start(&mut self) {
         self.life += 1;
         let mut store = Store::open(self.dir.path()).unwrap();
-        self.engine = Some(Engine::new(&mut store, self.options.clone(), self.now()).unwrap());
+        self.started = self.sim.now();
+        let now = self.moment();
+        self.engine = Some(Engine::new(&mut store, self.options.clone(), now).unwrap());
         self.store = Some(store);
         self.step(Input::Tick);
     }
@@ -167,7 +178,7 @@ impl Run {
     pub fn step(&mut self, input: Input) {
         self.steps += 1;
         assert!(self.steps < 200_000, "the engine never rests");
-        let now = self.now();
+        let now = self.moment();
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
         let started = std::time::Instant::now();
         let kind = format!("{input:.90?}");
@@ -178,7 +189,7 @@ impl Run {
         }
         self.longest = self.longest.max(took);
         self.busy += took;
-        assert!(output.wake_at.is_none_or(|at| at > now), "wakes at once");
+        assert!(output.wake_at.is_none_or(|at| at > now.wall), "wakes at once");
         self.wake = output.wake_at;
         if output.status.is_some() {
             self.status = output.status;

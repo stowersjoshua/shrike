@@ -27,6 +27,8 @@ pub(crate) struct Marks {
     pub bin: Option<Timestamp>,
     pub folders: Option<Timestamp>,
     pub comments: Option<Timestamp>,
+    /// The newest comment of the last week. Wrike's clock has reached this time.
+    pub newest_comment: Option<Timestamp>,
     pub times: Vec<(What, Timestamp)>,
     /// When the ids of a space were last compared.
     pub scans: BTreeMap<Id, Timestamp>,
@@ -76,6 +78,12 @@ pub(crate) struct Move {
 }
 
 impl Marks {
+    /// A time that Wrike's clock has certainly reached.
+    pub fn wrike_time(&self) -> Option<Timestamp> {
+        let known = [self.changes, self.bin, self.folders, self.comments, self.newest_comment];
+        known.into_iter().flatten().max()
+    }
+
     pub fn set_time(&mut self, what: What, at: Timestamp) {
         self.times.retain(|(known, _)| *known != what);
         self.times.push((what, at));

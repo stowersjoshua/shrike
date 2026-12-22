@@ -14,6 +14,8 @@
 //!   [`NetError::Ambiguous`].
 //! - After an error, or to stop at any time, drop the engine and the store. Opening the store again
 //!   and making a new engine continues where they were.
+//! - Tell the time by two clocks, see [`Moment`]. The engine waits by the steady one, so nobody can
+//!   hurry or stop it by setting the clock on the wall.
 //!
 //! # What it does
 //!
@@ -27,6 +29,7 @@
 
 mod answers;
 mod budget;
+mod clock;
 mod decide;
 mod family;
 mod folders;
@@ -59,11 +62,16 @@ use marks::Marks;
 use rng::{Rng, backoff};
 use status::merge;
 
+pub use clock::Moment;
+
 /// Milliseconds since the engine started. Never goes back, whatever the clock on the wall does.
 type Ms = i64;
 const SECOND: Ms = 1000;
 const MINUTE: Ms = 60 * SECOND;
 const HOUR: Ms = 60 * MINUTE;
+
+/// An edit that failed is tried again within this time.
+const LONGEST_WAIT: Ms = 2 * MINUTE;
 
 type Result<T, E = StoreError> = std::result::Result<T, E>;
 
@@ -160,7 +168,9 @@ pub struct Engine {
     options: Options,
     rng: Rng,
     budget: Budget,
+    clock: clock::Clock,
     now: Ms,
+    /// What the clock on the wall says. Only for times that are stored or shown.
     wall: Timestamp,
 
     activity: Activity,
@@ -218,14 +228,17 @@ struct Setback {
 
 impl Engine {
     /// Continues from what the store knows. Edits that were on their way are checked first.
-    pub fn new(store: &mut Store, options: Options, now: Timestamp) -> Result<Self> {
-        let (marks, notes) = marks::load(&store.view())?;
+    pub fn new(store: &mut Store, options: Options, now: Moment) -> Result<Self> {
+        let (mut marks, notes) = marks::load(&store.view())?;
+        let saved = marks.clone();
+        marks.forget_the_future(now.wall);
         let mut engine = Self {
             rng: Rng::new(options.seed),
             options,
             budget: Budget::new(),
+            clock: clock::Clock::new(now),
             now: 0,
-            wall: now,
+            wall: now.wall,
             activity: Activity::default(),
             scope: None,
             task: None,
@@ -247,7 +260,7 @@ impl Engine {
             wake: None,
             changes: ChangeSet::default(),
             status: None,
-            saved: marks.clone(),
+            saved,
             marks,
             family: family::Family::load(&store.view())?,
         };
@@ -256,6 +269,7 @@ impl Engine {
         }
         engine.start_reads(store)?;
         engine.start_push(store)?;
+        engine.release_edits(store, |wait| wait > LONGEST_WAIT)?;
         Ok(engine)
     }
 
@@ -263,7 +277,7 @@ impl Engine {
     ///
     /// Everything it decides is on disk before it returns, so the caller can start the requests
     /// at once.
-    pub fn step(&mut self, store: &mut Store, input: Input, now: Timestamp) -> Result<Output> {
+    pub fn step(&mut self, store: &mut Store, input: Input, now: Moment) -> Result<Output> {
         self.advance(store, now)?;
         match input {
             Input::Tick => {}
@@ -309,29 +323,6 @@ impl Engine {
             changes: std::mem::take(&mut self.changes),
             status: changed.then_some(status),
         })
-    }
-
-    fn advance(&mut self, store: &mut Store, now: Timestamp) -> Result<()> {
-        let passed = now.as_millisecond() - self.wall.as_millisecond();
-        self.wall = now;
-        self.now += passed.max(0);
-        self.budget.advance(self.now);
-        if passed < -MINUTE {
-            // Times that were noted by the old clock would now hold edits back for too long.
-            self.release_waiting_edits(store)?;
-        }
-        Ok(())
-    }
-
-    fn time_of(&self, at: Ms) -> Timestamp {
-        let left = (at - self.now).max(1);
-        // A whole millisecond later, because the clock can have fractions.
-        self.wall.checked_add(jiff::SignedDuration::from_millis(left)).unwrap_or(Timestamp::MAX)
-    }
-
-    /// The engine's time for a moment that was noted earlier.
-    fn ms_of(&self, at: Timestamp) -> Ms {
-        self.now - (self.wall.as_millisecond() - at.as_millisecond()).max(0)
     }
 
     /// Asks to be called at this time.
