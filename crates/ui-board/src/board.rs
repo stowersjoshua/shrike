@@ -1,7 +1,7 @@
 //! The board itself: holds the parts together and reacts to changes.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashSet, VecDeque};
 use std::rc::{Rc, Weak};
 use std::time::Instant;
 
@@ -54,12 +54,21 @@ pub struct Board {
     pub drag: RefCell<Option<Drag>>,
     /// Tasks moved on this board, to tell when Wrike refuses one.
     pub moved: RefCell<HashSet<TaskId>>,
-    /// How far each folder was scrolled.
-    scrolled: RefCell<HashMap<Scope, Scrolled>>,
+    /// Whether a move was submitted that the board does not show yet.
+    pub unsettled: Cell<bool>,
+    /// Steps of the keyboard that came before that.
+    pub waiting: RefCell<VecDeque<fn(&Self)>>,
+    /// What the notice says, to announce it only once.
+    told: RefCell<String>,
+    /// How far each folder was scrolled when it was left, the last one at the end.
+    scrolled: RefCell<Vec<(Scope, Position, Scrolled)>>,
     restoring: RefCell<Option<Scrolled>>,
     pub counting: Cell<bool>,
     pub measuring: Cell<bool>,
 }
+
+/// As many places to go back to as anyone will.
+const MAX_SCROLLED: usize = 100;
 
 /// [`View`] needs `self`, and the board needs counted references to itself.
 struct Handle(Rc<Board>);
@@ -116,6 +125,9 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         pointing: Cell::new(false),
         drag: RefCell::default(),
         moved: RefCell::default(),
+        unsettled: Cell::new(false),
+        waiting: RefCell::default(),
+        told: RefCell::default(),
         scrolled: RefCell::default(),
         restoring: RefCell::default(),
         counting: Cell::new(false),
@@ -173,6 +185,11 @@ impl Board {
                 if focus.is_focus() && !board.pointing.get() {
                     board.start_cursor();
                 }
+                if !focus.is_focus() {
+                    // Something else has the keyboard, perhaps a dialog on top of the board, and
+                    // Escape would no longer reach the drag.
+                    board.cancel_drag();
+                }
                 board.update_looks();
             }
         });
@@ -199,6 +216,7 @@ impl Board {
 
     pub fn changed(&self) {
         self.stale.set(true);
+        self.check_drag();
         self.update();
     }
 
@@ -259,6 +277,7 @@ impl Board {
         self.find_start();
         self.reveal_followed();
         self.measure_later();
+        self.settled();
         let spent = started.elapsed();
         tracing::debug!(?spent, tasks = tasks.tasks.len(), "board updated");
     }
@@ -343,7 +362,10 @@ impl Board {
         self.last.set(Default::default());
         self.needs_cursor.set(self.shared.focused.get());
         self.moved.borrow_mut().clear();
-        self.notice.hide();
+        self.unsettled.set(false);
+        self.waiting.borrow_mut().clear();
+        self.shared.measurer.forget_many();
+        self.hide_notice();
         let (weak, backend) = (self.this.clone(), self.shared.context.data.backend().clone());
         glib::spawn_future_local(async move {
             let memory = Memory::load(&backend, scope).await;
@@ -364,7 +386,7 @@ impl Board {
     fn check_moves(&self) {
         let data = &self.shared.context.data;
         if self.moved.borrow().is_empty() || data.attention() == 0 {
-            self.notice.hide();
+            self.hide_notice();
             return;
         }
         let (weak, reply) = (self.this.clone(), data.backend().attention());
@@ -382,15 +404,23 @@ impl Board {
                 })
                 .collect();
             let text = match refused.as_slice() {
-                [] => return board.notice.hide(),
+                [] => return board.hide_notice(),
                 [(title, reason)] => format!("“{title}” is back where it was. {reason}"),
                 [.., (_, reason)] => {
                     format!("{} cards are back where they were. {reason}", refused.len())
                 }
             };
             board.notice.show(&text, Some(("Review", "win.view-pending")));
-            board.announce(&text);
+            // Every sync comes by here, and the notice stays until the problem is solved.
+            if board.told.replace(text.clone()) != text {
+                board.announce(&text);
+            }
         });
+    }
+
+    fn hide_notice(&self) {
+        self.told.take();
+        self.notice.hide();
     }
 }
 
@@ -479,13 +509,21 @@ impl View for Handle {
         // has to differ from zero, which stands for "never been here".
         let y = scrolled.y.values().copied().fold(0.0, f64::max);
         let position = Position { x: scrolled.x, y };
-        board.scrolled.borrow_mut().insert(scope, scrolled);
+        let mut kept = board.scrolled.borrow_mut();
+        kept.retain(|(of, at, _)| (*of, *at) != (scope, position));
+        if kept.len() == MAX_SCROLLED {
+            kept.remove(0);
+        }
+        kept.push((scope, position, scrolled));
         position
     }
 
     fn restore(&self, position: Position) {
         let board = &self.0;
-        let kept = board.scope.get().and_then(|scope| board.scrolled.borrow().get(&scope).cloned());
+        let kept = board.scrolled.borrow();
+        let kept =
+            kept.iter().find(|(of, at, _)| (Some(*of), *at) == (board.scope.get(), position));
+        let kept = kept.map(|(.., scrolled)| scrolled.clone());
         let to = kept.unwrap_or(Scrolled { x: position.x, ..Scrolled::default() });
         match board.page().filter(|_| !board.stale.get()) {
             Some(page) => page.scroll_to(&to),

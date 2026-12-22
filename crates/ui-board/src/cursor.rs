@@ -9,26 +9,27 @@ use model::query::Key;
 
 use crate::board::Board;
 use crate::keys;
-use crate::page::{Page, Place};
+use crate::page::{Page, Place, Spot};
 
 impl Board {
     /// The card the cursor is on, if it is on the board and its column is open.
     pub fn cursor(&self) -> Option<(Place, usize)> {
         let cursor = self.shared.cursor.borrow().clone();
-        let (id, key) = cursor?;
-        self.page()?.find(id, Some(&key))
+        let (id, spot) = cursor?;
+        self.page()?.find(id, Some(&spot))
     }
 
-    /// Selects tasks and puts the cursor on one of them, in this column.
-    pub fn select(&self, ids: Vec<TaskId>, cursor: TaskId, column: Key) {
-        self.shared.cursor.replace(Some((cursor, column)));
+    /// Selects tasks and puts the cursor on one of them, on the card in this spot.
+    pub fn select(&self, ids: Vec<TaskId>, cursor: TaskId, spot: Spot) {
+        // Steps that wait were meant for the card before.
+        self.waiting.borrow_mut().clear();
+        let before = self.shared.cursor.replace(Some((cursor, spot)));
         let selection = &self.shared.context.selection;
-        let moved = selection.cursor() != Some(cursor);
-        if moved && !self.pointing.get() {
-            self.follow.set(Some(cursor));
+        if selection.cursor() != Some(cursor) || before != *self.shared.cursor.borrow() {
+            self.follow.set(Some(cursor).filter(|_| !self.pointing.get()));
         }
         selection.set(ids, Some(cursor));
-        // Also if only the column is another one, of which the selection knows nothing.
+        // Also if only the spot is another one, of which the selection knows nothing.
         self.cursor_moved();
     }
 
@@ -36,12 +37,13 @@ impl Board {
         let id = self.shared.context.selection.cursor();
         let known = self.shared.cursor.borrow().as_ref().map(|(id, _)| *id);
         if id != known {
-            let key = id.and_then(|id| {
+            let spot = id.and_then(|id| {
                 let page = self.page()?;
                 let (place, _) = page.find(id, None)?;
-                page.column_key(place.column).cloned()
+                page.spot(place)
             });
-            self.shared.cursor.replace(id.map(|id| (id, key.unwrap_or(Key::Empty))));
+            let nowhere = Spot { column: Key::Empty, lane: None };
+            self.shared.cursor.replace(id.map(|id| (id, spot.unwrap_or(nowhere))));
             self.follow.set(id.filter(|_| !self.pointing.get()));
         }
         self.cursor_moved();
@@ -61,9 +63,10 @@ impl Board {
         let found = self.cursor();
         if let Some((place, index)) = found {
             self.last.set((place, index));
-            let key = page.column_key(place.column).cloned();
-            if let (Some(cursor), Some(key)) = (self.shared.cursor.borrow_mut().as_mut(), key) {
-                cursor.1 = key;
+            if let (Some(cursor), Some(spot)) =
+                (self.shared.cursor.borrow_mut().as_mut(), page.spot(place))
+            {
+                cursor.1 = spot;
             }
         }
         self.update_looks();
@@ -77,15 +80,16 @@ impl Board {
         // is in a collapsed column, was finished and is hidden now, or there is none yet.
         let bare = self.shared.focused.get() && self.cursor().is_none();
         page.mark_focus(bare.then(|| {
-            let key = self.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
+            let spot = self.shared.cursor.borrow().as_ref().map(|(_, spot)| spot.clone());
             let last = self.last.get().0;
-            let column = key.and_then(|key| page.column_of(&key)).unwrap_or(last.column);
+            let column = spot.and_then(|spot| page.column_of(&spot.column));
+            let column = column.unwrap_or(last.column);
             Place { column, ..last }
         }));
     }
 
-    /// Puts the cursor on the first card, now or when there is one, if it is nowhere yet. The
-    /// keyboard needs a place to start.
+    /// Puts the cursor on the first card in view, now or when there is one, if it is nowhere yet.
+    /// The keyboard needs a place to start.
     pub fn start_cursor(&self) {
         self.needs_cursor.set(true);
         self.find_start();
@@ -94,7 +98,7 @@ impl Board {
     pub fn find_start(&self) {
         let ready = self.page().is_some_and(|page| page.cells().any(|cell| cell.len() > 0));
         if ready && self.needs_cursor.take() && self.shared.context.selection.cursor().is_none() {
-            keys::to_first_card(self);
+            keys::to_first_in_view(self);
         }
     }
 
@@ -108,8 +112,8 @@ impl Board {
         if self.stale.get() || self.drag.borrow().is_some() {
             return;
         }
-        let key = self.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
-        let Some((place, index)) = page.find(id, key.as_ref()) else { return };
+        let spot = self.shared.cursor.borrow().as_ref().map(|(_, spot)| spot.clone());
+        let Some((place, index)) = page.find(id, spot.as_ref()) else { return };
         if page.is_laid_out() {
             self.follow.set(None);
             page.reveal(place, index);

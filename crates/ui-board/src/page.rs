@@ -117,6 +117,15 @@ pub struct Place {
     pub lane: usize,
 }
 
+/// The same place by what it stands for, which stays true while columns and lanes come and go. A
+/// task can have a card in several of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub column: Key,
+    /// `None` without lanes.
+    pub lane: Option<Key>,
+}
+
 /// How far everything is scrolled.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scrolled {
@@ -175,8 +184,11 @@ impl Page {
                         let upright = gtk::ScrolledWindow::builder()
                             .hscrollbar_policy(gtk::PolicyType::Never)
                             .vexpand(true)
+                            // The keyboard focus would stop here without showing it.
+                            .can_focus(false)
                             .build();
-                        let cell = Cell::new(shared, label.key.clone(), &sideways, &upright);
+                        let spot = Spot { column: label.key.clone(), lane: None };
+                        let cell = Cell::new(shared, spot, &sideways, &upright);
                         pad(&cell);
                         upright.set_child(Some(&cell));
                         let frame = gtk::Box::builder()
@@ -211,6 +223,8 @@ impl Page {
                 };
                 if !collapsed {
                     extent.set_size_request(shared.measurer.metrics().card_width + 2 * PAD, -1);
+                    // The cells below do not grow with the window either.
+                    extent.set_hexpand(false);
                 }
                 heads.append(&extent);
                 columns.push(Column { key: label.key.clone(), head, extent });
@@ -238,12 +252,17 @@ impl Page {
                 let row = row();
                 row.set_margin_bottom(6);
                 let (mut cells, mut frames) = (Vec::new(), Vec::new());
+                let key = label.as_ref().map(|label| label.key.clone());
                 for ((label, collapsed), column) in shape.columns.iter().zip(&columns) {
-                    let frame = gtk::Box::builder().css_classes(["board-column"]).build();
+                    let frame = gtk::Box::builder()
+                        .css_classes(["board-column"])
+                        .accessible_role(gtk::AccessibleRole::Group)
+                        .build();
                     if *closed || *collapsed {
                         cells.push(None);
                     } else {
-                        let cell = Cell::new(shared, label.key.clone(), &sideways, &sideways);
+                        let spot = Spot { column: label.key.clone(), lane: key.clone() };
+                        let cell = Cell::new(shared, spot, &sideways, &sideways);
                         pad(&cell);
                         cell.set_margin_top(PAD);
                         frame.append(&cell);
@@ -264,7 +283,6 @@ impl Page {
                 }
                 block.append(&row);
                 body.append(&block);
-                let key = label.as_ref().map(|label| label.key.clone());
                 lanes.push(Lane { key, heading, root: block, cells, frames });
             }
             sideways.set_child(Some(&body));
@@ -303,6 +321,12 @@ impl Page {
                 };
                 cell.set_items(indices.iter().map(item).collect());
                 cell.refresh();
+                if let Some(label) = &planned.label {
+                    let column = &plan.columns[at].label.title;
+                    let tasks = format::count(indices.len(), "task");
+                    let name = format!("{}, {column}, {tasks}", label.title);
+                    describe::set_label(&lane.frames[at], &name);
+                }
                 cell.set_hint(match &self.columns[at].key {
                     // A board that hides completed tasks would otherwise look as if it lost them.
                     Key::Status(id)
@@ -353,6 +377,11 @@ impl Page {
         self.lanes.get(lane)?.key.as_ref()
     }
 
+    pub fn spot(&self, place: Place) -> Option<Spot> {
+        let column = self.column_key(place.column)?.clone();
+        Some(Spot { column, lane: self.lane_key(place.lane).cloned() })
+    }
+
     pub fn columns_len(&self) -> usize {
         self.columns.len()
     }
@@ -368,20 +397,24 @@ impl Page {
         }
     }
 
-    /// Finds a card, in `column` if the task is there.
-    pub fn find(&self, id: TaskId, column: Option<&Key>) -> Option<(Place, usize)> {
-        let mut first = None;
+    /// Finds a card: the one in `spot`, or else one in the same column, or else any.
+    pub fn find(&self, id: TaskId, spot: Option<&Spot>) -> Option<(Place, usize)> {
+        let (mut near, mut first) = (None, None);
         for (lane, row) in self.lanes.iter().enumerate() {
             for (at, cell) in row.cells.iter().enumerate() {
                 let Some(index) = cell.as_ref().and_then(|cell| cell.find(id)) else { continue };
                 let found = (Place { column: at, lane }, index);
-                if column.is_none() || column == Some(&self.columns[at].key) {
-                    return Some(found);
+                let Some(spot) = spot else { return Some(found) };
+                if spot.column == self.columns[at].key {
+                    if spot.lane == row.key {
+                        return Some(found);
+                    }
+                    near = near.or(Some(found));
                 }
                 first = first.or(Some(found));
             }
         }
-        first
+        near.or(first)
     }
 
     // Geometry

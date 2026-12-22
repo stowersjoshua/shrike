@@ -9,8 +9,8 @@ use super::{PAD, Page, Place, Scrolled};
 pub struct Held {
     place: Place,
     adjustment: gtk::Adjustment,
-    /// With the column and the distance from the upper edge of what is in view.
-    cards: Vec<(TaskId, usize, f64)>,
+    /// With their place and the distance from the upper edge of what is in view.
+    cards: Vec<(TaskId, Place, f64)>,
 }
 
 impl Page {
@@ -71,6 +71,33 @@ impl Page {
         places.filter_map(|place| Some((place, self.upright(place)?))).collect()
     }
 
+    /// Whether something at this height in the coordinates of `root` is inside of what scrolls.
+    /// Cards are also below the headings, where they cannot be seen.
+    pub fn shows(&self, root: &gtk::Widget, place: Place, y: f64) -> bool {
+        let page = self.upright(place).map(|adjustment| adjustment.page_size());
+        let area = self.scroll_top(root, place).zip(page);
+        area.is_some_and(|(top, height)| y >= top && y < top + height)
+    }
+
+    /// The first card that is not scrolled out at the top. Also right before the first layout.
+    pub fn first_in_view(&self) -> Option<(Place, usize)> {
+        let places = (0..self.lanes.len())
+            .flat_map(|lane| (0..self.columns.len()).map(move |column| Place { column, lane }));
+        let mut last = None;
+        for place in places {
+            let Some(cell) = self.cell(place).filter(|cell| cell.len() > 0) else { continue };
+            let from = self.upright(place)?.value() - self.cell_top(place);
+            let below = |index: &usize| {
+                cell.rect(*index).is_some_and(|rect| f64::from(rect.y()) >= from.max(0.0))
+            };
+            if let Some(index) = (0..cell.len()).find(below) {
+                return Some((place, index));
+            }
+            last = Some((place, cell.len() - 1));
+        }
+        last
+    }
+
     /// Remembers which cards are in view and where.
     pub fn hold(&self) -> Vec<Held> {
         let mut held = Vec::new();
@@ -95,7 +122,7 @@ impl Page {
                     let first = cell.gap_at((value - top) as f32);
                     let seen = (first..cell.len()).map_while(|index| {
                         let y = top + f64::from(cell.rect(index)?.y()) - value;
-                        (y < adjustment.page_size()).then_some((cell.id_at(index)?, column, y))
+                        (y < adjustment.page_size()).then_some((cell.id_at(index)?, place, y))
                     });
                     cards.extend(seen);
                 }
@@ -108,9 +135,9 @@ impl Page {
     /// Scrolls so that the first card that is still there is where it was.
     pub fn release(&self, held: &[Held]) {
         for Held { place, adjustment, cards } in held {
-            let value = cards.iter().find_map(|(id, column, y)| {
-                let (found, index) = self.find(*id, self.column_key(*column))?;
-                if found.column != *column {
+            let value = cards.iter().find_map(|(id, card, y)| {
+                let (found, index) = self.find(*id, self.spot(*card).as_ref())?;
+                if found.column != card.column {
                     return None;
                 }
                 let top = self.cell(found)?.rect(index)?.y();

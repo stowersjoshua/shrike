@@ -15,13 +15,13 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{glib, gsk, pango};
 use model::TaskId;
-use model::query::Key;
 use ui_kit::paint::{self, TextCache};
 use ui_kit::{Palette, ViewContext, color, describe};
 
 use crate::card::{Card, Look};
 use crate::facts::Source;
 use crate::measure::Measurer;
+use crate::page::Spot;
 
 /// Cards this far outside of the visible part exist already, so that scrolling finds them ready.
 const AHEAD: i32 = 160;
@@ -33,22 +33,22 @@ pub struct Shared {
     pub source: Source,
     pub measurer: Measurer,
     pub text: TextCache,
-    /// The card the keyboard acts on. A task can have cards in several columns.
-    pub cursor: RefCell<Option<(TaskId, Key)>>,
+    /// The card the keyboard acts on. A task can have cards in several columns and lanes.
+    pub cursor: RefCell<Option<(TaskId, Spot)>>,
     /// Whether the board has the keyboard focus.
     pub focused: Value<bool>,
-    /// Dragged cards and the column each was taken from.
-    pub away: RefCell<HashMap<TaskId, Key>>,
+    /// Dragged cards and where each was taken from.
+    pub away: RefCell<HashMap<TaskId, Spot>>,
 }
 
 impl Shared {
-    fn look(&self, id: TaskId, column: &Key) -> Look {
+    fn look(&self, id: TaskId, spot: &Spot) -> Look {
         let cursor = self.cursor.borrow();
-        let is_cursor = cursor.as_ref().is_some_and(|(task, key)| *task == id && key == column);
+        let is_cursor = cursor.as_ref().is_some_and(|(task, at)| *task == id && at == spot);
         Look {
             selected: self.context.selection.contains(id),
             cursor: is_cursor && self.focused.get(),
-            away: self.away.borrow().get(&id) == Some(column),
+            away: self.away.borrow().get(&id) == Some(spot),
         }
     }
 }
@@ -69,7 +69,7 @@ mod imp {
     #[derive(Debug, Default)]
     pub struct Cell {
         pub shared: RefCell<Option<Rc<Shared>>>,
-        pub column: RefCell<Option<Key>>,
+        pub spot: RefCell<Option<Spot>>,
         pub items: RefCell<Vec<Item>>,
         /// Upper edge of every card, and of the one that would come after the last.
         pub tops: RefCell<Vec<i32>>,
@@ -159,14 +159,14 @@ impl Cell {
     /// `sideways` and `upright` are what scrolls the cell. It asks them what can be seen.
     pub fn new(
         shared: &Rc<Shared>,
-        column: Key,
+        spot: Spot,
         sideways: &gtk::ScrolledWindow,
         upright: &gtk::ScrolledWindow,
     ) -> Self {
         let this: Self = glib::Object::new();
         let imp = this.imp();
         imp.shared.replace(Some(shared.clone()));
-        imp.column.replace(Some(column));
+        imp.spot.replace(Some(spot));
         imp.tops.replace(vec![0]);
         imp.sideways.set(Some(sideways));
         imp.upright.set(Some(upright));
@@ -237,7 +237,9 @@ impl Cell {
         let top = *imp.tops.borrow().get(index)?;
         let top = top + self.pushed(index);
         let height = metrics.height(item.lines, item.details);
-        Some(Rect::new(0.0, top as f32, metrics.card_width as f32, height as f32))
+        // In a wide window cards are wider than they ask for.
+        let width = self.width().max(metrics.card_width);
+        Some(Rect::new(0.0, top as f32, width as f32, height as f32))
     }
 
     /// The card at this height, or `None` between two cards.
@@ -350,7 +352,7 @@ impl Cell {
     fn populate(&self, width: i32) {
         let imp = self.imp();
         let shared = imp.shared.borrow();
-        let (Some(shared), Some(column)) = (shared.as_ref(), imp.column.borrow().clone()) else {
+        let (Some(shared), Some(spot)) = (shared.as_ref(), imp.spot.borrow().clone()) else {
             return;
         };
         let metrics = shared.measurer.metrics();
@@ -381,7 +383,11 @@ impl Cell {
                     top += height + metrics.gap;
                     continue;
                 }
-                let Some(facts) = shared.source.facts(item.id) else { continue };
+                let Some(facts) = shared.source.facts(item.id) else {
+                    // Deleted during a drag. The board holds still, so its place stays empty.
+                    top += metrics.height(item.lines, item.details) + metrics.gap;
+                    continue;
+                };
                 let (lines, title) = shared.measurer.exact_with_layout(self, item.id, &facts.title);
                 let details = facts.has_details();
                 if (lines, details) != (item.lines, item.details) {
@@ -406,7 +412,7 @@ impl Cell {
             if let Some((facts, title)) = facts {
                 card.bind(facts, title);
             }
-            card.set_look(shared.look(id, &column));
+            card.set_look(shared.look(id, &spot));
             card.set_child_visible(true);
             card.allocate(
                 width,
@@ -447,10 +453,10 @@ impl Cell {
     /// The selection, the cursor or the focus changed.
     pub fn update_looks(&self) {
         let imp = self.imp();
-        let (shared, column) = (imp.shared.borrow(), imp.column.borrow());
-        let (Some(shared), Some(column)) = (shared.as_ref(), column.as_ref()) else { return };
+        let (shared, spot) = (imp.shared.borrow(), imp.spot.borrow());
+        let (Some(shared), Some(spot)) = (shared.as_ref(), spot.as_ref()) else { return };
         for (id, card) in imp.live.borrow().iter() {
-            card.set_look(shared.look(*id, column));
+            card.set_look(shared.look(*id, spot));
         }
     }
 
