@@ -25,8 +25,8 @@
   <url type="homepage">https://github.com/stowersjoshua/shrike</url>
   <url type="bugtracker">https://github.com/stowersjoshua/shrike/issues</url>
   <branding>
-    <color type="primary" scheme_preference="light">#9fd8e6</color>
-    <color type="primary" scheme_preference="dark">#0f3d4c</color>
+    <color type="primary" scheme_preference="light">#ffc98a</color>
+    <color type="primary" scheme_preference="dark">#7a3417</color>
   </branding>
   <requires>
     <display_length compare="ge">360</display_length>

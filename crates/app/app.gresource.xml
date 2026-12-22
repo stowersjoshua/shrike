@@ -3,4 +3,7 @@
   <gresource prefix="/io/github/stowersjoshua/Shrike/icons">
     <file>scalable/apps/io.github.stowersjoshua.Shrike.svg</file>
   </gresource>
+  <gresource prefix="/io/github/stowersjoshua/Shrike">
+    <file>welcome.png</file>
+  </gresource>
 </gresources>

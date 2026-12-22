@@ -1,11 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <!-- An original drawing: a plan of three steps, with a buoy marking today. -->
-  <rect x="12" y="16" width="104" height="100" rx="22" fill="#0f3d4c"/>
-  <rect x="12" y="12" width="104" height="100" rx="22" fill="#1b6478"/>
-  <path d="M46 24v76M82 24v76" stroke="#ffffff" stroke-opacity=".14" stroke-width="2"/>
-  <rect x="24" y="30" width="46" height="16" rx="8" fill="#ffd27a"/>
-  <rect x="42" y="54" width="48" height="16" rx="8" fill="#7fe0c3"/>
-  <rect x="66" y="78" width="38" height="16" rx="8" fill="#ffffff"/>
-  <path d="M64 20v84" stroke="#ff7a45" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="64" cy="21" r="7" fill="#ff7a45"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 512 512">
+  <!-- An original drawing: a shrike whose wing is a plan of three steps. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a55"/><stop offset=".7" stop-color="#ffbf73"/><stop offset="1" stop-color="#ffd694"/></linearGradient>
+    <linearGradient id="gray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3b6c5"/><stop offset="1" stop-color="#6b8194"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe5ec"/></linearGradient>
+    <clipPath id="tile"><rect x="40" y="32" width="432" height="424" rx="96"/></clipPath>
+    <clipPath id="bird"><path d="M36 480 C36 400 92 330 98 226 C104 138 172 78 262 78 C346 78 398 130 403 204 C405 232 400 250 397 264 C428 312 440 390 422 480 Z"/></clipPath>
+  </defs>
+  <rect x="40" y="56" width="432" height="424" rx="96" fill="#b34f28"/>
+  <rect x="40" y="32" width="432" height="424" rx="96" fill="url(#sky)"/>
+  <g clip-path="url(#tile)">
+    <g clip-path="url(#bird)">
+      <path fill="url(#white)" d="M0 0h512v512H0z"/>
+      <path fill="url(#gray)" d="M0 512 V60 H420 V190 C340 148 240 158 180 204 C136 240 130 300 146 350 C162 396 160 450 140 512 Z"/>
+      <path fill="#1c232a" d="M420 184 C344 150 250 160 190 204 C160 226 138 256 126 296 C160 276 206 284 254 280 C318 274 352 256 420 250 Z"/>
+    </g>
+    <path fill="#323d47" d="M390 188 C418 185 444 194 458 211 C468 224 470 241 462 258 C457 249 449 243 437 242 C421 241 406 243 391 243 Z"/>
+    <path fill="#5a6c7a" d="M392 189 C418 186 441 195 454 210 C434 204 412 204 392 209 Z"/>
+    <circle cx="320" cy="215" r="23" fill="#5a6c7a"/>
+    <circle cx="320" cy="215" r="18.5" fill="#080b0d"/>
+    <circle cx="327" cy="208" r="6.5" fill="#fff"/>
+    <rect x="76" y="316" width="124" height="38" rx="19" fill="#1c232a"/>
+    <rect x="96" y="362" width="182" height="38" rx="19" fill="#0f8b82"/>
+    <rect x="158" y="408" width="190" height="38" rx="19" fill="#ee5f38"/>
+  </g>
 </svg>

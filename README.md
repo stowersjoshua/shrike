@@ -1,7 +1,15 @@
 # Shrike
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.jpg">
+  <img alt="A small shrike on three bars of a timeline, and the name Shrike" src="docs/brand/banner-light.jpg">
+</picture>
+
 A fast, native Linux client for Wrike, with a local cache. It is unofficial: not made, supported or
 endorsed by Wrike.
+
+A shrike is a small, quick bird that pins what it catches to a thorn, to find it there later. This
+one does that with your tasks.
 
 ![A plan as a timeline, with the details of a task](docs/screenshots/gantt-dark.png)
 
