@@ -368,6 +368,38 @@ fn bringing_a_task_back_does_not_replace_what_changed_before_it_was_deleted() {
     assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12));
 }
 
+/// The user moves the first task while the second one is deleted, and brings that one back at once.
+/// Wrike takes a few seconds until it moves what comes after the first one, and that is the second
+/// one again by then.
+#[test]
+fn a_task_that_is_back_is_looked_after_when_wrike_moves_it_late() {
+    let (mut run, ids) = at_rest();
+    run.sim.quirks().restore_brings_relations = true;
+    let paint = ids.paint.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &paint).then(|| error(503))));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass(60);
+    run.sim.outside().delete_task(&ids.paint).unwrap();
+    run.pass(1200);
+    run.disturb = None;
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::TaskGone), "{item:?}");
+    run.sim.quirks().cascade_delay = Duration::from_secs(5);
+    run.submit(Edit::SetSchedule(run.id(&ids.sand), planned(16)));
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(1200);
+    for item in run.attention() {
+        run.resolve(item.id, Resolution::UseMine);
+    }
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 16));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12), "where the user wants it");
+}
+
 /// The user moves a task and later the one before it. The first move has to wait for the user, who
 /// insists on it after the second one. So that is where the task belongs.
 #[test]
