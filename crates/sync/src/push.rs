@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use api::{Reply, Request};
+use api::{Id, Reply, Request};
 use jiff::Timestamp;
 use model::{Edit, EditId, TaskId};
 use store::{
@@ -62,6 +62,11 @@ pub(crate) struct Push {
     made: BTreeMap<Subject, Ms>,
     /// What edits wait for, and since when an answer counts.
     pub needs: BTreeMap<Subject, Ms>,
+    /// Links that the latest answer about a task names and that were not read since. Nobody knows
+    /// yet which tasks they move.
+    pub unknown_links: BTreeMap<TaskId, BTreeSet<Id>>,
+    /// Those of them that an edit waits for.
+    pub needed_links: BTreeSet<Id>,
     pub settled_at: BTreeMap<EditId, Ms>,
     /// How long to watch a task that can have moved. A look from after that is the last word.
     pub watch_until: BTreeMap<TaskId, Ms>,
@@ -509,6 +514,7 @@ impl Engine {
         }
         if let (Confirmed::Task(told), Some(Entity::Task(task))) = (confirmed, entity) {
             self.family.note(told);
+            self.note_unknown_links(&store.view(), task, told)?;
             self.saw(Subject::Task(task), flight.at, Found::Stored);
         }
         Ok(true)

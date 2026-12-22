@@ -26,7 +26,7 @@ use crate::family::Family;
 use crate::job::{Found, Subject};
 use crate::line::Line;
 use crate::marks::Move;
-use crate::same::{same_schedule, same_value};
+use crate::same::{is_shifted, same_schedule, same_value};
 use crate::{Engine, Ms, Result, SECOND};
 
 /// If more links than this changed at once, everything is asked for again.
@@ -365,7 +365,9 @@ impl Engine {
             let Some(after) = view.server_task(*task)?.map(|task| task.schedule) else { continue };
             let is_moved = !same_schedule(before, &after);
             let is_ours = !is_moved
-                || !note.unseen.contains(task) && self.is_by_wrike(view, note, by, *task)?;
+                || is_shifted(before, &after)
+                    && !note.unseen.contains(task)
+                    && self.is_by_wrike(view, note, by, *task)?;
             if is_moved && is_ours {
                 self.moved_on(view, *task, before, after)?;
             }

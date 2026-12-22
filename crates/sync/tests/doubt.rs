@@ -318,6 +318,65 @@ fn dates_of_a_colleague_that_could_not_be_read_before_a_move_are_not_replaced() 
     assert_ne!(start_of(&run, &ids.paint), date(2026, 3, 12), "nobody has decided yet");
 }
 
+/// A colleague links two tasks while the application is offline, and the user moves both. The move of
+/// the first one must not leave before the application knows that Wrike moves the second one with it.
+#[test]
+fn a_link_that_a_colleague_made_meanwhile_is_known_before_a_move() {
+    let (mut run, ids) = at_rest();
+    run.sim.outside().unlink(&ids.sand_then_paint).unwrap();
+    run.pass(1200);
+    run.offline = true;
+    run.sim.outside().link(&ids.sand, &ids.paint).unwrap();
+    run.sim.quirks().cascade_delay = Duration::from_secs(15);
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    go_online(&mut run);
+    run.pass(1200);
+    for item in run.attention() {
+        run.resolve(item.id, Resolution::UseMine);
+    }
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12), "where the user wants it");
+}
+
+/// A colleague gives the second task other dates in the very second in which the first one moves.
+/// Wrike's times do not tell the two apart, but Wrike never makes a task longer.
+#[test]
+fn longer_dates_of_a_colleague_are_not_taken_for_a_move_by_wrike() {
+    let (mut run, ids) = at_rest();
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass_until(60, |run| run.sent.iter().any(|sent| changes(&sent.request, &ids.sand)));
+    let longer = Dates::span(date(2026, 3, 24), date(2026, 3, 27));
+    run.sim.outside().set_dates(&ids.paint, longer).unwrap();
+    run.pass(1200);
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 24), "nobody has decided yet");
+    let [item] = run.attention().try_into().unwrap();
+    assert!(matches!(item.problem, Problem::Conflict { .. }), "{item:?}");
+}
+
+/// A link that Wrike does not tell anything about must not hold up a move forever.
+#[test]
+fn a_link_that_cannot_be_read_holds_up_no_move_forever() {
+    let (mut run, ids) = at_rest();
+    run.sim.outside().unlink(&ids.sand_then_paint).unwrap();
+    let link = run.sim.outside().link(&ids.sand, &ids.paint).unwrap();
+    run.disturb = Some(Box::new(move |request| {
+        matches!(request, Request::GetDependencies { ids } if ids.contains(&link))
+            .then(|| error(500))
+    }));
+    run.submit(Edit::SetSchedule(run.id(&ids.sand), planned(9)));
+    run.pass(1200);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+}
+
 /// Wrike moves the second task late, and meanwhile the user has linked it with yet another one. Wrike
 /// does not say which of the two moved it, so the user does.
 #[test]

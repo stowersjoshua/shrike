@@ -10,7 +10,7 @@ use api::request::{MAX_IDS_PER_READ, TaskField};
 use api::wire;
 use api::{Id, Request};
 use model::{LinkId, TaskId};
-use store::{Applied, Entity, RequestNo, Store};
+use store::{Applied, Entity, RequestNo, Store, View};
 
 use crate::answers::Failure;
 use crate::job::{Flight, Found, Job, Subject, Want, What};
@@ -195,6 +195,7 @@ impl Engine {
         }
         let mut urgent = Vec::new();
         self.reads.asked_links.clear();
+        urgent.extend(self.push.needed_links.iter().cloned());
         for subject in self.push.needs.keys() {
             if let Subject::Link(link) = subject
                 && let Some(id) = self.push.line.remote(&view, Entity::Link(*link))?
@@ -256,6 +257,7 @@ impl Engine {
         for task in &tasks {
             if let Some(id) = view.task_by_remote(&task.id)? {
                 if !self.reads.useless.contains(&id) {
+                    self.note_unknown_links(&view, id, task)?;
                     self.saw(Subject::Task(id), flight.at, Found::Stored);
                 }
                 if self.task == Some(id) {
@@ -373,6 +375,9 @@ impl Engine {
         for id in ids {
             self.reads.bad.remove(id);
             self.reads.known_links.remove(id);
+            for unknown in self.push.unknown_links.values_mut() {
+                unknown.remove(id);
+            }
             // A link whose other end we cannot see stays unknown.
             self.reads.rest.insert(id.clone(), self.now + 10 * MINUTE);
         }
@@ -386,6 +391,28 @@ impl Engine {
         } else if let Some(id) = gone.first().and_then(|id| self.reads.asked_links.get(id)).copied()
         {
             self.saw(Subject::Link(id), flight.at, Found::Gone);
+        }
+        Ok(())
+    }
+
+    /// Notes which links of a task nobody has read yet.
+    pub(crate) fn note_unknown_links(
+        &mut self,
+        view: &View<'_>,
+        task: TaskId,
+        told: &wire::Task,
+    ) -> Result<()> {
+        let Some(links) = &told.dependency_ids else { return Ok(()) };
+        let mut unknown = BTreeSet::new();
+        for link in links {
+            if view.is_link_to_fetch(link)? && !self.reads.gave_up(link, self.now) {
+                unknown.insert(link.clone());
+            }
+        }
+        if unknown.is_empty() {
+            self.push.unknown_links.remove(&task);
+        } else {
+            self.push.unknown_links.insert(task, unknown);
         }
         Ok(())
     }

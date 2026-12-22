@@ -16,7 +16,7 @@ use store::{Intent, IntentState, Slot, Store, View};
 use crate::job::Subject;
 use crate::marks::Move;
 use crate::moves::TOGETHER;
-use crate::same::same_schedule;
+use crate::same::{is_shifted, same_schedule};
 use crate::{Engine, Ms, Result, SECOND};
 
 /// A read this long after a move shows all that came of it.
@@ -62,6 +62,9 @@ impl Watched {
         // This was already found to be Wrike's doing, or it is no change that Wrike counts.
         if same_schedule(now, &self.after) || changed.is_some() && changed == self.updated {
             return Cause::Wrike;
+        }
+        if !is_shifted(&self.after, now) {
+            return Cause::Unknown;
         }
         let Some(changed) = changed else { return Cause::Unknown };
         let is_together =
