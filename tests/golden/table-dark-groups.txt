@@ -1,0 +1,367 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    generic #group-by 1157,53 133x24
+      button "Group by Assignee" 1158,54 131x22
+        label "Group by" 1167,54 53x22
+        label "Assignee" 1225,54 55x22
+    button #columns 1296,53 71x24
+      label "Columns" 1306,54 51x22
+    button #saved-views 1373,53 55x24
+      label "Views" 1383,54 35x22
+  generic #table 236,85 1204x815
+    treegrid "Table" #table [focused] 236,85 1204x815
+      row "Chart symbols for wrecks" 236,875 1204x28
+        box "Chart symbols for wrecks" 236,875 30x28
+        title "Chart symbols for wrecks" 266,875 296x28
+        status "Chart symbols for wrecks" [Backlog] 562,875 130x28
+        assignee "Chart symbols for wrecks" [林小舟] 692,875 150x28
+        start "Chart symbols for wrecks" [Feb 11] 842,875 104x28
+        due "Chart symbols for wrecks" [Feb 18] 946,875 104x28
+        days "Chart symbols for wrecks" [6] 1050,875 70x28
+        importance "Chart symbols for wrecks" [Low] 1120,875 100x28
+        field "Chart symbols for wrecks / Subsystem" [Console] 1220,875 110x28
+        field "Chart symbols for wrecks / Test site" 1330,875 110x28
+      row "Contour export" 236,847 1204x28
+        box "Contour export" 236,847 30x28
+        title "Contour export" 266,847 296x28
+        status "Contour export" [Ready] 562,847 130x28
+        assignee "Contour export" [ليلى المرساوي] 692,847 150x28
+        start "Contour export" [Feb 9] 842,847 104x28
+        due "Contour export" [Feb 18] 946,847 104x28
+        days "Contour export" [8] 1050,847 70x28
+        importance "Contour export" [Normal] 1120,847 100x28
+        field "Contour export / Subsystem" [Console] 1220,847 110x28
+        field "Contour export / Test site" 1330,847 110x28
+      row "Compare with last year's grid" 236,819 1204x28
+        box "Compare with last year's grid" 236,819 30x28
+        title "Compare with last year's grid" 266,819 296x28
+        status "Compare with last year's grid" [Backlog] 562,819 130x28
+        assignee "Compare with last year's grid" [Odalys Fenn] 692,819 150x28
+        start "Compare with last year's grid" [Feb 1] 842,819 104x28
+        due "Compare with last year's grid" [Feb 9] 946,819 104x28
+        days "Compare with last year's grid" [7] 1050,819 70x28
+        importance "Compare with last year's grid" [Normal] 1120,819 100x28
+        field "Compare with last year's grid / Subsystem" [Console] 1220,819 110x28
+        field "Compare with last year's grid / Test site" 1330,819 110x28
+      row "Edge blending between lines" 236,791 1204x28
+        box "Edge blending between lines" 236,791 30x28
+        title "Edge blending between lines" 266,791 296x28
+        status "Edge blending between lines" [Ready] 562,791 130x28
+        assignee "Edge blending between lines" [Odalys Fenn] 692,791 150x28
+        start "Edge blending between lines" [Jan 20] 842,791 104x28
+        due "Edge blending between lines" [Jan 29] 946,791 104x28
+        days "Edge blending between lines" [8] 1050,791 70x28
+        importance "Edge blending between lines" [Normal] 1120,791 100x28
+        field "Edge blending between lines / Subsystem" [Console] 1220,791 110x28
+        field "Edge blending between lines / Test site" 1330,791 110x28
+      row "Outlier filter" 236,763 1204x28
+        box "Outlier filter" 236,763 30x28
+        title "Outlier filter" 266,763 296x28
+        status "Outlier filter" [In Progress] 562,763 130x28
+        assignee "Outlier filter" [Ravi Venn] 692,763 150x28
+        start "Outlier filter" [Jan 7] 842,763 104x28
+        due "Outlier filter" [Jan 18] 946,763 104x28
+        days "Outlier filter" [8] 1050,763 70x28
+        importance "Outlier filter" [Normal] 1120,763 100x28
+        field "Outlier filter / Subsystem" [Console] 1220,763 110x28
+        field "Outlier filter / Test site" 1330,763 110x28
+      row "Gridding with uncertainty" 236,735 1204x28
+        box "Gridding with uncertainty" 236,735 30x28
+        arrow "Gridding with uncertainty" [open] 282,735 16x28
+        title "Gridding with uncertainty" 266,735 296x28
+        status "Gridding with uncertainty" [In Progress] 562,735 130x28
+        assignee "Gridding with uncertainty" [Ravi Venn, Odalys Fenn] 692,735 150x28
+        start "Gridding with uncertainty" [Jan 7] 842,735 104x28
+        due "Gridding with uncertainty" [Feb 11] 946,735 104x28
+        days "Gridding with uncertainty" [26] 1050,735 70x28
+        importance "Gridding with uncertainty" [Normal] 1120,735 100x28
+        field "Gridding with uncertainty / Subsystem" [Console] 1220,735 110x28
+        field "Gridding with uncertainty / Test site" 1330,735 110x28
+      row "Shared calibration target" 236,707 1204x28
+        box "Shared calibration target" 236,707 30x28
+        title "Shared calibration target" 266,707 296x28
+        status "Shared calibration target" [In Progress] 562,707 130x28
+        assignee "Shared calibration target" [Cosmo Janda] 692,707 150x28
+        start "Shared calibration target" [Jan 12] 842,707 104x28
+        due "Shared calibration target" [Jan 22] 946,707 104x28
+        days "Shared calibration target" [9] 1050,707 70x28
+        importance "Shared calibration target" [Normal] 1120,707 100x28
+        field "Shared calibration target / Subsystem" [Sensors] 1220,707 110x28
+        field "Shared calibration target / Test site" 1330,707 110x28
+      row "Mapping software" 236,679 1204x28
+        box "Mapping software" 236,679 30x28
+        arrow "Mapping software" [open] 266,679 16x28
+        title "Mapping software" 266,679 296x28
+        status "Mapping software" [In Progress] 562,679 130x28
+        assignee "Mapping software" [Ravi Venn] 692,679 150x28
+        start "Mapping software" [Dec 24, 2026] 842,679 104x28
+        due "Mapping software" [Mar 12] 946,679 104x28
+        days "Mapping software" [55] 1050,679 70x28
+        importance "Mapping software" [Normal] 1120,679 100x28
+        field "Mapping software / Subsystem" [Console] 1220,679 110x28
+        field "Mapping software / Test site" 1330,679 110x28
+      row "Ravi Venn, 1" 236,651 1204x28
+      row "Add a task" 236,623 1204x28
+      row "Archive the raw data" 236,595 1204x28
+        box "Archive the raw data" 236,595 30x28
+        title "Archive the raw data" 266,595 296x28
+        status "Archive the raw data" [Backlog] 562,595 130x28
+        assignee "Archive the raw data" 692,595 150x28
+        start "Archive the raw data" [May 3] 842,595 104x28
+        due "Archive the raw data" [May 13] 946,595 104x28
+        days "Archive the raw data" [9] 1050,595 70x28
+        importance "Archive the raw data" [Low] 1120,595 100x28
+        field "Archive the raw data / Subsystem" 1220,595 110x28
+        field "Archive the raw data / Test site" 1330,595 110x28
+      row "Public map tiles" 236,567 1204x28
+        box "Public map tiles" 236,567 30x28
+        title "Public map tiles" 266,567 296x28
+        status "Public map tiles" [Backlog] 562,567 130x28
+        assignee "Public map tiles" [Ravi Venn] 692,567 150x28
+        start "Public map tiles" [Apr 19] 842,567 104x28
+        due "Public map tiles" [Apr 30] 946,567 104x28
+        days "Public map tiles" [10] 1050,567 70x28
+        importance "Public map tiles" [Normal] 1120,567 100x28
+        field "Public map tiles / Subsystem" 1220,567 110x28
+        field "Public map tiles / Test site" 1330,567 110x28
+      row "Method chapter" 236,539 1204x28
+        box "Method chapter" 236,539 30x28
+        title "Method chapter" 266,539 296x28
+        status "Method chapter" [Backlog] 562,539 130x28
+        assignee "Method chapter" [Ines Sato] 692,539 150x28
+        start "Method chapter" [Apr 12] 842,539 104x28
+        due "Method chapter" [Apr 23] 946,539 104x28
+        days "Method chapter" [10] 1050,539 70x28
+        importance "Method chapter" [Normal] 1120,539 100x28
+        field "Method chapter / Subsystem" 1220,539 110x28
+        field "Method chapter / Test site" 1330,539 110x28
+      row "Figures" 236,511 1204x28
+        box "Figures" 236,511 30x28
+        title "Figures" 266,511 296x28
+        status "Figures" [Backlog] 562,511 130x28
+        assignee "Figures" [Odalys Fenn] 692,511 150x28
+        start "Figures" [Apr 5] 842,511 104x28
+        due "Figures" [Apr 16] 946,511 104x28
+        days "Figures" [10] 1050,511 70x28
+        importance "Figures" [Normal] 1120,511 100x28
+        field "Figures / Subsystem" 1220,511 110x28
+        field "Figures / Test site" 1330,511 110x28
+      row "Report for the river authority" 236,483 1204x28
+        box "Report for the river authority" 236,483 30x28
+        arrow "Report for the river authority" [open] 282,483 16x28
+        title "Report for the river authority" 266,483 296x28
+        status "Report for the river authority" [Backlog] 562,483 130x28
+        assignee "Report for the river authority" [Ines Sato] 692,483 150x28
+        start "Report for the river authority" [Apr 5] 842,483 104x28
+        due "Report for the river authority" [Apr 30] 946,483 104x28
+        days "Report for the river authority" [20] 1050,483 70x28
+        importance "Report for the river authority" [Normal] 1120,483 100x28
+        field "Report for the river authority / Subsystem" 1220,483 110x28
+        field "Report for the river authority / Test site" 1330,483 110x28
+      row "Depth grid, final" 236,455 1204x28
+        box "Depth grid, final" 236,455 30x28
+        title "Depth grid, final" 266,455 296x28
+        status "Depth grid, final" [Backlog] 562,455 130x28
+        assignee "Depth grid, final" [Odalys Fenn] 692,455 150x28
+        start "Depth grid, final" [Mar 31] 842,455 104x28
+        due "Depth grid, final" [Apr 14] 946,455 104x28
+        days "Depth grid, final" [11] 1050,455 70x28
+        importance "Depth grid, final" [Normal] 1120,455 100x28
+        field "Depth grid, final / Subsystem" 1220,455 110x28
+        field "Depth grid, final / Test site" 1330,455 110x28
+      row "Depth grid, first draft" 236,427 1204x28
+        box "Depth grid, first draft" 236,427 30x28
+        title "Depth grid, first draft" 266,427 296x28
+        status "Depth grid, first draft" [Backlog] 562,427 130x28
+        assignee "Depth grid, first draft" [Odalys Fenn] 692,427 150x28
+        start "Depth grid, first draft" [Mar 15] 842,427 104x28
+        due "Depth grid, first draft" [Mar 25] 946,427 104x28
+        days "Depth grid, first draft" [9] 1050,427 70x28
+        importance "Depth grid, first draft" [Normal] 1120,427 100x28
+        field "Depth grid, first draft / Subsystem" 1220,427 110x28
+        field "Depth grid, first draft / Test site" 1330,427 110x28
+      row "Weekly battery check" 236,91 1204x28
+        box "Weekly battery check" 236,91 30x28
+        title "Weekly battery check" 266,91 296x28
+        status "Weekly battery check" [Ready] 562,91 130x28
+        assignee "Weekly battery check" [Pell Adeyinka] 692,91 150x28
+        start "Weekly battery check" [Jan 18] 842,91 104x28
+        due "Weekly battery check" [Jan 18] 946,91 104x28
+        days "Weekly battery check" [1] 1050,91 70x28
+        importance "Weekly battery check" [Normal] 1120,91 100x28
+        field "Weekly battery check / Subsystem" [Propulsion] 1220,91 110x28
+        field "Weekly battery check / Test site" 1330,91 110x28
+      row "Spare propeller on board" 236,119 1204x28
+        box "Spare propeller on board" 236,119 30x28
+        title "Spare propeller on board" 266,119 296x28
+        status "Spare propeller on board" [Backlog] 562,119 130x28
+        assignee "Spare propeller on board" [Theo Brandt] 692,119 150x28
+        start "Spare propeller on board" 842,119 104x28
+        due "Spare propeller on board" 946,119 104x28
+        days "Spare propeller on board" 1050,119 70x28
+        importance "Spare propeller on board" [Normal] 1120,119 100x28
+        field "Spare propeller on board / Subsystem" 1220,119 110x28
+        field "Spare propeller on board / Test site" 1330,119 110x28
+      row "Season review" 236,147 1204x28
+        box "Season review" 236,147 30x28
+        title "Season review" 266,147 296x28
+        status "Season review" [Backlog] 562,147 130x28
+        assignee "Season review" [Ines Sato] 692,147 150x28
+        start "Season review" 842,147 104x28
+        due "Season review" [May 7] 946,147 104x28
+        days "Season review" [Milestone] 1050,147 70x28
+        importance "Season review" [Normal] 1120,147 100x28
+        field "Season review / Subsystem" 1220,147 110x28
+        field "Season review / Test site" 1330,147 110x28
+      row "Add a task" 236,175 1204x28
+      row "Mara Okafor, 1" 236,203 1204x28
+      row "Handover to operations" 236,231 1204x28
+        box "Handover to operations" 236,231 30x28
+        title "Handover to operations" 266,231 296x28
+        status "Handover to operations" [Backlog] 562,231 130x28
+        assignee "Handover to operations" [Mara Okafor, Noor Castellane] 692,231 150x28
+        start "Handover to operations" 842,231 104x28
+        due "Handover to operations" [May 14] 946,231 104x28
+        days "Handover to operations" [Milestone] 1050,231 70x28
+        importance "Handover to operations" [Normal] 1120,231 100x28
+        field "Handover to operations / Subsystem" 1220,231 110x28
+        field "Handover to operations / Test site" 1330,231 110x28
+      row "Add a task" 236,259 1204x28
+      row "Noor Castellane, 1" 236,287 1204x28
+      row "Handover to operations" 236,315 1204x28
+        box "Handover to operations" 236,315 30x28
+        title "Handover to operations" 266,315 296x28
+        status "Handover to operations" [Backlog] 562,315 130x28
+        assignee "Handover to operations" [Mara Okafor, Noor Castellane] 692,315 150x28
+        start "Handover to operations" 842,315 104x28
+        due "Handover to operations" [May 14] 946,315 104x28
+        days "Handover to operations" [Milestone] 1050,315 70x28
+        importance "Handover to operations" [Normal] 1120,315 100x28
+        field "Handover to operations / Subsystem" 1220,315 110x28
+        field "Handover to operations / Test site" 1330,315 110x28
+      row "Add a task" 236,343 1204x28
+      row "Odalys Fenn, 1" 236,371 1204x28
+      row "Data products" 236,399 1204x28
+        box "Data products" 236,399 30x28
+        arrow "Data products" [open] 266,399 16x28
+        title "Data products" 266,399 296x28
+        status "Data products" [Backlog] 562,399 130x28
+        assignee "Data products" [Odalys Fenn] 692,399 150x28
+        start "Data products" [Mar 15] 842,399 104x28
+        due "Data products" [May 13] 946,399 104x28
+        days "Data products" [42] 1050,399 70x28
+        importance "Data products" [Normal] 1120,399 100x28
+        field "Data products / Subsystem" 1220,399 110x28
+        field "Data products / Test site" 1330,399 110x28
+      row "Ines Sato, 3" 236,115 1204x28
+      row "Columns" #table-header 236,85 1204x30
+        column "Title" 266,85 296x30
+        column "Status" 562,85 130x30
+        column "Assignee" 692,85 150x30
+        column "Start" 842,85 104x30
+        column "Due" 946,85 104x30
+        column "Days" 1050,85 70x30
+        column "Importance" 1120,85 100x30
+        column "Subsystem" 1220,85 110x30
+        column "Test site" 1330,85 110x30
+    scrollbar 1429,85 11x815
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Estuary Mapper" #page-title 317,0 102x46
+  label "Field Robotics / Programs" 426,0 159x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab [checked] 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

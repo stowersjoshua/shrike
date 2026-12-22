@@ -1,0 +1,8 @@
+# Dates of several tasks move by working days, typed.
+style dark
+open "Harbor Drone" table
+click title:"Machine prototype frame"
+key shift+Down
+key shift+Down
+key shift+d
+type "-1w"

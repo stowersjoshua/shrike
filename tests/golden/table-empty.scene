@@ -1,0 +1,6 @@
+# Nothing matches: say why, and offer the way out.
+open "Harbor Drone" table
+key ctrl+f
+type "submarine"
+wait 300
+expect "Clear filters"

@@ -1,0 +1,5 @@
+# Sorted by a click on a column name. Tasks without a date are at the end.
+open "Harbor Drone" table
+click column:"Due"
+click column:"Due"
+expect column:"Due"

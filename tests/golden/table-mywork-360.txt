@@ -1,0 +1,88 @@
+window 0,0 360x700
+  generic #filter-bar 0,46 360x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 127x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 74x22
+    button "Remove Status is not completed" 253,54 22x22
+      presentation "window-close-symbolic" 255,59 14x12
+    label "26 active" 282,46 66x38
+  generic #my-work 0,85 360x615
+    treegrid "My Work" #table [focused] 0,85 360x615
+      row "Overdue, 2" 0,85 360x42
+      row "Drop duplicate packets at the gateway" 0,127 360x32
+        box "Drop duplicate packets at the gateway" 12,127 30x32
+        title "Drop duplicate packets at the gateway" 42,127 202x32
+        due "Drop duplicate packets at the gateway" [Jan 4] 244,127 104x32
+      row "Expenses for December" 0,159 360x32
+        box "Expenses for December" 12,159 30x32
+        title "Expenses for December" 42,159 202x32
+        due "Expenses for December" [Jan 15] 244,159 104x32
+      row "Today, 3" 0,191 360x42
+      row "Outlier filter" 0,233 360x32
+        box "Outlier filter" 12,233 30x32
+        title "Outlier filter" 42,233 202x32
+        due "Outlier filter" [Jan 18] 244,233 104x32
+      row "Write down the packet format" 0,265 360x32
+        box "Write down the packet format" 12,265 30x32
+        title "Write down the packet format" 42,265 202x32
+        due "Write down the packet format" [Jan 18] 244,265 104x32
+      row "Candidate B" 0,297 360x32
+        box "Candidate B" 12,297 30x32
+        title "Candidate B" 42,297 202x32
+        due "Candidate B" [Jan 18] 244,297 104x32
+      row "Add a task" 0,329 360x32
+      row "This week, 5" 0,361 360x42
+      row "Candidate A" 0,403 360x32
+        box "Candidate A" 12,403 30x32
+        title "Candidate A" 42,403 202x32
+        due "Candidate A" [Jan 20] 244,403 104x32
+      row "Alert when a boat stops reporting" 0,435 360x32
+        box "Alert when a boat stops reporting" 12,435 30x32
+        title "Alert when a boat stops reporting" [needs attention] 42,435 202x32
+        due "Alert when a boat stops reporting" [Jan 21] 244,435 104x32
+      row "Book the train to the coast" 0,467 360x32
+        box "Book the train to the coast" 12,467 30x32
+        title "Book the train to the coast" 42,467 202x32
+        due "Book the train to the coast" [Jan 21] 244,467 104x32
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 0,499 360x32
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 12,499 30x32
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 42,499 202x32
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 244,499 104x32
+      row "Answer the harbor office about data access" 0,531 360x32
+        box "Answer the harbor office about data access" 12,531 30x32
+        title "Answer the harbor office about data access" [needs attention] 42,531 202x32
+        due "Answer the harbor office about data access" [Jan 22] 244,531 104x32
+      row "Later, 13" 0,563 360x42
+      row "Keep raw packets for ninety days" 0,605 360x32
+        box "Keep raw packets for ninety days" 12,605 30x32
+        title "Keep raw packets for ninety days" [needs attention] 42,605 202x32
+        due "Keep raw packets for ninety days" [Jan 26] 244,605 104x32
+      row "Shoreline drift model" 0,637 360x32
+        box "Shoreline drift model" 12,637 30x32
+        title "Shoreline drift model" 42,637 202x32
+        due "Shoreline drift model" [Jan 28] 244,637 104x32
+      row "Yearly safety briefing for everybody on site" 0,669 360x32
+        box "Yearly safety briefing for everybody on site" 12,669 30x32
+        title "Yearly safety briefing for everybody on site" 42,669 202x32
+        due "Yearly safety briefing for everybody on site" [Jan 28] 244,669 104x32
+    scrollbar 336,85 24x615
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back [disabled] 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "My Work" #page-title 123,0 58x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 233,10 28x26
+    togglebutton 233,10 28x26
+      img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24

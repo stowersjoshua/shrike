@@ -1,0 +1,7 @@
+# F2 opens the title for typing, where it stands.
+style dark
+open "Harbor Drone" table
+click title:"Shoreline drift model"
+key F2
+key ctrl+a
+type "Shoreline model"
