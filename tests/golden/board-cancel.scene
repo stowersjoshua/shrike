@@ -1,0 +1,11 @@
+# Escape puts the card back, and then letting go does nothing.
+size 1440x900
+style dark
+open "Harbor Drone" board
+press card:"Harbor trial dry run"
+move card:"Replay harness for logs"
+key Escape
+release
+expect "Backlog, 5 tasks"
+expect "Ready, 5 tasks"
+expect-not dragged:"Harbor trial dry run"

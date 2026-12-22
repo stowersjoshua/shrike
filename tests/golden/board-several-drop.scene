@@ -1,0 +1,9 @@
+size 1440x900
+style dark
+open "Harbor Drone" board
+click card:"Accessibility pass"
+ctrl-click card:"Seal supplier selected"
+ctrl-click card:"Navigation"
+drag card:"Navigation" card:"Shoreline drift model"+0,20
+expect "In Review, 4 tasks"
+expect "Moved 3 tasks to In Review"

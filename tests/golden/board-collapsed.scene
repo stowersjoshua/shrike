@@ -1,0 +1,9 @@
+# A collapsed column keeps its count and still takes cards.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click card:"Water-ingress test"
+key minus
+drag card:"Harbor trial dry run" "Show Ready, 5 tasks"
+expect "Show Ready, 6 tasks"
+expect "Backlog, 4 tasks"

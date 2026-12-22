@@ -1,0 +1,9 @@
+# Two columns to the right and one place up, without the mouse.
+size 1440x900
+style dark
+open "Harbor Drone" board
+click card:"Depth filter tuning"
+key ctrl+Right
+key ctrl+Right
+key ctrl+Up
+expect "Blocked, 2 tasks"

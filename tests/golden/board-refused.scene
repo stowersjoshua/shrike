@@ -1,0 +1,8 @@
+# Nothing can be moved to a status that is no longer in use, and the card says so.
+size 1440x900
+style dark
+open "Platform" board
+press card:"Release 0.14"
+move card:"Turbidity sensor from the old rover"+0,60
+expect dragged:"Release 0.14"
+expect-not drop:0
