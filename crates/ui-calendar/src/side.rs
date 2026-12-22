@@ -239,8 +239,16 @@ impl Side {
         }
     }
 
+    pub fn list(&self) -> &gtk::ListView {
+        &self.list
+    }
+
+    pub fn has_focus(&self) -> bool {
+        self.list.focus_child().is_some_and(|row| row.has_focus())
+    }
+
     /// The task of the row at a point of the list.
-    fn pick(&self, x: f64, y: f64) -> Option<TaskId> {
+    pub fn pick(&self, x: f64, y: f64) -> Option<TaskId> {
         let mut at = self.list.pick(x, y, gtk::PickFlags::DEFAULT);
         let rows = self.rows.borrow();
         while let Some(widget) = at {

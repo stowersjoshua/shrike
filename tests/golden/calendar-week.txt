@@ -13,7 +13,7 @@ window 0,0 1440x900
       presentation "window-close-symbolic" 514,59 14x12
     togglebutton 1197,53 56x24
       label "Month" 1207,54 37x22
-    togglebutton [focused checked] 1253,53 53x24
+    togglebutton [checked] 1253,53 53x24
       label "Week" 1263,54 33x22
     button 1312,53 55x24
       label "Today" 1322,54 35x22
@@ -34,9 +34,9 @@ window 0,0 1440x900
     label "Thu" 924,123 172x14
     label "Fri" 1096,123 172x14
     label "Sat" 1268,123 172x14
-    group "Calendar" #calendar-grid 236,142 1204x758
+    group "Calendar" #calendar-grid [focused] 236,142 1204x758
       day "2027-01-17" [day off] 236,142 172x758
-      day "2027-01-18" [today] 408,142 172x758
+      day "2027-01-18" [today, cursor] 408,142 172x758
       day "2027-01-19" 580,142 172x758
       day "2027-01-20" 752,142 172x758
       day "2027-01-21" 924,142 172x758

@@ -88,6 +88,9 @@ impl Canvas {
                 brush.note(snapshot, &note, drag.pointer);
             }
         }
+        if let Some((reason, at)) = imp.note.get() {
+            brush.note(snapshot, reason, at);
+        }
     }
 
     /// What the grid shows, for test scripts and the text dump.
@@ -146,6 +149,10 @@ impl Canvas {
             let rect = drag.days(&plan).map(|(first, _)| grid.day(first)).unwrap_or_default();
             let what = if drag.kind == Kind::Range { "New task" } else { "Moving" };
             add("drag", what.to_owned(), state, rect);
+        }
+        if let Some((reason, (x, y))) = self.imp().note.get() {
+            let rect = Rect { x, y, width: 1.0, height: 1.0 };
+            add("note", reason.to_owned(), Vec::new(), rect);
         }
         parts
     }

@@ -17,6 +17,8 @@ use crate::plan::{Entry, Plan};
 /// per second.
 const EDGE: f64 = 26.0;
 const SPEED: f64 = 7.0;
+/// How long the reason for a refusal stays.
+const NOTE: Duration = Duration::from_secs(4);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -43,6 +45,8 @@ pub struct Drag {
     pub to: Day,
     /// The new dates of every task that moves. Without those that stay where they are.
     pub changes: Vec<Change>,
+    /// Why this cannot be dropped here. There are no changes then.
+    refused: Option<&'static str>,
     pub pointer: (f64, f64),
     lane: usize,
     /// Over the grid. A task from the list is not, at first.
@@ -59,6 +63,7 @@ impl Drag {
             from,
             to: from,
             changes: Vec::new(),
+            refused: None,
             pointer: (0.0, 0.0),
             lane: 0,
             is_over: false,
@@ -86,8 +91,11 @@ impl Drag {
         Some((plan.days.number(first), plan.days.number(last)))
     }
 
-    /// The new dates, to show next to the pointer.
+    /// The new dates, to show next to the pointer, or why there are none.
     pub fn note(&self, plan: &Plan) -> Option<String> {
+        if let Some(reason) = self.refused {
+            return Some(reason.to_owned());
+        }
         let result = self.result(plan).filter(|_| !self.is_dropped)?;
         let dates = format::schedule(&result, plan.days.date(plan.today));
         Some(match self.changes.len() {
@@ -182,6 +190,13 @@ impl Canvas {
                     drag.lane = grid.lane_at(y.clamp(0.0, (grid.height - 1.0).max(0.0)));
                 }
                 drag.changes = changes(drag, &plan, &selected);
+                drag.refused = match drag.kind {
+                    Kind::Range => drag.result(&plan).as_ref().and_then(moves::refusal),
+                    _ => refused(&drag.changes),
+                };
+                if drag.refused.is_some() {
+                    drag.changes.clear();
+                }
             }
         }
         self.scroll_at_edge();
@@ -219,12 +234,18 @@ impl Canvas {
         let dropped = {
             let drag = imp.drag.borrow();
             let Some(drag) = drag.as_ref().filter(|drag| !drag.is_dropped) else { return };
-            drag.is_over.then(|| (drag.kind, drag.from, drag.to, drag.changes.clone()))
+            let reason = drag.refused.map(|reason| (reason, drag.pointer));
+            drag.is_over.then(|| (drag.kind, drag.from, drag.to, drag.changes.clone(), reason))
         };
-        let Some((kind, from, to, changes)) = dropped else {
+        let Some((kind, from, to, changes, reason)) = dropped else {
             self.end_drag();
             return;
         };
+        if let Some((reason, at)) = reason {
+            self.end_drag();
+            self.explain(reason, at);
+            return;
+        }
         if kind == Kind::Range {
             self.end_drag();
             self.new_task(from, to);
@@ -250,6 +271,33 @@ impl Canvas {
             context.selection.select_only(change.task);
         }
         self.submit(done, batch);
+    }
+
+    /// Shows for a moment why something was not done, and reads it out.
+    pub fn explain(&self, reason: &'static str, at: (f64, f64)) {
+        ui_kit::announce(self, reason);
+        self.imp().note.set(Some((reason, at)));
+        self.queue_draw();
+        let weak = self.downgrade();
+        let hide = move || {
+            if let Some(this) = weak.upgrade() {
+                this.imp().note_timer.take();
+                this.forget_note();
+            }
+        };
+        let timer = glib::timeout_add_local_once(NOTE, hide);
+        if let Some(old) = self.imp().note_timer.replace(Some(timer)) {
+            old.remove();
+        }
+    }
+
+    pub fn forget_note(&self) {
+        if let Some(timer) = self.imp().note_timer.take() {
+            timer.remove();
+        }
+        if self.imp().note.take().is_some() {
+            self.queue_draw();
+        }
     }
 
     /// Stores a change. What was dropped stays where it is until the tasks are updated.
@@ -328,6 +376,11 @@ impl Canvas {
         let slower = 130.0 / imp.row.get().max(130.0);
         (depth(height - y) - depth(y)) * SPEED * slower
     }
+}
+
+/// Why Wrike would refuse one of these changes. Tasks that move together do so all or not at all.
+pub fn refused(changes: &[Change]) -> Option<&'static str> {
+    changes.iter().find_map(|change| moves::refusal(&change.to))
 }
 
 /// The new dates of the task under the pointer, and of the other selected ones.

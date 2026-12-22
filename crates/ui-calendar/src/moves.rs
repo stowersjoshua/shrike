@@ -1,11 +1,26 @@
 //! What dropping something on a day does to its dates. The rules are those of `model::calendar`;
 //! this only finds out which day is meant. No GTK.
 
-use jiff::civil::Date;
+use jiff::civil::{Date, date};
 use model::calendar::WorkDays;
 use model::{Schedule, WorkCalendar};
 
 use crate::layout::Grip;
+
+/// Why Wrike would refuse a task with these dates. `None` if it accepts them.
+pub fn refusal(schedule: &Schedule) -> Option<&'static str> {
+    let (first, last) = schedule.span()?;
+    // The same limits as in the crate `timeline`, which this one cannot use.
+    if first < date(1970, 1, 1) {
+        Some("January 1, 1970 is the first date that Wrike accepts")
+    } else if last > date(2099, 12, 31) {
+        Some("December 31, 2099 is the last date that Wrike accepts")
+    } else if schedule.duration().is_some_and(|minutes| minutes >= 1_800_000) {
+        Some("3,749 working days are the longest duration that Wrike accepts")
+    } else {
+        None
+    }
+}
 
 /// The new dates of a task that was grabbed on one day and is now held over another.
 ///
@@ -98,6 +113,27 @@ mod tests {
         let start = dragged(&calendar, task, Grip::Start, date(2027, 1, 19), date(2027, 1, 14));
         assert_eq!(start.span(), Some((date(2027, 1, 14), date(2027, 1, 21))));
         assert_eq!(due_by(&calendar, task, 2).due(), Some(date(2027, 1, 26)));
+    }
+
+    #[test]
+    fn dates_and_durations_that_wrike_refuses_are_told_apart() {
+        let calendar = WorkCalendar::default();
+        let plan = |first, last| calendar.plan(first, last, false);
+        let last = date(2099, 12, 31);
+        assert_eq!(refusal(&plan(date(2099, 12, 1), last)), None);
+        assert_eq!(refusal(&plan(date(1970, 1, 1), date(1970, 1, 2))), None);
+        assert_eq!(refusal(&Schedule::UNSCHEDULED), None);
+        for (schedule, word) in [
+            (plan(date(2099, 12, 31), date(2100, 1, 1)), "2099"),
+            (Schedule::Milestone { due: date(2100, 1, 1).at(17, 0, 0, 0) }, "2099"),
+            (plan(date(1969, 12, 31), date(1970, 1, 2)), "1970"),
+            (plan(date(2027, 1, 4), last), "longest"),
+        ] {
+            assert!(refusal(&schedule).is_some_and(|text| text.contains(word)), "{schedule:?}");
+        }
+        // 750 weeks of five days are one day too many.
+        let weeks = |count: i64| plan(date(2027, 1, 4), add_days(date(2027, 1, 4), count * 7 - 3));
+        assert!(refusal(&weeks(749)).is_none() && refusal(&weeks(750)).is_some());
     }
 
     proptest! {

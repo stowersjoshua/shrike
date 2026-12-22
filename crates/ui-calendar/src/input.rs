@@ -3,20 +3,35 @@
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib};
-use model::Schedule;
+use model::{Schedule, TaskId};
 use ui_kit::Draft;
 
 use crate::canvas::Canvas;
 use crate::cursor::{Cursor, On};
-use crate::drag::{Change, Kind, describe_drop};
+use crate::drag::{Change, Kind, describe_drop, refused};
 use crate::draw;
 use crate::layout::{Day, Grip, Hit, week_of};
 use crate::moves;
 
 impl Canvas {
     pub(crate) fn connect_input(&self) {
-        let drag = gtk::GestureDrag::new();
         let weak = self.downgrade();
+        // GTK asks the last one first. The second press begins a drag too, which has to be over with
+        // before the double click can say anything.
+        let click = gtk::GestureClick::new();
+        click.connect_pressed({
+            let weak = weak.clone();
+            move |_, times, x, y| {
+                if let Some(this) = weak.upgrade()
+                    && times == 2
+                {
+                    this.double_click((x, y));
+                }
+            }
+        });
+        self.add_controller(click);
+
+        let drag = gtk::GestureDrag::new();
         let pressed: std::rc::Rc<std::cell::Cell<Option<(f64, f64, bool)>>> = Default::default();
         drag.connect_drag_begin({
             let (weak, pressed) = (weak.clone(), pressed.clone());
@@ -77,19 +92,6 @@ impl Canvas {
             }
         });
         self.add_controller(drag);
-
-        let click = gtk::GestureClick::new();
-        click.connect_pressed({
-            let weak = weak.clone();
-            move |_, times, x, y| {
-                if let Some(this) = weak.upgrade()
-                    && times == 2
-                {
-                    this.double_click((x, y));
-                }
-            }
-        });
-        self.add_controller(click);
 
         let motion = gtk::EventControllerMotion::new();
         motion.connect_motion({
@@ -197,6 +199,7 @@ impl Canvas {
     /// Selects at once, so that the first press already gives an answer.
     fn press(&self, at: (f64, f64), ctrl: bool) {
         self.grab_focus();
+        self.forget_note();
         let imp = self.imp();
         imp.range.set(None);
         let (Some(context), hit) = (self.context(), self.hit(at)) else { return };
@@ -215,6 +218,25 @@ impl Canvas {
             }
         }
         self.queue_draw();
+    }
+
+    /// Brings the keyboard to the task at a point.
+    pub fn point_at(&self, at: (f64, f64)) -> Option<TaskId> {
+        let Hit::Bar { span, day, .. } = self.hit(at) else { return None };
+        self.grab_focus();
+        self.forget_note();
+        let imp = self.imp();
+        imp.range.set(None);
+        imp.day.set(day);
+        imp.on_more.set(false);
+        Some(self.plan().spans[span].task)
+    }
+
+    /// The day on which the keyboard finds a task: its own if the task covers that.
+    pub fn day_of(&self, task: TaskId) -> Option<Day> {
+        let plan = self.plan();
+        let span = plan.spans[plan.position(task)?];
+        Some(self.imp().day.get().clamp(span.first, span.last))
     }
 
     /// Pressed and released without moving.
@@ -246,6 +268,11 @@ impl Canvas {
     pub fn new_task(&self, from: Day, to: Day) {
         let (Some(context), plan) = (self.context(), self.plan()) else { return };
         let schedule = plan.calendar.plan(plan.days.date(from), plan.days.date(to), false);
+        if let Some(reason) = moves::refusal(&schedule) {
+            let day = self.grid().day(to);
+            self.explain(reason, (day.x + 8.0, day.y + day.height / 2.0));
+            return;
+        }
         let navigate = context.navigate.clone();
         // Later, because the dialog must not open while an event is still being handled.
         glib::idle_add_local_once(move || {
@@ -270,6 +297,7 @@ impl Canvas {
             gdk::Key::Down | gdk::Key::KP_Down => 7,
             _ => 0,
         };
+        self.forget_note();
         let layout = |week| self.layout(week);
         let cursor = self.cursor();
         match key {
@@ -363,6 +391,12 @@ impl Canvas {
             if to != before {
                 changes.push(Change { task: plan.spans[at].task, to });
             }
+        }
+        if let Some(reason) = refused(&changes) {
+            let bar = context.selection.cursor().and_then(|task| self.anchor(task));
+            let at = bar.map_or((8.0, 40.0), |bar| (bar.x().into(), bar.y().into()));
+            self.explain(reason, at);
+            return;
         }
         let grip = if matches!(nudge, Nudge::Due(_)) { Grip::Due } else { Grip::Body };
         let Some((done, batch)) = describe_drop(Kind::Bar(grip), &changes, &plan) else { return };

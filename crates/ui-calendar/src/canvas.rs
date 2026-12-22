@@ -12,6 +12,7 @@ use adw::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, gsk};
 use model::TaskId;
+use serde::{Deserialize, Serialize};
 use ui_kit::paint::{TextCache, TextStyle};
 use ui_kit::{Density, Palette, Signal, Subscription, ViewContext, describe};
 
@@ -20,7 +21,8 @@ use crate::drag::Drag;
 use crate::layout::{Day, Days, Grid, Hit, Metrics, Segment, Week, WeekLayout, column_of, week_of};
 use crate::plan::Plan;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Mode {
     #[default]
     Month,
@@ -73,6 +75,9 @@ mod imp {
         pub hover: Cell<Option<Hit>>,
         pub pointer: Cell<Option<(f64, f64)>>,
         pub drag: RefCell<Option<Drag>>,
+        /// Why something was not done, shown for a moment.
+        pub note: Cell<Option<(&'static str, (f64, f64))>>,
+        pub note_timer: RefCell<Option<glib::SourceId>>,
         /// The drag of this press is over although the button is still held.
         pub is_let_go: Cell<bool>,
         pub edge_scroll: RefCell<Option<gtk::TickCallbackId>>,

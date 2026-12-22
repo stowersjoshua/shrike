@@ -1,0 +1,145 @@
+window 0,0 1200x800
+  generic #filter-bar 236,46 964x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    togglebutton "Tasks without dates" #calendar-undated-toggle 866,53 85x24
+      label "No dates" 876,54 52x22
+      label "6" 933,54 8x22
+    togglebutton 957,53 57x24
+      label "Month" 967,54 38x22
+    togglebutton [checked] 1014,53 52x24
+      label "Week" 1024,54 32x22
+    button 1072,53 55x24
+      label "Today" 1082,54 35x22
+    button #saved-views 1133,53 55x24
+      label "Views" 1143,54 35x22
+      button "Weeks only" [focused] 952,85 206x26
+        label "Weeks only" 960,85 190x26
+      button "Remove “Weeks only”" 1160,85 32x26
+        presentation "user-trash-symbolic" 1168,92 16x11
+      textbox "Name for this view" 952,117 240x34
+        none "Save as…" 961,117 205x34
+          label "Save as…" 961,117 205x34
+        img "document-save-symbolic" 1172,117 11x34
+  generic #calendar 236,85 964x715
+    button "January 17 – 23, 2027" #calendar-title 242,89 198x34
+      togglebutton 242,89 198x34
+        label "January 17 – 23, 2027" 250,91 166x30
+    button "Previous" #calendar-previous 442,89 36x34
+      presentation "go-previous-symbolic" 452,98 16x16
+    button "Next" #calendar-next 480,89 36x34
+      presentation "go-next-symbolic" 490,98 16x16
+    label "Sun" 236,123 138x14
+    label "Mon" 374,123 138x14
+    label "Tue" 512,123 138x14
+    label "Wed" 650,123 138x14
+    label "Thu" 788,123 138x14
+    label "Fri" 926,123 137x14
+    label "Sat" 1063,123 137x14
+    group "Calendar" #calendar-grid 236,142 964x658
+      day "2027-01-17" [day off] 236,142 138x658
+      day "2027-01-18" [today] 374,142 137x658
+      day "2027-01-19" 511,142 138x658
+      day "2027-01-20" 649,142 138x658
+      day "2027-01-21" 787,142 138x658
+      day "2027-01-22" 925,142 137x658
+      day "2027-01-23" [day off] 1062,142 138x658
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 236,170 964x26
+      bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days, goes on] 236,200 964x26
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Sensors backlog" #page-title 317,0 108x46
+  generic #view-switcher 548,6 295x34
+    tablist 548,6 295x34
+      tab 551,9 64x28
+        label "Table" 559,15 48x16
+      separator 616,12 1x22
+      tab 618,9 66x28
+        label "Board" 626,15 50x16
+      separator 685,12 1x22
+      tab 687,9 63x28
+        label "Gantt" 695,15 47x16
+      separator 751,12 1x22
+      tab [checked] 753,9 87x28
+        label "Calendar" 761,15 71x16
+  button "4 edits need you" #problems 878,10 128x26
+    img "dialog-warning-symbolic" 884,10 16x26
+    label "4 edits need you" 905,10 95x26
+  button "Synced 8 s ago" #sync 1008,10 28x26
+    togglebutton 1008,10 28x26
+      img "sync-ok-symbolic" 1014,10 16x26
+  button "New task" #new-task 1042,8 101x30
+    img "list-add-symbolic" 1052,10 16x26
+    label "New task" 1074,10 59x26
+  button 1155,0 34x46
+    presentation "window-close-symbolic" 1160,11 24x24
+  group #sidebar 0,0 236x800
+    list "Places" #sidebar-list 0,46 236x754
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 163x28
+          label "84" 207,230 15x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 143x28
+          label "76" 207,258 15x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Archive" 56,286 166x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "folder-symbolic" 34,314 14x28
+          label "Sensors backlog" 56,314 150x28
+          label "9" 214,314 8x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Platform" 36,342 163x28
+          label "26" 207,342 15x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          label "Operations" 36,370 163x28
+          label "19" 207,370 15x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Personal" 36,398 170x28
+          label "3" 214,398 8x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

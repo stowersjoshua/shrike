@@ -6,6 +6,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, glib};
 use model::{Property, Scope, TaskId, query};
+use serde::{Deserialize, Serialize};
 use ui_kit::{
     Command, Load, Position, TasksChange, View, ViewContext, ViewKind, chip_button, describe,
     first_weekday, icon_button, load_failed, max_width, pop_at,
@@ -22,6 +23,15 @@ use crate::side::{Side, day_popover};
 const NARROW: f64 = 700.0;
 /// Remembers whether months or weeks were shown last.
 const LOCAL_KEY: &str = "calendar/mode";
+
+/// What a saved view keeps of the calendar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Arrangement {
+    mode: Mode,
+    /// Whether the list of tasks without dates is open. `None` if that depends on the space.
+    undated: Option<bool>,
+}
 
 #[derive(Debug)]
 pub struct Calendar {
@@ -45,6 +55,8 @@ pub struct Calendar {
     narrow: Cell<bool>,
     /// Whether the user wants the list; until they say so it depends on the space.
     wants_side: Cell<Option<bool>>,
+    /// The remembered mode was read, or something newer came first.
+    mode_known: Cell<bool>,
     /// Set while widgets are brought up to date, so that this is not taken for a click.
     updating: Cell<bool>,
     shown_title: RefCell<String>,
@@ -141,6 +153,11 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         .build();
     describe::set_label(&undated_toggle, "Tasks without dates");
     undated_toggle.set_widget_name("calendar-undated-toggle");
+    // A click leaves the keyboard on the grid, where the next key belongs.
+    let buttons = [back.upcast_ref::<gtk::Button>(), &forward, &today, undated_toggle.upcast_ref()];
+    for button in buttons.into_iter().chain(mode_buttons.iter().map(Cast::upcast_ref)) {
+        button.set_focus_on_click(false);
+    }
     let tools = vec![undated_toggle.clone().upcast(), modes.upcast(), today.clone().upcast()];
 
     let now = context.data.clock().today();
@@ -175,6 +192,7 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         stale: Cell::new(true),
         narrow: Cell::new(false),
         wants_side: Cell::new(None),
+        mode_known: Cell::new(false),
         updating: Cell::new(false),
         shown_title: RefCell::default(),
     });
@@ -266,6 +284,7 @@ impl Calendar {
         }
         self.root.add_breakpoint(narrow);
 
+        self.connect_menu();
         // First, whatever has the focus: a drag from the list has it elsewhere.
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -401,8 +420,9 @@ impl Calendar {
     }
 
     pub fn save_mode(&self) {
-        let value = if self.canvas.mode() == Mode::Week { "\"week\"" } else { "\"month\"" };
-        let saved = self.context.data.backend().save_local(LOCAL_KEY.into(), value.into());
+        self.mode_known.set(true);
+        let Ok(value) = serde_json::to_string(&self.canvas.mode()) else { return };
+        let saved = self.context.data.backend().save_local(LOCAL_KEY.into(), value);
         glib::spawn_future_local(async move {
             if let Err(error) = saved.await {
                 tracing::warn!(%error, "could not remember the calendar's mode");
@@ -414,10 +434,13 @@ impl Calendar {
         let saved = self.context.data.backend().load_local(LOCAL_KEY.into());
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
-            if let (Ok(Some(value)), Some(this)) = (saved.await, weak.upgrade())
-                && value == "\"week\""
-            {
-                this.set_mode(Mode::Week);
+            let saved = saved.await;
+            // What was chosen meanwhile, such as with a saved view, is newer.
+            let Some(this) = weak.upgrade().filter(|this| !this.mode_known.replace(true)) else {
+                return;
+            };
+            if let Ok(Some(value)) = saved {
+                this.set_mode(serde_json::from_str(&value).unwrap_or_default());
             }
         });
     }
@@ -426,16 +449,23 @@ impl Calendar {
         self.canvas.go_to(self.canvas.plan().today);
     }
 
+    /// Opens a popover at a place inside a widget, or without one in the middle.
+    pub fn pop_near(&self, popover: &gtk::Popover, at: Option<(gtk::Widget, gdk::Rectangle)>) {
+        let at = at.and_then(|(widget, at)| {
+            let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
+            let corner = widget.compute_point(&self.body, &corner)?;
+            let (x, y) = (corner.x() as i32, corner.y() as i32);
+            Some(gdk::Rectangle::new(x, y, at.width(), at.height()))
+        });
+        // On a box, because a widget that is laid out by hand cannot hold a popover.
+        pop_at(popover, &self.body, at);
+    }
+
     /// Lists every task of a day.
     fn open_day(&self, day: Day) {
         let popover = day_popover(&self.context, &self.canvas.plan(), day);
         let at = self.canvas.more_rect(day);
-        // On a box, because a widget that is laid out by hand cannot hold a popover.
-        let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
-        let Some(corner) = self.canvas.compute_point(&self.body, &corner) else { return };
-        let (x, y) = (corner.x() as i32, corner.y() as i32);
-        let at = gdk::Rectangle::new(x, y, at.width(), at.height());
-        pop_at(&popover, &self.body, Some(at));
+        self.pop_near(&popover, Some((self.canvas.clone().upcast(), at)));
         let canvas = self.canvas.downgrade();
         popover.connect_closed(move |_| {
             if let Some(canvas) = canvas.upgrade() {
@@ -505,9 +535,24 @@ impl View for Handle {
     }
 
     fn anchor(&self, task: TaskId, _: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
-        match self.0.canvas.anchor(task) {
-            Some(at) => Some((self.0.canvas.clone().upcast(), at)),
-            None => self.0.side.anchor(task),
+        self.0.place_of(task)
+    }
+
+    fn arrangement(&self) -> Option<serde_json::Value> {
+        let (mode, undated) = (self.0.canvas.mode(), self.0.wants_side.get());
+        let known = self.0.mode_known.get();
+        known.then(|| serde_json::to_value(Arrangement { mode, undated }).ok())?
+    }
+
+    fn arrange(&self, arrangement: &serde_json::Value) {
+        match Arrangement::deserialize(arrangement) {
+            Ok(Arrangement { mode, undated }) => {
+                self.0.set_mode(mode);
+                self.0.save_mode();
+                self.0.wants_side.set(undated);
+                self.0.arrange();
+            }
+            Err(error) => tracing::warn!(%error, "a saved view has an unreadable calendar"),
         }
     }
 
@@ -518,6 +563,7 @@ impl View for Handle {
     }
 
     fn restore(&self, position: Position) {
+        self.0.mode_known.set(true);
         self.0.set_mode(if position.x > 0.0 { Mode::Week } else { Mode::Month });
         self.0.canvas.scroll_to(position.y, false);
         self.0.show_title();
