@@ -7,7 +7,7 @@ use gtk::gdk;
 use model::{Backend, Edit, Property, Scope, TaskId, ViewSettings};
 use ui_kit::Position;
 
-use crate::stage::{Stage, play, wait};
+use crate::stage::{Stage, play, until, wait};
 
 const HARBOR: Scope = Scope::Folder(folders::HARBOR_DRONE);
 const ESTUARY: Scope = Scope::Folder(folders::ESTUARY_MAPPER);
@@ -21,7 +21,12 @@ async fn open_with_lanes(folder: model::FolderId, size: (i32, i32)) -> Stage {
     let demo = DemoBackend::new();
     let lanes = r#"{"lanes":"Assignees"}"#.to_owned();
     demo.save_local(format!("board/{}", folder.0), lanes).await.expect("a place for it");
-    Stage::open(demo, Scope::Folder(folder), size).await
+    let stage = Stage::open(demo, Scope::Folder(folder), size).await;
+    // Their columns have both names: "Ines Sato, Backlog, 1 task".
+    let is_lane = |label: &str| label.matches(", ").count() == 2;
+    until("the lanes are there", || stage.columns().iter().any(|(label, _)| is_lane(label))).await;
+    stage.settle().await;
+    stage
 }
 
 #[test]
@@ -92,13 +97,13 @@ fn two_quick_steps_go_two_columns() {
         stage.context.options.update(|settings: &mut ViewSettings| {
             settings.group = Some(Property::Assignees);
         });
-        wait(100).await;
+        stage.settle().await;
         stage.context.selection.select_only(tasks::HARBOR_TRIAL);
         let commands = stage.view.commands();
         let right = commands.iter().find(|command| command.id == "move-card-right");
         right.expect("a command").run();
         right.expect("a command").run();
-        wait(200).await;
+        stage.settle().await;
         // From Ines past Mara.
         assert_eq!(stage.task(tasks::HARBOR_TRIAL).assignees, [people::RAVI]);
     });
@@ -113,7 +118,7 @@ fn the_card_that_was_pressed_is_dragged_even_if_others_go() {
         // The card above leaves the column, so another one is where the pointer is.
         let edit = Edit::SetStatus(tasks::HARBOR_TRIAL, statuses::READY);
         stage.demo.colleague(people::MARA, &edit).expect("a possible change");
-        wait(100).await;
+        stage.settle().await;
         stage.drag((300.0, 0.0));
         assert_eq!(stage.parts("dragged", ""), ["Accessibility pass"]);
         stage.view.set_visible(false);
@@ -139,7 +144,7 @@ fn a_task_that_is_deleted_during_a_drag_does_not_stop_the_others() {
         for gone in [first, above] {
             stage.demo.colleague(people::MARA, &Edit::DeleteTask(gone)).expect("possible");
         }
-        wait(100).await;
+        stage.settle().await;
         assert_eq!(stage.parts("dragged", "1 card"), ["Draft hazard log"]);
         stage.release().await;
         assert_eq!(stage.task(second).status, statuses::READY);
@@ -150,7 +155,7 @@ fn a_task_that_is_deleted_during_a_drag_does_not_stop_the_others() {
         stage.drag((300.0, 0.0));
         let gone = Edit::DeleteTask(tasks::HARBOR_TRIAL);
         stage.demo.colleague(people::MARA, &gone).expect("possible");
-        wait(100).await;
+        stage.settle().await;
         assert!(stage.parts("dragged", "").is_empty());
         stage.release().await;
     });
@@ -165,7 +170,7 @@ fn a_drag_ends_when_something_else_gets_the_keyboard() {
         stage.drag((300.0, 0.0));
         assert_eq!(stage.parts("dragged", "").len(), 1);
         gtk::prelude::GtkWindowExt::set_focus(&stage.window, None::<&gtk::Widget>);
-        wait(100).await;
+        stage.settle().await;
         assert!(stage.parts("dragged", "").is_empty());
         stage.release().await;
         assert_eq!(stage.task(tasks::HARBOR_TRIAL).status, statuses::BACKLOG);
@@ -241,12 +246,12 @@ fn going_back_does_not_jump_to_the_first_card() {
         for (position, cards) in [far, near] {
             stage.context.selection.clear();
             stage.show(HARBOR);
-            wait(200).await;
+            stage.settle().await;
             stage.context.selection.clear();
             stage.show(ESTUARY);
             assert_ne!(position, Position::default());
             stage.view.restore(position);
-            wait(500).await;
+            stage.settle().await;
             assert_eq!(stage.in_view(0), cards);
         }
     });
@@ -260,7 +265,7 @@ fn headings_stay_above_their_columns_in_a_wide_window() {
         stage.context.options.update(|settings: &mut ViewSettings| {
             settings.group = Some(Property::Importance);
         });
-        wait(200).await;
+        stage.settle().await;
         let column = stage.left_edge("Ines Sato, Normal");
         assert!((stage.left_edge("Normal, ") - column).abs() < 1.0);
         let from = stage.card("Ines Sato, High", "Depth filter tuning");
@@ -291,12 +296,12 @@ fn cards_stay_on_screen_when_the_board_gets_another_size() {
             .build();
         split.settings().set_gtk_enable_animations(false);
         stage.window.set_child(Some(&split));
-        wait(300).await;
+        stage.settle().await;
         let before = stage.in_view(0);
         assert!(!before.is_empty());
         for shown in [true, false] {
             split.set_show_sidebar(shown);
-            wait(300).await;
+            stage.settle().await;
             assert_eq!(content.current_breakpoint().is_some(), shown);
         }
         assert_eq!(stage.in_view(0), before);

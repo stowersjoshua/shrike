@@ -19,51 +19,79 @@ const COPIED: [&str; 5] = ["Title", "Status", "Assignees", "Due date", "Importan
 /// The commands behind the entries of [`task_menu`]. They have the names and keys of the table.
 pub fn commands(board: &Rc<Board>) -> Vec<Command> {
     let command = |id, title: &str, keys: &[&'static str], also, run: fn(&Board)| {
-        let weak = Rc::downgrade(board);
-        Command::new(id, title, CommandGroup::Tasks, board.call(run))
-            .keys(keys)
-            .also(also)
-            .when(move || weak.upgrade().is_some_and(|board| !board.subjects().is_empty()))
+        Command::new(id, title, CommandGroup::Tasks, board.call(run)).keys(keys).also(also)
     };
+    // Only if this is so for at least one of the tasks.
+    let when = |command: Command, is_so: fn(&Board, &Task) -> bool| {
+        let weak = Rc::downgrade(board);
+        command.when(move || {
+            weak.upgrade().is_some_and(|board| {
+                let mut ids = board.subject_ids().into_iter();
+                let data = &board.shared.context.data;
+                ids.any(|id| data.task(id).is_some_and(|task| is_so(&board, &task)))
+            })
+        })
+    };
+    let on_tasks = |command| when(command, |_, _| true);
     vec![
-        command("open-task", "Open the task", &["Return"], "", Board::open),
-        command("complete", "Complete", &["<Control>Return"], "done finish check", |board| {
-            let data = &board.shared.context.data;
-            submit(
-                &board.shared.context.edits,
-                change::complete(&board.subjects(), &data.catalog()),
-            );
-        }),
-        command(
-            "move-dates",
-            "Move the dates",
-            &["<Shift>d"],
-            "shift reschedule postpone delay",
-            Board::shift_dates,
+        on_tasks(command("open-task", "Open the task", &["Return"], "", Board::open)),
+        when(
+            command("complete", "Complete", &["<Control>Return"], "done finish check", |board| {
+                let data = &board.shared.context.data;
+                submit(
+                    &board.shared.context.edits,
+                    change::complete(&board.subjects(), &data.catalog()),
+                );
+            }),
+            |board, task| {
+                let catalog = board.shared.context.data.catalog();
+                change::complete(std::slice::from_ref(task), &catalog).is_some()
+            },
         ),
-        command("copy-tasks", "Copy", &["<Control>c"], "clipboard text", |b| b.copy(false)),
-        command("copy-links", "Copy as links", &["<Shift><Control>l"], "clipboard url", |b| {
-            b.copy(true)
-        }),
-        command(
+        when(
+            command(
+                "move-dates",
+                "Move the dates",
+                &["<Shift>d"],
+                "shift reschedule postpone delay",
+                Board::shift_dates,
+            ),
+            |_, task| task.schedule.due().is_some(),
+        ),
+        on_tasks(command("copy-tasks", "Copy", &["<Control>c"], "clipboard text", |b| {
+            b.copy(false)
+        })),
+        on_tasks(command(
+            "copy-links",
+            "Copy as links",
+            &["<Shift><Control>l"],
+            "clipboard url",
+            |b| b.copy(true),
+        )),
+        on_tasks(command(
             "delete-tasks",
             "Move to the recycle bin",
             &["Delete"],
             "delete remove trash",
             |board| submit(&board.shared.context.edits, change::delete(&board.subjects())),
-        ),
+        )),
     ]
 }
 
 impl Board {
     /// The tasks a command changes: the selected ones, or else the one under the cursor.
     fn subjects(&self) -> Vec<Task> {
-        let context = &self.shared.context;
-        let mut ids = context.selection.ids();
+        let ids = self.subject_ids().into_iter();
+        ids.filter_map(|id| self.shared.context.data.task(id)).collect()
+    }
+
+    fn subject_ids(&self) -> Vec<TaskId> {
+        let selection = &self.shared.context.selection;
+        let mut ids = selection.ids();
         if ids.is_empty() {
-            ids.extend(context.selection.cursor());
+            ids.extend(selection.cursor());
         }
-        ids.into_iter().filter_map(|id| context.data.task(id)).collect()
+        ids
     }
 
     pub fn open(&self) {

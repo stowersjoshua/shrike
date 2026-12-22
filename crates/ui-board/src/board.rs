@@ -7,11 +7,11 @@ use std::time::Instant;
 
 use adw::prelude::*;
 use gtk::{accessible, gdk, glib};
-use model::query::Context;
+use model::query::{Context, Key};
 use model::{Edit, Filter, Problem, Property, Scope, TaskId};
 use serde::Deserialize;
 use ui_kit::{
-    Command, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
+    Command, Draft, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
     nothing_to_show, why_missing,
 };
 
@@ -305,14 +305,18 @@ impl Board {
         self.holder.set_child(Some(page));
     }
 
-    fn press(&self, press: Press) {
+    /// What a new task in a column begins with, if one can be created there.
+    pub fn draft_in(&self, column: &Key) -> Option<Draft> {
+        let plan = self.plan()?;
+        change::draft(plan.by, column, plan.workflow, &self.shared.context.data.catalog())
+    }
+
+    pub fn press(&self, press: Press) {
         let Some(plan) = self.plan() else { return };
         match press {
             Press::Add(key) => {
-                let context = &self.shared.context;
-                let catalog = context.data.catalog();
-                if let Some(draft) = change::draft(plan.by, &key, plan.workflow, &catalog) {
-                    context.navigate.new_task(draft);
+                if let Some(draft) = self.draft_in(&key) {
+                    self.shared.context.navigate.new_task(draft);
                 }
             }
             Press::Toggle(part, key) => {
