@@ -56,6 +56,7 @@ impl Gantt {
         }
         drop((marks, chart));
         self.canvas.redraw(&[Layer::Tint, Layer::Front]);
+        self.speak_cursor();
     }
 
     /// Changes the shared selection without scrolling to it.

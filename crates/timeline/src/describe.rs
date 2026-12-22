@@ -3,7 +3,8 @@
 use jiff::civil::Date;
 use model::{Link, LinkKind, MINUTES_PER_DAY, Schedule, TaskId};
 
-use crate::{Change, Plan, Preview, Role};
+use crate::lag::spoken_lag;
+use crate::{Change, Limit, Plan, Preview, Role, Rows};
 
 /// Dates in a short form, such as "Jan 14 → Jan 28". The year is added where it is not this year.
 pub fn dates(schedule: &Schedule, today: Date) -> String {
@@ -86,6 +87,32 @@ pub fn describe_task(plan: &Plan, task: TaskId, today: Date) -> String {
     parts.join(", ")
 }
 
+/// The tasks before and after a task by name, such as "Waits for Survey and Permit. Followed by
+/// Print". Empty if it has no links.
+pub fn describe_links(plan: &Plan, task: TaskId) -> String {
+    let Some(at) = plan.position(task) else { return String::new() };
+    let title = |other: u32| plan.at(other).title.as_str();
+    let mut parts = Vec::new();
+    let before = plan.graph.predecessors(at).map(|(_, other)| title(other));
+    parts.extend(list(before).map(|names| format!("Waits for {names}")));
+    let after = plan.graph.successors(at).map(|(_, other)| title(other));
+    parts.extend(list(after).map(|names| format!("Followed by {names}")));
+    parts.join(". ")
+}
+
+/// The first few names and how many there are beside them.
+fn list<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
+    const MOST: usize = 4;
+    let names: Vec<&str> = names.collect();
+    if names.len() > MOST {
+        let more = names.len() - MOST + 1;
+        return Some(format!("{} and {more} more", names[..MOST - 1].join(", ")));
+    }
+    let (last, first) = names.split_last()?;
+    let first = first.join(", ");
+    Some(if first.is_empty() { (*last).into() } else { format!("{first} and {last}") })
+}
+
 /// A link in words, such as "“Survey” to “Report”, finish to start, 2 days later".
 pub fn describe_link(plan: &Plan, link: &Link) -> String {
     let title = |id| plan.task(id).map_or("a task outside this view", |t| &t.title);
@@ -97,8 +124,8 @@ pub fn describe_link(plan: &Plan, link: &Link) -> String {
     };
     let lag = match link.lag {
         0 => String::new(),
-        lag if lag > 0 => format!(", {} later", duration(lag)),
-        lag => format!(", {} earlier", duration(-lag)),
+        lag if lag > 0 => format!(", {} later", spoken_lag(lag)),
+        lag => format!(", {} earlier", spoken_lag(lag)),
     };
     format!("“{}” to “{}”, {kind}{lag}", title(link.predecessor), title(link.successor))
 }
@@ -127,13 +154,112 @@ pub fn tooltip(plan: &Plan, preview: &Preview, today: Date) -> Vec<String> {
     if let Some(minutes) = change.to.duration() {
         first = format!("{first} · {}", duration(minutes));
     }
-    let mut lines = vec![first];
-    lines.extend(shift_text(preview, change.from.span(), change.to.span()));
+    let mut lines = Vec::new();
+    let several = preview.selected() > 1;
+    if several {
+        lines.push(several_text(preview));
+    }
+    lines.push(first);
+    if !several {
+        lines.extend(shift_text(preview, change.from.span(), change.to.span()));
+    }
     lines.extend(others(preview, "moves too", "move too"));
+    lines.extend(squeezed(plan, preview));
+    if preview.without_dates > 0 {
+        let stay = count(preview.without_dates, "task has no dates", "tasks have no dates");
+        lines.push(format!(
+            "{stay} and {}",
+            if preview.without_dates == 1 { "stays" } else { "stay" }
+        ));
+    }
     if preview.holds_start {
-        lines.push("Later than its links need: Wrike will hold this start".into());
+        lines.push(if several {
+            "Some start later than their links need: Wrike will hold them".into()
+        } else {
+            "Later than its links need: Wrike will hold this start".into()
+        });
+    }
+    lines.extend(stop_text(plan, preview));
+    lines
+}
+
+/// "3 tasks, 2 working days later".
+fn several_text(preview: &Preview) -> String {
+    let tasks = count(preview.selected(), "task", "tasks");
+    match shift_by(preview.days) {
+        Some(shift) => format!("{tasks}, {shift}"),
+        None => tasks,
+    }
+}
+
+fn shift_by(days: i64) -> Option<String> {
+    let text = count(days.unsigned_abs() as usize, "working day", "working days");
+    match days {
+        0 => None,
+        1.. => Some(format!("{text} later")),
+        _ => Some(format!("{text} earlier")),
+    }
+}
+
+/// What several tasks did, such as "Moved 3 tasks 2 working days later". `None` for one task.
+pub fn moved_text(preview: &Preview) -> Option<String> {
+    let tasks = Some(preview.selected()).filter(|tasks| *tasks > 1)?;
+    let shift = shift_by(preview.days).map_or_else(String::new, |shift| format!(" {shift}"));
+    Some(format!("Moved {tasks} tasks{shift}"))
+}
+
+/// Says what mixing weekend work and other work does to the gaps between moved tasks.
+fn squeezed(plan: &Plan, preview: &Preview) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut pushed = preview.own().filter(|c| c.extra > 0);
+    match (pushed.next(), pushed.count()) {
+        (None, _) => {}
+        (Some(first), 0) => {
+            let days = count(first.extra as usize, "day", "days");
+            lines.push(format!("{} moves {days} further to stay in order", name(plan, first.task)));
+        }
+        (Some(_), more) => lines.push(format!("{} tasks move further to stay in order", more + 1)),
+    }
+    match preview.rooms() {
+        [] => {}
+        [room] => {
+            let link = plan.link(room.link);
+            let ends = link.map_or_else(String::new, |link| {
+                format!(" from {} to {}", name(plan, link.predecessor), name(plan, link.successor))
+            });
+            let (before, after) = (duration(room.before), duration(room.after));
+            lines.push(format!("Room{ends}: {after}, was {before}"));
+        }
+        more => lines.push(format!("Room between tasks changes at {} links", more.len())),
     }
     lines
+}
+
+fn name(plan: &Plan, task: TaskId) -> String {
+    plan.task(task).map_or_else(|| "A task".into(), |task| format!("“{}”", task.title))
+}
+
+/// Why a change does not go further. `None` if nothing stops it.
+pub fn stop_text(plan: &Plan, preview: &Preview) -> Option<String> {
+    let stop = preview.stopped?;
+    let limit = match stop.limit {
+        Limit::First => "January 1, 1970 is the first",
+        Limit::Last => "December 31, 2099 is the last",
+    };
+    Some(if stop.task == preview.task {
+        format!("{limit} date that Wrike accepts")
+    } else {
+        format!("{} can go no further: {limit} date that Wrike accepts", name(plan, stop.task))
+    })
+}
+
+/// Says that some of the moved tasks have no row. `None` if all have one.
+pub fn hidden_text(preview: &Preview, rows: &Rows) -> Option<String> {
+    match preview.hidden(rows) {
+        0 => None,
+        1 => Some("1 of them is hidden in the list".into()),
+        hidden => Some(format!("{hidden} of them are hidden in the list")),
+    }
 }
 
 fn shift_text(
@@ -179,7 +305,15 @@ pub fn announce(plan: &Plan, preview: &Preview, today: Date) -> String {
         };
     }
     let Some(change) = preview.change_of(preview.task) else { return title.into() };
-    let mut parts = vec![title.into(), spoken_dates(&change.to, today)];
+    let dates = spoken_dates(&change.to, today);
+    let mut parts = match moved_text(preview) {
+        Some(moved) => vec![moved, format!("{title} to {dates}")],
+        None => vec![title.into(), dates],
+    };
     parts.extend(others(preview, "moved", "moved"));
-    parts.join(", ")
+    let said = parts.join(", ");
+    match stop_text(plan, preview) {
+        Some(stop) => format!("{said}. {stop}"),
+        None => said,
+    }
 }

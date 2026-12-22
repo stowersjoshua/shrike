@@ -10,6 +10,7 @@
 //! * [`follow`], [`camera`], [`choice`]: its data, what is on screen, and what the user chose
 //! * [`pointer`], [`keys`], [`popovers`]: input
 //! * [`edit`]: from a preview to an edit
+//! * [`spoken`]: the rows for screen readers
 
 mod camera;
 mod canvas;
@@ -22,6 +23,7 @@ mod keys;
 mod parts;
 mod pointer;
 mod popovers;
+mod spoken;
 #[cfg(test)]
 mod tests;
 mod view;

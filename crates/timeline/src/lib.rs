@@ -17,24 +17,33 @@ mod graph;
 mod header;
 mod hit;
 mod interaction;
+mod lag;
 mod moves;
 mod plan;
+mod range;
 mod route;
 mod rows;
 mod rules;
 mod scale;
+mod together;
 mod work;
 
 pub use critical::{CriticalPath, Float, critical_path};
 pub use day::{Days, date_of, day_number};
-pub use describe::{announce, bar_label, dates, describe_link, describe_task, duration, tooltip};
+pub use describe::{
+    announce, bar_label, dates, describe_link, describe_links, describe_task, duration,
+    hidden_text, moved_text, stop_text, tooltip,
+};
 pub use geometry::{BarKind, BarShape, LinkShape, Metrics, Point, Rect, Scene, Viewport, layout};
 pub use header::{Header, HeaderCell, days_off, header, today_x};
 pub use hit::{Hit, hit_test};
 pub use interaction::{Cursor, Input, Interaction, Reaction, Scroll, Stage};
-pub use moves::{Change, Command, PendingLink, Preview, Role, TaskChange, nudge};
+pub use lag::{lag_text, parse_lag};
+pub use moves::{Change, Command, PendingLink, Preview, Role, TaskChange, nudge, nudge_all};
 pub use plan::Plan;
+pub use range::{Limit, Stop};
 pub use route::{End, Port, Route, route};
 pub use rows::{Item, Line, Row, RowId, RowQuery, Rows, Span, Splice};
 pub use rules::{LinkRefusal, check_link, link_kind};
 pub use scale::{Scale, Zoom};
+pub use together::RoomChange;

@@ -166,6 +166,7 @@ impl Gantt {
     fn connect(&self) {
         let (data, canvas) = (&self.context.data, &self.canvas);
         canvas.on_scroll(self.call(Self::scrolled));
+        canvas.on_ask(self.call(Self::speak_rows));
         let weak = self.this.clone();
         canvas.on_resize(move |width, height| {
             if let Some(this) = weak.upgrade() {
@@ -183,6 +184,7 @@ impl Gantt {
                     this.finish_nudge();
                 }
                 this.canvas.redraw(&[Layer::Front]);
+                this.speak_cursor();
             });
             move |_| changed()
         });
@@ -322,6 +324,7 @@ impl Gantt {
     }
 
     pub fn redraw(&self) {
+        self.canvas.outdated_rows();
         self.canvas.redraw(&Layer::ALL);
     }
 

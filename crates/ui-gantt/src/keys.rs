@@ -22,6 +22,8 @@ impl Gantt {
         let weak = self.this.clone();
         let has_task =
             move || weak.upgrade().is_some_and(|this| this.context.selection.cursor().is_some());
+        let weak = self.this.clone();
+        let can_move = move || weak.upgrade().is_some_and(|this| this.movers(Kind::Move).is_some());
         let mut all = vec![
             Command::new("go-to-today", "Go to today", Timeline, self.call(Self::go_to_today))
                 .keys(&["t"]),
@@ -42,7 +44,7 @@ impl Gantt {
             )
             .keys(&["<Control>Right"])
             .also("reschedule")
-            .when(has_task.clone()),
+            .when(can_move.clone()),
             Command::new(
                 "move-earlier",
                 "Move one working day earlier",
@@ -51,7 +53,7 @@ impl Gantt {
             )
             .keys(&["<Control>Left"])
             .also("reschedule")
-            .when(has_task.clone()),
+            .when(can_move.clone()),
             Command::new(
                 "due-later",
                 "Make due one working day later",
@@ -78,7 +80,7 @@ impl Gantt {
             )
             .keys(&["<Shift>d"])
             .also("chain dependents shift days")
-            .when(has_task.clone()),
+            .when(can_move.clone()),
             Command::new(
                 "link-to",
                 "Link to a task that waits for this one…",
@@ -304,20 +306,10 @@ impl Gantt {
     }
 
     fn go_to_row(&self, row: usize, state: gdk::ModifierType) {
+        // Also what tells a screen reader about the row.
         self.select_row(row, state);
-        let text = {
-            let mut chart = self.chart.borrow_mut();
-            chart.reveal_row(row);
-            chart.row(row).map(|row| match row.item {
-                Item::Task(id) => timeline::describe_task(&chart.plan, id, chart.today),
-                Item::Folder(_) => {
-                    let state = if row.collapsed { "collapsed" } else { "expanded" };
-                    format!("{}, {state}", chart.title(row.item))
-                }
-            })
-        };
+        self.chart.borrow_mut().reveal_row(row);
         self.place(None);
-        self.say(&text.unwrap_or_default());
     }
 
     /// Left closes a row, or goes to the one that contains it.
@@ -332,7 +324,6 @@ impl Gantt {
         };
         if open {
             self.fold(at, true);
-            self.say("Collapsed");
         } else if let Some(parent) = parent {
             self.go_to_row(parent, NONE);
         }
@@ -345,7 +336,6 @@ impl Gantt {
         match row {
             Some(row) if row.collapsed => {
                 self.fold(at, false);
-                self.say("Expanded");
             }
             Some(row) if row.expandable => self.go_to_row(at + 1, NONE),
             _ => {}

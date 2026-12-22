@@ -101,6 +101,8 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
     for link in scene.links.iter().filter(|l| preview.conflict(l.link).is_some()) {
         if link.conflict {
             plan::link(pen, link, left, top, pen.palette.error, 2.0);
+        } else if preview.room(link.link).is_some() {
+            plan::link(pen, link, left, top, pen.palette.accent, 2.0);
         } else {
             plan::link(pen, link, left, top, plan::link_color(pen), 1.0);
         }
@@ -113,7 +115,7 @@ fn moved(pen: &Pen<'_>, chart: &Chart, preview: &Preview, scene: &Scene, left: f
         let Some(task) = bar.task() else { continue };
         let role = preview.change_of(task).filter(|c| c.from != c.to).map(|c| c.role);
         match role {
-            Some(Role::Dragged | Role::Chain) => {
+            Some(Role::Dragged | Role::Selected | Role::Chain) => {
                 plan::bar(pen, chart, bar, left, top);
                 plan::label(pen, chart, bar, left, top);
             }
@@ -287,7 +289,7 @@ fn note(pen: &Pen<'_>, chart: &Chart, marks: &Marks) {
     let (lines, at) = match (dragging, &marks.note) {
         (Some(preview), _) => {
             let Some(at) = marks.pointer else { return };
-            (timeline::tooltip(&chart.plan, preview, chart.today), at)
+            (chart.explained(preview), at)
         }
         (None, Some((lines, at))) => (lines.clone(), *at),
         (None, None) => return,

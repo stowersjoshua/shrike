@@ -28,6 +28,15 @@ const PASSED: &str = "passed on stage";
 
 /// Runs a test with a display.
 pub fn on_stage<F: FnOnce()>(test: F) {
+    start(test, false);
+}
+
+/// Runs a test with a display and a bus for screen readers, both of its own.
+pub fn on_stage_with_readers<F: FnOnce()>(test: F) {
+    start(test, true);
+}
+
+fn start<F: FnOnce()>(test: F, readers: bool) {
     if std::env::var_os(INSIDE).is_some() {
         adw::init().expect("a display");
         ui_kit::init();
@@ -45,8 +54,13 @@ pub fn on_stage<F: FnOnce()>(test: F) {
     std::fs::create_dir_all(&home).unwrap();
     let private = std::os::unix::fs::PermissionsExt::from_mode(0o700);
     std::fs::set_permissions(&home, private).unwrap();
-    let output = Command::new("timeout")
-        .args(["100", "cage", "--"])
+    let mut stage = Command::new("timeout");
+    stage.arg("100");
+    if readers {
+        stage.args(["dbus-run-session", "--"]);
+    }
+    stage
+        .args(["cage", "--"])
         .arg(std::env::current_exe().unwrap())
         .args(["--exact", name, "--include-ignored", "--nocapture"])
         .env(INSIDE, "1")
@@ -55,18 +69,20 @@ pub fn on_stage<F: FnOnce()>(test: F) {
         .env("XDG_RUNTIME_DIR", &home)
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &home)
-        .env("DBUS_SESSION_BUS_ADDRESS", "disabled:")
         .env("WLR_BACKENDS", "headless")
         .env("WLR_RENDERER", "pixman")
         .env("WLR_LIBINPUT_NO_DEVICES", "1")
         .env("GDK_BACKEND", "wayland")
         .env("GDK_DEBUG", "no-portals")
         .env("GSETTINGS_BACKEND", "memory")
-        .env("GSK_RENDERER", "cairo")
+        .env("GSK_RENDERER", "cairo");
+    if readers {
+        stage.env("GTK_A11Y", "atspi");
+    } else {
         // Without a bus for assistive technology, GTK would crash on an announcement.
-        .env("GTK_A11Y", "none")
-        .output()
-        .expect("run this with ./dev/run, which has the compositor");
+        stage.env("GTK_A11Y", "none").env("DBUS_SESSION_BUS_ADDRESS", "disabled:");
+    }
+    let output = stage.output().expect("run this with ./dev/run, which has the compositor");
     std::fs::remove_dir_all(&home).unwrap();
     let said = String::from_utf8_lossy(&output.stdout);
     let wrong = String::from_utf8_lossy(&output.stderr);

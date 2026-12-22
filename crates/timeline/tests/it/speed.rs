@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use jiff::civil::Weekday;
 use model::{Link, LinkKind, Scope, Task, TaskId, TaskPatch, WorkCalendar};
-use timeline::{Command, Input, Interaction, Plan, critical_path, nudge};
+use timeline::{Command, Input, Interaction, Plan, critical_path, nudge, nudge_all};
 
 use crate::fixture::{
     AIRFRAME, NAVIGATION, ROOT, Screen, TaskExt, day, everything, link, milestone, plan, planned,
@@ -122,6 +122,18 @@ fn targets_for_a_large_plan() {
     let chain = nudge(whole, TaskId(0), Command::Chain(1)).unwrap();
     println!("{} tasks in the chain", chain.changes().len());
     measure("preview of a chain", ms(8), || nudge(whole, TaskId(0), Command::Chain(1)));
+    let selected: Vec<TaskId> = (0..200).map(|at| TaskId(at * 23)).collect();
+    let mut days = 0;
+    measure("preview of 200 selected tasks", ms(2), || {
+        days = days % 40 + 1;
+        nudge_all(whole, selected[7], &selected, Command::Move(days))
+    });
+    measure("the same, years away", ms(2), || {
+        nudge_all(whole, selected[7], &selected, Command::Move(2_000))
+    });
+    measure("the same, beyond the last date", ms(4), || {
+        nudge_all(whole, selected[7], &selected, Command::Move(200_000))
+    });
     measure("lay out one viewport with that preview", ms(1), || {
         let metrics = timeline::Metrics::COMPACT;
         timeline::layout(&screen.rows, screen.scale, screen.view, &metrics, Some(&chain))

@@ -1,12 +1,13 @@
 //! The pointer: hovering, dragging, linking and scrolling at the edges.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use model::{EditBatch, LinkKind, Schedule, TaskId};
 
 use crate::moves::{self, PendingLink};
 use crate::{
-    Change, End, Hit, LinkRefusal, Metrics, Plan, Point, Preview, RowId, Rows, Scale, Scene, Span,
+    End, Hit, LinkRefusal, Metrics, Plan, Point, Preview, RowId, Rows, Scale, Scene, Span,
     Viewport, check_link, date_of, hit_test, link_kind,
 };
 
@@ -21,6 +22,8 @@ pub struct Stage<'a> {
     pub metrics: &'a Metrics,
     /// What is on screen now.
     pub scene: &'a Scene,
+    /// Dragging one of these moves all of them. Only read when a drag begins.
+    pub selected: &'a HashSet<TaskId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,6 +138,9 @@ pub struct Interaction {
     pointer: Option<(Point, bool)>,
     hover: Option<Hit>,
     preview: Option<Preview>,
+    /// What moves with the dragged bar. Stays the same until the button is released, even if the
+    /// selection changes.
+    group: Vec<TaskId>,
 }
 
 impl Interaction {
@@ -240,14 +246,24 @@ impl Interaction {
             if (at.x - from.x).hypot(at.y - from.y) < stage.metrics.drag_threshold {
                 return Reaction::default();
             }
+            self.group.clear();
             self.state = match stage.drag(hit) {
-                Some(drag) => State::Dragging { drag, day },
+                Some(drag) => {
+                    if let Drag::Move(task) = drag
+                        && stage.selected.contains(&task)
+                    {
+                        self.group.extend(stage.selected);
+                        self.group.sort_unstable();
+                    }
+                    State::Dragging { drag, day }
+                }
                 None => State::Spent,
             };
             self.hover = None;
         }
         match self.state {
-            State::Dragging { drag, day } => match stage.preview(drag, day, at, shift) {
+            State::Dragging { drag, day } => match stage.preview(drag, &self.group, day, at, shift)
+            {
                 Some(preview) => {
                     let redraw = self.preview.as_ref() != Some(&preview);
                     self.preview = Some(preview);
@@ -314,27 +330,30 @@ impl Stage<'_> {
         }
     }
 
-    fn preview(&self, drag: Drag, grabbed: f64, at: Point, shift: bool) -> Option<Preview> {
-        let calendar = self.plan.calendar();
+    fn preview(
+        &self,
+        drag: Drag,
+        group: &[TaskId],
+        grabbed: f64,
+        at: Point,
+        shift: bool,
+    ) -> Option<Preview> {
         let pointer = self.scale.day_at(at.x);
         let moved = (pointer - grabbed).round() as i32;
         match drag {
-            Drag::Move(task) => moves::drag_by(self.plan, task, moved, shift),
+            Drag::Move(task) => moves::drag_by(self.plan, task, group, moved, shift),
             Drag::Resize(task, end) => {
                 let schedule = self.plan.task(task)?.schedule;
                 let Some(Span::Bar(days)) = Span::of(&schedule) else { return None };
-                let to = |day: i32| calendar.snap(&schedule, date_of(day), date_of(day + moved));
-                let (change, to) = match end {
-                    End::Start => (Change::Start, calendar.resize_start(schedule, to(days.start))),
-                    End::Finish => (Change::Due, calendar.resize_due(schedule, to(days.end - 1))),
-                };
-                moves::replace(self.plan, change, task, to)
+                let from = if end == End::Start { days.start } else { days.end - 1 };
+                let to = date_of(from.saturating_add(moved));
+                let to = self.plan.calendar().snap(&schedule, date_of(from), to);
+                moves::resize(self.plan, task, end, to)
             }
             Drag::Schedule(task) => {
                 let Schedule::Backlog { .. } = self.plan.task(task)?.schedule else { return None };
                 let day = |at: f64| date_of(at.floor() as i32);
-                let to = calendar.plan(day(grabbed), day(pointer), false);
-                moves::replace(self.plan, Change::Schedule, task, to)
+                moves::schedule(self.plan, task, day(grabbed), day(pointer))
             }
             Drag::Link(task, end, id) => {
                 let row = self.rows.position(id)?;

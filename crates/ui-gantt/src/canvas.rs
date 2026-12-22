@@ -7,6 +7,8 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 
+use crate::spoken::SpokenRow;
+
 /// What is drawn on its own, from bottom to top.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
@@ -99,6 +101,18 @@ mod imp {
         pub sheets: OnceCell<Vec<super::Sheet>>,
         pub on_scroll: OnceCell<Box<dyn Fn()>>,
         pub on_resize: OnceCell<Box<dyn Fn(i32, i32)>>,
+        /// For screen readers: the list, and its rows from top to bottom.
+        pub list: OnceCell<SpokenRow>,
+        pub rows: RefCell<Vec<SpokenRow>>,
+        /// Rows that somebody may be asking about right now. Dropped a little later.
+        pub leaving: RefCell<Vec<SpokenRow>>,
+        /// Something changed since the rows were brought up to date.
+        pub rows_outdated: Cell<bool>,
+        /// The rows are being brought up to date, and GTK looks at them for that.
+        pub telling: Cell<bool>,
+        /// A row has the focus for screen readers, and not the canvas.
+        pub row_focused: Cell<bool>,
+        pub on_ask: OnceCell<Box<dyn Fn()>>,
     }
 
     impl Default for Canvas {
@@ -112,6 +126,13 @@ mod imp {
                 sheets: OnceCell::new(),
                 on_scroll: OnceCell::new(),
                 on_resize: OnceCell::new(),
+                list: OnceCell::new(),
+                rows: RefCell::default(),
+                leaving: RefCell::default(),
+                rows_outdated: Cell::new(true),
+                telling: Cell::new(false),
+                row_focused: Cell::new(false),
+                on_ask: OnceCell::new(),
             }
         }
     }
@@ -160,11 +181,11 @@ mod imp {
         const NAME: &'static str = "GanttCanvas";
         type Type = super::Canvas;
         type ParentType = gtk::Widget;
-        type Interfaces = (gtk::Scrollable,);
+        type Interfaces = (gtk::Scrollable, gtk::Accessible);
 
         fn class_init(class: &mut Self::Class) {
             class.set_css_name("gantt");
-            // One thing with keys of its own, whose parts are read out as announcements.
+            // It has keys of its own, and menus and forms besides the rows.
             class.set_accessible_role(gtk::AccessibleRole::Application);
         }
     }
@@ -201,6 +222,17 @@ mod imp {
             if let Some(f) = self.on_resize.get() {
                 f(width, height);
             }
+        }
+    }
+
+    impl AccessibleImpl for Canvas {
+        fn platform_state(&self, state: gtk::AccessiblePlatformState) -> bool {
+            let hidden = state == gtk::AccessiblePlatformState::Focused && self.row_focused.get();
+            !hidden && self.parent_platform_state(state)
+        }
+
+        fn first_accessible_child(&self) -> Option<gtk::Accessible> {
+            Some(self.obj().list().clone().upcast())
         }
     }
 
@@ -245,6 +277,77 @@ impl Canvas {
 
     pub fn on_resize(&self, f: impl Fn(i32, i32) + 'static) {
         let _new = self.imp().on_resize.set(Box::new(f));
+    }
+
+    // ---- Rows for screen readers ----
+
+    /// `f` brings the rows up to date with [`set_rows`](Self::set_rows).
+    pub fn on_ask(&self, f: impl Fn() + 'static) {
+        let _new = self.imp().on_ask.set(Box::new(f));
+    }
+
+    pub fn list(&self) -> &SpokenRow {
+        self.imp().list.get_or_init(|| SpokenRow::list(self))
+    }
+
+    /// Called when somebody asks what is in the list.
+    pub fn first_row(&self) -> Option<SpokenRow> {
+        let imp = self.imp();
+        if imp.rows_outdated.get()
+            && !imp.telling.get()
+            && let Some(ask) = imp.on_ask.get()
+        {
+            imp.rows_outdated.set(false);
+            self.telling(ask);
+        }
+        imp.rows.borrow().first().cloned()
+    }
+
+    pub fn rows(&self) -> Vec<SpokenRow> {
+        self.imp().rows.borrow().clone()
+    }
+
+    pub fn set_rows(&self, rows: Vec<SpokenRow>) {
+        let mut old = self.imp().rows.replace(rows.clone());
+        old.retain(|row| !rows.contains(row));
+        if old.is_empty() {
+            return;
+        }
+        // GTK may be answering a question about one of them.
+        let waits = !self.imp().leaving.borrow().is_empty();
+        self.imp().leaving.borrow_mut().append(&mut old);
+        if !waits {
+            let weak = self.downgrade();
+            glib::idle_add_local_once(move || {
+                if let Some(this) = weak.upgrade() {
+                    drop(this.imp().leaving.take());
+                }
+            });
+        }
+    }
+
+    /// The rows are brought up to date when somebody asks for them next.
+    pub fn outdated_rows(&self) {
+        self.imp().rows_outdated.set(true);
+    }
+
+    /// Runs what changes the rows, without taking what GTK looks up meanwhile for a question.
+    pub fn telling(&self, f: impl FnOnce()) {
+        let before = self.imp().telling.replace(true);
+        f();
+        self.imp().telling.set(before);
+    }
+
+    pub fn set_row_focused(&self, on: bool) {
+        if self.imp().row_focused.replace(on) != on {
+            self.update_platform_state(gtk::AccessiblePlatformState::Focused);
+        }
+    }
+
+    pub fn row_after(&self, row: &SpokenRow) -> Option<SpokenRow> {
+        let rows = self.imp().rows.borrow();
+        let at = rows.iter().position(|other| other == row)?;
+        rows.get(at + 1).cloned()
     }
 
     pub fn redraw(&self, layers: &[Layer]) {

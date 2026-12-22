@@ -329,7 +329,10 @@ impl Gantt {
 
     /// Hands input to `timeline` and does what it answers.
     pub fn act(&self, input: Input) -> Reaction {
-        let mut reaction = self.chart.borrow_mut().handle(input);
+        let mut reaction = {
+            let marks = self.marks.borrow();
+            self.chart.borrow_mut().handle(input, &marks.selected)
+        };
         if let (Some(_), Some(done)) = (reaction.edits.take(), reaction.done.take()) {
             self.commit(done, true);
         }

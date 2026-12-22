@@ -1,0 +1,8 @@
+# Before several tasks and everything linked to them move.
+style light
+open "Harbor Drone" gantt
+click row:"Machine prototype frame"
+ctrl-click row:"Seal supplier selected"
+ctrl-click row:"Navigation"
+ctrl-click row:"Shoreline drift model"
+key shift+d

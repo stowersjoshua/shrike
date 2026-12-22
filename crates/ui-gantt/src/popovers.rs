@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Edit, EditBatch, LinkId, LinkKind, MINUTES_PER_DAY, TaskId};
-use timeline::{End, Hit, Point, check_link, describe_link};
+use timeline::{End, Hit, Point, check_link, describe_link, lag_text, parse_lag};
 use ui_kit::{Choice, Mark, Pick, describe, picker, pop_at};
 
 use crate::canvas::Layer;
@@ -241,18 +241,11 @@ impl Gantt {
         describe::set_label(&kind, "Kind of link");
         kind.set_widget_name("link-kind");
 
-        let lag = gtk::SpinButton::with_range(-999.0, 999.0, 1.0);
-        let days = link.lag as f64 / MINUTES_PER_DAY as f64;
-        lag.set_digits(if days.fract() == 0.0 { 0 } else { 2 });
-        lag.set_value(days);
-        // Hundredths of a day are not exact, so only another text is another lag.
+        let (lag, hint) = lag_field(link.lag);
         let shown = lag.text();
-        lag.set_hexpand(true);
-        describe::set_label(&lag, "Working days between them");
-        lag.set_widget_name("link-lag");
         let lag_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         lag_row.append(&lag);
-        lag_row.append(&gtk::Label::new(Some("working days between")));
+        lag_row.append(&gtk::Label::new(Some("of work between")));
 
         let remove =
             gtk::Button::builder().label("Remove link").css_classes(["destructive-action"]).build();
@@ -268,6 +261,7 @@ impl Gantt {
         content.append(&title);
         content.append(&kind);
         content.append(&lag_row);
+        content.append(&hint);
         content.append(&remove);
         let popover = gtk::Popover::builder().child(&content).has_arrow(false).build();
 
@@ -296,14 +290,16 @@ impl Gantt {
             }
         });
         popover.add_controller(escape);
-        lag.connect_activate({
-            let popover = popover.downgrade();
-            move |_| {
-                if let Some(popover) = popover.upgrade() {
+        // The text inside also tells of the first Enter, which the field keeps for itself.
+        if let Some(text) = lag.delegate().and_downcast::<gtk::Text>() {
+            let (popover, lag) = (popover.downgrade(), lag.downgrade());
+            text.connect_activate(move |_| {
+                let understood = lag.upgrade().is_some_and(|lag| read_lag(&lag).is_some());
+                if let Some(popover) = popover.upgrade().filter(|_| understood) {
                     popover.popdown();
                 }
-            }
-        });
+            });
+        }
         let weak = self.this.clone();
         popover.connect_closed(move |_| {
             let Some(this) = weak.upgrade() else { return };
@@ -313,12 +309,16 @@ impl Gantt {
             if let Some(current) = current.filter(|_| keep.get()) {
                 let chosen = KINDS.get(kind.selected() as usize).map(|k| k.0);
                 let kind = chosen.filter(|kind| *kind != link.kind).unwrap_or(current.kind);
-                lag.update(); // Takes over a number that was typed and not confirmed.
-                let minutes = if lag.text() == shown {
-                    current.lag
-                } else {
-                    (lag.value() * MINUTES_PER_DAY as f64).round() as i64
-                };
+                // The text also counts if it was not confirmed with Enter.
+                let typed = if lag.text() == shown { Some(current.lag) } else { read_lag(&lag) };
+                let minutes = typed.unwrap_or(current.lag);
+                if typed.is_none() {
+                    let text = lag.text();
+                    this.explain(vec![
+                        format!("The lag stays: “{text}” is not a time"),
+                        LAG.into(),
+                    ]);
+                }
                 if (kind, minutes) != (current.kind, current.lag) {
                     let edit = Edit::ChangeLink { link: id, kind, lag: minutes };
                     this.context.edits.submit_one("Link changed", edit);
@@ -357,9 +357,9 @@ impl Gantt {
     /// Asks how far to move a task with everything that is linked to it, and shows the result
     /// while the number is typed.
     pub fn ask_chain(&self) {
-        let Some(task) = self.context.selection.cursor() else { return };
+        let Some(movers) = self.movers(Kind::Chain) else { return };
         self.finish_nudge();
-        if !self.try_nudge(task, Kind::Chain, 1) {
+        if !self.try_nudge(movers.clone(), 1) {
             return;
         }
         let days = gtk::SpinButton::with_range(-999.0, 999.0, 1.0);
@@ -373,13 +373,13 @@ impl Gantt {
         line.append(&days);
         line.append(&gtk::Label::new(Some("working days")));
         line.append(&move_it);
-        let title = gtk::Label::builder()
-            .label("Move the task and everything linked to it")
-            .xalign(0.0)
-            .css_classes(["heading"])
-            .build();
+        let (title, them) = match movers.count() {
+            1 => ("Move the task and everything linked to it".to_owned(), "it"),
+            count => (format!("Move {count} tasks and everything linked to them"), "them"),
+        };
+        let title = gtk::Label::builder().label(title).xalign(0.0).css_classes(["heading"]).build();
         let hint = gtk::Label::builder()
-            .label("A negative number moves it earlier.")
+            .label(format!("A negative number moves {them} earlier."))
             .xalign(0.0)
             .css_classes(["dimmed", "caption"])
             .build();
@@ -399,7 +399,7 @@ impl Gantt {
         let weak = self.this.clone();
         days.connect_value_changed(move |days| {
             if let Some(this) = weak.upgrade() {
-                this.try_nudge(task, Kind::Chain, days.value() as i64);
+                this.try_nudge(movers.clone(), days.value() as i64);
             }
         });
         let confirm = {
@@ -429,4 +429,70 @@ impl Gantt {
         });
         self.open(&popover, self.at_cursor());
     }
+}
+
+/// What can be typed as a lag.
+const LAG: &str = "Type 2 d, 1.5 d or 4 h, or −1 d to overlap";
+/// In working days.
+const LONGEST_LAG: f64 = 999.0;
+
+fn read_lag(field: &gtk::SpinButton) -> Option<i64> {
+    let minutes = parse_lag(&field.text())?;
+    let longest = LONGEST_LAG as i64 * MINUTES_PER_DAY;
+    (-longest..=longest).contains(&minutes).then_some(minutes)
+}
+
+/// A field for a lag, whose buttons step by days, and a line that says what can be typed.
+fn lag_field(minutes: i64) -> (gtk::SpinButton, gtk::Label) {
+    let field = gtk::SpinButton::with_range(-LONGEST_LAG, LONGEST_LAG, 1.0);
+    // Otherwise GTK would replace what it cannot read by some number.
+    field.set_update_policy(gtk::SpinButtonUpdatePolicy::IfValid);
+    field.set_hexpand(true);
+    field.set_width_chars(9);
+    field.set_numeric(false); // Units are letters.
+    field.connect_input(|field| {
+        Some(read_lag(field).map(|minutes| minutes as f64 / MINUTES_PER_DAY as f64).ok_or(()))
+    });
+    let last = Cell::new(None);
+    field.connect_output(move |field| {
+        let minutes = (field.value() * MINUTES_PER_DAY as f64).round() as i64;
+        let same = last.replace(Some(minutes)) == Some(minutes);
+        let text = lag_text(minutes);
+        // Text that is not understood stays to be corrected, until a button changes the number.
+        if field.text() != text && !(same && read_lag(field).is_none()) {
+            field.set_text(&text);
+        }
+        glib::Propagation::Stop
+    });
+    field.set_value(minutes as f64 / MINUTES_PER_DAY as f64);
+    field.update();
+    describe::set_label(&field, "Working time between them");
+    field.set_widget_name("link-lag");
+
+    let hint = gtk::Label::builder()
+        .label(LAG)
+        .xalign(0.0)
+        .wrap(true)
+        .max_width_chars(36)
+        .css_classes(["dimmed", "caption"])
+        .build();
+    let below = hint.downgrade();
+    field.connect_changed(move |field| {
+        let wrong = read_lag(field).is_none();
+        let Some(hint) = below.upgrade() else { return };
+        if wrong {
+            field.add_css_class("error");
+            hint.set_css_classes(&["error", "caption"]);
+        } else {
+            field.remove_css_class("error");
+            hint.set_css_classes(&["dimmed", "caption"]);
+        }
+        let state = if wrong {
+            gtk::AccessibleInvalidState::True
+        } else {
+            gtk::AccessibleInvalidState::False
+        };
+        field.update_state(&[gtk::accessible::State::Invalid(state)]);
+    });
+    (field, hint)
 }
