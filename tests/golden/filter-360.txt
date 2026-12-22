@@ -227,16 +227,6 @@ window 0,0 360x640
         days "Certification paperwork" [11] 778,563 70x28
         importance "Certification paperwork" [High] 848,563 100x28
         field "Certification paperwork / Subsystem" 948,563 110x28
-      row "Draft hazard log" 0,591 360x28
-        box "Draft hazard log" 0,591 30x28
-        title "Draft hazard log" 30,591 260x28
-        status "Draft hazard log" [Backlog] 290,591 130x28
-        assignee "Draft hazard log" [Theo Brandt] 420,591 150x28
-        start "Draft hazard log" [Feb 3] 570,591 104x28
-        due "Draft hazard log" [Feb 10] 674,591 104x28
-        days "Draft hazard log" [6] 778,591 70x28
-        importance "Draft hazard log" [Normal] 848,591 100x28
-        field "Draft hazard log / Subsystem" 948,591 110x28
       row "Columns" #table-header 0,85 360x30
         column "Title" 30,85 260x30
         column "Status" 290,85 130x30

@@ -323,31 +323,31 @@ window 0,0 1440x900
     button "Menu" #menu 11,0 34x46
       togglebutton [checked] 11,0 34x46
         presentation "open-menu-symbolic" 20,2 16x42
-      menu -23,25 327x352
-        menuitem [focused selected] 6,64 269x32
+      menu -23,25 301x352
+        menuitem [focused selected] 6,64 243x32
           label "New task" 18,64 65x32
-          presentation "Ctrl+N" 217,64 46x32
-        menuitem 6,96 269x32
+          presentation "Ctrl+N" 191,64 46x32
+        menuitem 6,96 243x32
           label "Sync now" 18,96 68x32
-          presentation "Ctrl+R" 219,96 44x32
-        separator 6,134 269x1
-        menuitem 6,141 269x32
+          presentation "Ctrl+R" 193,96 44x32
+        separator 6,134 243x1
+        menuitem 6,141 243x32
           label "Undo" 18,141 38x32
-          presentation "Ctrl+Z" 219,141 44x32
-        menuitem 6,173 269x32
+          presentation "Ctrl+Z" 193,141 44x32
+        menuitem 6,173 243x32
           label "Redo" 18,173 36x32
-          presentation "Shift+Ctrl+Z" 178,173 85x32
-        separator 6,211 269x1
-        menuitem 6,218 269x32
-          label "Show or hide the sidebar" 18,218 173x32
-          presentation "Shift+F9" 203,218 60x32
-        menuitem 6,250 269x32
+          presentation "Shift+Ctrl+Z" 152,173 85x32
+        separator 6,211 243x1
+        menuitem 6,218 243x32
+          label "Show or hide sidebar" 18,218 147x32
+          presentation "Shift+F9" 177,218 60x32
+        menuitem 6,250 243x32
           label "Preferences" 18,250 84x32
-          presentation "Ctrl+," 224,250 39x32
-        menuitem 6,282 269x32
+          presentation "Ctrl+," 198,250 39x32
+        menuitem 6,282 243x32
           label "Keyboard shortcuts" 18,282 136x32
-          presentation "Ctrl+?" 221,282 42x32
-        menuitem 6,314 269x32
+          presentation "Ctrl+?" 195,282 42x32
+        menuitem 6,314 243x32
           label "About Shrike" 18,314 89x32
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
