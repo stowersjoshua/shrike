@@ -222,7 +222,8 @@ impl Inner {
                 tracing::warn!("the theme file is too large and is ignored");
                 String::new()
             }
-            Ok((bytes, _)) => String::from_utf8_lossy(&bytes).into_owned(),
+            // CSS has the same replacement for a zero byte, and GTK could not take one.
+            Ok((bytes, _)) => String::from_utf8_lossy(&bytes).replace('\0', "\u{fffd}"),
             Err(error) => {
                 if !error.matches(gio::IOErrorEnum::NotFound) {
                     tracing::warn!(%error, "could not read the theme file");
