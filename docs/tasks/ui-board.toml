@@ -1,7 +1,7 @@
 goal = "The board view: columns, cards, dragging with mouse and keyboard, swimlanes"
 capabilities = ["board"]
 owns = ["crates/ui-kit/**", "crates/ui-board/**", "tests/golden/board-*", "docs/screenshots/board-*", "crates/app/src/views.rs"]
-needs = ["ui-foundation", "model-logic", "demo-backend"]
+needs = []
 out_of_scope = []
 context = ["docs/guides/ui-views.md", "docs/research/product-ux.md", "docs/design/mockups/mock.html"]
 review = false
