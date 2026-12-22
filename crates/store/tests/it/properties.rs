@@ -795,17 +795,251 @@ fn drain(run: &mut Run) -> Result<(), TestCaseError> {
     Ok(())
 }
 
+fn send_unseen(steps: &[Step]) -> Result<(), TestCaseError> {
+    let mut run = Run::new();
+    let mut creates: Vec<Intent> = Vec::new();
+    for &(kind, a, b, c) in steps {
+        match kind % 8 {
+            0 => _ = run.user_edit(a, b, c),
+            1 | 2 => run.close_edit(a, b, c),
+            3 if b.is_multiple_of(2) => _ = run.undo(a),
+            _ => {
+                let before = chosen(&run);
+                let late = creates.get(usize::from(a) % creates.len().max(1)).cloned();
+                match late.filter(|_| kind % 8 == 4) {
+                    Some(create) => _ = run.arrive_late(&create),
+                    // The numbers below 2 would refuse the edit or find a conflict.
+                    None => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
+                }
+                prop_assert_eq!(&chosen(&run), &before);
+                let sent = run.world.unsettled().into_iter().filter(|i| {
+                    i.state == IntentState::Sending && matches!(i.edit, Edit::CreateTask(_))
+                });
+                for create in sent {
+                    if creates.iter().all(|c| c.id != create.id) {
+                        creates.push(create);
+                    }
+                }
+            }
+        }
+    }
+    let before = chosen(&run);
+    drain(&mut run)?;
+    prop_assert_eq!(&chosen(&run), &before);
+    prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    Ok(())
+}
+
+fn undo_some(steps: &[Step]) -> Result<(), TestCaseError> {
+    let mut run = Run::new();
+    let id = TaskId(4);
+    // Receipt, step and value. The step tells which edit is the older one.
+    let mut edits: [Vec<(Receipt, usize, String)>; 2] = Default::default();
+    let mut undone = edits.clone();
+    let shown = |run: &Run| {
+        let task = run.world.see(id).unwrap();
+        [task.title, format!("{:?}", task.importance)]
+    };
+    let start = shown(&run);
+    for (step, &(kind, a, b, c)) in steps.iter().enumerate() {
+        let field = usize::from(b % 2);
+        let made = edits[field].len();
+        match kind % 8 {
+            0..=3 => {
+                let title = ["Task T4", "Oak", "Elm"][usize::from(c) % 3];
+                let importance =
+                    [Importance::Normal, Importance::High, Importance::Low][usize::from(c) % 3];
+                let value = [title.to_owned(), format!("{importance:?}")][field].clone();
+                if shown(&run)[field] != value {
+                    let edit =
+                        [Edit::SetTitle(id, title.into()), Edit::SetImportance(id, importance)]
+                            [field]
+                            .clone();
+                    edits[field].push((run.world.edit(edit), step, value));
+                }
+            }
+            4 | 5 if made > 0 => {
+                let (receipt, step, value) = edits[field].remove(usize::from(a) % made);
+                undone[field].push((run.world.undo(&receipt), step, value));
+            }
+            7 => {
+                // An edit that is made again below others may go there or on top, so leave those.
+                let newest = edits[field].last().map(|edit| edit.1);
+                if let Some(at) = undone[field].iter().rposition(|edit| Some(edit.1) > newest) {
+                    let (receipt, step, value) = undone[field].remove(at);
+                    edits[field].push((run.world.undo(&receipt), step, value));
+                }
+            }
+            _ => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
+        }
+        for field in 0..2 {
+            let last = edits[field].last().map_or(&start[field], |edit| &edit.2);
+            prop_assert_eq!(&shown(&run)[field], last);
+        }
+    }
+    let before = shown(&run);
+    drain(&mut run)?;
+    prop_assert_eq!(shown(&run), before);
+    prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    Ok(())
+}
+
+fn undo_everything_partly_sent(
+    steps: &[Step],
+    order: Option<u64>,
+    redo: bool,
+) -> Result<(), TestCaseError> {
+    let mut run = Run::new();
+    let before = chosen(&run);
+    for &(kind, a, b, c) in steps {
+        match kind % 2 {
+            0 => run.close_edit(a, if order.is_none() { b } else { b % 8 }, c),
+            _ => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
+        }
+    }
+    let mut redone = Vec::new();
+    let mut dice = order.unwrap_or(1);
+    while !run.receipts.is_empty() {
+        dice = dice.rotate_left(7).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let last = run.receipts.len() - 1;
+        let next = order.map_or(last, |_| usize::try_from(dice >> 40).unwrap() % (last + 1));
+        let receipt = run.receipts.remove(next);
+        let undone = match run.world.store.undo(receipt.undo, run.world.now) {
+            Ok((undone, _)) => undone,
+            // The task went away after this was redone, so there is nothing left to undo.
+            Err(StoreError::NotFound) if redone.contains(&receipt.undo) => continue,
+            Err(other) => panic!("{other}"),
+        };
+        if redo && dice.to_le_bytes()[2] < 50 {
+            // Redone, unless its task is gone. That has to be undone as well.
+            match run.world.store.undo(undone.undo, run.world.now) {
+                Ok((again, _)) => {
+                    redone.push(again.undo);
+                    run.receipts.push(again);
+                }
+                Err(StoreError::NotFound) => {}
+                Err(other) => panic!("{other}"),
+            }
+        }
+        if dice.is_multiple_of(3) {
+            run.send(dice.to_le_bytes()[1], 5);
+        }
+    }
+    prop_assert_eq!(&chosen(&run), &before);
+    drain(&mut run)?;
+    prop_assert_eq!(&chosen(&run), &before);
+    prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    Ok(())
+}
+
+/// Found by the property below: High, Normal, High is on its way, then Normal is taken back first.
+#[test]
+fn undoing_an_older_edit_before_the_one_on_its_way() {
+    let steps = [
+        (158, 87, 4, 0),
+        (0, 1, 2, 0),
+        (0, 0, 0, 0),
+        (2, 33, 227, 134),
+        (32, 66, 211, 103),
+        (12, 42, 59, 50),
+        (125, 11, 0, 0),
+    ];
+    for redo in [false, true] {
+        undo_everything_partly_sent(&steps, Some(6_257_069_364_786_663_682), redo).unwrap();
+    }
+}
+
+/// Also found by the property below: undo failed because the task was gone.
+#[test]
+fn undoing_edits_of_a_new_task_after_its_create() {
+    let steps = [
+        (2, 0, 72, 2),
+        (0, 52, 76, 5),
+        (133, 0, 0, 0),
+        (12, 0, 0, 0),
+        (44, 0, 0, 0),
+        (74, 0, 0, 0),
+        (162, 0, 0, 0),
+        (162, 0, 0, 0),
+        (20, 0, 0, 0),
+        (72, 43, 36, 104),
+        (20, 0, 0, 0),
+        (30, 0, 0, 0),
+        (20, 0, 0, 0),
+        (72, 0, 0, 0),
+        (104, 0, 0, 0),
+        (2, 0, 0, 0),
+    ];
+    for redo in [false, true] {
+        undo_everything_partly_sent(&steps, Some(11_007_384_062_931_833_952), redo).unwrap();
+    }
+}
+
+/// Found by `sending_never_changes_what_the_user_sees`: a new parent was lost, because the task was
+/// deleted in Wrike first.
+#[test]
+fn sending_a_new_parent_of_a_task_that_is_deleted_and_restored() {
+    let steps = [
+        (24, 93, 125, 6),
+        (161, 93, 178, 0),
+        (91, 115, 47, 0),
+        (3, 0, 73, 0),
+        (68, 0, 0, 0),
+        (161, 114, 9, 0),
+        (19, 0, 11, 0),
+    ];
+    send_unseen(&steps).unwrap();
+}
+
+/// Also found by it: the folder came back, because Wrike did not know the new task yet.
+#[test]
+fn sending_a_new_task_again_that_has_left_its_folder() {
+    let steps = [
+        (145, 0, 70, 0),
+        (123, 0, 0, 0),
+        (0, 0, 2, 5),
+        (73, 0, 70, 0),
+        (27, 95, 7, 0),
+        (200, 95, 67, 5),
+        (101, 0, 92, 0),
+        (85, 0, 124, 0),
+    ];
+    send_unseen(&steps).unwrap();
+}
+
+/// Inputs for which a property about undo failed before. When one fails again, add what it prints
+/// to the file.
+#[test]
+fn undo_still_works_where_it_once_failed() {
+    let found = include_str!("undo_failures.txt");
+    for line in found.lines().filter(|line| !line.starts_with('#')) {
+        let mut words = line.split(' ');
+        let (property, order) = (words.next().unwrap(), words.next().unwrap().parse().ok());
+        let numbers: Vec<u8> = words.map(|n| n.parse().unwrap()).collect();
+        let steps: Vec<Step> = numbers.chunks(4).map(|n| (n[0], n[1], n[2], n[3])).collect();
+        let result = match property {
+            "some" => undo_some(&steps),
+            "all" => undo_everything_partly_sent(&steps, order, true),
+            other => panic!("{other}"),
+        };
+        assert!(result.is_ok(), "{line}\n{result:?}");
+    }
+}
+
 /// `PROPTEST_CASES=5000 ./dev/run cargo nextest run -p store --release` searches longer.
-fn cases() -> u32 {
-    std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(48)
+/// Otherwise each property runs for a few seconds.
+fn config(cases: u32) -> ProptestConfig {
+    let cases = std::env::var("PROPTEST_CASES").ok().and_then(|n| n.parse().ok()).unwrap_or(cases);
+    // A seed says nothing once the steps change. The inputs themselves go into a test instead.
+    ProptestConfig {
+        max_shrink_iters: 4000,
+        failure_persistence: None,
+        ..ProptestConfig::with_cases(cases)
+    }
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig {
-        max_shrink_iters: 4000,
-        failure_persistence: None,
-        ..ProptestConfig::with_cases(cases())
-    })]
+    #![proptest_config(config(48))]
 
     #[test]
     fn effective_rows_and_change_sets_are_always_right(
@@ -834,43 +1068,18 @@ proptest! {
         prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
     }
 
+}
+
+proptest! {
+    #![proptest_config(config(250))]
+
     /// While nobody else changes anything and Wrike refuses nothing, sending is invisible: not
     /// when it works, not when it is tried again, and not when a request arrives late.
     #[test]
     fn sending_never_changes_what_the_user_sees(
         steps in prop::collection::vec(any::<Step>(), 1..50)
     ) {
-        let mut run = Run::new();
-        let mut creates: Vec<Intent> = Vec::new();
-        for (kind, a, b, c) in steps {
-            match kind % 8 {
-                0 => _ = run.user_edit(a, b, c),
-                1 | 2 => run.close_edit(a, b, c),
-                3 if b.is_multiple_of(2) => _ = run.undo(a),
-                _ => {
-                    let before = chosen(&run);
-                    let late = creates.get(usize::from(a) % creates.len().max(1)).cloned();
-                    match late.filter(|_| kind % 8 == 4) {
-                        Some(create) => _ = run.arrive_late(&create),
-                        // The numbers below 2 would refuse the edit or find a conflict.
-                        None => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
-                    }
-                    prop_assert_eq!(&chosen(&run), &before);
-                    let sent = run.world.unsettled().into_iter().filter(|i| {
-                        i.state == IntentState::Sending && matches!(i.edit, Edit::CreateTask(_))
-                    });
-                    for create in sent {
-                        if creates.iter().all(|c| c.id != create.id) {
-                            creates.push(create);
-                        }
-                    }
-                }
-            }
-        }
-        let before = chosen(&run);
-        drain(&mut run)?;
-        prop_assert_eq!(&chosen(&run), &before);
-        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+        send_unseen(&steps)?;
     }
 
     /// How far each edit got on its way to Wrike does not matter. Nor does the order, except that
@@ -879,29 +1088,13 @@ proptest! {
     fn undoing_everything_that_was_partly_sent_leaves_nothing_changed(
         steps in prop::collection::vec(any::<Step>(), 1..30), order in proptest::option::of(any::<u64>())
     ) {
-        let mut run = Run::new();
-        let before = chosen(&run);
-        for (kind, a, b, c) in steps {
-            match kind % 2 {
-                0 => run.close_edit(a, if order.is_none() { b } else { b % 8 }, c),
-                _ => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
-            }
-        }
-        let mut dice = order.unwrap_or(1);
-        while !run.receipts.is_empty() {
-            dice = dice.rotate_left(7).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-            let last = run.receipts.len() - 1;
-            let next = order.map_or(last, |_| usize::try_from(dice >> 40).unwrap() % (last + 1));
-            let receipt = run.receipts.remove(next);
-            run.world.undo(&receipt);
-            if dice.is_multiple_of(3) {
-                run.send(dice.to_le_bytes()[1], 5);
-            }
-        }
-        prop_assert_eq!(&chosen(&run), &before);
-        drain(&mut run)?;
-        prop_assert_eq!(&chosen(&run), &before);
-        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+        undo_everything_partly_sent(&steps, order, true)?;
+    }
+
+    /// A field shows the last edit that was not undone, however far any of them got.
+    #[test]
+    fn undoing_some_edits_keeps_the_others(steps in prop::collection::vec(any::<Step>(), 1..30)) {
+        undo_some(&steps)?;
     }
 
     #[test]

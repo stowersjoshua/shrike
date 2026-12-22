@@ -407,7 +407,7 @@ impl View<'_> {
     ///
     /// An edit is held back while something it names has no id in Wrike yet or is still to be
     /// restored, while another edit of the same thing is on its way, while an earlier one waits,
-    /// or while its time has not come.
+    /// or while its time has not come. Deleting a task comes after everything that was done to it.
     pub fn sendable(&self, now: Timestamp) -> Result<Vec<Intent>> {
         let mut waiting = Vec::new();
         for entry in entries(self.conn, "WHERE o.state <= 4", [])? {
@@ -434,6 +434,7 @@ impl View<'_> {
         // Creates that only go on after a decision of the user.
         let mut stuck: HashSet<(i64, i64)> = HashSet::new();
         let mut ready = Vec::new();
+        let mut used: HashSet<(i64, i64)> = HashSet::new();
         for (entry, named) in waiting {
             let own = entry.entity.code();
             if entry.state != IntentState::Queued {
@@ -447,7 +448,8 @@ impl View<'_> {
                 continue;
             }
             let not_yet = entry.next_at.is_some_and(|at| at > now);
-            if not_yet || named.iter().any(|item| busy.contains(item)) {
+            let too_early = matches!(entry.edit, Edit::DeleteTask(_)) && used.contains(&own);
+            if not_yet || too_early || named.iter().any(|item| busy.contains(item)) {
                 busy.extend(named);
                 continue;
             }
@@ -466,6 +468,7 @@ impl View<'_> {
                 }
                 continue;
             }
+            used.extend(named);
             ready.push(entry);
         }
         self.intents(ready)

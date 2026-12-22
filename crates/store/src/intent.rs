@@ -269,6 +269,7 @@ pub struct Intent {
 #[derive(Clone, Debug)]
 pub(crate) struct Entry {
     pub id: EditId,
+    pub batch: i64,
     pub entity: Entity,
     pub slot: Slot,
     /// As the user made it, without later edits.
@@ -422,7 +423,7 @@ pub(crate) fn fold(into: &mut Edit, later: &Edit) {
 }
 
 const ENTRY_COLUMNS: &str = "o.seq, o.entity_kind, o.entity, o.edit, o.seen, o.expected, o.rank, \
-    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status";
+    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status, o.batch";
 
 fn read_entry(row: &Row<'_>) -> Result<Entry> {
     fn json<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> Result<T> {
@@ -449,6 +450,7 @@ fn read_entry(row: &Row<'_>) -> Result<Entry> {
         created: time(row.get(12)?)?,
         problem: problem.map(|text| serde_json::from_str(&text)).transpose()?,
         status: row.get::<_, Option<i64>>(14)?.map(StatusId),
+        batch: row.get(15)?,
     })
 }
 
