@@ -8,12 +8,12 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use api::request::{Dates, TaskChange};
+use api::request::{CustomFieldChange, Dates, TaskChange};
 use api::{Id, Request};
 use common::Run;
 use jiff::civil::{Date, date};
 use jiff::{SignedDuration, ToSpan};
-use model::{Edit, Importance, Schedule};
+use model::{Edit, FieldValue, Importance, Resolution, Schedule, TaskId};
 use sim::Fault;
 use sync::{Activity, Input};
 
@@ -107,6 +107,21 @@ fn a_look_from_before_an_edit_does_not_count_for_it() {
     run.submit(Edit::SetTitle(sand, "Mine".into()));
     run.pass(120);
     assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "Theirs");
+    assert_eq!(run.attention().len(), 1, "the user is asked");
+}
+
+/// Descriptions are looked at once more, as everything should be. No other test notices if not.
+#[test]
+fn a_description_that_was_held_back_does_not_replace_a_newer_one() {
+    let (mut run, ids) = at_rest();
+    let sand = ids.sand.clone();
+    hold_back(&mut run, move |request| changes(request, &sand));
+    run.submit(Edit::SetDescription(run.id(&ids.sand), "Mine".into()));
+    run.pass(20);
+    describe(&mut run, &ids.sand, "Theirs");
+    run.pass(300);
+    let task = run.sim.world().task(&ids.sand).unwrap();
+    assert_eq!(task.description.unwrap(), "Theirs");
     assert_eq!(run.attention().len(), 1, "the user is asked");
 }
 
@@ -286,4 +301,75 @@ fn deleting_a_task_with_its_subtask_asks_nothing() {
     assert_eq!(run.attention(), [], "nobody else did anything");
     let task = run.sim.world().task(&ids.buy_paint).unwrap();
     assert!(task.scope.unwrap().is_deleted());
+}
+
+/// Three edits of a task: the status "Doing", high importance and a remark.
+fn small_edits(run: &Run, ids: &sim::SmallWorld, task: TaskId) -> [Edit; 3] {
+    let view = run.view();
+    let catalog = view.catalog().unwrap();
+    let mut statuses = catalog.statuses.keys().copied();
+    let mut fields = catalog.fields.keys().copied();
+    let doing = statuses.find(|id| view.remote_status(*id).unwrap().as_ref() == Some(&ids.doing));
+    let remarks = fields.find(|id| view.remote_field(*id).unwrap().as_ref() == Some(&ids.remarks));
+    [
+        Edit::SetStatus(task, doing.unwrap()),
+        Edit::SetImportance(task, Importance::High),
+        Edit::SetField(task, remarks.unwrap(), Some(FieldValue::Text("Mine".into()))),
+    ]
+}
+
+/// The status, importance and first remark that Wrike has.
+fn small_values(run: &Run, ids: &sim::SmallWorld) -> (Id, Importance, String) {
+    let there = run.sim.world().task(&ids.sand).unwrap();
+    let importance = run.task(&ids.sand).unwrap().importance;
+    let mut fields = there.custom_fields.unwrap_or_default().into_iter();
+    let remark = fields.find(|field| field.id == ids.remarks).and_then(|field| field.value);
+    (there.custom_status_id.unwrap(), importance, remark.unwrap_or_default())
+}
+
+/// This works today, but no other test and no random run looks at these fields.
+#[test]
+fn a_newer_status_importance_or_field_of_a_colleague_is_not_replaced() {
+    let (mut run, ids) = at_rest();
+    let sand = run.id(&ids.sand);
+    run.offline = true;
+    for edit in small_edits(&run, &ids, sand) {
+        run.submit(edit);
+    }
+    let change = TaskChange {
+        custom_status: Some(ids.done.clone()),
+        importance: Some(api::wire::Importance::Low),
+        custom_fields: vec![CustomFieldChange::text(ids.remarks.clone(), "Theirs")],
+        ..TaskChange::default()
+    };
+    let theirs = Request::UpdateTask { id: ids.sand.clone(), change };
+    run.sim.outside().request(&theirs).unwrap();
+    go_online(&mut run);
+    run.pass(120);
+    assert_eq!(run.attention().len(), 3, "the user is asked about each");
+    for item in run.attention() {
+        run.resolve(item.id, Resolution::Discard);
+    }
+    run.pass(120);
+    let expected = (ids.done.clone(), Importance::Low, "Theirs".into());
+    assert_eq!(small_values(&run, &ids), expected);
+}
+
+/// The same for these: Wrike did not take them, and only said that something went wrong.
+#[test]
+fn a_status_importance_or_field_that_got_lost_is_sent_again() {
+    let (mut run, ids) = at_rest();
+    let sand = run.id(&ids.sand);
+    let is_first = Cell::new(true);
+    let id = ids.sand.clone();
+    run.disturb = Some(Box::new(move |request| {
+        let is_lost = changes(request, &id) && is_first.replace(false);
+        is_lost.then_some(Fault::ServerError { code: 500, applied: false })
+    }));
+    let edits = small_edits(&run, &ids, sand);
+    run.try_submit_all(edits.to_vec()).unwrap();
+    run.pass(600);
+    assert_eq!(run.attention(), []);
+    let expected = (ids.doing.clone(), Importance::High, "Mine".into());
+    assert_eq!(small_values(&run, &ids), expected);
 }
