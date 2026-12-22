@@ -7,18 +7,23 @@ main="$(ls /rpms/wrike-client-[0-9]*.x86_64.rpm)"
 say() { echo "== Fedora $(rpm -E %fedora): $*"; }
 fail() { say "FAILED: $*"; exit 1; }
 size() { numfmt --to=iec --suffix=B "$1"; }
+# Runs a test named like those of the crates. From these lines, build.sh makes packaging/passed.
+prove() { "$1"; say "passed $1"; }
 
 echo keepcache=1 >>/etc/dnf/dnf.conf
 
 # Installing, as a user would: only the package and what it asks for.
-rpm -qa --qf '%{NAME}\n' | sort >/tmp/before
-dnf -y install "$main"
-rpm -qa --qf '%{NAME}\n' | sort | comm -13 /tmp/before - >/rpms/installed.txt
-added="$(xargs rpm -q --qf '%{SIZE}\n' </rpms/installed.txt | awk '{ sum += $1 } END { printf "%d", sum }')"
-say "installed with $(($(wc -l </rpms/installed.txt) - 1)) other packages, $(size "$added") together; a desktop has most of them"
-say "package $(size "$(stat -c %s "$main")"), program $(size "$(stat -c %s /usr/bin/wrike-client)")"
-say "requires $(rpm -q --requires wrike-client | grep -v '^rpmlib\|^rtld\|GLIBC\|GCC_\|LIBC' | sort -u | tr '\n' ' ')"
-wrike-client --version
+cap_package__rpm_installs_with_what_it_needs() {
+  rpm -qa --qf '%{NAME}\n' | sort >/tmp/before
+  dnf -y install "$main"
+  rpm -qa --qf '%{NAME}\n' | sort | comm -13 /tmp/before - >/rpms/installed.txt
+  added="$(xargs rpm -q --qf '%{SIZE}\n' </rpms/installed.txt | awk '{ sum += $1 } END { printf "%d", sum }')"
+  say "installed with $(($(wc -l </rpms/installed.txt) - 1)) other packages, $(size "$added") together; a desktop has most of them"
+  say "package $(size "$(stat -c %s "$main")"), program $(size "$(stat -c %s /usr/bin/wrike-client)")"
+  say "requires $(rpm -q --requires wrike-client | grep -v '^rpmlib\|^rtld\|GLIBC\|GCC_\|LIBC' | sort -u | tr '\n' ' ')"
+  wrike-client --version
+}
+prove cap_package__rpm_installs_with_what_it_needs
 
 # The licenses of all crates must be in the package's own field. A new dependency can bring a new one.
 licenses() { tr -s ' ()' '\n' | grep -vxE 'AND|OR|WITH|' | sort -u; }
@@ -66,18 +71,24 @@ for icon in (found[0].get_icon().to_string(), name + "-symbolic"):
     print("icon", path)
 print("LISTED", found[0].get_name())
 PY
-display 20 python3 /tmp/launcher.py "$id" | tee /tmp/launcher.log || true
-grep -q LISTED /tmp/launcher.log || fail "a launcher does not find it"
-say "listed for launchers as '$(sed -n 's/^LISTED //p' /tmp/launcher.log)', with both icons"
+cap_package__rpm_is_in_the_launcher_with_its_icons() {
+  display 20 python3 /tmp/launcher.py "$id" | tee /tmp/launcher.log || true
+  grep -q LISTED /tmp/launcher.log || fail "a launcher does not find it"
+  say "listed for launchers as '$(sed -n 's/^LISTED //p' /tmp/launcher.log)', with both icons"
+}
+prove cap_package__rpm_is_in_the_launcher_with_its_icons
 
 # The log also shows warnings of the toolkit; these mean that something is missing or broken.
 broken() { grep -E 'CRITICAL|panicked|error while loading|cannot open shared object' "$1"; }
-display 15 sh -c "gtk4-launch $id; sleep 3; pgrep -x wrike-client && echo RUNNING" >/tmp/launch.log || true
-if broken /tmp/launch.log || ! grep -q RUNNING /tmp/launch.log; then
-  cat /tmp/launch.log
-  fail "starting it from the desktop file"
-fi
-say "starts from the desktop file"
+cap_package__rpm_starts_from_the_launcher() {
+  display 15 sh -c "gtk4-launch $id; sleep 3; pgrep -x wrike-client && echo RUNNING" >/tmp/launch.log || true
+  if broken /tmp/launch.log || ! grep -q RUNNING /tmp/launch.log; then
+    cat /tmp/launch.log
+    fail "starting it from the desktop file"
+  fi
+  say "starts from the desktop file"
+}
+prove cap_package__rpm_starts_from_the_launcher
 
 cat >/tmp/picture <<'SH'
 #!/usr/bin/env bash
