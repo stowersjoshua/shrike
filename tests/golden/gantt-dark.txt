@@ -92,13 +92,122 @@ window 0,0 1440x900
     img "list-add-symbolic" 960,10 16x26
     label "New task" 982,10 59x26
   group #detail 1068,0 372x900
-    label "Shoreline drift model" 1085,60 339x22
-    label "In Review" 1101,86 59x16
-    label "Jan 14 → Jan 28 · 11 days" 1085,106 339x16
-    label "0 subtasks" 1085,126 339x16
-    label "3 comments" 1085,146 339x16
-    label "Linked to Sonar driver port" 1085,166 339x16
-    label "Linked to Replay harness for logs" 1085,186 339x16
+    generic #detail-pane 1069,46 371x854
+      textbox "Title" #detail-title 1079,60 347x28
+      label "Status" 1085,88 104x26
+      button "Status: In Review" #detail-status 1189,88 231x26
+        label "In Review" 1212,91 59x20
+      label "Assignees" 1085,116 104x26
+      button "Assignees: Ravi Venn" #detail-assignees 1189,116 231x26
+        img "Ravi Venn" 1196,119 20x20
+        label "Ravi Venn" 1223,119 61x20
+      label "Dates" 1085,144 104x26
+      button "Dates: Jan 14 → Jan 28 · 11 days" #detail-dates 1189,144 231x26
+        label "Jan 14 → Jan 28 · 11 days" 1196,147 166x20
+      label "Importance" 1085,172 104x26
+      button "Importance: Normal" #detail-importance 1189,172 231x26
+        label "Normal" 1196,175 46x20
+      label "Folders" 1085,200 104x26
+      group #detail-folders 1189,200 231x58
+        button "Harbor Drone" 1197,204 91x22
+          label "Harbor Drone" 1206,204 79x22
+        button "Remove  Harbor Drone" 1288,204 22x22
+          presentation "window-close-symbolic" 1290,209 14x12
+        button "Sensors backlog" 1197,232 110x22
+          label "Sensors backlog" 1206,232 98x22
+        button "Remove  Sensors backlog" 1307,232 22x22
+          presentation "window-close-symbolic" 1309,237 14x12
+        button "Add to a folder" #detail-add-folder 1334,232 22x22
+          presentation "list-add-symbolic" 1334,236 22x14
+      label "Subtask of" 1085,260 104x26
+      group #detail-parents 1189,260 231x30
+        button "Navigation" 1197,264 75x22
+          label "Navigation" 1206,264 63x22
+        button "Remove  Navigation" 1272,264 22x22
+          presentation "window-close-symbolic" 1274,269 14x12
+        button "Add a parent task" #detail-add-parent 1299,264 22x22
+          presentation "list-add-symbolic" 1299,268 22x14
+      label "Subsystem" 1085,290 104x26
+      button "Subsystem: Sensors" #field-1 1189,290 231x26
+        label "Sensors" 1212,293 51x20
+      button #detail-more-fields 1077,318 107x28
+        label "Another field…" 1085,321 91x22
+      generic #detail-description 1085,360 335x159
+        heading "Description" 1085,371 74x26
+        label 1165,371 223x26
+        button "Edit the description" #detail-edit-description 1394,371 26x26
+          presentation "document-edit-symbolic" 1394,377 26x14
+        label "Fit drift coefficients from the three autumn surveys, then compare against the tide-gauge baseline.\n" 1085,399 335x48
+        list 1085,447 335x72
+          listitem 1085,447 335x24
+            checkbox "Import survey logs" [checked] 1085,447 20x24
+            label "Import survey logs" 1111,447 309x24
+          listitem 1085,471 335x24
+            checkbox "Fit coefficients" [checked] 1085,471 20x24
+            label "Fit coefficients" 1111,471 309x24
+          listitem 1085,495 335x24
+            checkbox "Compare with tide gauges" 1085,495 20x24
+            label "Compare with tide gauges" 1111,495 309x24
+      generic #detail-subtasks 1085,533 335x73
+        heading "Subtasks" 1085,544 60x26
+        label 1151,544 237x26
+        button "New subtask with details" #detail-new-subtask 1394,544 26x26
+          presentation "document-new-symbolic" 1394,550 26x14
+        textbox "Add a subtask" #detail-add-subtask 1085,576 335x30
+          none "Add a subtask" 1095,577 315x28
+            label "Add a subtask" 1095,577 315x28
+      generic #detail-links 1085,620 335x107
+        heading "Dependencies" 1085,631 92x26
+        label 1183,631 205x26
+        button "Link to another task" #detail-add-link 1394,631 26x26
+          presentation "list-add-symbolic" 1394,637 26x14
+        label "← after" 1085,659 64x34
+        button "Sonar driver port" 1166,659 188x34
+          label "Sonar driver port" 1172,660 176x32
+        button "Kind of link to Sonar driver port: FS" 1358,659 36x34
+          label "FS" 1368,664 16x24
+        button "Remove the link to Sonar driver port" 1398,665 22x22
+          presentation "window-close-symbolic" 1398,668 22x16
+        label "→ before" 1085,693 64x34
+        button "Replay harness for logs" 1166,693 188x34
+          label "Replay harness for logs" 1172,694 176x32
+        button "Kind of link to Replay harness for logs: FS" 1358,693 36x34
+          label "FS" 1368,698 16x24
+        button "Remove the link to Replay harness for logs" 1398,699 22x22
+          presentation "window-close-symbolic" 1398,702 22x16
+      generic #detail-attachments 1085,741 335x55
+        heading "Attachments" 1085,752 83x26
+        label 1174,752 214x26
+        button "Attach files" #detail-attach 1394,752 26x26
+          presentation "list-add-symbolic" 1394,758 26x14
+        label "Drop files here or paste a picture" 1085,780 335x16
+      generic #detail-comments 1085,810 335x334
+        heading "Comments" 1085,821 70x26
+        label "3" 1161,821 259x26
+        img "Mara Okafor" 1085,851 20x20
+        label "Mara Okafor" 1112,849 80x24
+        label "3 days ago" 1199,849 221x24
+        label "The pilots want this before the dry run, so please keep the first version simple." 1085,876 335x32
+        img "Ravi Venn" 1107,918 20x20
+        label "Ravi Venn" 1134,916 64x24
+        label "2 days ago" 1205,916 184x24
+        button "Delete this comment" 1396,916 24x24
+          presentation "user-trash-symbolic" 1396,921 24x14
+        label "Two coefficients per survey, nothing clever. Draft is up for review." 1107,943 313x32
+        button #reply-1 1078,983 46x22
+          label "Reply" 1085,984 32x20
+        img "Ines Sato" 1085,1021 20x20
+        label "Ines Sato" 1112,1019 60x24
+        label "18 h ago" 1179,1019 241x24
+        label "Residuals look good below 2 m. @Ravi Venn can you check the harbor mouth?" 1085,1046 335x32
+        button #reply-3 1078,1086 46x22
+          label "Reply" 1085,1087 32x20
+        textbox "Write a comment…" #detail-comment 1086,1115 333x28
+        label "Write a comment…" 1086,1115 333x28
+      label "Created 32 days ago by Ravi Venn\nUpdated 8 days ago\nFollowed by Ravi Venn, Ines Sato, Mara Okafor" 1085,1162 335x58
+      button 1077,1220 103x28
+        label "Open in Wrike" 1085,1223 87x22
+      scrollbar 1416,46 24x854
     label "Harbor Drone / Navigation" 1080,0 162x46
     button "Open in Wrike" 1311,8 36x30
       presentation "adw-external-link-symbolic" 1321,15 16x16
