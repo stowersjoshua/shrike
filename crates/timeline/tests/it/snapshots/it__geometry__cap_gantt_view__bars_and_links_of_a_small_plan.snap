@@ -1,0 +1,19 @@
+---
+source: crates/timeline/tests/it/geometry.rs
+expression: text(&screen())
+---
+Summary   Airframe                  0,10 416x9  label 420,14  tick 528
+Task      Finalise hull tolerances  0,34 80x16  label 96,42  start -8,42  finish 88,42
+Task      Machine prototype frame   112,62 176x16  label 304,70  start 104,70  finish 296,70
+Milestone Seal supplier selected    400,90 16x16  label 432,98  finish 424,98
+Summary   Navigation                48,122 352x9  label 404,126
+Task      Sonar driver port         48,146 224x16  label 288,154  start 40,154  finish 280,154  subtasks 144..304
+Task      Depth filter tuning       144,174 160x16  label 320,182  start 136,182  finish 312,182
+Task      Shoreline drift model     160,202 240x16  label 416,210  start 152,210  finish 408,210
+Task      Harbour trial dry run     448,258 80x16  label 544,266  start 440,266  finish 536,266
+FinishToStart 1  80,42 87,42 87,70 106,70  tip 112,70
+FinishToStart 2  272,154 279,154 279,196 150,196 150,210 154,210  tip 160,210  conflict
+StartToStart 3  48,154 41,154 41,182 138,182  tip 144,182
+FinishToFinish 4  288,70 426,70 426,98 422,98  tip 416,98
+StartToFinish 5  448,266 441,266 441,210 406,210  tip 400,210  conflict
+FinishToStart 6  400,210 407,210 407,266 442,266  tip 448,266
