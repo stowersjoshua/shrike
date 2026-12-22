@@ -1,12 +1,8 @@
-# The same gate as `cargo xtask land`, on a clean machine. It reports; it cannot block a merge on
-# this plan. Minutes are limited: superseded runs stop, changes to documents skip the build, and
-# Fedora 44 runs only on main and weekly.
+# The same gate as `cargo xtask land`, on a clean machine and also on Fedora 44. It runs weekly and by
+# hand, because this account's minutes are limited and `land` has already checked every change.
 name: ci
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   schedule:
     # Weekly, for new security advisories.
     - cron: "17 4 * * 1"

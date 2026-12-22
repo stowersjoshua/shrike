@@ -1,8 +1,0 @@
-goal = "`cargo xtask` checks, hooks, CI and landing exist and are hard to get wrong"
-capabilities = []
-owns = ["xtask/**", ".githooks/**", ".github/**", ".claude/**", "deny.toml", "typos.toml", "clippy.toml", "dev/**", "docs/lessons/**", "Cargo.toml", "Cargo.lock", "README.md"]
-needs = []
-out_of_scope = ["Mutation tests, git-cliff and lesson replay automation"]
-context = ["docs/research/agent-steering.md", "docs/research/rust-gtk-stack.md"]
-review = true
-notes = "Leave `xtask shot` and goldens to the ui-foundation task; reserve the subcommand names."

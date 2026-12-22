@@ -1,8 +1,0 @@
-goal = "Wrike's HTML dialect to a document tree and back without losing anything"
-capabilities = ["task_detail", "comments"]
-owns = ["crates/markup/**"]
-needs = []
-out_of_scope = ["Widgets"]
-context = ["docs/research/wrike-api.md", "docs/research/rust-gtk-stack.md"]
-review = false
-notes = "Descriptions use br li ul ol a label+input (checklists) b strong i em s span p h2 h3 table tr td img; comments use a (links and mentions). Unknown parts are kept verbatim as opaque nodes."

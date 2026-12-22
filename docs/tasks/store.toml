@@ -1,7 +1,0 @@
-goal = "The SQLite store: schema, migrations, server state, outbox, effective rows, change sets, queries, search"
-capabilities = ["offline_edits", "instant_views", "filter_search", "undo"]
-owns = ["crates/store/**"]
-needs = ["model-logic"]
-out_of_scope = ["Deciding what to fetch or send"]
-context = ["docs/research/sync-engine.md", "docs/research/rust-gtk-stack.md", "docs/adr/2026-12-21-sync-model.md"]
-review = true

@@ -1,8 +1,0 @@
-goal = "An invented, realistic data set and an in-memory Backend that applies edits at once"
-capabilities = ["instant_views", "undo"]
-owns = ["crates/demo/**"]
-needs = ["model-logic"]
-out_of_scope = []
-context = ["docs/design/mockups/mock.html"]
-review = false
-notes = "Base the data on the mockups: Field Robotics / Harbor Drone and others. Deterministic, dates relative to a fixed Monday 2027-01-18. Include a generator for N thousand tasks, every field kind, multi-parent tasks, all link kinds, tasks with foreign statuses, pending, conflicting and failed edits, and scripted events (a colleague edits something)."
