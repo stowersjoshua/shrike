@@ -1,0 +1,319 @@
+//! Changing a value in its cell, and adding a task in the last row of a section.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gtk::glib;
+use gtk::prelude::*;
+use model::query::Key;
+use model::{Edit, EditBatch, FieldKind, FieldValue, Property, Schedule, Task, TaskId};
+use ui_kit::Draft;
+
+use crate::change::{self, Typed, new_task};
+use crate::cursor::Move;
+use crate::editor::{Editor, Leave};
+use crate::lines::{Line, LineKey, Lines};
+use crate::pick;
+use crate::row::{PAD, text_start};
+use crate::view::TableView;
+
+/// An open entry.
+#[derive(Debug)]
+pub struct Editing {
+    key: LineKey,
+    column: usize,
+    what: What,
+    pub editor: Editor,
+    /// Being stored. A second Enter must not store it twice.
+    busy: Cell<bool>,
+}
+
+#[derive(Clone, Debug)]
+enum What {
+    Value { task: TaskId, typed: Typed, before: String },
+    NewTask(Option<Key>),
+}
+
+impl TableView {
+    /// The tasks that a change in a cell of this task applies to: all selected ones, if it is one
+    /// of them.
+    pub fn subjects_with(&self, id: TaskId) -> Vec<Task> {
+        let selection = &self.cx.selection;
+        let ids = if selection.contains(id) { selection.ids() } else { vec![id] };
+        ids.into_iter().filter_map(|id| self.cx.data.task(id)).collect()
+    }
+
+    /// F2, or a click on a value.
+    pub fn edit_cell(&self, line: usize, column: usize) {
+        let Some(id) = self.grid.lines().task(line) else {
+            self.start_adding(line);
+            return;
+        };
+        let layout = self.grid.layout();
+        let Some(place) = layout.places.get(column) else { return };
+        let property = place.property;
+        let catalog = self.cx.data.catalog();
+        let typed = match property {
+            Property::Title => Some(Typed::Title),
+            Property::Duration => Some(Typed::Duration),
+            Property::Field(field) => {
+                let Some(known) = catalog.fields.get(&field).filter(|field| !field.read_only)
+                else {
+                    return;
+                };
+                match known.kind {
+                    FieldKind::Checkbox => {
+                        self.toggle_checkbox(id, known);
+                        return;
+                    }
+                    FieldKind::Text
+                    | FieldKind::Number { .. }
+                    | FieldKind::Percentage { .. }
+                    | FieldKind::Currency { .. }
+                    | FieldKind::Duration => Some(Typed::Field(field)),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        self.grid.reveal_column(column);
+        match typed {
+            Some(typed) => self.start_typing(line, column, id, typed),
+            None => {
+                let tasks = self.subjects_with(id);
+                if let Some(popover) = pick::property(property, tasks, &self.cx) {
+                    let at = self.grid.cell_area(line, crate::row::Zone::Cell(column));
+                    self.pop(&popover, self.grid.upcast_ref(), at);
+                }
+            }
+        }
+    }
+
+    fn toggle_checkbox(&self, id: TaskId, field: &model::Field) {
+        let tasks = self.subjects_with(id);
+        let is_on = |task: &Task| task.fields.get(&field.id) == Some(&FieldValue::Checkbox(true));
+        let on = !tasks.iter().find(|task| task.id == id).is_some_and(is_on);
+        let to = Some(FieldValue::Checkbox(on));
+        pick::submit(&self.cx.edits, change::field(&tasks, field, &to));
+    }
+
+    fn start_typing(&self, line: usize, column: usize, id: TaskId, typed: Typed) {
+        let lines = self.grid.lines();
+        let (Some(task), Some(key)) = (self.cx.data.task(id), lines.key(line)) else { return };
+        let layout = self.grid.layout();
+        let Some(place) = layout.places.get(column) else { return };
+        let before = typed.text(&task);
+        let indent = if column == 0 {
+            let start = text_start(self.grid.row(line).as_ref(), &layout).x() as i32;
+            (start - place.x - 9).max(0)
+        } else {
+            (PAD - 9).max(0)
+        };
+        let label = format!("{} of {}", place.name, task.title);
+        let what = What::Value { task: id, typed, before: before.clone() };
+        self.open_editor(key, line, column, what, (&label, &before, indent));
+    }
+
+    /// Opens the entry of a row that adds a task.
+    pub fn start_adding(&self, line: usize) {
+        let lines = self.grid.lines();
+        let (Some(Line::Add(_)), Some(LineKey::Add(group))) = (lines.get(line), lines.key(line))
+        else {
+            return;
+        };
+        if self.is_my_work() {
+            // A task needs a place, and here nothing says which.
+            let today = self.cx.data.clock().today();
+            let task = new_task("", None, group.as_ref(), today);
+            let schedule = Some(task.schedule).filter(|s| *s != Schedule::UNSCHEDULED);
+            let me = self.cx.data.catalog().me;
+            let assignees = me.into_iter().collect();
+            self.cx.navigate.new_task(Draft { schedule, assignees, ..Draft::default() });
+            return;
+        }
+        let text = self.draft(group.clone()).unwrap_or_default();
+        let layout = self.grid.layout();
+        let indent = (layout.slot - 9).max(0);
+        let key = LineKey::Add(group.clone());
+        self.open_editor(key, line, 0, What::NewTask(group), ("New task", &text, indent));
+    }
+
+    /// `N`: a new task in the section where the cursor is.
+    pub fn add_here(&self) {
+        let lines = self.grid.lines();
+        let is_add = |line: &usize| matches!(lines.get(*line), Some(Line::Add(_)));
+        let from = self.cursor_line.get();
+        let line = (from..lines.len()).find(is_add).or_else(|| (0..from).rev().find(is_add));
+        if let Some(line) = line {
+            self.move_to(line, Move::Go);
+            self.start_adding(line);
+        }
+    }
+
+    fn open_editor(
+        &self,
+        key: LineKey,
+        line: usize,
+        column: usize,
+        what: What,
+        (label, text, indent): (&str, &str, i32),
+    ) {
+        self.close_editor();
+        let weak = self.this.clone();
+        let editor = Editor::new(label, text, indent, move |leave| {
+            if let Some(this) = weak.upgrade() {
+                this.leave_editor(leave);
+            }
+        });
+        let is_new = matches!(what, What::NewTask(_));
+        let editing = Rc::new(Editing { key, column, what, editor, busy: Cell::new(false) });
+        self.editing.replace(Some(editing.clone()));
+        self.grid.set_editor(Some((editing.editor.widget(), line, column)));
+        self.grid.reveal(line);
+        editing.editor.focus(!is_new);
+    }
+
+    /// Takes the entry away without storing anything.
+    pub fn close_editor(&self) {
+        let Some(editing) = self.editing.take() else { return };
+        let had_focus = self.has_focus();
+        if had_focus {
+            // Before the entry is gone, or the focus would jump to another widget.
+            self.grid.grab_focus();
+        }
+        drop(editing);
+        self.grid.set_editor(None);
+        self.grid.refresh(false);
+    }
+
+    /// The lines changed. The entry goes where its row went, or stays if the row is gone.
+    pub fn follow_editor(&self, lines: &Lines) {
+        let Some(editing) = self.editing.borrow().clone() else { return };
+        let line = lines.find(&editing.key).unwrap_or(self.cursor_line.get());
+        self.grid.set_editor(Some((editing.editor.widget(), line, editing.column)));
+    }
+
+    /// What was typed for a new task here and not stored.
+    pub fn draft(&self, group: Option<Key>) -> Option<String> {
+        let scope = self.cx.data.scope()?;
+        self.drafts.borrow().get(&(scope, group)).cloned()
+    }
+
+    fn keep_draft(&self, group: Option<Key>, text: String) {
+        let Some(scope) = self.cx.data.scope() else { return };
+        let mut drafts = self.drafts.borrow_mut();
+        if text.trim().is_empty() {
+            drafts.remove(&(scope, group));
+        } else {
+            drafts.insert((scope, group), text);
+        }
+    }
+
+    fn leave_editor(&self, leave: Leave) {
+        let Some(editing) = self.editing.borrow().clone() else { return };
+        if editing.busy.get() {
+            return;
+        }
+        match (&editing.what, leave) {
+            (What::NewTask(group), Leave::Cancel) => {
+                self.keep_draft(group.clone(), String::new());
+                self.close_editor();
+            }
+            (What::Value { .. }, Leave::Cancel) => self.close_editor(),
+            // Not created without Enter, but not lost either.
+            (What::NewTask(group), Leave::Away | Leave::Next(_)) => {
+                self.keep_draft(group.clone(), editing.editor.text());
+                self.close_editor();
+            }
+            (What::NewTask(group), Leave::Done) => self.create(&editing, group.clone()),
+            (What::Value { task, typed, before }, _) => {
+                self.store(&editing, (*task, *typed, before), leave);
+            }
+        }
+    }
+
+    fn store(
+        &self,
+        editing: &Rc<Editing>,
+        (id, typed, before): (TaskId, Typed, &str),
+        leave: Leave,
+    ) {
+        let text = editing.editor.text();
+        // Untouched text must not undo what a colleague changed in the meantime.
+        if text == before {
+            self.finish(leave);
+            return;
+        }
+        let Some(task) = self.cx.data.task(id) else {
+            editing.editor.complain("This task no longer exists here.");
+            return;
+        };
+        let change = match typed.change(&text, &task, &self.cx.data.catalog()) {
+            Ok(change) => change,
+            Err(problem) => {
+                editing.editor.complain(&problem);
+                return;
+            }
+        };
+        let Some(change) = change else {
+            self.finish(leave);
+            return;
+        };
+        self.submit_typed(editing, change.done, change.batch, move |this, _| this.finish(leave));
+    }
+
+    fn finish(&self, leave: Leave) {
+        self.close_editor();
+        if let Leave::Next(step) = leave {
+            let last = self.grid.layout().places.len().saturating_sub(1);
+            self.set_column(self.column.get().saturating_add_signed(step as isize).min(last));
+        }
+    }
+
+    fn create(&self, editing: &Rc<Editing>, group: Option<Key>) {
+        let title = editing.editor.text().trim().to_owned();
+        if title.is_empty() {
+            self.close_editor();
+            return;
+        }
+        let folder = match self.cx.data.scope() {
+            Some(model::Scope::Folder(id)) => Some(id),
+            _ => None,
+        };
+        let today = self.cx.data.clock().today();
+        let task = new_task(&title, folder, group.as_ref(), today);
+        let done = format!("Added “{title}”");
+        let batch = EditBatch { label: done.clone(), edits: vec![Edit::CreateTask(task)] };
+        self.submit_typed(editing, done, batch, move |this, editing| {
+            // Ready for the next one.
+            this.keep_draft(group.clone(), String::new());
+            editing.editor.set_text("");
+            this.grid.reveal(this.cursor_line.get());
+        });
+    }
+
+    /// Stores what was typed. The entry keeps it until it is safe on disk.
+    fn submit_typed(
+        &self,
+        editing: &Rc<Editing>,
+        done: String,
+        batch: EditBatch,
+        then: impl Fn(&Rc<Self>, &Rc<Editing>) + 'static,
+    ) {
+        editing.busy.set(true);
+        editing.editor.set_busy(true);
+        let (weak, editing) = (self.this.clone(), editing.clone());
+        let edits = self.cx.edits.clone();
+        glib::spawn_future_local(async move {
+            let stored = edits.submit_and_wait(done, batch).await;
+            editing.busy.set(false);
+            editing.editor.set_busy(false);
+            let Some(this) = weak.upgrade() else { return };
+            let is_open =
+                this.editing.borrow().as_ref().is_some_and(|open| Rc::ptr_eq(open, &editing));
+            if stored.is_some() && is_open {
+                then(&this, &editing);
+            }
+        });
+    }
+}

@@ -1,0 +1,485 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    generic #group-by 1182,53 108x24
+      button "Group by none" 1183,54 106x22
+        label "Group by" 1192,54 53x22
+        label "none" 1250,54 30x22
+    button #columns 1296,53 71x24
+      label "Columns" 1306,54 51x22
+      img "system-search-symbolic" 1154,87 11x15
+      none "Find a column" [focused] 1173,87 253x15
+      list 1140,113 300x320
+        listitem [selected] 1144,117 292x30
+          label "Permit expires" 1152,117 82x30
+          label "field" 1403,117 25x30
+        listitem 1144,147 292x30
+          label "Due" 1152,147 23x30
+          img "object-select-symbolic" 1417,147 11x30
+        listitem 1144,177 292x30
+          label "Created" 1152,177 46x30
+        listitem 1144,207 292x30
+          label "Changed" 1152,207 52x30
+        listitem 1144,237 292x30
+          label "Assignee" 1152,237 53x30
+          img "object-select-symbolic" 1417,237 11x30
+        listitem 1144,267 292x30
+          label "Completed" 1152,267 63x30
+        listitem 1144,297 292x30
+          label "Importance" 1152,297 65x30
+          img "object-select-symbolic" 1417,297 11x30
+        listitem 1144,327 292x30
+          label "Budget" 1152,327 41x30
+          label "field" 1403,327 25x30
+        listitem 1144,357 292x30
+          label "Mass, g" 1152,357 45x30
+          label "field" 1403,357 25x30
+        listitem 1144,387 292x30
+          label "Subsystem" 1152,387 63x30
+          label "field" 1382,387 25x30
+          img "object-select-symbolic" 1417,387 11x30
+        listitem 1144,417 292x30
+          label "Test site" 1152,417 48x30
+          label "field" 1382,417 25x30
+          img "object-select-symbolic" 1417,417 11x30
+      scrollbar 1429,113 11x320
+    button #saved-views 1373,53 55x24
+      label "Views" 1383,54 35x22
+  generic #table 236,85 1204x815
+    treegrid "Table" #table 236,85 1204x815
+      row "Survey planning" 236,115 1204x28
+        box "Survey planning" 236,115 30x28
+        arrow "Survey planning" [open] 266,115 16x28
+        title "Survey planning" 266,115 296x28
+        status "Survey planning" [In Progress] 562,115 130x28
+        assignee "Survey planning" [Ines Sato] 692,115 150x28
+        start "Survey planning" [Nov 30, 2026] 842,115 104x28
+        due "Survey planning" [Feb 5] 946,115 104x28
+        days "Survey planning" [49] 1050,115 70x28
+        importance "Survey planning" [Normal] 1120,115 100x28
+        field "Survey planning / Subsystem" 1220,115 110x28
+        field "Survey planning / Test site" 1330,115 110x28
+      row "Survey plan for the spring campaign" 236,143 1204x28
+        box "Survey plan for the spring campaign" 236,143 30x28
+        title "Survey plan for the spring campaign" 266,143 296x28
+        status "Survey plan for the spring campaign" [In Progress] 562,143 130x28
+        assignee "Survey plan for the spring campaign" [Ines Sato, Ravi Venn] 692,143 150x28
+        start "Survey plan for the spring campaign" [Dec 28, 2026] 842,143 104x28
+        due "Survey plan for the spring campaign" [Jan 29] 946,143 104x28
+        days "Survey plan for the spring campaign" [24] 1050,143 70x28
+        importance "Survey plan for the spring campaign" [High] 1120,143 100x28
+        field "Survey plan for the spring campaign / Subsystem" 1220,143 110x28
+        field "Survey plan for the spring campaign / Test site" 1330,143 110x28
+      row "Agree survey lines with the river authority" 236,171 1204x28
+        box "Agree survey lines with the river authority" 236,171 30x28
+        title "Agree survey lines with the river authority" 266,171 296x28
+        status "Agree survey lines with the river authority" [In Review] 562,171 130x28
+        assignee "Agree survey lines with the river authority" [Ines Sato] 692,171 150x28
+        start "Agree survey lines with the river authority" [Jan 8] 842,171 104x28
+        due "Agree survey lines with the river authority" [Jan 19] 946,171 104x28
+        days "Agree survey lines with the river authority" [8] 1050,171 70x28
+        importance "Agree survey lines with the river authority" [Normal] 1120,171 100x28
+        field "Agree survey lines with the river authority / Subsystem" 1220,171 110x28
+        field "Agree survey lines with the river authority / Test site" 1330,171 110x28
+      row "Permit for the nature reserve" 236,199 1204x28
+        box "Permit for the nature reserve" 236,199 30x28
+        arrow "Permit for the nature reserve" [open] 282,199 16x28
+        title "Permit for the nature reserve" 266,199 296x28
+        status "Permit for the nature reserve" [Blocked] 562,199 130x28
+        assignee "Permit for the nature reserve" [Noor Castellane] 692,199 150x28
+        start "Permit for the nature reserve" [Dec 21, 2026] 842,199 104x28
+        due "Permit for the nature reserve" [Jan 29] 946,199 104x28
+        days "Permit for the nature reserve" [29] 1050,199 70x28
+        importance "Permit for the nature reserve" [Normal] 1120,199 100x28
+        field "Permit for the nature reserve / Subsystem" 1220,199 110x28
+        field "Permit for the nature reserve / Test site" 1330,199 110x28
+      row "Bird nesting statement" 236,227 1204x28
+        box "Bird nesting statement" 236,227 30x28
+        title "Bird nesting statement" 266,227 296x28
+        status "Bird nesting statement" [In Progress] 562,227 130x28
+        assignee "Bird nesting statement" [Noor Castellane] 692,227 150x28
+        start "Bird nesting statement" [Jan 4] 842,227 104x28
+        due "Bird nesting statement" [Jan 22] 946,227 104x28
+        days "Bird nesting statement" [15] 1050,227 70x28
+        importance "Bird nesting statement" [Normal] 1120,227 100x28
+        field "Bird nesting statement / Subsystem" 1220,227 110x28
+        field "Bird nesting statement / Test site" 1330,227 110x28
+      row "Survey plan approved" 236,255 1204x28
+        box "Survey plan approved" 236,255 30x28
+        title "Survey plan approved" 266,255 296x28
+        status "Survey plan approved" [Ready] 562,255 130x28
+        assignee "Survey plan approved" [Ines Sato] 692,255 150x28
+        start "Survey plan approved" 842,255 104x28
+        due "Survey plan approved" [Feb 5] 946,255 104x28
+        days "Survey plan approved" [Milestone] 1050,255 70x28
+        importance "Survey plan approved" [Normal] 1120,255 100x28
+        field "Survey plan approved / Subsystem" 1220,255 110x28
+        field "Survey plan approved / Test site" 1330,255 110x28
+      row "Hull refit" 236,283 1204x28
+        box "Hull refit" 236,283 30x28
+        arrow "Hull refit" [open] 266,283 16x28
+        title "Hull refit" 266,283 296x28
+        status "Hull refit" [In Progress] 562,283 130x28
+        assignee "Hull refit" [Theo Brandt] 692,283 150x28
+        start "Hull refit" [Dec 14, 2026] 842,283 104x28
+        due "Hull refit" [Feb 12] 946,283 104x28
+        days "Hull refit" [44] 1050,283 70x28
+        importance "Hull refit" [Normal] 1120,283 100x28
+        field "Hull refit / Subsystem" [Hull] 1220,283 110x28
+        field "Hull refit / Test site" 1330,283 110x28
+      row "Replace the thruster seals" 236,311 1204x28
+        box "Replace the thruster seals" 236,311 30x28
+        title "Replace the thruster seals" 266,311 296x28
+        status "Replace the thruster seals" [In Progress] 562,311 130x28
+        assignee "Replace the thruster seals" [Bram Quist, Theo Brandt] 692,311 150x28
+        start "Replace the thruster seals" [Jan 12] 842,311 104x28
+        due "Replace the thruster seals" [Jan 21] 946,311 104x28
+        days "Replace the thruster seals" [8] 1050,311 70x28
+        importance "Replace the thruster seals" [High] 1120,311 100x28
+        field "Replace the thruster seals / Subsystem" [Hull] 1220,311 110x28
+        field "Replace the thruster seals / Test site" [Test tank] 1330,311 110x28
+      row "Anode replacement" 236,339 1204x28
+        box "Anode replacement" 236,339 30x28
+        title "Anode replacement" 266,339 296x28
+        status "Anode replacement" [Ready] 562,339 130x28
+        assignee "Anode replacement" [Bram Quist] 692,339 150x28
+        start "Anode replacement" [Jan 22] 842,339 104x28
+        due "Anode replacement" [Jan 26] 946,339 104x28
+        days "Anode replacement" [3] 1050,339 70x28
+        importance "Anode replacement" [Normal] 1120,339 100x28
+        field "Anode replacement / Subsystem" [Keel & rudder (2025)] 1220,339 110x28
+        field "Anode replacement / Test site" [The pond behind the workshop] 1330,339 110x28
+      row "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 236,367 1204x28
+        box "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 236,367 30x28
+        title "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" 266,367 296x28
+        status "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Ready] 562,367 130x28
+        assignee "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Wilhelmina-Josephine van der Oosterlaken-Montgomery] 692,367 150x28
+        start "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Jan 19] 842,367 104x28
+        due "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Jan 27] 946,367 104x28
+        days "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [7] 1050,367 70x28
+        importance "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again" [Normal] 1120,367 100x28
+        field "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again / Subsystem" [Hull] 1220,367 110x28
+        field "Order replacement gaskets, hose clamps, two meters of marine-grade cable, the correct crimp tool this time, and a spare bilge pump, then check with the workshop whether the delivery address is still the old building or already the new one, because the last three parcels went to the wrong place and one of them was returned to the supplier, who now wants a written explanation before they ship anything on account again / Test site" 1330,367 110x28
+      row "Paint and cure" 236,395 1204x28
+        box "Paint and cure" 236,395 30x28
+        arrow "Paint and cure" [open] 282,395 16x28
+        title "Paint and cure" 266,395 296x28
+        status "Paint and cure" [Backlog] 562,395 130x28
+        assignee "Paint and cure" [Theo Brandt] 692,395 150x28
+        start "Paint and cure" [Jan 27] 842,395 104x28
+        due "Paint and cure" [Feb 10] 946,395 104x28
+        days "Paint and cure" [11] 1050,395 70x28
+        importance "Paint and cure" [Normal] 1120,395 100x28
+        field "Paint and cure / Subsystem" [Hull] 1220,395 110x28
+        field "Paint and cure / Test site" 1330,395 110x28
+      row "Primer coat" 236,423 1204x28
+        box "Primer coat" 236,423 30x28
+        title "Primer coat" 266,423 296x28
+        status "Primer coat" [Backlog] 562,423 130x28
+        assignee "Primer coat" [Theo Brandt] 692,423 150x28
+        start "Primer coat" [Jan 27] 842,423 104x28
+        due "Primer coat" [Jan 29] 946,423 104x28
+        days "Primer coat" [3] 1050,423 70x28
+        importance "Primer coat" [Normal] 1120,423 100x28
+        field "Primer coat / Subsystem" [Hull] 1220,423 110x28
+        field "Primer coat / Test site" 1330,423 110x28
+      row "Top coat" 236,451 1204x28
+        box "Top coat" 236,451 30x28
+        title "Top coat" 266,451 296x28
+        status "Top coat" [Backlog] 562,451 130x28
+        assignee "Top coat" [Theo Brandt] 692,451 150x28
+        start "Top coat" [Feb 4] 842,451 104x28
+        due "Top coat" [Feb 8] 946,451 104x28
+        days "Top coat" [3] 1050,451 70x28
+        importance "Top coat" [Normal] 1120,451 100x28
+        field "Top coat / Subsystem" [Hull] 1220,451 110x28
+        field "Top coat / Test site" 1330,451 110x28
+      row "Back in the water" 236,479 1204x28
+        box "Back in the water" 236,479 30x28
+        title "Back in the water" 266,479 296x28
+        status "Back in the water" [Backlog] 562,479 130x28
+        assignee "Back in the water" [Theo Brandt] 692,479 150x28
+        start "Back in the water" 842,479 104x28
+        due "Back in the water" [Feb 12] 946,479 104x28
+        days "Back in the water" [Milestone] 1050,479 70x28
+        importance "Back in the water" [High] 1120,479 100x28
+        field "Back in the water / Subsystem" [Hull] 1220,479 110x28
+        field "Back in the water / Test site" 1330,479 110x28
+      row "Sonar stack" 236,507 1204x28
+        box "Sonar stack" 236,507 30x28
+        arrow "Sonar stack" [open] 266,507 16x28
+        title "Sonar stack" 266,507 296x28
+        status "Sonar stack" [In Progress] 562,507 130x28
+        assignee "Sonar stack" [Yuna Halloran] 692,507 150x28
+        start "Sonar stack" [Dec 29, 2026] 842,507 104x28
+        due "Sonar stack" [Mar 8] 946,507 104x28
+        days "Sonar stack" [48] 1050,507 70x28
+        importance "Sonar stack" [Normal] 1120,507 100x28
+        field "Sonar stack / Subsystem" [Sensors] 1220,507 110x28
+        field "Sonar stack / Test site" 1330,507 110x28
+      row "Mount for the second transducer" 236,535 1204x28
+        box "Mount for the second transducer" 236,535 30x28
+        title "Mount for the second transducer" 266,535 296x28
+        status "Mount for the second transducer" [In Progress] 562,535 130x28
+        assignee "Mount for the second transducer" [Pell Adeyinka] 692,535 150x28
+        start "Mount for the second transducer" [Jan 6] 842,535 104x28
+        due "Mount for the second transducer" [Jan 21] 946,535 104x28
+        days "Mount for the second transducer" [12] 1050,535 70x28
+        importance "Mount for the second transducer" [Normal] 1120,535 100x28
+        field "Mount for the second transducer / Subsystem" [Sensors] 1220,535 110x28
+        field "Mount for the second transducer / Test site" 1330,535 110x28
+      row "Cable run through the deck gland" 236,563 1204x28
+        box "Cable run through the deck gland" 236,563 30x28
+        title "Cable run through the deck gland" 266,563 296x28
+        status "Cable run through the deck gland" [Ready] 562,563 130x28
+        assignee "Cable run through the deck gland" [Pell Adeyinka] 692,563 150x28
+        start "Cable run through the deck gland" [Jan 22] 842,563 104x28
+        due "Cable run through the deck gland" [Jan 25] 946,563 104x28
+        days "Cable run through the deck gland" [2] 1050,563 70x28
+        importance "Cable run through the deck gland" [Normal] 1120,563 100x28
+        field "Cable run through the deck gland / Subsystem" [Sensors] 1220,563 110x28
+        field "Cable run through the deck gland / Test site" 1330,563 110x28
+      row "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 236,591 1204x28
+        box "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 236,591 30x28
+        title "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" 266,591 296x28
+        status "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [In Review] 562,591 130x28
+        assignee "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [Yuna Halloran] 692,591 150x28
+        start "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [Jan 15] 842,591 104x28
+        due "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [Jan 20] 946,591 104x28
+        days "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [4] 1050,591 70x28
+        importance "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin" [Normal] 1120,591 100x28
+        field "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin / Subsystem" [Sensors] 1220,591 110x28
+        field "estuary_mapper_multibeam_frontend_firmware_v0.14.0-rc3+build.0112.release-candidate.signed.bin / Test site" 1330,591 110x28
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 236,619 1204x28
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 236,619 30x28
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 266,619 296x28
+        status "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Ready] 562,619 130x28
+        assignee "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Ravi Venn] 692,619 150x28
+        start "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 20] 842,619 104x28
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 946,619 104x28
+        days "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [3] 1050,619 70x28
+        importance "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Low] 1120,619 100x28
+        field "Fix <b>\"depth & speed\"</b> labels when units = 'ft' / Subsystem" [Sensors] 1220,619 110x28
+        field "Fix <b>\"depth & speed\"</b> labels when units = 'ft' / Test site" 1330,619 110x28
+      row "Drift logger battery swap" 236,647 1204x28
+        box "Drift logger battery swap" 236,647 30x28
+        title "Drift logger battery swap" 266,647 296x28
+        status "Drift logger battery swap" [Ready] 562,647 130x28
+        assignee "Drift logger battery swap" [Pell Adeyinka] 692,647 150x28
+        start "Drift logger battery swap" [Jan 25] 842,647 104x28
+        due "Drift logger battery swap" [Jan 26] 946,647 104x28
+        days "Drift logger battery swap" [2] 1050,647 70x28
+        importance "Drift logger battery swap" [Normal] 1120,647 100x28
+        field "Drift logger battery swap / Subsystem" [Sensors] 1220,647 110x28
+        field "Drift logger battery swap / Test site" 1330,647 110x28
+      row "Shared calibration target" 236,675 1204x28
+        box "Shared calibration target" 236,675 30x28
+        title "Shared calibration target" 266,675 296x28
+        status "Shared calibration target" [In Progress] 562,675 130x28
+        assignee "Shared calibration target" [Cosmo Janda] 692,675 150x28
+        start "Shared calibration target" [Jan 12] 842,675 104x28
+        due "Shared calibration target" [Jan 22] 946,675 104x28
+        days "Shared calibration target" [9] 1050,675 70x28
+        importance "Shared calibration target" [Normal] 1120,675 100x28
+        field "Shared calibration target / Subsystem" [Sensors] 1220,675 110x28
+        field "Shared calibration target / Test site" 1330,675 110x28
+      row "Patch test over the old ferry berth" 236,703 1204x28
+        box "Patch test over the old ferry berth" 236,703 30x28
+        arrow "Patch test over the old ferry berth" [open] 282,703 16x28
+        title "Patch test over the old ferry berth" 266,703 296x28
+        status "Patch test over the old ferry berth" [Backlog] 562,703 130x28
+        assignee "Patch test over the old ferry berth" [Yuna Halloran, Ines Sato] 692,703 150x28
+        start "Patch test over the old ferry berth" [Feb 15] 842,703 104x28
+        due "Patch test over the old ferry berth" [Feb 18] 946,703 104x28
+        days "Patch test over the old ferry berth" [4] 1050,703 70x28
+        importance "Patch test over the old ferry berth" [Normal] 1120,703 100x28
+        field "Patch test over the old ferry berth / Subsystem" [Sensors] 1220,703 110x28
+        field "Patch test over the old ferry berth / Test site" [River mouth] 1330,703 110x28
+      row "Roll" 236,731 1204x28
+        box "Roll" 236,731 30x28
+        title "Roll" 266,731 296x28
+        status "Roll" [Backlog] 562,731 130x28
+        assignee "Roll" [Yuna Halloran] 692,731 150x28
+        start "Roll" [Feb 15] 842,731 104x28
+        due "Roll" [Feb 15] 946,731 104x28
+        days "Roll" [1] 1050,731 70x28
+        importance "Roll" [Normal] 1120,731 100x28
+        field "Roll / Subsystem" [Sensors] 1220,731 110x28
+        field "Roll / Test site" 1330,731 110x28
+      row "Pitch and yaw" 236,759 1204x28
+        box "Pitch and yaw" 236,759 30x28
+        title "Pitch and yaw" 266,759 296x28
+        status "Pitch and yaw" [Backlog] 562,759 130x28
+        assignee "Pitch and yaw" [Yuna Halloran] 692,759 150x28
+        start "Pitch and yaw" [Feb 16] 842,759 104x28
+        due "Pitch and yaw" [Feb 17] 946,759 104x28
+        days "Pitch and yaw" [2] 1050,759 70x28
+        importance "Pitch and yaw" [Normal] 1120,759 100x28
+        field "Pitch and yaw / Subsystem" [Sensors] 1220,759 110x28
+        field "Pitch and yaw / Test site" 1330,759 110x28
+      row "Sound velocity profiles" 236,787 1204x28
+        box "Sound velocity profiles" 236,787 30x28
+        title "Sound velocity profiles" 266,787 296x28
+        status "Sound velocity profiles" [In Progress] 562,787 130x28
+        assignee "Sound velocity profiles" [Odalys Fenn] 692,787 150x28
+        start "Sound velocity profiles" [Jan 11] 842,787 104x28
+        due "Sound velocity profiles" [Jan 22] 946,787 104x28
+        days "Sound velocity profiles" [10] 1050,787 70x28
+        importance "Sound velocity profiles" [Normal] 1120,787 100x28
+        field "Sound velocity profiles / Subsystem" [Sensors] 1220,787 110x28
+        field "Sound velocity profiles / Test site" 1330,787 110x28
+      row "Decide between one and two transducers" 236,815 1204x28
+        box "Decide between one and two transducers" 236,815 30x28
+        title "Decide between one and two transducers" 266,815 296x28
+        status "Decide between one and two transducers" [In Review] 562,815 130x28
+        assignee "Decide between one and two transducers" [Yuna Halloran] 692,815 150x28
+        start "Decide between one and two transducers" [Dec 29, 2026] 842,815 104x28
+        due "Decide between one and two transducers" [Jan 20] 946,815 104x28
+        days "Decide between one and two transducers" [16] 1050,815 70x28
+        importance "Decide between one and two transducers" [Normal] 1120,815 100x28
+        field "Decide between one and two transducers / Subsystem" [Sensors] 1220,815 110x28
+        field "Decide between one and two transducers / Test site" 1330,815 110x28
+      row "Release sonar firmware to the boat" 236,843 1204x28
+        box "Release sonar firmware to the boat" 236,843 30x28
+        title "Release sonar firmware to the boat" 266,843 296x28
+        status "Release sonar firmware to the boat" [Ready] 562,843 130x28
+        assignee "Release sonar firmware to the boat" [Yuna Halloran] 692,843 150x28
+        start "Release sonar firmware to the boat" [Feb 8] 842,843 104x28
+        due "Release sonar firmware to the boat" [Feb 11] 946,843 104x28
+        days "Release sonar firmware to the boat" [4] 1050,843 70x28
+        importance "Release sonar firmware to the boat" [Normal] 1120,843 100x28
+        field "Release sonar firmware to the boat / Subsystem" [Sensors] 1220,843 110x28
+        field "Release sonar firmware to the boat / Test site" 1330,843 110x28
+      row "Mapping software" 236,871 1204x28
+        box "Mapping software" 236,871 30x28
+        arrow "Mapping software" [open] 266,871 16x28
+        title "Mapping software" 266,871 296x28
+        status "Mapping software" [In Progress] 562,871 130x28
+        assignee "Mapping software" [Ravi Venn] 692,871 150x28
+        start "Mapping software" [Dec 24, 2026] 842,871 104x28
+        due "Mapping software" [Mar 12] 946,871 104x28
+        days "Mapping software" [55] 1050,871 70x28
+        importance "Mapping software" [Normal] 1120,871 100x28
+        field "Mapping software / Subsystem" [Console] 1220,871 110x28
+        field "Mapping software / Test site" 1330,871 110x28
+      row "Shared calibration target" 236,899 1204x28
+        box "Shared calibration target" 236,899 30x28
+        title "Shared calibration target" 266,899 296x28
+        status "Shared calibration target" [In Progress] 562,899 130x28
+        assignee "Shared calibration target" [Cosmo Janda] 692,899 150x28
+        start "Shared calibration target" [Jan 12] 842,899 104x28
+        due "Shared calibration target" [Jan 22] 946,899 104x28
+        days "Shared calibration target" [9] 1050,899 70x28
+        importance "Shared calibration target" [Normal] 1120,899 100x28
+        field "Shared calibration target / Subsystem" [Sensors] 1220,899 110x28
+        field "Shared calibration target / Test site" 1330,899 110x28
+      row "Columns" #table-header 236,85 1204x30
+        column "Title" 266,85 296x30
+        column "Status" 562,85 130x30
+        column "Assignee" 692,85 150x30
+        column "Start" 842,85 104x30
+        column "Due" 946,85 104x30
+        column "Days" 1050,85 70x30
+        column "Importance" 1120,85 100x30
+        column "Subsystem" 1220,85 110x30
+        column "Test site" 1330,85 110x30
+    scrollbar 1429,85 11x815
+  button "Back" #back 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "Estuary Mapper" #page-title 317,0 102x46
+  label "Field Robotics / Programs" 426,0 159x46
+  generic #view-switcher 668,6 295x34
+    tablist 668,6 295x34
+      tab [checked] 671,9 64x28
+        label "Table" 679,15 48x16
+      separator 736,12 1x22
+      tab 738,9 66x28
+        label "Board" 746,15 50x16
+      separator 805,12 1x22
+      tab 807,9 63x28
+        label "Gantt" 815,15 47x16
+      separator 871,12 1x22
+      tab 873,9 87x28
+        label "Calendar" 881,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Programs" 56,258 166x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          img "project-symbolic" 54,286 14x28
+          label "Harbor Drone" 76,286 146x28
+      listitem 6,314 224x28
+        button [current] 6,314 224x28
+          img "project-symbolic" 54,314 14x28
+          label "Estuary Mapper" 76,314 146x28
+      listitem 6,342 224x28
+        button 6,342 224x28
+          label "Archive" 56,342 166x28
+      listitem 6,370 224x28
+        button 6,370 224x28
+          img "folder-symbolic" 34,370 14x28
+          label "Sensors backlog" 56,370 166x28
+      listitem 6,398 224x28
+        button 6,398 224x28
+          label "Platform" 36,398 186x28
+      listitem 6,426 224x28
+        button 6,426 224x28
+          label "Operations" 36,426 186x28
+      listitem 6,454 224x28
+        button 6,454 224x28
+          label "Personal" 36,454 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

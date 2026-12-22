@@ -9,8 +9,7 @@ use crate::placeholder;
 /// Builds a view when it is first opened.
 pub fn build(kind: ViewKind, context: ViewContext) -> Rc<dyn View> {
     match kind {
-        ViewKind::MyWork => placeholder::view(kind, context),
-        ViewKind::Table => placeholder::view(kind, context),
+        ViewKind::MyWork | ViewKind::Table => ui_table::new(kind, context),
         ViewKind::Board => placeholder::view(kind, context),
         ViewKind::Gantt => placeholder::view(kind, context),
         ViewKind::Calendar => placeholder::view(kind, context),

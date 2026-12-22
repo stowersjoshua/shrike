@@ -1,0 +1,199 @@
+window 0,0 1440x900
+  generic #filter-bar 236,46 1204x39
+    button "Filter by title" 248,48 36x34
+      presentation "system-search-symbolic" 258,58 16x14
+    generic #add-filter 290,53 65x24
+      button "Filter" 291,54 63x22
+        img "list-add-symbolic" 300,54 11x22
+        label "Filter" 316,54 29x22
+    button "Status is not completed" 362,54 150x22
+      label "Status" 371,54 36x22
+      label "is not completed" 412,54 97x22
+    button "Remove Status is not completed" 512,54 22x22
+      presentation "window-close-symbolic" 514,59 14x12
+    label "26 active" 1362,46 66x38
+  generic #my-work 236,85 1204x815
+    treegrid "My Work" #table [focused] 236,85 1204x815
+      row "Overdue, 2" 236,85 1204x42
+      row "Drop duplicate packets at the gateway" 236,127 1204x32
+        box "Drop duplicate packets at the gateway" 326,127 30x32
+        title "Drop duplicate packets at the gateway" 356,127 440x32
+        status "Drop duplicate packets at the gateway" [In Progress] 796,127 130x32
+        location "Drop duplicate packets at the gateway" [Platform / Telemetry pipeline / Ingest] 926,127 320x32
+        due "Drop duplicate packets at the gateway" [Jan 4] 1246,127 104x32
+      row "Expenses for December" 236,159 1204x32
+        box "Expenses for December" 326,159 30x32
+        title "Expenses for December" 356,159 440x32
+        status "Expenses for December" [To Do] 796,159 130x32
+        location "Expenses for December" [Personal / Errands] 926,159 320x32
+        due "Expenses for December" [Jan 15] 1246,159 104x32
+      row "Today, 3" 236,191 1204x42
+      row "Outlier filter" 236,233 1204x32
+        box "Outlier filter" 326,233 30x32
+        title "Outlier filter" 356,233 440x32
+        status "Outlier filter" [In Progress] 796,233 130x32
+        location "Outlier filter" [Field Robotics / Programs / Estuary Mapper / Gridding with uncertainty] 926,233 320x32
+        due "Outlier filter" [Jan 18] 1246,233 104x32
+      row "Write down the packet format" 236,265 1204x32
+        box "Write down the packet format" 326,265 30x32
+        title "Write down the packet format" 356,265 440x32
+        status "Write down the packet format" [In Review] 796,265 130x32
+        location "Write down the packet format" [Platform / Telemetry pipeline / Ingest] 926,265 320x32
+        due "Write down the packet format" [Jan 18] 1246,265 104x32
+      row "Candidate B" 236,297 1204x32
+        box "Candidate B" 326,297 30x32
+        title "Candidate B" 356,297 440x32
+        status "Candidate B" [Phone Call] 796,297 130x32
+        location "Candidate B" [Operations / Q1 Hiring / Embedded developer] 926,297 320x32
+        due "Candidate B" [Jan 18] 1246,297 104x32
+      row "Add a task" 236,329 1204x32
+      row "This week, 5" 236,361 1204x42
+      row "Candidate A" 236,403 1204x32
+        box "Candidate A" 326,403 30x32
+        title "Candidate A" 356,403 440x32
+        status "Candidate A" [On Site] 796,403 130x32
+        location "Candidate A" [Operations / Q1 Hiring / Embedded developer] 926,403 320x32
+        due "Candidate A" [Jan 20] 1246,403 104x32
+      row "Alert when a boat stops reporting" 236,435 1204x32
+        box "Alert when a boat stops reporting" 326,435 30x32
+        title "Alert when a boat stops reporting" [needs attention] 356,435 440x32
+        status "Alert when a boat stops reporting" [In Progress] 796,435 130x32
+        location "Alert when a boat stops reporting" [Platform / Telemetry pipeline] 926,435 320x32
+        due "Alert when a boat stops reporting" [Jan 21] 1246,435 104x32
+      row "Book the train to the coast" 236,467 1204x32
+        box "Book the train to the coast" 326,467 30x32
+        title "Book the train to the coast" 356,467 440x32
+        status "Book the train to the coast" [To Do] 796,467 130x32
+        location "Book the train to the coast" [Personal / Errands] 926,467 320x32
+        due "Book the train to the coast" [Jan 21] 1246,467 104x32
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 236,499 1204x32
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 326,499 30x32
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 356,499 440x32
+        status "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Ready] 796,499 130x32
+        location "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Field Robotics / Programs / Estuary Mapper / Sonar stack] 926,499 320x32
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 1246,499 104x32
+      row "Answer the harbor office about data access" 236,531 1204x32
+        box "Answer the harbor office about data access" 326,531 30x32
+        title "Answer the harbor office about data access" [needs attention] 356,531 440x32
+        status "Answer the harbor office about data access" [In Progress] 796,531 130x32
+        location "Answer the harbor office about data access" [Platform / Telemetry pipeline] 926,531 320x32
+        due "Answer the harbor office about data access" [Jan 22] 1246,531 104x32
+      row "Later, 13" 236,563 1204x42
+      row "Keep raw packets for ninety days" 236,605 1204x32
+        box "Keep raw packets for ninety days" 326,605 30x32
+        title "Keep raw packets for ninety days" [needs attention] 356,605 440x32
+        status "Keep raw packets for ninety days" [Ready] 796,605 130x32
+        location "Keep raw packets for ninety days" [Platform / Telemetry pipeline] 926,605 320x32
+        due "Keep raw packets for ninety days" [Jan 26] 1246,605 104x32
+      row "Shoreline drift model" 236,637 1204x32
+        box "Shoreline drift model" 326,637 30x32
+        title "Shoreline drift model" 356,637 440x32
+        status "Shoreline drift model" [In Review] 796,637 130x32
+        location "Shoreline drift model" [Harbor Drone, Sensors backlog] 926,637 320x32
+        due "Shoreline drift model" [Jan 28] 1246,637 104x32
+      row "Yearly safety briefing for everybody on site" 236,669 1204x32
+        box "Yearly safety briefing for everybody on site" 326,669 30x32
+        title "Yearly safety briefing for everybody on site" 356,669 440x32
+        status "Yearly safety briefing for everybody on site" [Scheduled] 796,669 130x32
+        location "Yearly safety briefing for everybody on site" [Operations / Site days 🌊] 926,669 320x32
+        due "Yearly safety briefing for everybody on site" [Jan 28] 1246,669 104x32
+      row "Survey plan for the spring campaign" 236,701 1204x32
+        box "Survey plan for the spring campaign" 326,701 30x32
+        title "Survey plan for the spring campaign" 356,701 440x32
+        status "Survey plan for the spring campaign" [In Progress] 796,701 130x32
+        location "Survey plan for the spring campaign" [Field Robotics / Programs / Estuary Mapper / Survey planning] 926,701 320x32
+        due "Survey plan for the spring campaign" [Jan 29] 1246,701 104x32
+      row "Offline chart packs" 236,733 1204x32
+        box "Offline chart packs" 326,733 30x32
+        title "Offline chart packs" [pending] 356,733 440x32
+        status "Offline chart packs" [Blocked] 796,733 130x32
+        location "Offline chart packs" [Field Robotics / Programs / Harbor Drone / Operator console] 926,733 320x32
+        due "Offline chart packs" [Jan 30] 1246,733 104x32
+      row "Replay harness for logs" 236,765 1204x32
+        box "Replay harness for logs" 326,765 30x32
+        title "Replay harness for logs" 356,765 440x32
+        status "Replay harness for logs" [Ready] 796,765 130x32
+        location "Replay harness for logs" [Field Robotics / Programs / Harbor Drone / Navigation] 926,765 320x32
+        due "Replay harness for logs" [Feb 9] 1246,765 104x32
+      row "Load test with twenty simulated boats" 236,797 1204x32
+        box "Load test with twenty simulated boats" 326,797 30x32
+        title "Load test with twenty simulated boats" 356,797 440x32
+        status "Load test with twenty simulated boats" [Backlog] 796,797 130x32
+        location "Load test with twenty simulated boats" [Platform / Telemetry pipeline] 926,797 320x32
+        due "Load test with twenty simulated boats" [Feb 10] 1246,797 104x32
+      row "Gridding with uncertainty" 236,829 1204x32
+        box "Gridding with uncertainty" 326,829 30x32
+        title "Gridding with uncertainty" 356,829 440x32
+        status "Gridding with uncertainty" [In Progress] 796,829 130x32
+        location "Gridding with uncertainty" [Field Robotics / Programs / Estuary Mapper / Mapping software] 926,829 320x32
+        due "Gridding with uncertainty" [Feb 11] 1246,829 104x32
+      row "Ingest" 236,861 1204x32
+        box "Ingest" 326,861 30x32
+        title "Ingest" 356,861 440x32
+        status "Ingest" [In Progress] 796,861 130x32
+        location "Ingest" [Platform / Telemetry pipeline] 926,861 320x32
+        due "Ingest" [Feb 11] 1246,861 104x32
+      row "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 236,893 1204x32
+        box "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 326,893 30x32
+        title "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" 356,893 440x32
+        status "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Scheduled] 796,893 130x32
+        location "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Operations / Site days 🌊] 926,893 320x32
+        due "🚢 Demo day for the harbor authority 🎉👩🏽\u{200d}🔧🏴\u{200d}☠\u{fe0f}" [Feb 17] 1246,893 104x32
+    scrollbar 1429,85 11x815
+  button "Back" #back [disabled] 247,10 28x26
+    presentation "go-previous-symbolic" 249,15 24x16
+  button "Forward" #forward [disabled] 275,10 28x26
+    presentation "go-next-symbolic" 277,15 24x16
+  label "My Work" #page-title 317,0 58x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 1148,10 128x26
+    togglebutton 1148,10 128x26
+      img "dialog-warning-symbolic" 1154,10 16x26
+      label "4 edits need you" 1175,10 95x26
+  button "New task" #new-task 1282,8 101x30
+    img "list-add-symbolic" 1292,10 16x26
+    label "New task" 1314,10 59x26
+  button 1395,0 34x46
+    presentation "window-close-symbolic" 1400,11 24x24
+  group #sidebar 0,0 236x900
+    list "Places" #sidebar-list 0,46 236x854
+      listitem 6,46 224x28
+        button [current] 6,46 224x28
+          img "my-work-symbolic" 14,46 14x28
+          label "My Work" 36,46 163x28
+          label "26" 207,46 15x28
+      listitem 6,74 224x28
+        button 6,74 224x28
+          img "recent-symbolic" 14,74 14x28
+          label "Recent" 36,74 186x28
+      listitem 6,102 224x28
+        button 6,102 224x28
+          img "pending-symbolic" 14,102 14x28
+          label "Pending edits" 36,102 170x28
+          label "6" 214,102 8x28
+      listitem 6,130 224x36
+        button 6,138 224x28
+          label "Starred" 14,138 208x28
+      listitem 6,166 224x28
+        button 6,166 224x28
+          label "Ctrl+D stars a folder, only here" 14,166 208x28
+      listitem 6,194 224x36
+        button 6,202 224x28
+          label "Spaces" 14,202 208x28
+      listitem 6,230 224x28
+        button 6,230 224x28
+          label "Field Robotics" 36,230 186x28
+      listitem 6,258 224x28
+        button 6,258 224x28
+          label "Platform" 36,258 186x28
+      listitem 6,286 224x28
+        button 6,286 224x28
+          label "Operations" 36,286 186x28
+      listitem 6,314 224x28
+        button 6,314 224x28
+          label "Personal" 36,314 186x28
+    button "Menu" #menu 11,0 34x46
+      togglebutton 11,0 34x46
+        presentation "open-menu-symbolic" 20,2 16x42
+    button "Search" #search 102,0 123x46
+      label "Search" 112,2 44x42
+      label "Ctrl K" 164,15 51x16

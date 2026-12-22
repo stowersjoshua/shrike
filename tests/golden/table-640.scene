@@ -1,0 +1,10 @@
+# A narrow window: the title stays when the other columns scroll. Two tasks are picked.
+size 640x900
+open "Harbor Drone" table
+click title:"Sonar driver port"
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right

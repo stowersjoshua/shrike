@@ -1,0 +1,8 @@
+# Grouped, scrolled: the heading of the first group stays on top, with its count.
+style dark
+open "Estuary Mapper" table
+key g
+type "assig"
+key Return
+scroll table 200
+expect "Ines Sato, 3"

@@ -1,0 +1,13 @@
+# What cannot be understood stays in the entry, with a hint.
+open "Harbor Drone" table
+click title:"Shoreline drift model"
+key Right
+key Right
+key Right
+key Right
+key Right
+key F2
+key ctrl+a
+type "soon"
+key Return
+expect cell-editor

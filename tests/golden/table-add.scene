@@ -1,0 +1,12 @@
+# Tasks typed one after the other. The third one waits in its row.
+open "Harbor Drone" table
+click "Add a task"
+type "Order spare seals"
+key Return
+type "Call the yard"
+key Return
+type "Not sent yet"
+key Tab
+expect title:"Order spare seals"
+expect title:"Call the yard"
+expect "Not sent yet"

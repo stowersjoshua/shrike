@@ -1,0 +1,5 @@
+# Large text: rows and columns grow with it.
+text-scale 1.5
+open "Harbor Drone" table
+click title:"Shoreline drift model"
+key Down
