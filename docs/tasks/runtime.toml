@@ -1,6 +1,6 @@
 goal = "The real Backend: threads, HTTP, timers, network and sleep signals, keyring, account setup, files"
 capabilities = ["sign_in", "sync", "undo", "attachments"]
-owns = ["crates/runtime/**", "crates/model/src/backend.rs", "crates/model/src/conformance.rs", "crates/model/tests/conformance.rs", "crates/demo/**"]
+owns = ["crates/runtime/**", "crates/model/src/backend.rs", "crates/model/src/conformance.rs", "crates/model/src/conformance/**", "crates/model/tests/conformance.rs", "crates/demo/**"]
 needs = ["sync"]
 out_of_scope = ["Widgets; the sign-in window is task ui-account"]
 context = ["docs/research/sync-engine.md", "docs/research/rust-gtk-stack.md"]
