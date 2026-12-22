@@ -7,20 +7,21 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use model::{Scope, SyncPhase, TaskId, ViewSettings};
+use model::{Scope, SyncPhase, Task, TaskId, ViewSettings};
 use ui_kit::{
     Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Navigate,
     Notice, Position, Prefs, Selection, ThemeFile, Toasts, View, ViewContext, ViewKind,
-    ViewOptions, icon_button, places,
+    ViewOptions, icon_button, places, pop_at,
 };
 
-use crate::commands::{DETAIL, Registry, VIEW};
+use crate::commands::{DETAIL, Registry, TASK, VIEW};
 use crate::header::Header;
 use crate::history::{History, Page, Place};
 use crate::local::{Item, Local, Visit};
 use crate::pages::{PendingPage, RecentPage};
 use crate::palette::{CommandPalette, Mode};
-use crate::sidebar::{Sidebar, Target};
+use crate::sidebar::{Action, Sidebar, Target};
+use crate::task_edits::{self, Field};
 use crate::{new_task, preferences, views};
 
 /// Below these widths, in units that grow with the text size, panes start to overlap.
@@ -199,6 +200,8 @@ impl Window {
         navigator.0.replace(Rc::downgrade(&shell));
         shell.build(&overlay);
         shell.registry.install(shell.commands());
+        let pages = shell.pages.clone();
+        shell.registry.install_for(TASK, shell.task_commands(), pages.upcast_ref());
         shell.menu.set_menu_model(Some(&shell.registry.menu(&[
             &["new-task", "sync-now"],
             &["undo", "redo"],
@@ -382,7 +385,7 @@ impl Shell {
     }
 
     /// A callback on the shell that does nothing after the window is gone.
-    fn call(&self, f: impl Fn(&Rc<Self>) + 'static) -> impl Fn() + 'static {
+    fn call(&self, f: impl Fn(&Rc<Self>) + Clone + 'static) -> impl Fn() + Clone + 'static {
         let weak = self.this.clone();
         move || {
             if let Some(this) = weak.upgrade() {
@@ -428,6 +431,17 @@ impl Shell {
                 match target {
                     Target::Page(page) => shell.go(page),
                     Target::Item(item) => shell.open(item),
+                }
+            })
+            .tie(window);
+        let weak = self.this.clone();
+        self.sidebar
+            .on_action(move |item, action| {
+                let Some(shell) = weak.upgrade() else { return };
+                match action {
+                    Action::Star => shell.toggle_star(item),
+                    Action::OpenInWrike => shell.with_permalink(Some(item), Self::open_link),
+                    Action::CopyLink => shell.with_permalink(Some(item), Self::copy_link),
                 }
             })
             .tie(window);
@@ -807,31 +821,138 @@ impl Shell {
         new_task::show(&self.window, data, edits, draft, move |id| selection.select_only(id));
     }
 
+    /// The tasks that a key changes: the selected ones, or else the one under the cursor.
+    fn subjects(&self) -> Vec<Task> {
+        if self.shown.get().is_none() {
+            return Vec::new();
+        }
+        let selection = &self.context.selection;
+        let mut ids = selection.ids();
+        if ids.is_empty() {
+            ids.extend(selection.cursor());
+        }
+        ids.into_iter().filter_map(|id| self.context.data.task(id)).collect()
+    }
+
+    /// Opens a picker next to the task that the cursor is on.
+    fn edit_tasks(&self, field: Field) {
+        let (tasks, Some(view)) = (self.subjects(), self.shown_view()) else { return };
+        let Some(first) = tasks.first().map(|task| task.id) else { return };
+        let near = self.context.selection.cursor().unwrap_or(first);
+        let picker = task_edits::picker(field, tasks, &self.context, &self.toasts);
+        let closed = self.call(|s| {
+            if s.window.visible_dialog().is_none() {
+                s.focus_view();
+            }
+        });
+        // The rectangle is taken now, and the picker hangs on the pages: a row can be rebuilt or
+        // reused while its picker is open.
+        let at = view.anchor(near).and_then(|(widget, at)| {
+            let corner = gtk::graphene::Point::new(at.x() as f32, at.y() as f32);
+            let corner = widget.compute_point(&self.pages, &corner)?;
+            let (x, y) = (corner.x() as i32, corner.y() as i32);
+            let visible = x < self.pages.width()
+                && y < self.pages.height()
+                && x + at.width() > 0
+                && y + at.height() > 0;
+            visible.then(|| gtk::gdk::Rectangle::new(x, y, at.width(), at.height()))
+        });
+        // Not on screen: where the palette opens, so that the eyes know where to look.
+        let at = at.unwrap_or_else(|| {
+            gtk::gdk::Rectangle::new(((self.pages.width() - 300) / 2).max(0), 48, 1, 1)
+        });
+        pop_at(&picker, &self.pages, Some(at));
+        // After `pop_at` has let go of the picker, which it also does when idle.
+        picker.connect_closed(move |_| {
+            glib::idle_add_local_once({
+                let closed = closed.clone();
+                move || closed()
+            });
+        });
+    }
+
+    fn task_commands(&self) -> Vec<Command> {
+        let command = |id, title: &str, field, keys: &[&'static str], also| {
+            let weak = self.this.clone();
+            Command::new(id, title, CommandGroup::Tasks, self.call(move |s| s.edit_tasks(field)))
+                .keys(keys)
+                .also(also)
+                .when(move || weak.upgrade().is_some_and(|s| !s.subjects().is_empty()))
+        };
+        vec![
+            command(
+                "set-status",
+                "Set the status",
+                Field::Status,
+                &["s"],
+                "workflow done complete",
+            ),
+            command("set-assignees", "Assign people", Field::Assignees, &["a"], "assignee owner"),
+            command("set-due", "Set the due date", Field::Due, &["d"], "deadline schedule end"),
+            command("set-start", "Set the start date", Field::Start, &[], "schedule begin"),
+            command("set-importance", "Set the importance", Field::Importance, &["p"], "priority"),
+            command("set-folders", "Change the location", Field::Folders, &["l"], "move folder"),
+        ]
+    }
+
     /// The task whose page or link a command is about.
     fn subject(&self) -> Option<TaskId> {
         self.context.selection.cursor().or(self.open_task.get())
     }
 
-    fn with_permalink(&self, f: impl Fn(&Rc<Self>, &str) + 'static) {
-        let folder = match self.history.borrow().current() {
-            Some(Page::Folder(id, _)) => Some(id),
+    /// What "Open in Wrike" and "Copy link" are about: the task, or else the folder.
+    fn linked_item(&self) -> Option<Item> {
+        self.subject().map(Item::Task).or_else(|| match self.history.borrow().current() {
+            Some(Page::Folder(id, _)) => Some(Item::Folder(id)),
             _ => None,
-        };
+        })
+    }
+
+    fn with_permalink(&self, item: Option<Item>, f: impl Fn(&Self, &str) + 'static) {
         let Some(this) = self.this.upgrade() else { return };
-        let task = self.subject().map(|task| self.context.data.backend().detail(task));
         glib::spawn_future_local(async move {
-            let link = match task {
-                Some(task) => task.await.ok().and_then(|detail| detail.task.permalink),
-                None => {
-                    let catalog = this.context.data.catalog();
-                    folder.and_then(|id| catalog.folders.get(&id)?.permalink.clone())
+            let data = &this.context.data;
+            let link = match item {
+                Some(Item::Task(task)) => {
+                    data.backend().detail(task).await.ok().and_then(|detail| detail.task.permalink)
                 }
+                Some(Item::Folder(id)) => {
+                    data.catalog().folders.get(&id).and_then(|folder| folder.permalink.clone())
+                }
+                None => None,
             };
             match link {
                 Some(link) => f(&this, &link),
                 None => this.toasts.info("Wrike has no page for this yet"),
             }
         });
+    }
+
+    fn open_link(&self, link: &str) {
+        let toasts = self.toasts.clone();
+        gtk::UriLauncher::new(link).launch(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            move |result| {
+                if result.is_err() {
+                    toasts.error("Could not open the web browser");
+                }
+            },
+        );
+    }
+
+    fn copy_link(&self, link: &str) {
+        self.window.clipboard().set_text(link);
+        self.toasts.info("Link copied");
+    }
+
+    fn toggle_star(&self, item: Item) {
+        let starred = self.local.toggle_star(item);
+        self.show_title();
+        if let Some(page) = self.history.borrow().current() {
+            self.sidebar.set_current(page);
+        }
+        self.toasts.info(if starred { "Starred on this computer" } else { "No longer starred" });
     }
 
     fn tell_viewing(&self) {
@@ -1122,14 +1243,7 @@ impl Shell {
                 Navigation,
                 self.call(move |s| {
                     if let Some(id) = folder_of(s) {
-                        let starred = s.local.toggle_star(Item::Folder(id));
-                        s.show_title();
-                        s.sidebar.set_current(Page::Folder(id, s.local.last_view(id)));
-                        s.toasts.info(if starred {
-                            "Starred on this computer"
-                        } else {
-                            "No longer starred"
-                        });
+                        s.toggle_star(Item::Folder(id));
                     }
                 }),
             )
@@ -1211,17 +1325,7 @@ impl Shell {
                 "open-in-wrike",
                 "Open in Wrike",
                 Tasks,
-                self.call(|s| {
-                    s.with_permalink(|s, link| {
-                        let launcher = gtk::UriLauncher::new(link);
-                        let toasts = s.toasts.clone();
-                        launcher.launch(Some(&s.window), gio::Cancellable::NONE, move |result| {
-                            if result.is_err() {
-                                toasts.error("Could not open the web browser");
-                            }
-                        });
-                    });
-                }),
+                self.call(|s| s.with_permalink(s.linked_item(), Self::open_link)),
             )
             .keys(&["<Shift><Control>o"])
             .also("browser web")
@@ -1230,12 +1334,7 @@ impl Shell {
                 "copy-link",
                 "Copy link",
                 Tasks,
-                self.call(|s| {
-                    s.with_permalink(|s, link| {
-                        s.window.clipboard().set_text(link);
-                        s.toasts.info("Link copied");
-                    });
-                }),
+                self.call(|s| s.with_permalink(s.linked_item(), Self::copy_link)),
             )
             .keys(&["<Shift><Control>c"])
             .also("url permalink")

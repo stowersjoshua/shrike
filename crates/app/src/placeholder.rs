@@ -81,6 +81,8 @@ impl Placeholder {
         if !self.visible.get() || !self.stale.replace(false) {
             return;
         }
+        let focus = self.root.root().and_then(|root| root.focus());
+        let focused = focus.is_some_and(|focus| focus.is_ancestor(&self.content));
         while let Some(old) = self.content.first_child() {
             self.content.remove(&old);
         }
@@ -169,6 +171,9 @@ impl Placeholder {
             self.rows.borrow_mut().push((task.id, button));
         }
         self.show_selection();
+        if focused {
+            self.focus();
+        }
     }
 
     fn show_selection(&self) {
@@ -221,6 +226,12 @@ impl View for Placeholder {
             return Vec::new();
         }
         vec![Command::new("go-to-today", "Go to today", CommandGroup::Timeline, || {}).keys(&["t"])]
+    }
+
+    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gtk::gdk::Rectangle)> {
+        let rows = self.rows.borrow();
+        let (_, row) = rows.iter().find(|(id, _)| *id == task)?;
+        Some((row.clone().upcast(), gtk::gdk::Rectangle::new(24, 0, 1, row.height())))
     }
 
     fn position(&self) -> ui_kit::Position {

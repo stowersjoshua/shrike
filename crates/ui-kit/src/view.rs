@@ -154,7 +154,12 @@ pub trait View {
         None
     }
 
-    /// Commands for the palette, the shortcuts window and the keyboard. Asked for once.
+    /// Commands for the palette, the shortcuts window and the keyboard. Asked for each time the
+    /// view is shown.
+    ///
+    /// The application already has S, A, D, P and L for the status, assignees, due date,
+    /// importance and location of the selected tasks. A view only has to offer an
+    /// [`anchor`](Self::anchor); if it uses one of these letters itself, its own command wins.
     fn commands(&self) -> Vec<Command> {
         Vec::new()
     }

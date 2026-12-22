@@ -1,0 +1,7 @@
+# A keeps the picker open, so that several people can be chosen.
+open "Harbor Drone" table
+click "Shoreline drift model"
+key a
+key Down
+key Return
+expect "Assignees changed"

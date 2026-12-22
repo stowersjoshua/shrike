@@ -1,0 +1,8 @@
+# The same menu by keyboard, and what it does.
+style dark
+open "Harbor Drone" table
+key F6
+key Down
+key shift+F10
+key Return
+expect "Starred on this computer"

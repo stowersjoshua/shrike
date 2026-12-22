@@ -124,7 +124,7 @@ pub fn picker<T: Clone + PartialEq + 'static>(
     popover
 }
 
-/// Active people first by name, the signed-in user on top.
+/// Active people by name; the chosen ones and the signed-in user on top.
 pub fn person_picker(
     catalog: &Catalog,
     selected: Vec<ContactId>,
@@ -137,7 +137,9 @@ pub fn person_picker(
         .filter(|contact| contact.active || selected.contains(&contact.id))
         .collect();
     people.sort_by_key(|contact| {
-        (catalog.me != Some(contact.id), contact.is_group, contact.name.to_lowercase(), contact.id)
+        let chosen = selected.contains(&contact.id);
+        let name = contact.name.to_lowercase();
+        (!chosen, catalog.me != Some(contact.id), contact.is_group, name, contact.id)
     });
     let choices = people
         .into_iter()
@@ -176,7 +178,7 @@ pub fn status_picker(
     picker("Find a status", choices, selected, pick, on_pick)
 }
 
-/// All folders and projects, each with its location.
+/// All folders and projects, each with its location; the chosen ones on top.
 pub fn folder_picker(
     catalog: &Catalog,
     selected: Vec<FolderId>,
@@ -191,7 +193,9 @@ pub fn folder_picker(
             ..Choice::new(folder.id, Mark::Icon(places::icon(&folder.kind)), &folder.title)
         })
         .collect();
-    choices.sort_by_cached_key(|c| (c.title.to_lowercase(), c.detail.clone(), c.value));
+    choices.sort_by_cached_key(|c| {
+        (!selected.contains(&c.value), c.title.to_lowercase(), c.detail.clone(), c.value)
+    });
     let popover = picker("Find a folder or project", choices, selected, pick, on_pick);
     popover.set_width_request(420);
     popover

@@ -12,6 +12,7 @@ mod palette;
 mod placeholder;
 mod preferences;
 mod sidebar;
+mod task_edits;
 mod views;
 mod window;
 

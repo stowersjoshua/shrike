@@ -1,0 +1,7 @@
+# A task without a folder would be lost, so the last one stays until another is chosen.
+style dark
+open "Harbor Drone" table
+click "Airframe"
+key l
+key Return
+expect "A task needs a folder. Choose the new one as well"
