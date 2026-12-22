@@ -7,6 +7,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 repository = "https://github.com/stowersjoshua/wrike-client"
+license = "MIT"
 publish = false
 
 # Internal crates. Add a crate here once; members then use `name.workspace = true`.

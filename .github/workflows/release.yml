@@ -1,5 +1,5 @@
 # Builds and tests the RPMs, and attaches them to a draft release that only people with write access
-# to this private repository see. Nothing is published: the owner does that by hand, or not at all.
+# to the repository see. Nothing is published: the owner does that by hand, or not at all.
 # Runs for a version tag, or by hand for any commit.
 name: release
 
@@ -61,10 +61,6 @@ jobs:
 
       - name: Attach the packages to a draft
         run: |
-          if [ "$(gh api "repos/$GH_REPO" --jq .private)" != true ]; then
-            echo "The repository is public and the program has no license, so nothing is attached." >&2
-            exit 1
-          fi
           state="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
           case "$state" in
             none)

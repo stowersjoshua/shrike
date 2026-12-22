@@ -2,8 +2,7 @@
 <component type="desktop-application">
   <id>io.github.stowersjoshua.WrikeClient</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <!-- PLACEHOLDER: the owner has not chosen a license. Change it together with packaging/wrike-client.spec. -->
-  <project_license>LicenseRef-Not-Set</project_license>
+  <project_license>MIT</project_license>
   <name>Wrike Client</name>
   <summary>Work with your Wrike tasks without a browser</summary>
   <developer id="io.github.stowersjoshua">

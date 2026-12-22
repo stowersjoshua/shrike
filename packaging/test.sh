@@ -20,6 +20,14 @@ say "package $(size "$(stat -c %s "$main")"), program $(size "$(stat -c %s /usr/
 say "requires $(rpm -q --requires wrike-client | grep -v '^rpmlib\|^rtld\|GLIBC\|GCC_\|LIBC' | sort -u | tr '\n' ' ')"
 wrike-client --version
 
+# The licenses of all crates must be in the package's own field. A new dependency can bring a new one.
+licenses() { tr -s ' ()' '\n' | grep -vxE 'AND|OR|WITH|' | sort -u; }
+rpm -q --qf '%{LICENSE}\n' wrike-client | licenses >/tmp/named
+sed 's/: .*//' /usr/share/licenses/wrike-client/LICENSE.dependencies | licenses >/tmp/used
+missing="$(comm -13 /tmp/named /tmp/used | tr '\n' ' ')"
+[[ -z "$missing" ]] || fail "License in the spec lacks $missing"
+say "licenses: $(wc -l </tmp/named) named, none of $(wc -l </tmp/used) used is missing"
+
 # Checking.
 dnf -y --setopt=install_weak_deps=False install rpmlint desktop-file-utils appstream \
   cage wlr-randr grim dbus-daemon python3-gobject procps-ng ImageMagick \

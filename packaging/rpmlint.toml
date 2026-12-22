@@ -1,5 +1,4 @@
-# Each filter needs a reason, so that it can be retired. The warning about the license stays until the
-# owner has chosen one.
+# Each filter needs a reason, so that it can be retired.
 Filters = [
   # git has the history.
   "no-changelogname-tag",

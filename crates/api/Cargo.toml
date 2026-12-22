@@ -4,6 +4,7 @@ description = "Typed Wrike requests and responses, HTTP transport and error clas
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [features]
