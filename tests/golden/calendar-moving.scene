@@ -1,0 +1,6 @@
+# While a bar is held: the old place is faded, the new one shows the dates it would get.
+style dark
+open "Harbor Drone" calendar
+press bar:"Water-ingress test"+-250,0
+move day:2027-01-20
+expect drag:"Moving"

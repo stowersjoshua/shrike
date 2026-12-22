@@ -1,0 +1,4 @@
+# The right end of a bar changes only the due date.
+open "Harbor Drone" calendar
+drag bar:"Water-ingress test"+339,0 day:2027-02-02
+expect "Due date set to Feb 2"

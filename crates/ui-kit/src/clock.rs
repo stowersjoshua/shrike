@@ -1,6 +1,8 @@
 //! The current time, which tests and the demo can hold still.
 
-use jiff::civil::Date;
+use gtk::glib;
+use gtk::prelude::*;
+use jiff::civil::{Date, Weekday};
 use jiff::{Timestamp, ZonedDateTime};
 
 /// Ask this for the time, never the system: golden images depend on it.
@@ -35,4 +37,24 @@ impl Clock {
     pub fn today(&self) -> Date {
         self.now().date()
     }
+}
+
+/// The day that weeks begin on where the user lives: Sunday in the United States, Monday in most
+/// of Europe. The same as in the date picker, because GTK's calendar is what knows it.
+pub fn first_weekday() -> Weekday {
+    let calendar = gtk::Calendar::new();
+    // February 1, 2026 is a Sunday, so what comes before it in its row tells where the row begins.
+    if let Ok(day) = glib::DateTime::from_utc(2026, 2, 1, 12, 0, 0.0) {
+        calendar.set_date(&day);
+    }
+    let children = std::iter::successors(calendar.last_child(), WidgetExt::prev_sibling);
+    for child in children {
+        let cells = std::iter::successors(child.first_child(), WidgetExt::next_sibling);
+        let mut days = cells.filter(|cell| cell.has_css_class("day-number")).peekable();
+        if days.peek().is_some() {
+            let before = days.take_while(|day| day.has_css_class("other-month")).count() % 7;
+            return Weekday::Sunday.wrapping_sub(i64::try_from(before).unwrap_or(0));
+        }
+    }
+    Weekday::Sunday
 }

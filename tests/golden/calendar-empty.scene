@@ -1,0 +1,7 @@
+# Nothing matches the filter, which the grid says at the bottom.
+size 960x700
+open "Harbor Drone" calendar
+key ctrl+f
+type "zeppelin"
+wait 300
+expect "No task matches the filter."

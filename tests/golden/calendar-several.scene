@@ -1,0 +1,7 @@
+# Two selected bars move together, each by the same number of working days.
+open "Harbor Drone" calendar
+click calendar-next
+click bar:"Insurance certificate"
+ctrl-click bar:"Harbor trial dry run"
+drag bar:"Harbor trial dry run" day:2027-02-17
+expect "Moved 2 tasks"

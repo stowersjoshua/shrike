@@ -1,0 +1,4 @@
+# The wheel scrolls through the weeks, and the title follows.
+open "Harbor Drone" calendar
+scroll calendar-grid 230
+expect "February 2027"

@@ -1,0 +1,137 @@
+window 0,0 640x700
+  generic #filter-bar 0,46 640x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 150x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 97x22
+    button "Remove Status is not completed" 276,54 22x22
+      presentation "window-close-symbolic" 278,59 14x12
+    togglebutton "Tasks without dates" #calendar-undated-toggle [checked] 367,53 85x24
+      label "No dates" 377,54 52x22
+      label "6" 434,54 8x22
+    togglebutton [checked] 458,53 57x24
+      label "Month" 468,54 38x22
+    togglebutton 515,53 52x24
+      label "Week" 525,54 32x22
+    button 573,53 55x24
+      label "Today" 583,54 35x22
+  generic #calendar 0,85 640x615
+    button "January 2027" #calendar-title 6,89 136x34
+      togglebutton 6,89 136x34
+        label "January 2027" 14,91 104x30
+    button "Previous" #calendar-previous 144,89 36x34
+      presentation "go-previous-symbolic" 154,98 16x16
+    button "Next" #calendar-next 182,89 36x34
+      presentation "go-next-symbolic" 192,98 16x16
+    label "Sun" 0,123 92x14
+    label "Mon" 92,123 92x14
+    label "Tue" 184,123 92x14
+    label "Wed" 276,123 91x14
+    label "Thu" 367,123 91x14
+    label "Fri" 458,123 91x14
+    label "Sat" 549,123 91x14
+    group "Calendar" #calendar-grid 0,142 640x407
+      day "2026-12-27" [day off] 0,142 91x68
+      day "2026-12-28" 91,142 92x68
+      day "2026-12-29" 183,142 91x68
+      day "2026-12-30" 274,142 92x68
+      day "2026-12-31" 366,142 91x68
+      day "2027-01-01" [day off] 457,142 92x68
+      day "2027-01-02" [day off] 549,142 91x68
+      day "2027-01-03" [day off] 0,210 91x68
+      day "2027-01-04" 91,210 92x68
+      day "2027-01-05" 183,210 91x68
+      day "2027-01-06" 274,210 92x68
+      day "2027-01-07" 366,210 91x68
+      day "2027-01-08" 457,210 92x68
+      day "2027-01-09" [day off] 549,210 91x68
+      day "2027-01-10" [day off] 0,278 91x68
+      day "2027-01-11" 91,278 92x68
+      day "2027-01-12" 183,278 91x68
+      day "2027-01-13" 274,278 92x68
+      day "2027-01-14" 366,278 91x68
+      day "2027-01-15" 457,278 92x68
+      day "2027-01-16" [day off] 549,278 91x68
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days] 94,300 546x17
+      bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days] 369,319 271x17
+      day "2027-01-17" [day off] 0,346 91x68
+      day "2027-01-18" [today] 91,346 92x68
+      day "2027-01-19" 183,346 91x68
+      day "2027-01-20" 274,346 92x68
+      day "2027-01-21" 366,346 91x68
+      day "2027-01-22" 457,346 92x68
+      day "2027-01-23" [day off] 549,346 91x68
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 0,368 640x17
+      bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days, goes on] 0,387 640x17
+      day "2027-01-24" [day off] 0,413 91x68
+      more "2027-01-24" [+1 more] 0,454 91x17
+      day "2027-01-25" 91,413 92x68
+      more "2027-01-25" [+1 more] 91,454 92x17
+      day "2027-01-26" 183,413 91x68
+      more "2027-01-26" [+1 more] 183,454 91x17
+      day "2027-01-27" 274,413 92x68
+      more "2027-01-27" [+2 more] 274,454 92x17
+      day "2027-01-28" 366,413 91x68
+      more "2027-01-28" [+2 more] 366,454 91x17
+      day "2027-01-29" 457,413 92x68
+      more "2027-01-29" [+1 more] 457,454 92x17
+      day "2027-01-30" [day off] 549,413 91x68
+      more "2027-01-30" [+1 more] 549,454 91x17
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 0,435 547x17
+      day "2027-01-31" [day off] 0,481 91x68
+      day "2027-02-01" 91,481 92x68
+      day "2027-02-02" 183,481 91x68
+      day "2027-02-03" 274,481 92x68
+      day "2027-02-04" 366,481 91x68
+      day "2027-02-05" 457,481 92x68
+      day "2027-02-06" [day off] 549,481 91x68
+      bar "Salt-proof connector for all sensors" [Ready · Jan 27 → Feb 5 · 8 days, goes on] 0,503 547x17
+    generic #calendar-undated 0,549 640x151
+      label "No dates" 14,556 58x24
+      label "6" 78,556 526x24
+      button "Hide tasks without dates" 610,556 24x24
+        presentation "window-close-symbolic" 610,560 24x16
+      list "Tasks without dates" 0,584 640x116
+        listitem [focused] 6,584 628x28
+          label "Find out why the leak sensor hates Mondays" 31,584 595x28
+        listitem 6,612 628x28
+          label "Cheaper temperature probe" 31,612 595x28
+        listitem 6,640 628x28
+          label "Turbidity sensor from the old rover" 31,640 595x28
+        listitem 6,668 628x28
+          label "Current meter on loan" 31,668 595x28
+        listitem 6,696 628x28
+          label "Shared time source for all sensors" 31,696 595x28
+      scrollbar 616,584 24x116
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Sensors backlog" #page-title 123,0 87x46
+  generic #view-switcher 218,6 295x34
+    tablist 218,6 295x34
+      tab 221,9 64x28
+        label "Table" 229,15 48x16
+      separator 286,12 1x22
+      tab 288,9 66x28
+        label "Board" 296,15 50x16
+      separator 355,12 1x22
+      tab 357,9 63x28
+        label "Gantt" 365,15 47x16
+      separator 421,12 1x22
+      tab [checked] 423,9 87x28
+        label "Calendar" 431,15 71x16
+  button "4 edits need you, 2 edits waiting to be sent" #sync 513,10 28x26
+    togglebutton 513,10 28x26
+      img "dialog-warning-symbolic" 519,10 16x26
+  button "New task" #new-task 547,8 36x30
+    img "list-add-symbolic" 557,10 16x26
+  button 595,0 34x46
+    presentation "window-close-symbolic" 600,11 24x24

@@ -9,8 +9,14 @@ publish.workspace = true
 [dependencies]
 adw.workspace = true
 gtk.workspace = true
+jiff.workspace = true
 model.workspace = true
+tracing.workspace = true
 ui-kit.workspace = true
+
+[dev-dependencies]
+demo.workspace = true
+proptest.workspace = true
 
 [lints]
 workspace = true

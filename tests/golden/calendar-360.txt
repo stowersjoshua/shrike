@@ -1,0 +1,141 @@
+window 0,0 360x640
+  generic #filter-bar 0,46 360x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 65x24
+      button "Filter" 55,54 63x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 29x22
+    button "Status is not completed" 126,54 65x22
+      label "Status" 135,54 36x22
+      label "is not completed" 176,54 12x22
+    button "Remove Status is not completed" 191,54 22x22
+      presentation "window-close-symbolic" 193,59 14x12
+    togglebutton [checked] 178,53 57x24
+      label "Month" 188,54 38x22
+    togglebutton 235,53 52x24
+      label "Week" 245,54 32x22
+    button 293,53 55x24
+      label "Today" 303,54 35x22
+  generic #calendar 0,85 360x509
+    button "January 2027" #calendar-title 6,89 136x34
+      togglebutton [focused] 6,89 136x34
+        label "January 2027" 14,91 104x30
+    button "Previous" #calendar-previous 144,89 36x34
+      presentation "go-previous-symbolic" 154,98 16x16
+    button "Next" #calendar-next 182,89 36x34
+      presentation "go-next-symbolic" 192,98 16x16
+    label "Sun" 0,123 52x14
+    label "Mon" 52,123 52x14
+    label "Tue" 104,123 52x14
+    label "Wed" 156,123 51x14
+    label "Thu" 207,123 51x14
+    label "Fri" 258,123 51x14
+    label "Sat" 309,123 51x14
+    group "Calendar" #calendar-grid 0,142 360x452
+      day "2026-12-27" [day off] 0,142 51x75
+      day "2026-12-28" 51,142 52x75
+      day "2026-12-29" 103,142 51x75
+      day "2026-12-30" 154,142 52x75
+      day "2026-12-31" 206,142 51x75
+      day "2027-01-01" [day off] 257,142 52x75
+      day "2027-01-02" [day off] 309,142 51x75
+      day "2027-01-03" [day off] 0,217 51x75
+      day "2027-01-04" 51,217 52x75
+      day "2027-01-05" 103,217 51x75
+      day "2027-01-06" 154,217 52x75
+      day "2027-01-07" 206,217 51x75
+      more "2027-01-07" [+2 more] 206,258 51x17
+      day "2027-01-08" 257,217 52x75
+      more "2027-01-08" [+2 more] 257,258 52x17
+      day "2027-01-09" [day off] 309,217 51x75
+      more "2027-01-09" [+2 more] 309,258 51x17
+      bar "Airframe" [In Progress · Jan 4 → Feb 5 · 25 days] 54,239 306x17
+      day "2027-01-10" [day off] 0,293 51x75
+      more "2027-01-10" [+3 more] 0,334 51x17
+      day "2027-01-11" 51,293 52x75
+      more "2027-01-11" [+5 more] 51,334 52x17
+      day "2027-01-12" 103,293 51x75
+      more "2027-01-12" [+5 more] 103,334 51x17
+      day "2027-01-13" 154,293 52x75
+      more "2027-01-13" [+6 more] 154,334 52x17
+      day "2027-01-14" 206,293 51x75
+      more "2027-01-14" [+7 more] 206,334 51x17
+      day "2027-01-15" 257,293 52x75
+      more "2027-01-15" [+7 more] 257,334 52x17
+      day "2027-01-16" [day off] 309,293 51x75
+      more "2027-01-16" [+7 more] 309,334 51x17
+      bar "Live track overlay" [In Progress · Jan 11 → Jan 22 · 10 days] 54,315 306x17
+      day "2027-01-17" [day off] 0,368 51x75
+      more "2027-01-17" [+7 more] 0,409 51x17
+      day "2027-01-18" [today] 51,368 52x75
+      more "2027-01-18" [+8 more] 51,409 52x17
+      day "2027-01-19" 103,368 51x75
+      more "2027-01-19" [+8 more] 103,409 51x17
+      day "2027-01-20" 154,368 52x75
+      more "2027-01-20" [+8 more] 154,409 52x17
+      day "2027-01-21" 206,368 51x75
+      more "2027-01-21" [+6 more] 206,409 51x17
+      day "2027-01-22" 257,368 52x75
+      more "2027-01-22" [+5 more] 257,409 52x17
+      day "2027-01-23" [day off] 309,368 51x75
+      more "2027-01-23" [+5 more] 309,409 51x17
+      bar "Live track overlay" [In Progress · Jan 11 → Jan 22 · 10 days, goes on] 0,390 307x17
+      day "2027-01-24" [day off] 0,443 51x75
+      more "2027-01-24" [+4 more] 0,484 51x17
+      day "2027-01-25" 51,443 52x75
+      more "2027-01-25" [+5 more] 51,484 52x17
+      day "2027-01-26" 103,443 51x75
+      more "2027-01-26" [+5 more] 103,484 51x17
+      day "2027-01-27" 154,443 52x75
+      more "2027-01-27" [+5 more] 154,484 52x17
+      day "2027-01-28" 206,443 51x75
+      more "2027-01-28" [+5 more] 206,484 51x17
+      day "2027-01-29" 257,443 52x75
+      more "2027-01-29" [+4 more] 257,484 52x17
+      day "2027-01-30" [day off] 309,443 51x75
+      more "2027-01-30" [+4 more] 309,484 51x17
+      bar "Shoreline drift model" [In Review · Jan 14 → Jan 28 · 11 days, goes on] 0,465 255x17
+      milestone "Seal supplier selected" [Ready · Jan 29 (milestone)] 260,465 47x17
+      day "2027-01-31" [day off] 0,519 51x75
+      more "2027-01-31" [+3 more] 0,560 51x17
+      day "2027-02-01" 51,519 52x75
+      more "2027-02-01" [+4 more] 51,560 52x17
+      day "2027-02-02" 103,519 51x75
+      more "2027-02-02" [+4 more] 103,560 51x17
+      day "2027-02-03" 154,519 52x75
+      more "2027-02-03" [+6 more] 154,560 52x17
+      day "2027-02-04" 206,519 51x75
+      more "2027-02-04" [+6 more] 206,560 51x17
+      day "2027-02-05" 257,519 52x75
+      more "2027-02-05" [+6 more] 257,560 52x17
+      day "2027-02-06" [day off] 309,519 51x75
+      more "2027-02-06" [+5 more] 309,560 51x17
+      bar "Replay harness for logs" [Ready · Feb 1 → Feb 9 · 7 days] 54,541 306x17
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Harbor Drone" #page-title 123,0 87x46
+  button "4 edits need you, 2 edits waiting to be sent" #sync 233,10 28x26
+    togglebutton 233,10 28x26
+      img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,597 328x40
+    tab 16,597 80x40
+      presentation "view-table-symbolic" 48,601 16x16
+      label "Table" 38,617 36x20
+    tab 99,597 80x40
+      presentation "view-board-symbolic" 131,601 16x16
+      label "Board" 120,617 38x20
+    tab 182,597 80x40
+      presentation "view-gantt-symbolic" 214,601 16x16
+      label "Gantt" 204,617 36x20
+    tab [checked] 265,597 79x40
+      presentation "view-calendar-symbolic" 296,601 16x16
+      label "Calendar" 277,617 55x20
