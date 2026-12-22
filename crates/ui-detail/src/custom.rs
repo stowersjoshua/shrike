@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
+use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::{
     Catalog, Color, Contact, Edit, Field, FieldId, FieldKind, FieldOption, FieldValue, TaskDetail,
     TaskId,
@@ -274,7 +275,7 @@ impl Inner {
                     let value = if text.trim().is_empty() {
                         None
                     } else {
-                        Some(FieldValue::Number(value::parse_number(text)?))
+                        Some(FieldValue::Number(parse_number(text).map_err(|e| e.to_string())?))
                     };
                     this.set(id, task, value);
                     Ok(())
@@ -282,14 +283,16 @@ impl Inner {
             }
             FieldKind::Duration => {
                 let text = match &old {
-                    Some(FieldValue::Duration(minutes)) => value::clock_time_input(*minutes),
+                    Some(FieldValue::Duration(minutes)) => format_clock_time(*minutes),
                     _ => String::new(),
                 };
                 ask_text(title, "Hours and minutes: 1:30, 2h or 90m", &text, false, move |text| {
                     let value = if text.trim().is_empty() {
                         None
                     } else {
-                        Some(FieldValue::Duration(value::parse_clock_time(text)?))
+                        Some(FieldValue::Duration(
+                            parse_clock_time(text).map_err(|e| e.to_string())?,
+                        ))
                     };
                     this.set(id, task, value);
                     Ok(())

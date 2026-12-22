@@ -2,11 +2,12 @@
 
 mod meter;
 
+use std::cell::Cell;
 use std::future::Future;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use demo::DemoBackend;
 use gtk::glib::translate::IntoGlib;
@@ -21,6 +22,10 @@ use ui_kit::{
 use meter::Meter;
 
 const INSIDE: &str = "WRIKE_CLIENT_TEST_INSIDE";
+
+/// GDK says this about its own bookkeeping if the compositor gets no time to answer a frame. It is
+/// about the machine, not about what the board does.
+const LATE_FRAME: &str = "gdk_frame_timings_throttling_hint: runtime check failed";
 
 /// A window that shows the board of one folder.
 pub struct Stage {
@@ -77,20 +82,67 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
     let warnings: Vec<_> = errors
         .lines()
         .filter(|line| line.contains("-CRITICAL **") || line.contains("-WARNING **"))
+        .filter(|line| !line.contains(LATE_FRAME))
         .collect();
     assert!(warnings.is_empty(), "GTK complained:\n{}", warnings.join("\n"));
 }
 
+/// For measurements only. A test waits for what it needs, because a busy machine needs longer.
 pub async fn wait(milliseconds: u64) {
     glib::timeout_future(Duration::from_millis(milliseconds)).await;
+}
+
+/// Waits until it is so, however long that takes on this machine.
+pub async fn until(what: &str, done: impl Fn() -> bool) {
+    let limit = Instant::now() + Duration::from_secs(20);
+    while !done() {
+        assert!(Instant::now() < limit, "waited too long until {what}");
+        wait(5).await;
+    }
+}
+
+/// Waits until the main loop has nothing left to do.
+async fn idle() {
+    glib::timeout_future_with_priority(glib::Priority::LOW, Duration::ZERO).await;
 }
 
 impl Stage {
     pub async fn open(demo: DemoBackend, scope: Scope, size: (i32, i32)) -> Self {
         let stage = Self::prepare(demo, size);
         stage.show(scope);
-        wait(300).await;
+        until("the window is there", || stage.window.is_mapped()).await;
+        until("the cards are there", || stage.columns().iter().any(|(_, cards)| !cards.is_empty()))
+            .await;
+        stage.settle().await;
         stage
+    }
+
+    /// Waits until everything asked for so far is done and on screen. An edit is answered, then
+    /// the changed tasks are read, then they are arranged: three rounds are enough for that.
+    pub async fn settle(&self) {
+        for _ in 0..3 {
+            // The answers come in the order of the questions, so this is the last of them.
+            let _nothing = self.demo.load_local("nothing".to_owned()).await;
+            idle().await;
+            self.frames(2).await;
+        }
+        idle().await;
+    }
+
+    /// Waits until this many frames are drawn. A window that is closed draws none.
+    async fn frames(&self, count: u32) {
+        let left = Rc::new(Cell::new(count));
+        self.window.add_tick_callback({
+            let left = left.clone();
+            move |window, _| {
+                window.queue_draw();
+                left.set(left.get().saturating_sub(1));
+                if left.get() > 0 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+            }
+        });
+        until("frames are drawn", || left.get() == 0 || !self.window.is_mapped()).await;
+        // The callback runs before its frame is drawn.
+        idle().await;
     }
 
     /// The board without any tasks yet.
@@ -129,7 +181,7 @@ impl Stage {
     pub async fn run(&self, id: &str) {
         let commands = self.view.commands();
         commands.iter().find(|command| command.id == id).expect("a command of the board").run();
-        wait(100).await;
+        self.settle().await;
     }
 
     /// Where a card is, by the name of its column as [`Stage::columns`] has it.
@@ -193,7 +245,7 @@ impl Stage {
         for drag in self.controllers::<gtk::GestureDrag>() {
             drag.emit_by_name::<()>("drag-end", &[&0.0, &0.0]);
         }
-        wait(100).await;
+        self.settle().await;
     }
 
     pub async fn drag_card(&self, from: (f64, f64), to: (f64, f64)) {
@@ -210,7 +262,7 @@ impl Stage {
         let _handled = self.controllers::<gtk::EventControllerKey>().iter().any(|keys| {
             keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &state])
         });
-        wait(50).await;
+        self.settle().await;
     }
 
     /// Titles of the cards under the pointer, or the card with the keyboard.
@@ -296,17 +348,10 @@ impl Stage {
         found.expect("a column")
     }
 
-    /// Scrolls the first column and waits until that is on screen, however busy the machine is.
+    /// Scrolls the first column and waits until that is on screen.
     pub async fn scroll(&self, to: f64) {
-        wait(50).await;
-        let before = self.meter.frames();
         self.first_column_scroll().set_value(to);
-        for _ in 0..100 {
-            wait(50).await;
-            if self.meter.frames() > before {
-                return;
-            }
-        }
+        self.settle().await;
     }
 
     /// Titles of the cards of a column that are inside its visible part, with their height there.

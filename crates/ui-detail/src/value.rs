@@ -1,4 +1,4 @@
-//! Custom field values as text, and typed text as values.
+//! Custom field values as text.
 
 use jiff::civil::Date;
 use model::{Catalog, FieldKind, FieldValue};
@@ -75,77 +75,6 @@ fn clock_time(minutes: i64) -> String {
     }
 }
 
-/// Plain decimal text from a typed number. Commas may only separate thousands, because "1,5"
-/// means different things to different people.
-pub(crate) fn parse_number(text: &str) -> Result<String, &'static str> {
-    const HELP: &str = "Not a number. Type it like 1250.5 or -3.";
-    const COMMA: &str = "Use a point for decimals, as in 1250.5.";
-    let text: String =
-        text.trim().trim_end_matches('%').chars().filter(|c| !c.is_whitespace()).collect();
-    let text = text.replace('−', "-");
-    let (sign, rest) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.strip_prefix('+').unwrap_or(&text)),
-    };
-    let (whole, decimals) = rest.split_once('.').unwrap_or((rest, ""));
-    let mut groups = whole.split(',');
-    let first = groups.next().unwrap_or_default();
-    let mut digits = first.to_owned();
-    for group in groups {
-        if group.len() != 3 || first.is_empty() || first.len() > 3 {
-            return Err(COMMA);
-        }
-        digits.push_str(group);
-    }
-    let numeric = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
-    if !numeric(&digits) || !numeric(decimals) || (digits.is_empty() && decimals.is_empty()) {
-        return Err(HELP);
-    }
-    let digits = digits.trim_start_matches('0');
-    let digits = if digits.is_empty() { "0" } else { digits };
-    let point = if decimals.is_empty() { "" } else { "." };
-    Ok(format!("{sign}{digits}{point}{decimals}"))
-}
-
-/// Minutes from "1:30", "1h 30m", "90m" or "2", which means hours.
-pub(crate) fn parse_clock_time(text: &str) -> Result<i64, &'static str> {
-    const HELP: &str = "Not a duration. Type it like 1:30, 1h 30m or 90m.";
-    let text = text.trim().to_lowercase();
-    let whole = |text: &str| -> Option<i64> {
-        let digits =
-            !text.is_empty() && text.len() <= 7 && text.bytes().all(|b| b.is_ascii_digit());
-        if digits { text.parse().ok() } else { None }
-    };
-    if let Some((hours, minutes)) = text.split_once(':') {
-        let minutes = whole(minutes).filter(|m| *m < 60 && minutes.len() == 2);
-        return whole(hours).zip(minutes).map(|(h, m)| h * 60 + m).ok_or(HELP);
-    }
-    let mut rest = text.as_str();
-    let mut total = 0.0;
-    let mut any = false;
-    while !rest.is_empty() {
-        let number = rest.bytes().take_while(|b| b.is_ascii_digit() || *b == b'.').count();
-        let value: f64 = rest[..number].parse().map_err(|_| HELP)?;
-        let after = rest[number..].trim_start();
-        let unit = after.bytes().take_while(u8::is_ascii_alphabetic).count();
-        total += value
-            * match &after[..unit] {
-                "" if !any && after.is_empty() => 60.0,
-                "h" | "hr" | "hour" | "hours" => 60.0,
-                "m" | "min" | "minute" | "minutes" => 1.0,
-                _ => return Err(HELP),
-            };
-        any = true;
-        rest = after[unit..].trim_start();
-    }
-    if any && total < 1e8 { Ok(total.round() as i64) } else { Err(HELP) }
-}
-
-/// What [`parse_clock_time`] reads back.
-pub(crate) fn clock_time_input(minutes: i64) -> String {
-    format!("{}:{:02}", minutes / 60, minutes % 60)
-}
-
 /// Bytes for people: "18 kB", "1.9 GB".
 pub(crate) fn file_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["bytes", "kB", "MB", "GB", "TB"];
@@ -182,29 +111,10 @@ mod tests {
     }
 
     #[test]
-    fn cap_task_detail__fields_read_typed_numbers() {
-        assert_eq!(parse_number(" 1,250.50 ").as_deref(), Ok("1250.50"));
-        assert_eq!(parse_number("-3").as_deref(), Ok("-3"));
-        assert_eq!(parse_number("007").as_deref(), Ok("7"));
-        assert_eq!(parse_number(".5").as_deref(), Ok("0.5"));
-        assert_eq!(parse_number("65 %").as_deref(), Ok("65"));
-        for wrong in ["", "-", ".", "abc", "1e5", "1,5", "1234,567", "1.2.3"] {
-            assert!(parse_number(wrong).is_err(), "{wrong}");
-        }
-    }
-
-    #[test]
-    fn cap_task_detail__fields_read_typed_durations() {
-        for (text, minutes) in
-            [("1:30", 90), ("1h 30m", 90), ("90m", 90), ("2", 120), ("0.5", 30), ("528:00", 31_680)]
-        {
-            assert_eq!(parse_clock_time(text), Ok(minutes), "{text}");
-        }
-        for wrong in ["", "1:5", "1:75", "2d", "1h 30", "x", "-1:00"] {
-            assert!(parse_clock_time(wrong).is_err(), "{wrong}");
-        }
-        assert_eq!(parse_clock_time(&clock_time_input(455)), Ok(455));
+    fn cap_task_detail__fields_show_clock_times_without_working_days() {
         assert_eq!(clock_time(450), "7 h 30 min");
+        assert_eq!(clock_time(-90), "−1 h 30 min");
+        assert_eq!(clock_time(31_680), "528 h");
     }
 
     #[test]

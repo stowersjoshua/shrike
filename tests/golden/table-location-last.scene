@@ -1,0 +1,6 @@
+# "Location" for a selected task: it cannot lose its last folder either.
+open "Harbor Drone" table
+click box:"Airframe"
+click bulk-location
+key Return
+expect "A task needs a folder. Choose the new one as well"

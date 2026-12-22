@@ -1,0 +1,8 @@
+# Ctrl+Q ends the program from within a dialog, and what was typed there is back after the start.
+open "Harbor Drone" table
+key ctrl+n
+type "Order spare thrusters"
+key ctrl+q
+restart
+key ctrl+n
+expect "Here is what you had not finished."

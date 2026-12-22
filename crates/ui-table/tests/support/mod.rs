@@ -82,10 +82,25 @@ impl Stage {
     pub fn with(kind: ViewKind, generated: usize, options: demo::Options) -> Self {
         let clock = demo::Clock::fixed();
         let data = DataSet::with_generated(&clock, generated);
-        let backend = DemoBackend::with(data, clock.clone(), options);
+        Self::on(kind, DemoBackend::with(data, clock, options))
+    }
+
+    /// Another start of the application with what is stored now, after its window was closed.
+    pub fn again(&self, kind: ViewKind) -> Self {
+        self.window.close();
+        let saved = Rc::new(Cell::new(false));
+        glib::spawn_future_local({
+            let saved = saved.clone();
+            async move { saved.set(ui_kit::all_saved().await.is_ok()) }
+        });
+        wait_until("everything is saved", || saved.get());
+        Self::on(kind, self.backend.clone())
+    }
+
+    fn on(kind: ViewKind, backend: DemoBackend) -> Self {
         let shared: Arc<dyn Backend> = Arc::new(backend.clone());
         let overlay = adw::ToastOverlay::new();
-        let data = LiveData::new(shared.clone(), Clock::fixed(clock.now()));
+        let data = LiveData::new(shared.clone(), Clock::fixed(backend.clock().now()));
         let cx = ViewContext {
             data,
             selection: Selection::new(),
@@ -179,6 +194,28 @@ impl Stage {
             }
         });
         found.expect("something scrolls")
+    }
+
+    pub fn is_enabled(&self, command: &str) -> bool {
+        let commands = self.view.commands();
+        let found = commands.iter().find(|known| known.id == command);
+        found.unwrap_or_else(|| panic!("no command {command}")).is_enabled()
+    }
+
+    /// Chooses an entry of the picker that is open, and returns the picker.
+    pub fn choose(&self, at: u32) -> gtk::Popover {
+        let mut list = None;
+        visit(self.window.upcast_ref(), &mut |widget| {
+            if widget.is_mapped()
+                && let Some(found) = widget.downcast_ref::<gtk::ListView>()
+            {
+                list = Some(found.clone());
+            }
+        });
+        let list = list.expect("a picker");
+        list.emit_by_name::<()>("activate", &[&at]);
+        settle();
+        list.ancestor(gtk::Popover::static_type()).and_downcast().expect("around the list")
     }
 
     pub fn task(&self, title: &str) -> TaskId {

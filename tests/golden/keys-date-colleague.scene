@@ -1,0 +1,8 @@
+# A colleague moves the start while the date picker is open. Only the due date changes.
+open "Harbor Drone" table
+click "Shoreline drift model"
+key d
+colleague "Shoreline drift model" start 2027-01-20
+key ctrl+a
+type "2027-02-12"
+key Return

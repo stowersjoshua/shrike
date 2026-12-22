@@ -290,11 +290,15 @@ impl Inner {
         let task = detail.task.id;
         let cx = self.cx.clone();
         let calendar = self.cx.catalog().calendar.clone();
-        let popover =
-            dates_popover(detail.task.schedule, calendar, self.cx.today(), move |schedule| {
-                let dates = format::schedule(&schedule, cx.today());
-                cx.submit(format!("Dates: {dates}"), Edit::SetSchedule(task, schedule));
-            });
+        let current = {
+            let cx = self.cx.clone();
+            move || Some(cx.detail().filter(|now| now.task.id == task)?.task.schedule)
+        };
+        let (old, today) = (detail.task.schedule, self.cx.today());
+        let popover = dates_popover(old, calendar, today, current, move |schedule| {
+            let dates = format::schedule(&schedule, cx.today());
+            cx.submit(format!("Dates: {dates}"), Edit::SetSchedule(task, schedule));
+        });
         pop_at(&popover, at, None);
     }
 

@@ -229,7 +229,7 @@ window 0,0 1440x900
   img "system-search-symbolic" 296,153 16x16
   none "Find a folder or project" [focused] 320,153 368x16
     label "Find a folder or project" 320,153 368x16
-  list 282,180 420x320
+  list 282,180 420x286
     listitem [selected] 286,184 412x30
       img "project-symbolic" 296,191 16x16
       label "Harbor Drone" 324,184 84x30
@@ -266,11 +266,8 @@ window 0,0 1440x900
     listitem 286,454 412x30
       img "space-symbolic" 296,461 16x16
       label "Platform" 324,454 53x30
-    listitem 286,484 412x30
-      img "folder-symbolic" 296,491 16x16
-      label "Programs" 324,484 60x30
-      label "Field Robotics" 602,484 88x30
-  scrollbar 691,180 11x320
+  scrollbar 691,180 11x286
+  alert "A task needs a folder. Choose the new one as well" 294,474 396x16
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -302,10 +299,6 @@ window 0,0 1440x900
     label "New task" 1314,10 59x26
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
-  alert 641,830 393x46
-    label "A task needs a folder. Choose the new one as well" 659,836 323x34
-    button 994,836 34x34
-      presentation "window-close-symbolic" 994,845 34x16
   group #sidebar 0,0 236x900
     list "Places" #sidebar-list 0,46 236x854
       listitem 6,46 224x28

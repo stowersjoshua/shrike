@@ -45,7 +45,7 @@ mod criteria {
             assert_eq!((stored.status, stored.sync), (statuses::BLOCKED, SyncState::Pending));
             assert_eq!(stage.context.edits.can_undo().as_deref(), Some("Moved to Blocked"));
             stage.context.edits.undo();
-            wait(100).await;
+            stage.settle().await;
             assert_eq!(stage.column_of(&title).as_deref(), Some("In Review, 1 task"));
         });
     }
@@ -64,7 +64,7 @@ mod criteria {
             assert_eq!(stage.notice(), None);
             stage.demo.refuse_next("Only the owner may do this.");
             stage.demo.send_now();
-            wait(300).await;
+            stage.settle().await;
             assert_eq!(stage.column_of(&title).as_deref(), Some("In Review, 1 task"));
             let notice = stage.notice().expect("a notice");
             assert!(notice.contains(&title) && notice.contains("Only the owner"), "{notice}");
@@ -86,7 +86,7 @@ fn a_colleague_does_not_move_what_is_in_view() {
         let first = first.tasks.iter().find(|task| task.title == "Primer coat").expect("a card").id;
         let edit = Edit::SetStatus(first, statuses::READY);
         stage.demo.colleague(people::MARA, &edit).expect("a possible change");
-        wait(200).await;
+        stage.settle().await;
         assert!(stage.task(first).status == statuses::READY);
         assert_eq!(stage.in_view(0), before);
         assert!(scroll.value() < 400.0);
@@ -122,11 +122,11 @@ fn going_back_returns_to_where_every_column_was() {
         let position = stage.view.position();
         assert_ne!(position, Position::default());
         stage.show(HARBOR);
-        wait(200).await;
+        stage.settle().await;
         assert_ne!(stage.in_view(0), before);
         stage.show(scope);
         stage.view.restore(position);
-        wait(500).await;
+        stage.settle().await;
         assert_eq!(stage.in_view(0), before);
     });
 }

@@ -283,6 +283,54 @@ fn cap_task_detail__fields_of_every_kind_are_shown_and_edited() {
 }
 
 #[test]
+fn cap_task_detail__fields_take_times_as_the_table_does() {
+    on_screen("cap_task_detail__fields_take_times_as_the_table_does", |stage| async move {
+        let (task, field) = (tasks::EVERY_FIELD, fields::BENCH_TIME);
+        let less = Edit::SetField(task, field, Some(FieldValue::Duration(-90)));
+        stage.backend.colleague(people::THEO, &less).unwrap();
+        stage.open(task).await;
+        let value = format!("field-{}", field.0);
+        stage.click(&value);
+        let mut entry = None;
+        walk(&stage.get(&value), &mut |widget| {
+            entry = widget.downcast_ref::<gtk::Entry>().cloned().or(entry.take());
+        });
+        let entry = entry.expect("a field to type in");
+        assert_eq!(entry.text(), "-1:30");
+        entry.set_text("45m");
+        let popover = entry.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>();
+        popover.expect("around the field").popdown();
+        pause().await;
+        let after = stage.detail(task).await.task.fields;
+        assert_eq!(after.get(&field), Some(&FieldValue::Duration(45)));
+    });
+}
+
+#[test]
+fn cap_task_detail__fields_dates_keep_what_a_colleague_changed() {
+    on_screen("cap_task_detail__fields_dates_keep_what_a_colleague_changed", |stage| async move {
+        let task = tasks::SHORELINE_DRIFT;
+        stage.open(task).await;
+        let calendar = stage.backend.catalog().calendar.clone();
+        let old = stage.detail(task).await.task.schedule;
+        stage.click("detail-dates");
+        let start = old.start().and_then(|date| date.checked_add(jiff::Span::new().days(4)).ok());
+        let theirs = calendar.set_start(old, start);
+        assert_ne!(theirs, old);
+        stage.backend.colleague(people::THEO, &Edit::SetSchedule(task, theirs)).unwrap();
+        pause().await;
+        let due = stage.get::<gtk::Entry>("dates-due");
+        due.set_text("2027-02-10");
+        due.set_text("2027-02-12");
+        let popover = due.ancestor(gtk::Popover::static_type()).and_downcast::<gtk::Popover>();
+        popover.expect("around the field").popdown();
+        pause().await;
+        let now = stage.detail(task).await.task.schedule;
+        assert_eq!((now.start(), now.due()), (start, Some("2027-02-12".parse().unwrap())));
+    });
+}
+
+#[test]
 fn cap_task_detail__description_changes_only_where_it_was_edited() {
     on_screen(
         "cap_task_detail__description_changes_only_where_it_was_edited",
@@ -501,7 +549,8 @@ fn cap_create_task__dialog_puts_the_task_in_the_view() {
         assert!(!stage.get::<gtk::Button>("new-task-create").is_sensitive(), "no title yet");
         stage.get::<gtk::Entry>("new-task-title").set_text("Order spare thrusters");
         stage.get::<gtk::Entry>("dates-due").set_text("+3d");
-        stage.click("new-task-create");
+        stage.get::<gtk::Entry>("new-task-title").emit_activate();
+        assert!(!stage.get::<gtk::Button>("new-task-create").is_sensitive(), "it is on its way");
         until("the task", || created.borrow().is_some()).await;
         let id = created.borrow().unwrap();
         until("the task is in the list", || data.task(id).is_some()).await;
@@ -536,6 +585,10 @@ fn cap_create_task__dialog_keeps_what_was_not_finished() {
             stage.has("new-task-title", |entry: &gtk::Entry| entry.text() == "Order spare")
         })
         .await;
+        pause().await;
+        // The next key goes on with it.
+        let title = stage.get::<gtk::Entry>("new-task-title");
+        assert_eq!((title.selection_bounds(), title.position()), (None, 11));
     });
 }
 

@@ -6,6 +6,7 @@ use adw::prelude::*;
 use ui_kit::{Command, CommandGroup, Density, Draft, Edits, ViewKind, places};
 
 use super::Shell;
+use super::keys::QUIT;
 use crate::history::{History, Page};
 use crate::local::Item;
 use crate::palette::Mode;
@@ -104,7 +105,7 @@ impl Shell {
             .keys(&["F10"]),
             Command::new("about", "About Wrike Client", General, self.call(|s| s.show_about())),
             Command::new("quit", "Quit", General, self.call(|s| s.window.close()))
-                .keys(&["<Control>q", "<Control>w"]),
+                .keys(&[QUIT, "<Control>w"]),
             Command::new(
                 "recent",
                 "Recent items",
@@ -234,7 +235,7 @@ impl Shell {
             )
             .keys(&["<Shift><Control>n"])
             .also("create add child")
-            .when(has_task()),
+            .when(has_page(|s| s.subject().is_some() && !s.has_several())),
             Command::new(
                 "open-in-wrike",
                 "Open in Wrike",
@@ -243,7 +244,10 @@ impl Shell {
             )
             .keys(&["<Shift><Control>o"])
             .also("browser web")
-            .when(has_page(|s| s.subject().is_some() || s.shown.get() != Some(ViewKind::MyWork))),
+            .when(has_page(|s| {
+                let is_known = s.subject().is_some() || s.shown.get() != Some(ViewKind::MyWork);
+                is_known && !s.has_several()
+            })),
             Command::new(
                 "copy-link",
                 "Copy link",

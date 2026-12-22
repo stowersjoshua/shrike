@@ -19,14 +19,12 @@ use crate::bar::{Bulk, Tools};
 use crate::change::can_add_to;
 use crate::columns::{self, Columns, Layout};
 use crate::content::{Cell as Shown, Content, Kind, Tone, cell, is_editable, path};
+use crate::drafts::Drafts;
 use crate::editing::Editing;
 use crate::grid::{Grid, Press, Source};
 use crate::header::Ask;
 use crate::lines::{Folds, Line, LineKey, Lines, from_groups};
 use crate::row::Zone;
-
-/// What the user typed into the row that adds a task, and has not stored yet.
-pub type Drafts = HashMap<(Scope, Option<Key>), String>;
 
 pub struct TableView {
     pub this: Weak<Self>,
@@ -63,7 +61,8 @@ pub struct TableView {
     parents: RefCell<HashMap<TaskId, Option<Shown>>>,
 
     pub editing: RefCell<Option<Rc<Editing>>>,
-    pub drafts: RefCell<Drafts>,
+    /// What the user typed into the rows that add a task, and has not created yet.
+    pub drafts: Drafts,
 
     visible: Cell<bool>,
     stale: Cell<bool>,
@@ -118,7 +117,7 @@ impl TableView {
                 awaited: Cell::new(None),
                 parents: RefCell::default(),
                 editing: RefCell::default(),
-                drafts: RefCell::default(),
+                drafts: Drafts::new(&cx.data),
                 visible: Cell::new(false),
                 stale: Cell::new(true),
                 wanted: Cell::new(None),
@@ -176,6 +175,14 @@ impl TableView {
             });
         }
         self.connect_keys();
+        let weak = self.this.clone();
+        self.drafts
+            .on_trouble(move |problem| {
+                if let Some(this) = weak.upgrade() {
+                    this.draft_trouble(problem);
+                }
+            })
+            .tie(&self.root);
         self.root.connect_unmap({
             let weak = self.this.clone();
             move |_| {
@@ -231,7 +238,7 @@ impl TableView {
         }
     }
 
-    fn scope_folder(&self) -> Option<model::FolderId> {
+    pub fn scope_folder(&self) -> Option<model::FolderId> {
         match self.cx.data.scope() {
             Some(Scope::Folder(id)) => Some(id),
             _ => None,
@@ -385,6 +392,10 @@ impl TableView {
                 selection.set(selection.ids(), lines.task(line));
                 self.selecting.set(false);
             }
+            // Keys work on it from now on, so it has to be seen, also after a click.
+            if self.grid.has_focus() {
+                self.grid.set_by_key(true);
+            }
         } else {
             self.cursor.replace(None);
         }
@@ -481,6 +492,7 @@ impl View for TableView {
         self.awaited.set(None);
         self.settings.replace(self.cx.options.get());
         self.wanted.set(Some(Position::default()));
+        self.read_drafts();
         self.update();
     }
 

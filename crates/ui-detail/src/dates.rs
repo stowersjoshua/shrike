@@ -20,6 +20,14 @@ enum Part {
     Duration,
 }
 
+/// Something the user did in the form.
+#[derive(Clone, Debug, PartialEq)]
+enum Step {
+    Typed(Part, String),
+    Weekends(bool),
+    NoDates,
+}
+
 /// Three fields that follow each other: a new start moves the due date, and so on, by the rules
 /// in `model::calendar`.
 #[derive(Clone)]
@@ -39,6 +47,7 @@ struct Inner {
     schedule: Cell<Schedule>,
     /// The field being typed in, and the schedule before that.
     typing: Cell<Option<(Part, Schedule)>>,
+    steps: RefCell<Vec<Step>>,
     /// Why the text in the current field cannot be used.
     refused: RefCell<Option<String>>,
     /// Set while the code, not the user, changes a field.
@@ -95,6 +104,7 @@ impl DatesForm {
             today,
             schedule: Cell::new(schedule),
             typing: Cell::new(None),
+            steps: RefCell::default(),
             refused: RefCell::default(),
             filling: Cell::new(false),
         }));
@@ -127,8 +137,11 @@ impl DatesForm {
             if let Some(this) = weak.upgrade()
                 && !this.filling.get()
             {
-                let schedule = this.schedule.get();
-                this.schedule.set(this.calendar.set_work_on_weekends(schedule, button.is_active()));
+                let step = Step::Weekends(button.is_active());
+                if let Ok(schedule) = this.apply(&step, this.schedule.get()) {
+                    this.schedule.set(schedule);
+                }
+                this.steps.borrow_mut().push(step);
                 this.fill(None);
             }
         });
@@ -151,11 +164,21 @@ impl DatesForm {
         }
     }
 
-    pub(crate) fn set(&self, schedule: Schedule) {
-        self.0.typing.set(None);
-        self.0.refused.replace(None);
-        self.0.schedule.set(schedule);
-        self.0.fill(None);
+    fn remove_dates(&self) {
+        let this = &self.0;
+        this.typing.set(None);
+        this.refused.replace(None);
+        if let Ok(schedule) = this.apply(&Step::NoDates, this.schedule.get()) {
+            this.schedule.set(schedule);
+        }
+        this.steps.borrow_mut().push(Step::NoDates);
+        this.fill(None);
+    }
+
+    /// Does the same with other dates: somebody else may have changed them since the form opened.
+    fn repeat_on(&self, schedule: Schedule) -> Schedule {
+        let steps = self.0.steps.borrow();
+        steps.iter().fold(schedule, |now, step| self.0.apply(step, now).unwrap_or(now))
     }
 }
 
@@ -167,18 +190,30 @@ impl Inner {
     fn typed(&self, part: Part, text: &str) {
         // Every keystroke starts again from the dates before this field was touched. Otherwise
         // typing 16 would first move the task to the 1st.
-        let before = match self.typing.get() {
-            Some((same, before)) if same == part => before,
-            _ => self.schedule.get(),
-        };
+        let same = self.typing.get().filter(|(of, _)| *of == part);
+        let goes_on = same.is_some();
+        let before = same.map_or(self.schedule.get(), |(_, before)| before);
         self.typing.set(Some((part, before)));
-        let result = self.apply(part, text, before);
+        let step = Step::Typed(part, text.to_owned());
+        let result = self.apply(&step, before);
+        {
+            let mut steps = self.steps.borrow_mut();
+            if goes_on {
+                steps.pop();
+            }
+            steps.push(step);
+        }
         self.refused.replace(result.as_ref().err().cloned());
         self.schedule.set(result.unwrap_or(before));
         self.fill(Some(part));
     }
 
-    fn apply(&self, part: Part, text: &str, before: Schedule) -> Result<Schedule, String> {
+    fn apply(&self, step: &Step, before: Schedule) -> Result<Schedule, String> {
+        let (part, text) = match step {
+            Step::Typed(part, text) => (*part, text.as_str()),
+            Step::Weekends(on) => return Ok(self.calendar.set_work_on_weekends(before, *on)),
+            Step::NoDates => return Ok(Schedule::Backlog { duration: before.duration() }),
+        };
         let date = || match parse_date(text, self.today, ui_kit::first_weekday()) {
             Ok(date) => Ok(Some(date)),
             Err(DateInputError::Empty) => Ok(None),
@@ -252,10 +287,12 @@ fn meaning(schedule: &Schedule) -> String {
 }
 
 /// Edits the dates next to a value. Enter and a click elsewhere apply them, Escape does not.
+/// `current` tells the dates that the task has by then.
 pub(crate) fn dates_popover(
     schedule: Schedule,
     calendar: WorkCalendar,
     today: Date,
+    current: impl Fn() -> Option<Schedule> + 'static,
     apply: impl Fn(Schedule) + 'static,
 ) -> gtk::Popover {
     let form = DatesForm::new(schedule, calendar, today);
@@ -269,7 +306,7 @@ pub(crate) fn dates_popover(
     none.set_halign(gtk::Align::Start);
     none.connect_clicked({
         let form = form.clone();
-        move |_| form.set(Schedule::Backlog { duration: form.0.schedule.get().duration() })
+        move |_| form.remove_dates()
     });
     content.append(&none);
     let popover = gtk::Popover::builder()
@@ -313,7 +350,13 @@ pub(crate) fn dates_popover(
             return;
         }
         match form.schedule() {
-            Ok(new) if new != schedule => apply(new),
+            Ok(new) if new != schedule => {
+                let now = current().unwrap_or(schedule);
+                let new = if now == schedule { new } else { form.repeat_on(now) };
+                if new != now {
+                    apply(new);
+                }
+            }
             Ok(_) => {}
             Err(_) => come_back(popover),
         }

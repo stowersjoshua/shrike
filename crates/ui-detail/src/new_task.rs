@@ -71,6 +71,8 @@ struct Form {
     choices: RefCell<Choices>,
     /// Whether something was typed that is not saved yet.
     typed: Cell<bool>,
+    /// The title is one from last time, and did not have the focus since.
+    brought_back: Cell<bool>,
     /// Where this one is kept until it is created.
     key: String,
     created: Box<dyn Fn(TaskId)>,
@@ -95,7 +97,6 @@ impl Form {
         let title = gtk::Entry::builder()
             .placeholder_text("What needs to be done?")
             .text(&draft.title)
-            .activates_default(true)
             // Makes the dialog as wide as this, unless the window is narrower.
             .max_width_chars(47)
             .css_classes(["detail-new-title"])
@@ -167,6 +168,7 @@ impl Form {
             create,
             choices: RefCell::new(choices),
             typed: Cell::new(false),
+            brought_back: Cell::new(false),
             created,
         });
         form.lay_out(&cancel);
@@ -280,6 +282,23 @@ impl Form {
             }
         });
         let weak = Rc::downgrade(self);
+        // Not by way of the default button, which GTK shows as pressed for a while first.
+        self.title.connect_activate({
+            let weak = weak.clone();
+            move |_| {
+                if let Some(this) = weak.upgrade() {
+                    this.create();
+                }
+            }
+        });
+        let focus = gtk::EventControllerFocus::new();
+        focus.connect_enter(move |_| {
+            let Some(this) = weak.upgrade().filter(|this| this.brought_back.take()) else { return };
+            // GTK selects all of it right after this, and the next key would take its place.
+            glib::idle_add_local_once(move || this.title.set_position(-1));
+        });
+        self.title.add_controller(focus);
+        let weak = Rc::downgrade(self);
         self.description
             .on_change(move || {
                 if let Some(this) = weak.upgrade() {
@@ -357,6 +376,7 @@ impl Form {
             if this.title.text().trim().is_empty() {
                 this.title.set_text(&saved.title);
                 this.title.set_position(-1);
+                this.brought_back.set(true);
             } else if saved.description.is_empty() {
                 return;
             }

@@ -10,13 +10,14 @@ use std::time::Duration;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use model::TaskId;
+use model::query::Key;
 use ui_kit::{Command, CommandGroup};
 
 use crate::board::Board;
 use crate::chips;
 use crate::memory::Part;
 use crate::moves::{Goal, Moving};
-use crate::page::{Place, Spot};
+use crate::page::{Place, Press, Spot};
 
 /// How long a reason stays on screen.
 const REASON: Duration = Duration::from_secs(4);
@@ -98,6 +99,13 @@ pub fn commands(board: &Rc<Board>) -> Vec<Command> {
         let weak = Rc::downgrade(board);
         move || weak.upgrade().is_some_and(|b| b.shared.context.selection.cursor().is_some())
     };
+    let can_add = {
+        let weak = Rc::downgrade(board);
+        move || {
+            weak.upgrade()
+                .is_some_and(|b| b.cursor_column().is_some_and(|key| b.draft_in(&key).is_some()))
+        }
+    };
     let command =
         |id, title: &str, group, run: fn(&Board)| Command::new(id, title, group, board.call(run));
     let tasks = CommandGroup::Tasks;
@@ -131,6 +139,15 @@ pub fn commands(board: &Rc<Board>) -> Vec<Command> {
         .keys(&["x"])
         .when(with_card),
         command("select-all", "Select all tasks", tasks, Board::select_all).keys(&["<Control>a"]),
+        // The same key as in the table.
+        command("add-here", "Add a task in this column", tasks, |b| {
+            if let Some(column) = b.cursor_column() {
+                b.press(Press::Add(column));
+            }
+        })
+        .keys(&["n"])
+        .also("new create")
+        .when(can_add),
         command("collapse-column", "Collapse or show the column", view, Board::collapse)
             .keys(&["minus"])
             .also("hide expand"),
@@ -384,12 +401,16 @@ impl Board {
         glib::timeout_add_local_once(REASON, done);
     }
 
-    fn collapse(&self) {
-        let (Some(plan), Some(page)) = (self.plan(), self.page()) else { return };
+    /// The column that the keyboard is in, also if there is no card.
+    fn cursor_column(&self) -> Option<Key> {
+        let page = self.page()?;
         let cursor = self.shared.cursor.borrow().as_ref().map(|(_, spot)| spot.column.clone());
         let key = cursor.filter(|key| page.column_of(key).is_some());
-        let key = key.or_else(|| page.column_key(self.last.get().0.column).cloned());
-        if let Some(key) = key {
+        key.or_else(|| page.column_key(self.last.get().0.column).cloned())
+    }
+
+    fn collapse(&self) {
+        if let (Some(plan), Some(key)) = (self.plan(), self.cursor_column()) {
             self.remember(|memory| {
                 memory.toggle(Part::Column, plan.by, &key);
             });

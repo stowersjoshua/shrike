@@ -21,12 +21,17 @@ use crate::view::TableView;
 impl TableView {
     /// The tasks a command changes: the selected ones, or else the one under the cursor.
     pub fn subjects(&self) -> Vec<Task> {
+        let ids = self.subject_ids().into_iter();
+        ids.filter_map(|id| self.cx.data.task(id)).collect()
+    }
+
+    fn subject_ids(&self) -> Vec<TaskId> {
         let selection = &self.cx.selection;
         let mut ids = selection.ids();
         if ids.is_empty() {
             ids.extend(selection.cursor());
         }
-        ids.into_iter().filter_map(|id| self.cx.data.task(id)).collect()
+        ids
     }
 
     pub fn all_commands(&self) -> Vec<Command> {
@@ -37,6 +42,19 @@ impl TableView {
         let on_tasks = |command: Command| {
             let selection = self.cx.selection.clone();
             command.when(move || !selection.is_empty() || selection.cursor().is_some())
+        };
+        // Only if at least one of the tasks would change.
+        let changing = |command: Command, changes: fn(&Self, &Task) -> bool| {
+            let weak = self.this.clone();
+            command.when(move || {
+                weak.upgrade().is_some_and(|this| {
+                    let mut ids = this.subject_ids().into_iter();
+                    ids.any(|id| this.cx.data.task(id).is_some_and(|task| changes(&this, &task)))
+                })
+            })
+        };
+        let can_complete = |this: &Self, task: &Task| {
+            complete(std::slice::from_ref(task), &this.cx.data.catalog()).is_some()
         };
         let mut commands = vec![
             command("open-task", "Open the task", Tasks, &["Return"], |t| t.open()),
@@ -49,7 +67,7 @@ impl TableView {
             let complete = command("complete", "Complete", Tasks, &["x"], |t| {
                 t.complete_subjects();
             });
-            commands.push(on_tasks(complete).also("done finish check"));
+            commands.push(changing(complete, can_complete).also("done finish check"));
         } else {
             commands.push(on_tasks(
                 command("pick-task", "Select or deselect", Tasks, &["x"], |t| t.toggle_picked())
@@ -58,16 +76,19 @@ impl TableView {
             let complete = command("complete", "Complete", Tasks, &["<Control>Return"], |t| {
                 t.complete_subjects();
             });
-            commands.push(on_tasks(complete).also("done finish check"));
+            commands.push(changing(complete, can_complete).also("done finish check"));
         }
         let picked = self.this.clone();
         commands.extend([
             command("select-all", "Select all tasks", Tasks, &["<Control>a"], |t| t.select_all()),
             command("select-none", "Clear the selection", Tasks, &["Escape"], |t| t.clear_picked())
                 .when(move || picked.upgrade().is_some_and(|this| this.has_picked())),
-            on_tasks(command("move-dates", "Move the dates", Tasks, &["<Shift>d"], |this| {
-                this.shift_dates(this.grid.upcast_ref(), this.cursor_area());
-            }))
+            changing(
+                command("move-dates", "Move the dates", Tasks, &["<Shift>d"], |this| {
+                    this.shift_dates(this.grid.upcast_ref(), this.cursor_area());
+                }),
+                |_, task| task.schedule.due().is_some(),
+            )
             .also("shift reschedule postpone delay"),
             on_tasks(command("copy-tasks", "Copy", Tasks, &["<Control>c"], |t| t.copy(false)))
                 .also("clipboard text"),
@@ -89,6 +110,8 @@ impl TableView {
             .also("fold subtasks"),
         ]);
         if self.is_my_work() {
+            let add = command("add-here", "Add a task", Tasks, &["n"], |t| t.add_here());
+            commands.push(add.also("new create"));
             return commands;
         }
         commands.extend([

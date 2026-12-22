@@ -14,6 +14,7 @@ use ui_kit::change::submit;
 
 use crate::change::{self, Typed, new_task};
 use crate::cursor::Move;
+use crate::drafts::Slot;
 use crate::editor::{Editor, Leave};
 use crate::lines::{Line, LineKey, Lines};
 use crate::pick;
@@ -26,9 +27,8 @@ pub struct Editing {
     key: LineKey,
     column: usize,
     what: What,
-    /// Where it was opened. By the time it closes, something else may be shown.
-    scope: Option<Scope>,
-    /// The task as it was last seen in this scope.
+    /// The task as it was last seen where the entry was opened. By the time it closes, something
+    /// else may be shown.
     task: RefCell<Option<Task>>,
     pub editor: Editor,
     /// Being stored. A second Enter must not store it twice.
@@ -39,8 +39,13 @@ pub struct Editing {
 
 #[derive(Clone, Debug)]
 enum What {
-    Value { task: TaskId, typed: Typed, before: String },
-    NewTask(Option<Key>),
+    Value {
+        task: TaskId,
+        typed: Typed,
+        before: String,
+    },
+    /// The group it goes to, and where the text is kept until then.
+    NewTask(Option<Key>, Slot),
 }
 
 impl TableView {
@@ -146,11 +151,12 @@ impl TableView {
             self.cx.navigate.new_task(Draft { schedule, assignees, ..Draft::default() });
             return;
         }
-        let text = self.draft(group.clone()).unwrap_or_default();
+        let Some(slot) = self.slot(group.as_ref()) else { return };
+        let text = self.drafts.get(&slot).unwrap_or_default();
         let layout = self.grid.layout();
         let indent = (layout.slot - 9).max(0);
         let key = LineKey::Add(group.clone());
-        self.open_editor(key, line, 0, What::NewTask(group), ("New task", &text, indent));
+        self.open_editor(key, line, 0, What::NewTask(group, slot), ("New task", &text, indent));
     }
 
     /// `N`: a new task in the section where the cursor is.
@@ -182,14 +188,18 @@ impl TableView {
                 this.leave_editor(leave);
             }
         });
-        let is_new = matches!(what, What::NewTask(_));
+        let is_new = matches!(what, What::NewTask(..));
         let task = match &what {
             What::Value { task, .. } => self.cx.data.task(*task),
-            What::NewTask(_) => None,
+            What::NewTask(..) => None,
         };
         let (task, busy, created) = (RefCell::new(task), Cell::new(false), Cell::new(None));
-        let scope = self.cx.data.scope();
-        let editing = Rc::new(Editing { key, column, what, scope, task, editor, busy, created });
+        if let What::NewTask(_, slot) = &what {
+            // While it is typed, so that not even a crash takes it.
+            let (drafts, slot) = (self.drafts.clone(), slot.clone());
+            editor.on_change(move |text| drafts.set(&slot, text));
+        }
+        let editing = Rc::new(Editing { key, column, what, task, editor, busy, created });
         self.editing.replace(Some(editing.clone()));
         self.grid.set_editor(Some((editing.editor.widget(), line, column)));
         self.grid.reveal(line);
@@ -204,7 +214,7 @@ impl TableView {
         match &editing.what {
             // On its way already, or refused, which is on screen.
             _ if editing.busy.get() => {}
-            What::NewTask(group) => self.keep_draft(&editing, group.clone(), text),
+            What::NewTask(_, slot) => self.drafts.set(slot, &text),
             What::Value { before, .. } if text == *before => {}
             What::Value { typed, .. } => {
                 let task = editing.task.borrow().clone();
@@ -227,6 +237,7 @@ impl TableView {
     /// The view goes out of sight, maybe with the window. Stores what is typed.
     pub fn leave_open_editor(&self) {
         self.leave_editor(Leave::Away);
+        self.drafts.save();
     }
 
     /// Takes the entry away without storing anything.
@@ -254,19 +265,47 @@ impl TableView {
         self.grid.set_editor(Some((editing.editor.widget(), line, editing.column)));
     }
 
-    /// What was typed for a new task here and not stored.
-    pub fn draft(&self, group: Option<Key>) -> Option<String> {
-        let scope = self.cx.data.scope()?;
-        self.drafts.borrow().get(&(scope, group)).cloned()
+    /// Where a text is kept that is typed into the row of this group.
+    pub fn slot(&self, group: Option<&Key>) -> Option<Slot> {
+        let by = self.cx.options.get().group;
+        Some(Slot::new(self.scope_folder()?, by, group))
     }
 
-    fn keep_draft(&self, editing: &Editing, group: Option<Key>, text: String) {
-        let Some(scope) = editing.scope else { return };
-        let mut drafts = self.drafts.borrow_mut();
-        if text.trim().is_empty() {
-            drafts.remove(&(scope, group));
-        } else {
-            drafts.insert((scope, group), text);
+    /// Looks up what was typed in this folder before the last start, and shows it.
+    pub fn read_drafts(&self) {
+        let Some(folder) = self.scope_folder().filter(|_| !self.is_my_work()) else { return };
+        let (weak, drafts) = (self.this.clone(), self.drafts.clone());
+        glib::spawn_future_local(async move {
+            let read = drafts.read(folder).await;
+            let Some(this) = weak.upgrade().filter(|this| this.scope_folder() == Some(folder))
+            else {
+                return;
+            };
+            // If not, it is tried again before anything is written over it.
+            if read.is_err() {
+                return;
+            }
+            this.grid.refresh(false);
+            // Somebody was quick to open the row, but has not typed yet.
+            let editing = this.editing.borrow().clone();
+            if let Some(editing) = editing
+                && let What::NewTask(_, slot) = &editing.what
+                && editing.editor.text().is_empty()
+                && let Some(text) = drafts.get(slot)
+            {
+                editing.editor.set_text(&text);
+                editing.editor.focus(false);
+            }
+        });
+    }
+
+    /// Says next to the text that it is not safe yet.
+    pub fn draft_trouble(&self, problem: &str) {
+        let editing = self.editing.borrow().clone();
+        if let Some(editing) = editing
+            && matches!(editing.what, What::NewTask(..))
+        {
+            editing.editor.complain(problem);
         }
     }
 
@@ -276,17 +315,17 @@ impl TableView {
             return;
         }
         match (&editing.what, leave) {
-            (What::NewTask(group), Leave::Cancel) => {
-                self.keep_draft(&editing, group.clone(), String::new());
+            (What::NewTask(_, slot), Leave::Cancel) => {
+                self.drafts.set(slot, "");
                 self.close_editor();
             }
             (What::Value { .. }, Leave::Cancel) => self.close_editor(),
             // Not created without Enter, but not lost either.
-            (What::NewTask(group), Leave::Away | Leave::Next(_)) => {
-                self.keep_draft(&editing, group.clone(), editing.editor.text());
+            (What::NewTask(_, slot), Leave::Away | Leave::Next(_)) => {
+                self.drafts.set(slot, &editing.editor.text());
                 self.close_editor();
             }
-            (What::NewTask(group), Leave::Done) => self.create(&editing, group.clone()),
+            (What::NewTask(group, _), Leave::Done) => self.create(&editing, group.clone()),
             (What::Value { task, typed, before }, _) => {
                 self.store(&editing, (*task, *typed, before), leave);
             }
@@ -347,9 +386,8 @@ impl TableView {
         task.place = self.place_for_new(editing).map(|above| (above, Side::Below));
         let done = format!("Added “{title}”");
         let batch = EditBatch { label: done.clone(), edits: vec![Edit::CreateTask(task)] };
-        self.submit_typed(editing, done, batch, move |this, editing| {
+        self.submit_typed(editing, done, batch, |this, editing| {
             // Ready for the next one.
-            this.keep_draft(editing, group.clone(), String::new());
             editing.editor.set_text("");
             this.grid.reveal(this.cursor_line.get());
         });
@@ -378,11 +416,20 @@ impl TableView {
         editing.busy.set(true);
         editing.editor.set_busy(true);
         let (weak, editing) = (self.this.clone(), editing.clone());
+        let (drafts, text) = (self.drafts.clone(), editing.editor.text());
         let stored = self.cx.edits.submit_and_wait(done, batch);
         glib::spawn_future_local(async move {
             let stored = stored.await;
             if let Some(id) = stored.as_ref().and_then(|created| created.first()) {
                 editing.created.set(Some(*id));
+            }
+            if let What::NewTask(_, slot) = &editing.what
+                && stored.is_some()
+                && drafts.get(slot).as_ref() == Some(&text)
+            {
+                // Also if the entry is gone by now, or the text would come back.
+                drafts.set(slot, "");
+                drafts.save();
             }
             editing.busy.set(false);
             editing.editor.set_busy(false);

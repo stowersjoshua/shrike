@@ -1,0 +1,5 @@
+# With several tasks selected, what works for one task only is disabled.
+open "Harbor Drone" table
+ctrl-click title:"Airframe"
+ctrl-click title:"Navigation"
+right-click title:"Navigation"

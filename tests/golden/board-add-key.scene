@@ -1,0 +1,4 @@
+# N adds a task to the column of the cursor, as it does in the table.
+open "Harbor Drone" board
+click card:"Seal supplier selected"
+key n
