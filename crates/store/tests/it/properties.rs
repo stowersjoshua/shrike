@@ -252,6 +252,62 @@ impl Run {
         }
     }
 
+    /// Edits of few tasks and few values, mostly on tasks that Wrike does not have yet, so that
+    /// they meet requests on their way and values that were there before.
+    fn close_edit(&mut self, a: u8, b: u8, c: u8) {
+        let w = &self.world;
+        let id = TaskId(i64::from(a % 3) + 4);
+        let person = w.person(["Ada", "Ben"][usize::from(c) % 2]);
+        let edit = match b % 10 {
+            0 | 1 => Edit::CreateTask(NewTask {
+                title: format!("New {}", c % 2),
+                folder: Some(w.folder("YARD")),
+                parent: None,
+                status: None,
+                schedule: [Schedule::UNSCHEDULED, Schedule::Milestone { due: day(4, 1) }]
+                    [usize::from(c) % 2],
+                assignees: vec![person],
+                importance: [Importance::High, Importance::Normal][usize::from(c) % 2],
+                description: ["", "new"][usize::from(c) % 2].into(),
+            }),
+            2 => Edit::SetTitle(id, format!("New {}", c % 3)),
+            3 => {
+                Edit::SetImportance(id, [Importance::High, Importance::Normal][usize::from(c) % 2])
+            }
+            4 => Edit::SetDescription(id, ["", "new"][usize::from(c) % 2].into()),
+            5 => Edit::AddAssignee(id, person),
+            6 => Edit::RemoveAssignee(id, person),
+            7 => Edit::SetSchedule(id, Schedule::UNSCHEDULED),
+            8 => Edit::DeleteTask(id),
+            _ => Edit::RestoreTask(id),
+        };
+        self.world.now += jiff::SignedDuration::from_secs(1);
+        match self.world.store.submit(&EditBatch::one("Random", edit.clone()), self.world.now) {
+            Ok((receipt, _)) => {
+                self.receipts.push(receipt);
+                self.check_shown(&edit);
+            }
+            Err(StoreError::NotFound | StoreError::Invalid(_)) => {}
+            Err(other) => panic!("{other}"),
+        }
+    }
+
+    /// An edit that was accepted is what views show.
+    fn check_shown(&self, edit: &Edit) {
+        let Some(id) = edit.task() else { return };
+        let view = self.world.store.view();
+        let Some(detail) = view.detail(id).unwrap() else {
+            return assert_eq!(*edit, Edit::DeleteTask(id));
+        };
+        if let Edit::SetDescription(_, markup) = edit {
+            assert_eq!(&detail.description, markup);
+        }
+        let catalog = view.catalog().unwrap();
+        let cx = replay::Context { catalog: &catalog, at: self.world.now, rank: None };
+        let effect = replay::apply(&mut detail.task.clone(), edit, &cx);
+        assert!(matches!(effect, Effect::Unchanged | Effect::Restored), "{edit:?} does not show");
+    }
+
     fn server_change(&mut self, a: u8, b: u8, c: u8) -> Option<ChangeSet> {
         let second = self.tick();
         let id = self.server_task(a)?;
@@ -326,15 +382,9 @@ impl Run {
         let fresh = |prefix: &str| format!("{prefix}{}", 100 + second);
         let new;
         let (target, change): (String, Change) = match &intent.edit {
-            Edit::CreateTask(edit) => {
-                let mut told = task(&fresh("T"), second);
-                told.title = Some(edit.title.clone());
-                told.description = Some(edit.description.clone());
-                told.parent_ids = Some(edit.folder.into_iter().map(of_folder).collect());
-                told.super_task_ids = Some(edit.parent.into_iter().map(of_task).collect());
-                told.responsible_ids = Some(edit.assignees.iter().map(|p| of_person(*p)).collect());
+            Edit::CreateTask(_) => {
+                let told = self.create_on_server(intent, second);
                 new = told.id.to_string();
-                self.server.insert(new.clone(), told);
                 (new, Box::new(|_| {}))
             }
             Edit::AddLink { predecessor, successor, kind: _, lag } => {
@@ -397,6 +447,43 @@ impl Run {
         told.updated_date = Some(at(second));
         let told = told.clone();
         Some(self.world.confirm(intent.id, Confirmed::Task(&told)))
+    }
+
+    fn create_on_server(&mut self, intent: &Intent, second: i64) -> wire::Task {
+        let Edit::CreateTask(edit) = &intent.edit else { panic!("{intent:?}") };
+        let view = self.world.store.view();
+        let of_task = |id: TaskId| view.remote_id(Entity::Task(id)).unwrap().unwrap();
+        let of_folder = |id| view.remote_folder(id).unwrap().unwrap();
+        let of_person = |id| view.remote_contact(id).unwrap().unwrap();
+        let mut told = task(&format!("T{}", 100 + second), second);
+        told.title = Some(edit.title.clone());
+        told.description = Some(edit.description.clone());
+        told.parent_ids = Some(edit.folder.into_iter().map(of_folder).collect());
+        told.super_task_ids = Some(edit.parent.into_iter().map(of_task).collect());
+        told.responsible_ids = Some(edit.assignees.iter().map(|p| of_person(*p)).collect());
+        serve(&mut told, &Edit::SetImportance(TaskId(0), edit.importance), None, second);
+        serve(&mut told, &Edit::SetSchedule(TaskId(0), edit.schedule), None, second);
+        if let Some(status) = edit.status {
+            let id = view.remote_status(status).unwrap();
+            serve(&mut told, &Edit::SetStatus(TaskId(0), status), id, second);
+        }
+        self.server.insert(told.id.to_string(), told.clone());
+        told
+    }
+
+    /// The first request of a create arrives after all, when we already gave it up.
+    fn arrive_late(&mut self, sent: &Intent) -> Option<ChangeSet> {
+        let now = self.world.store.view().intent(sent.id).unwrap();
+        if now.state != IntentState::Queued || !matches!(sent.edit, Edit::CreateTask(_)) {
+            return None;
+        }
+        let second = self.tick();
+        let mut told = self.create_on_server(sent, second);
+        told.metadata = Some(vec![wire::Metadata {
+            key: store::MARK_KEY.into(),
+            value: Some(sent.mark.clone()),
+        }]);
+        Some(self.world.fetch(&told))
     }
 
     fn undo(&mut self, a: u8) -> Option<ChangeSet> {
@@ -647,6 +734,36 @@ fn serve(told: &mut wire::Task, edit: &Edit, id: Option<api::Id>, second: i64) {
     }
 }
 
+/// What the user typed or chose, for every task. Places, times and links to Wrike are left out,
+/// because Wrike decides them.
+fn chosen(run: &Run) -> BTreeMap<TaskId, String> {
+    let view = run.world.store.view();
+    let mut out = BTreeMap::new();
+    for id in (1..60).map(TaskId) {
+        let Some(d) = view.detail(id).unwrap() else { continue };
+        let t = &d.task;
+        let sorted = |mut ids: Vec<i64>| {
+            ids.sort_unstable();
+            ids
+        };
+        let comments: BTreeSet<_> = d.comments.iter().map(|c| (c.id, &c.markup)).collect();
+        let links: BTreeSet<_> = d.links.iter().map(|(l, _)| (l.id, l.lag)).collect();
+        let text = format!(
+            "{:?}",
+            (
+                (&t.title, t.status, t.importance, t.schedule, &t.fields, &d.description),
+                sorted(t.assignees.iter().map(|i| i.0).collect()),
+                sorted(t.folders.iter().map(|i| i.0).collect()),
+                sorted(t.parents.iter().map(|i| i.0).collect()),
+                comments,
+                links,
+            )
+        );
+        out.insert(id, text);
+    }
+    out
+}
+
 /// Everything the user can get back to after settling: nothing is waiting for ever.
 fn drain(run: &mut Run) -> Result<(), TestCaseError> {
     for _ in 0..400 {
@@ -714,6 +831,76 @@ proptest! {
         prop_assert_eq!(&look(&run.reader), &shown);
 
         drain(&mut run)?;
+        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    }
+
+    /// While nobody else changes anything and Wrike refuses nothing, sending is invisible: not
+    /// when it works, not when it is tried again, and not when a request arrives late.
+    #[test]
+    fn sending_never_changes_what_the_user_sees(
+        steps in prop::collection::vec(any::<Step>(), 1..50)
+    ) {
+        let mut run = Run::new();
+        let mut creates: Vec<Intent> = Vec::new();
+        for (kind, a, b, c) in steps {
+            match kind % 8 {
+                0 => _ = run.user_edit(a, b, c),
+                1 | 2 => run.close_edit(a, b, c),
+                3 if b.is_multiple_of(2) => _ = run.undo(a),
+                _ => {
+                    let before = chosen(&run);
+                    let late = creates.get(usize::from(a) % creates.len().max(1)).cloned();
+                    match late.filter(|_| kind % 8 == 4) {
+                        Some(create) => _ = run.arrive_late(&create),
+                        // The numbers below 2 would refuse the edit or find a conflict.
+                        None => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
+                    }
+                    prop_assert_eq!(&chosen(&run), &before);
+                    let sent = run.world.unsettled().into_iter().filter(|i| {
+                        i.state == IntentState::Sending && matches!(i.edit, Edit::CreateTask(_))
+                    });
+                    for create in sent {
+                        if creates.iter().all(|c| c.id != create.id) {
+                            creates.push(create);
+                        }
+                    }
+                }
+            }
+        }
+        let before = chosen(&run);
+        drain(&mut run)?;
+        prop_assert_eq!(&chosen(&run), &before);
+        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    }
+
+    /// How far each edit got on its way to Wrike does not matter. Nor does the order, except that
+    /// edits of a deleted task cannot be undone before the task is back.
+    #[test]
+    fn undoing_everything_that_was_partly_sent_leaves_nothing_changed(
+        steps in prop::collection::vec(any::<Step>(), 1..30), order in proptest::option::of(any::<u64>())
+    ) {
+        let mut run = Run::new();
+        let before = chosen(&run);
+        for (kind, a, b, c) in steps {
+            match kind % 2 {
+                0 => run.close_edit(a, if order.is_none() { b } else { b % 8 }, c),
+                _ => _ = run.send(a, if b % 12 < 2 { b % 12 + 2 } else { b }),
+            }
+        }
+        let mut dice = order.unwrap_or(1);
+        while !run.receipts.is_empty() {
+            dice = dice.rotate_left(7).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            let last = run.receipts.len() - 1;
+            let next = order.map_or(last, |_| usize::try_from(dice >> 40).unwrap() % (last + 1));
+            let receipt = run.receipts.remove(next);
+            run.world.undo(&receipt);
+            if dice.is_multiple_of(3) {
+                run.send(dice.to_le_bytes()[1], 5);
+            }
+        }
+        prop_assert_eq!(&chosen(&run), &before);
+        drain(&mut run)?;
+        prop_assert_eq!(&chosen(&run), &before);
         prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
     }
 

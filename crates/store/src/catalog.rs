@@ -25,7 +25,15 @@ impl Tx<'_> {
     pub fn apply_account(&mut self, account: &wire::Account) -> Result<()> {
         self.step(|tx| {
             if let Some(root) = convert::given(&account.root_folder_id) {
-                set_meta(tx.conn, "root_folder", root.as_str())?;
+                let old: Option<String> = meta(tx.conn, "root_folder")?;
+                if old.as_deref() != Some(root.as_str()) {
+                    set_meta(tx.conn, "root_folder", root.as_str())?;
+                    // Tasks leave this folder out.
+                    for id in old.iter().map(String::as_str).chain([root.as_str()]) {
+                        let find = "SELECT lid FROM task_base WHERE instr(json, ?1)";
+                        tx.work.tasks.extend(column::<i64>(tx.conn, find, [id])?);
+                    }
+                }
             }
             if let Some(days) = &account.work_days {
                 let mut calendar = calendar(tx.conn)?;
@@ -68,7 +76,8 @@ impl Tx<'_> {
                     ..Default::default()
                 });
             }
-            tx.set_catalog_meta("spaces", &serde_json::to_string(&kept)?)
+            tx.set_catalog_meta("spaces", &serde_json::to_string(&kept)?)?;
+            tx.touch_without_status()
         })
     }
 
@@ -109,7 +118,7 @@ impl Tx<'_> {
                     }
                 }
             }
-            Ok(())
+            tx.touch_without_status()
         })
     }
 
@@ -282,7 +291,7 @@ impl Tx<'_> {
                     }
                 }
             }
-            Ok(())
+            tx.touch_without_status()
         })
     }
 
@@ -305,6 +314,19 @@ impl Tx<'_> {
             self.catalog_changed()?;
         }
         Ok((lid, is_new))
+    }
+
+    /// A task that was created before its workflow was known gets its status from the catalog.
+    fn touch_without_status(&mut self) -> Result<()> {
+        if self.work.catalog {
+            self.work.tasks.extend(column::<i64>(
+                self.conn,
+                "SELECT entity FROM outbox
+                 WHERE state <= 4 AND entity_kind = 0 AND slot = 'exists' AND status IS NULL",
+                [],
+            )?);
+        }
+        Ok(())
     }
 
     /// Replaying an edit looks at status groups and at who "me" is.

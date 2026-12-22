@@ -659,3 +659,314 @@ fn old_history_can_be_forgotten_but_nothing_unsettled() {
     assert_eq!(w.title("T2"), "Task T2");
     w.check();
 }
+
+#[test]
+fn clearing_something_while_its_create_is_on_its_way_is_not_lost() {
+    let mut w = World::with_tasks(0);
+    let ben = w.person("Ben");
+    let new = NewTask {
+        assignees: vec![ben],
+        importance: Importance::High,
+        description: "Bring a ladder".into(),
+        schedule: Schedule::Milestone { due: day(3, 2) },
+        ..new_task(&w, "Shed")
+    };
+    let id = w.edit(Edit::CreateTask(new)).created[0];
+    let create = w.only().id;
+    w.send(create);
+    // Each of these is what an empty task has, but not what this request creates.
+    w.edit(Edit::RemoveAssignee(id, ben));
+    w.edit(Edit::SetImportance(id, Importance::Normal));
+    w.edit(Edit::SetDescription(id, String::new()));
+    w.edit(Edit::SetSchedule(id, Schedule::UNSCHEDULED));
+    assert_eq!(w.unsettled().len(), 5);
+
+    let mut answer = task("T9", 20);
+    answer.responsible_ids = Some(vec!["BEN".into()]);
+    answer.importance = Some("High".into());
+    answer.description = Some("Bring a ladder".into());
+    w.confirm(create, Confirmed::Task(&answer));
+    let shown = w.see(id).unwrap();
+    assert_eq!((shown.assignees, shown.importance), (vec![], Importance::Normal));
+    assert_eq!(w.store.view().detail(id).unwrap().unwrap().description, "");
+    assert_eq!(w.sendable().len(), 4);
+    w.check();
+}
+
+#[test]
+fn clearing_something_on_a_task_that_is_being_restored_is_not_lost() {
+    let mut w = World::with_tasks(0);
+    let mut told = task("T1", 10);
+    told.responsible_ids = Some(vec!["BEN".into()]);
+    w.fetch(&told);
+    let (id, ben) = (w.id("T1"), w.person("Ben"));
+    told.updated_date = Some(at(20));
+    told.scope = Some(api::wire::ItemScope::RbTask);
+    w.fetch(&told);
+    w.edit(Edit::RestoreTask(id));
+    w.edit(Edit::RemoveAssignee(id, ben));
+    assert!(w.see(id).unwrap().assignees.is_empty());
+    assert_eq!(w.unsettled().len(), 2);
+    w.check();
+}
+
+#[test]
+fn an_edit_that_brings_its_task_back_goes_after_the_restore_and_does_not_conflict() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    w.edit(Edit::AddComment { task: id, markup: "Soon".into(), reply_to: None });
+    w.rename("T1", "Oak");
+    let mut deleted = task("T1", 20);
+    deleted.scope = Some(api::wire::ItemScope::RbTask);
+    w.fetch(&deleted);
+    let edits: Vec<_> = w.unsettled().iter().map(|i| i.id).collect();
+    w.store.write(|tx| tx.set_aside(&edits, &Trouble::TaskGone)).unwrap();
+    for edit in &edits {
+        w.store.write(|tx| tx.resolve(*edit, Resolution::UseMine)).unwrap();
+    }
+    let first = w.sendable();
+    assert_eq!(first.len(), 1, "{first:#?}");
+    assert_eq!(first[0].edit, Edit::RestoreTask(id));
+    w.send(first[0].id);
+    assert!(w.sendable().is_empty());
+    w.confirm(first[0].id, Confirmed::Task(&task("T1", 30)));
+    assert_eq!(w.sendable().len(), 2);
+    let title = w.store.view().intent(edits[1]).unwrap();
+    assert_eq!(title.expected, w.store.view().current_value(edits[1]).unwrap());
+    w.check();
+}
+
+#[test]
+fn deleting_a_doubtful_comment_and_taking_that_back_does_not_send_it_again() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    w.edit(Edit::AddComment { task: id, markup: "Soon".into(), reply_to: None });
+    let comment = w.store.view().detail(id).unwrap().unwrap().comments[0].id;
+    let edit = w.only().id;
+    w.send(edit);
+    w.store.write(|tx| tx.mark_uncertain(&[edit])).unwrap();
+    w.store.write(|tx| tx.set_aside(&[edit], &Trouble::MaybeSent)).unwrap();
+    let deleted = w.edit(Edit::DeleteComment(comment));
+    assert!(w.unsettled().is_empty());
+    w.undo(&deleted);
+    assert!(w.sendable().is_empty(), "it could notify people twice");
+    assert_eq!(w.only().state, IntentState::Failed);
+    assert_eq!(w.store.view().attention().unwrap()[0].problem, Problem::MaybeSent);
+    w.check();
+}
+
+#[test]
+fn undoing_a_sent_edit_keeps_a_later_one_of_the_same_field() {
+    for (sent, later_sent) in [(false, false), (true, false), (true, true)] {
+        let mut w = World::with_tasks(1);
+        let answer = |title: &str, second| {
+            let mut answer = task("T1", second);
+            answer.title = Some(title.into());
+            answer
+        };
+        let first = w.rename("T1", "Oak");
+        let edit = w.only().id;
+        w.send(edit);
+        if sent {
+            w.confirm(edit, Confirmed::Task(&answer("Oak", 20)));
+        }
+        let second = w.rename("T1", "Elm");
+        if later_sent {
+            w.push_task(&answer("Elm", 30));
+        }
+        w.undo(&first);
+        assert_eq!(w.title("T1"), "Elm", "{sent} {later_sent}");
+        w.undo(&second);
+        assert_eq!(w.title("T1"), "Task T1", "{sent} {later_sent}");
+        w.check();
+    }
+}
+
+#[test]
+fn undoing_edits_of_one_field_from_the_last_to_the_first_still_works() {
+    let mut w = World::with_tasks(1);
+    let mut receipts = Vec::new();
+    for (n, title) in ["Oak", "Elm", "Ash"].into_iter().enumerate() {
+        receipts.push(w.rename("T1", title));
+        let mut answer = task("T1", 20 + i64::try_from(n).unwrap());
+        answer.title = Some(title.into());
+        w.push_task(&answer);
+    }
+    for (receipt, title) in receipts.iter().rev().zip(["Elm", "Oak", "Task T1"]) {
+        w.undo(receipt);
+        assert_eq!(w.title("T1"), title);
+    }
+    w.check();
+}
+
+#[test]
+fn undoing_a_move_whose_neighbor_is_gone_still_moves_the_task_back() {
+    let mut w = World::with_tasks(4);
+    let ids = ["T1", "T2", "T3", "T4"].map(|t| w.id(t));
+    let moved = w.edit(Edit::MoveNextTo { task: ids[1], anchor: ids[3], side: Side::Above });
+    let mut answer = task("T2", 20);
+    answer.priority = Some("00000009".into());
+    w.push_task(&answer);
+    // It was directly above T1.
+    let mut deleted = task("T1", 30);
+    deleted.scope = Some(api::wire::ItemScope::RbTask);
+    w.fetch(&deleted);
+    w.undo(&moved);
+    assert!(w.show("T2").rank < w.show("T3").rank);
+    w.only();
+    w.check();
+}
+
+#[test]
+fn undoing_an_edit_that_won_a_conflict_returns_to_what_wrike_had() {
+    let mut w = World::with_tasks(1);
+    let receipt = w.rename("T1", "Oak");
+    let id = w.only().id;
+    let mut newer = task("T1", 20);
+    newer.title = Some("Elm".into());
+    w.fetch(&newer);
+    w.store.write(|tx| tx.set_aside(&[id], &Trouble::Conflict)).unwrap();
+    w.store.write(|tx| tx.resolve(id, Resolution::UseMine)).unwrap();
+    let mut answer = task("T1", 30);
+    answer.title = Some("Oak".into());
+    w.push_task(&answer);
+    w.undo(&receipt);
+    assert_eq!(w.title("T1"), "Elm");
+    w.check();
+}
+
+#[test]
+fn a_change_that_only_the_second_request_carried_is_not_lost_when_the_first_one_arrived() {
+    let mut w = World::with_tasks(0);
+    let id = w.edit(Edit::CreateTask(new_task(&w, "Plant tree"))).created[0];
+    let create = w.only();
+    w.send(create.id);
+    w.store.write(|tx| tx.mark_uncertain(&[create.id])).unwrap();
+    w.store.write(|tx| tx.requeue(&[create.id], None, true)).unwrap();
+    w.edit(Edit::SetTitle(id, "Plant oak".into()));
+    w.edit(Edit::SetImportance(id, Importance::High));
+    w.edit(Edit::SetImportance(id, Importance::Low));
+    w.send(create.id);
+    // The first request did arrive, late, and the second never does.
+    let mut late = task("T9", 20);
+    late.title = Some("Plant tree".into());
+    late.metadata =
+        Some(vec![api::wire::Metadata { key: store::MARK_KEY.into(), value: Some(create.mark) }]);
+    w.fetch(&late);
+    let shown = w.see(id).unwrap();
+    assert_eq!((shown.title.as_str(), shown.importance), ("Plant oak", Importance::Low));
+    assert_eq!(w.sendable().len(), 2);
+    w.check();
+}
+
+#[test]
+fn an_undone_change_of_a_create_that_was_sent_stays_undone() {
+    let mut w = World::with_tasks(0);
+    let id = w.edit(Edit::CreateTask(new_task(&w, "Plant tree"))).created[0];
+    let renamed = w.edit(Edit::SetTitle(id, "Plant oak".into()));
+    let create = w.only();
+    w.send(create.id);
+    w.store.write(|tx| tx.mark_uncertain(&[create.id])).unwrap();
+    w.store.write(|tx| tx.requeue(&[create.id], None, true)).unwrap();
+    w.undo(&renamed);
+    assert_eq!(w.see(id).unwrap().title, "Plant tree");
+    assert!(matches!(&w.only().edit, Edit::CreateTask(new) if new.title == "Plant tree"));
+    let mut late = task("T9", 20);
+    late.title = Some("Plant oak".into());
+    late.metadata =
+        Some(vec![api::wire::Metadata { key: store::MARK_KEY.into(), value: Some(create.mark) }]);
+    w.fetch(&late);
+    assert_eq!(w.see(id).unwrap().title, "Plant tree");
+    w.check();
+}
+
+#[test]
+fn two_tasks_that_one_create_made_stay_two_tasks() {
+    let mut w = World::with_tasks(0);
+    let id = w.edit(Edit::CreateTask(new_task(&w, "Shed"))).created[0];
+    let create = w.only();
+    w.send(create.id);
+    w.store.write(|tx| tx.mark_uncertain(&[create.id])).unwrap();
+    w.store.write(|tx| tx.requeue(&[create.id], None, true)).unwrap();
+    w.send(create.id);
+    let marked = |id: &str, second| {
+        let mark =
+            api::wire::Metadata { key: store::MARK_KEY.into(), value: Some(create.mark.clone()) };
+        api::wire::Task { metadata: Some(vec![mark]), ..task(id, second) }
+    };
+    w.fetch(&marked("T9", 20));
+    let mut child = task("T11", 21);
+    child.super_task_ids = Some(vec!["T9".into()]);
+    w.fetch(&child);
+    w.confirm(create.id, Confirmed::Task(&marked("T10", 22)));
+    w.fetch(&marked("T9", 23));
+    w.fetch(&marked("T10", 24));
+    assert_ne!(w.id("T9"), w.id("T10"));
+    assert_eq!((w.title("T9").as_str(), w.title("T10").as_str()), ("Task T9", "Task T10"));
+    assert_eq!(w.show("T11").parents, [w.id("T9")]);
+    assert!([w.id("T9"), w.id("T10")].contains(&id));
+    w.check();
+}
+
+#[test]
+fn a_mark_from_before_a_backup_was_restored_does_not_claim_a_new_task() {
+    let mut w = World::with_tasks(0);
+    let (live, backup) = (w.dir.path().join("account"), w.dir.path().join("backup"));
+    let mut w = {
+        w.store.maintain().unwrap();
+        std::fs::create_dir(&backup).unwrap();
+        for file in ["wrike.sqlite", "wrike.sqlite-wal"] {
+            std::fs::copy(live.join(file), backup.join(file)).unwrap();
+        }
+        w
+    };
+    w.edit(Edit::CreateTask(new_task(&w, "Shed")));
+    let mark = w.only().mark;
+    w.store = store::Store::open(&backup).unwrap();
+    w.now += jiff::SignedDuration::from_hours(1);
+    let id = w.edit(Edit::CreateTask(new_task(&w, "Roof"))).created[0];
+    let mut old = task("T9", 20);
+    old.title = Some("Shed".into());
+    old.metadata =
+        Some(vec![api::wire::Metadata { key: store::MARK_KEY.into(), value: Some(mark) }]);
+    w.fetch(&old);
+    assert_eq!(w.see(id).unwrap().title, "Roof");
+    assert!(matches!(w.only().edit, Edit::CreateTask(_)));
+    assert_ne!(w.id("T9"), id);
+    w.check();
+}
+
+#[test]
+fn an_older_edit_waits_for_a_newer_one_that_is_on_its_way() {
+    let mut w = World::with_tasks(1);
+    w.rename("T1", "Oak");
+    let first = w.only().id;
+    w.send(first);
+    w.store.write(|tx| tx.set_aside(&[first], &Trouble::Rejected("No.".into()))).unwrap();
+    w.rename("T1", "Elm");
+    let second = w.sendable()[0].id;
+    w.send(second);
+    w.store.write(|tx| tx.resolve(first, Resolution::UseMine)).unwrap();
+    assert!(w.sendable().is_empty(), "two requests for one field at the same time");
+    let mut answer = task("T1", 20);
+    answer.title = Some("Elm".into());
+    w.confirm(second, Confirmed::Task(&answer));
+    assert_eq!(w.sendable().len(), 1);
+    w.check();
+}
+
+#[test]
+fn edits_that_do_not_need_a_refused_create_go_on() {
+    let mut w = World::with_tasks(1);
+    let parent = w.edit(Edit::CreateTask(new_task(&w, "Shed"))).created[0];
+    let create = w.only().id;
+    w.edit(Edit::AddParent(w.id("T1"), parent));
+    w.rename("T1", "Oak");
+    assert_eq!(w.sendable().len(), 1, "in order while the parent can still come");
+    w.send(create);
+    let why = Trouble::Rejected("No access to the folder.".into());
+    w.store.write(|tx| tx.set_aside(&[create], &why)).unwrap();
+    let ready: Vec<_> = w.sendable().into_iter().map(|i| i.edit).collect();
+    assert_eq!(ready, [Edit::SetTitle(w.id("T1"), "Oak".into())]);
+    w.check();
+}

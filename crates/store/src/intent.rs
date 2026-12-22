@@ -223,6 +223,14 @@ pub(crate) enum StoredProblem {
 }
 
 impl StoredProblem {
+    /// The state of an edit that has this problem.
+    pub fn state(&self) -> IntentState {
+        match self {
+            Self::Conflict | Self::TaskGone => IntentState::Parked,
+            Self::Rejected(_) | Self::MaybeSent => IntentState::Failed,
+        }
+    }
+
     pub fn show(self, mine: String, theirs: String) -> Problem {
         match self {
             Self::Conflict => Problem::Conflict { mine, theirs },

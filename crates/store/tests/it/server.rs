@@ -413,3 +413,96 @@ fn how_far_a_feed_was_read_is_stored_with_its_rows() {
     assert_eq!(w.store.view().feed("changes/HOME").unwrap().as_deref(), Some("11"));
     assert_eq!(w.store.view().feed("other").unwrap(), None);
 }
+
+#[test]
+fn a_late_confirmation_does_not_bring_back_an_older_state() {
+    let mut w = World::with_tasks(1);
+    w.rename("T1", "Oak");
+    let edit = w.only().id;
+    w.send(edit);
+    w.rename("T1", "Ash");
+    // Someone changes the task right after our request, and a list shows that first.
+    w.fetch(&titled("T1", "Elm", 30));
+    w.confirm(edit, Confirmed::Task(&titled("T1", "Oak", 20)));
+    let known = w.store.view().server_task(w.id("T1")).unwrap().unwrap();
+    assert_eq!((known.title.as_str(), known.updated), ("Elm", at(30)));
+    assert_eq!(w.title("T1"), "Ash");
+    // The user has not seen "Elm", so the next edit must not replace it unasked.
+    let next = w.only();
+    assert_eq!(next.expected, store::Value::Text("Oak".into()));
+    assert_eq!(w.store.view().current_value(next.id).unwrap(), store::Value::Text("Elm".into()));
+    assert_eq!(w.store.view().to_refetch().unwrap(), [(w.id("T1"), Id::from("T1"))]);
+    w.edit(Edit::SetTitle(w.id("T1"), "Elm".into()));
+    assert!(w.unsettled().is_empty());
+    w.check();
+}
+
+#[test]
+fn an_answer_from_before_a_task_was_removed_does_not_bring_it_back() {
+    let mut w = World::with_tasks(1);
+    let home = w.folder("HOME");
+    w.store.write(|tx| tx.set_synced(&[home])).unwrap();
+    let id = w.id("T1");
+    let slow = w.store.next_request();
+    w.fetch(&wire::Task { parent_ids: Some(vec!["AWAY".into()]), ..task("T1", 20) });
+    assert!(w.store.write(|tx| tx.remove_outside(id)).unwrap().0);
+    w.store.write(|tx| tx.apply_task(&task("T1", 10), slow)).unwrap();
+    assert!(w.see(id).is_none());
+    w.check();
+}
+
+#[test]
+fn tasks_do_not_stay_in_the_root_folder_when_it_becomes_known() {
+    let mut w = World::new();
+    w.fetch(&wire::Task { parent_ids: Some(vec!["TOP".into()]), ..task("T1", 10) });
+    assert_eq!(w.show("T1").folders.len(), 1);
+    w.store
+        .write(|tx| tx.apply_account(&from(json!({"id": "ACC", "rootFolderId": "TOP"}))))
+        .unwrap();
+    assert!(w.show("T1").folders.is_empty());
+    w.check();
+}
+
+#[test]
+fn a_new_task_gets_its_status_when_the_workflows_arrive() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = store::Store::open(dir.path()).unwrap();
+    store.write(|tx| tx.apply_folders(&folders(), true)).unwrap();
+    let folder = store.view().folder_by_remote(&"YARD".into()).unwrap();
+    let new = model::NewTask {
+        title: "New".into(),
+        folder,
+        parent: None,
+        status: None,
+        schedule: Schedule::UNSCHEDULED,
+        assignees: vec![],
+        importance: model::Importance::Normal,
+        description: String::new(),
+    };
+    let batch = model::EditBatch::one("New", Edit::CreateTask(new));
+    store.submit(&batch, at(1)).unwrap();
+    store
+        .write(|tx| {
+            tx.apply_workflows(&[from(json!({"id": "FLOW", "name": "Work", "customStatuses": [
+                {"id": "NEW", "name": "New", "group": "Active"},
+            ]}))])
+        })
+        .unwrap();
+    assert_eq!(store.verify().unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn a_huge_duration_does_not_stop_the_sync() {
+    let mut w = World::new();
+    w.store
+        .write(|tx| {
+            tx.apply_fields(&[from(json!({"id": "TIME", "title": "Time", "type": "Duration"}))])
+        })
+        .unwrap();
+    let text = format!("{}:00", i64::MAX);
+    let mut told = task("T1", 10);
+    told.custom_fields =
+        Some(vec![wire::CustomFieldValue { id: "TIME".into(), value: Some(text.clone()) }]);
+    w.fetch(&told);
+    assert_eq!(w.show("T1").fields[&w.field("Time")], FieldValue::Raw(text));
+}

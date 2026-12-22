@@ -12,6 +12,9 @@ use crate::error::Result;
 use crate::record::{collect, ids_from_text, value};
 use crate::view::View;
 
+/// More words than anybody types. A pasted text is searched by its beginning.
+const MOST_WORDS: usize = 60;
+
 /// Marks where text was left out of an excerpt.
 const CUT: &str = "…";
 
@@ -75,7 +78,9 @@ impl View<'_> {
     ) -> Result<()> {
         let limit = query.limit;
         let text = query.text.to_lowercase();
-        let words: Vec<&str> = text.split_whitespace().collect();
+        // SQLite ends a text at a null character, and refuses conditions with hundreds of parts.
+        let words = text.split(|c: char| c.is_whitespace() || c == '\0').filter(|w| !w.is_empty());
+        let words: Vec<&str> = words.take(MOST_WORDS).collect();
         let seen: HashSet<SearchTarget> = out.iter().map(|hit| hit.target).collect();
         let most = i64::try_from(limit.saturating_add(seen.len())).unwrap_or(i64::MAX);
         if let Some(query) = match_query(&words) {

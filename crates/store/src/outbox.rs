@@ -8,7 +8,7 @@ use model::{
 };
 use rusqlite::params;
 
-use crate::apply::Confirmed;
+use crate::apply::{Applied, Confirmed};
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{
     Entity, Entry, IntentState, Slot, StoredProblem, Value, creates, entries, entry, inverse,
@@ -86,12 +86,35 @@ impl Tx<'_> {
         entity: Option<Entity>,
         expected: Option<Value>,
     ) -> Result<Option<TaskId>> {
+        let new = self.insert(edit, batch, now, entity, expected)?;
+        if new.seen == self.wanted(&new) {
+            // Nothing to do. An edit that waits already does it, or Wrike has it.
+            set_state(self.conn, new.id, IntentState::Void)?;
+        } else {
+            self.combine(&new)?;
+        }
+        self.touch(&new)?;
+        Ok(match (&new.edit, new.entity) {
+            (Edit::CreateTask(_), Entity::Task(task)) => Some(task),
+            _ => None,
+        })
+    }
+
+    /// Writes one edit into the outbox, without looking at the ones that wait there.
+    fn insert(
+        &mut self,
+        edit: &Edit,
+        batch: i64,
+        now: Timestamp,
+        entity: Option<Entity>,
+        expected: Option<Value>,
+    ) -> Result<Entry> {
         self.settle()?;
         let edit = tidy(edit);
         replay::check(&edit)?;
         let subject = self.subject(&edit, entity)?;
         let (rank, status) = self.provisional(&edit)?;
-        let (slot, wanted) = target(&edit, rank.as_deref());
+        let slot = target(&edit, None).0;
         let seen = self.shown_value(subject.entity, slot)?;
         let (kind, lid) = subject.entity.code();
         run(
@@ -126,18 +149,7 @@ impl Tx<'_> {
                 params![kind, lid, id.0, own],
             )?;
         }
-        let new = entry(self.conn, id)?;
-        if seen == wanted {
-            // Nothing to do. An edit that waits already does it, or Wrike has it.
-            set_state(self.conn, id, IntentState::Void)?;
-        } else {
-            self.combine(&new)?;
-        }
-        self.touch(&new)?;
-        Ok(match (&new.edit, new.entity) {
-            (Edit::CreateTask(_), Entity::Task(task)) => Some(task),
-            _ => None,
-        })
+        entry(self.conn, id)
     }
 
     /// Checks that everything the edit names is there, and gives new things their id.
@@ -323,12 +335,14 @@ impl Tx<'_> {
         }
     }
 
-    /// The value of a slot in Wrike, as far as we know.
+    /// The value of a slot in Wrike, as far as we know. A task in the recycle bin does not count
+    /// as there, but keeps its values, because they are what a restore brings back.
     pub(crate) fn server_value(&mut self, entity: Entity, slot: Slot) -> Result<Value> {
         match entity {
             Entity::Task(id) => {
                 let base = self.base_record(id.0)?;
-                Ok(task_value(slot, base.filter(|(_, visible)| *visible).map(|(r, _)| r).as_ref()))
+                let base = base.filter(|(_, visible)| *visible || slot != Slot::Exists);
+                Ok(task_value(slot, base.map(|(r, _)| r).as_ref()))
             }
             Entity::Link(id) => Ok(Value::Link(self.base_link(id.0)?.map(|l| (l.kind, l.lag)))),
             Entity::Comment(id) => {
@@ -403,7 +417,7 @@ impl Tx<'_> {
                 [new.id.0, delete.0],
             )?;
             for entry in self.carried(delete)? {
-                self.requeue_entry(&entry)?;
+                self.bring_back(&entry)?;
             }
             return self.touch(new);
         }
@@ -434,9 +448,12 @@ impl Tx<'_> {
             )?;
         }
         // Back to what Wrike has, and no request is on its way that would change it.
-        let in_flight =
-            |e: &&Entry| matches!(e.state, IntentState::Sending | IntentState::Uncertain);
-        let unneeded = if same.iter().any(in_flight) {
+        // A create on its way sets every slot.
+        let in_flight = |e: &&Entry| {
+            matches!(e.state, IntentState::Sending | IntentState::Uncertain)
+                && (e.slot == new.slot || e.creates())
+        };
+        let unneeded = if waiting.iter().filter(earlier).any(|e| in_flight(&e)) {
             // Or back to what the request on its way sets.
             last.is_some_and(|last| last.expected == self.wanted(new))
         } else {
@@ -550,8 +567,13 @@ impl Tx<'_> {
                 while carrier.state == IntentState::Replaced {
                     carrier = self.carrier(&carrier)?;
                 }
+                // An earlier request may have had this edit, and may still arrive.
+                let was_sent = carrier.creates() && Some(entry.id.0) <= carrier.sent_upto;
                 match carrier.state {
                     IntentState::Sending | IntentState::Uncertain | IntentState::Acknowledged => {
+                        self.reverse(entry, batch, now)
+                    }
+                    IntentState::Queued | IntentState::Parked | IntentState::Failed if was_sent => {
                         self.reverse(entry, batch, now)
                     }
                     _ => {
@@ -616,10 +638,22 @@ impl Tx<'_> {
                 // It traveled with the create, so it goes with it.
                 self.cancel(&other, batch)?;
             } else {
-                self.requeue_entry(&other)?;
+                self.bring_back(&other)?;
             }
         }
         Ok(())
+    }
+
+    /// Undoes [`Self::replace`]. An edit that waited for the user's decision still does: above
+    /// all, a comment that may have arrived must not be sent again unasked.
+    fn bring_back(&mut self, entry: &Entry) -> Result<()> {
+        let Some(problem) = &entry.problem else { return self.requeue_entry(entry) };
+        run(
+            self.conn,
+            "UPDATE outbox SET state = ?2, replaced_by = NULL WHERE seq = ?1",
+            params![entry.id.0, problem.state().code()],
+        )?;
+        self.touch(entry)
     }
 
     /// Puts an edit back in line, combined with what was queued after it.
@@ -642,6 +676,23 @@ impl Tx<'_> {
 
     fn reverse(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<()> {
         self.settle()?;
+        if same_value(&entry.seen, &self.wanted(entry)) {
+            // What it was made on top of was undone already.
+            return Ok(());
+        }
+        if self.reverse_below(entry, batch, now)? {
+            return Ok(());
+        }
+        let mut entry = entry.clone();
+        if let Value::Place { rank, next: Some((anchor, _)) } = &entry.seen
+            && record::record(self.conn, anchor.0)?.is_none()
+        {
+            // The neighbor is gone, but others are still where it was.
+            let Entity::Task(task) = entry.entity else { return Ok(()) };
+            let Some(next) = self.neighbor(task, rank)? else { return Ok(()) };
+            entry.seen = Value::Place { rank: rank.clone(), next: Some(next) };
+        }
+        let entry = &entry;
         let edit = inverse(entry)?;
         let expected = match self.wanted(entry) {
             // Restoring a deleted task expects it to be deleted, and so on.
@@ -656,6 +707,62 @@ impl Tx<'_> {
         }
     }
 
+    /// Reverses a sent edit without touching a later one of the same slot, which stays. Undoing
+    /// that one as well then goes back to before both. Returns false if there is no later one.
+    fn reverse_below(&mut self, entry: &Entry, batch: i64, now: Timestamp) -> Result<bool> {
+        if entry.creates() {
+            return Ok(false);
+        }
+        let wanted = self.wanted(entry);
+        let shown = self.shown_value(entry.entity, entry.slot)?;
+        if same_value(&shown, &wanted) {
+            return Ok(false);
+        }
+        let (kind, lid) = entry.entity.code();
+        let mut later = entries(
+            self.conn,
+            "WHERE o.entity_kind = ?1 AND o.entity = ?2 AND o.slot = ?3
+               AND o.state IN (0, 1, 2, 5, 6) AND o.batch != ?5
+               AND o.batch != (SELECT batch FROM outbox WHERE seq = ?4)
+               AND (o.seq > ?4 OR o.seq = (SELECT replaced_by FROM outbox WHERE seq = ?4))",
+            params![kind, lid, entry.slot.key(), entry.id.0, batch],
+        )?;
+        if !later.iter().any(|e| same_value(&self.wanted(e), &shown)) {
+            // Someone else changed it, or nobody did.
+            return Ok(false);
+        }
+        // The one that was made on top of this edit.
+        let next = later.iter().rposition(|e| same_value(&e.seen, &wanted)).unwrap_or(0);
+        let next = later.swap_remove(next);
+        run(
+            self.conn,
+            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
+            params![next.id.0, serde_json::to_string(&entry.seen)?],
+        )?;
+        let mut carrier = next.clone();
+        while carrier.state == IntentState::Replaced {
+            carrier = self.carrier(&carrier)?;
+        }
+        if carrier.state == IntentState::Acknowledged {
+            return Ok(true);
+        }
+        // If the later edit is taken back before it is sent, the reversal has to come forward.
+        let below = self.insert(&inverse(entry)?, batch, now, None, Some(wanted.clone()))?;
+        run(
+            self.conn,
+            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
+            params![below.id.0, serde_json::to_string(&wanted)?],
+        )?;
+        run(
+            self.conn,
+            "UPDATE outbox SET replaced_by = ?2
+             WHERE replaced_by = ?1 AND batch = ?3 AND slot = ?4 AND state = 6",
+            params![next.id.0, below.id.0, batch, entry.slot.key()],
+        )?;
+        self.replace(&below, next.id)?;
+        Ok(true)
+    }
+
     /// Records that a request with these edits is about to leave. Commit this before sending.
     pub fn mark_sending(&mut self, edits: &[EditId]) -> Result<()> {
         self.step(|tx| {
@@ -664,7 +771,8 @@ impl Tx<'_> {
                 run(
                     tx.conn,
                     "UPDATE outbox SET state = 1, attempts = attempts + 1, next_at = NULL,
-                       sent_upto = (SELECT max(seq) FROM outbox) WHERE seq = ?1",
+                       sent_upto = ifnull(sent_upto, (SELECT max(seq) FROM outbox))
+                     WHERE seq = ?1",
                     [id.0],
                 )?;
             }
@@ -722,11 +830,17 @@ impl Tx<'_> {
                 }
             }
             let first = edits.first().map(|id| entry(tx.conn, *id)).transpose()?;
-            if let Some(first) = &first {
-                tx.confirm(first, confirmed)?;
-            }
+            let applied = match &first {
+                Some(first) => tx.confirm(first, confirmed)?,
+                None => Applied::Stored,
+            };
             for entry in done {
                 tx.settle_acknowledged(&entry)?;
+                if applied == Applied::Older {
+                    // Someone changed the task after our write. Later edits were made on top of
+                    // ours, so that they conflict if it was the same slot.
+                    tx.expect_from(&entry, entry.id.0 + 1, &tx.wanted(&entry))?;
+                }
             }
             Ok(())
         })
@@ -736,10 +850,16 @@ impl Tx<'_> {
         self.move_to(entry, IntentState::Acknowledged)?;
         let carried = self.carried(entry.id)?;
         if entry.creates() {
-            // Changes made after the request left were not part of it.
-            for late in carried.iter().filter(|e| Some(e.id.0) > entry.sent_upto) {
-                self.requeue_entry(late)?;
-                self.rebase(late, false)?;
+            // Changes made after the first request left were not part of it. If there was a second
+            // one, nobody knows which of them arrived, so look at what is there.
+            let late: Vec<&Entry> =
+                carried.iter().filter(|e| Some(e.id.0) > entry.sent_upto).collect();
+            for change in late.iter().rev() {
+                let last = late.iter().rfind(|e| e.slot == change.slot).unwrap_or(change);
+                if self.server_value(entry.entity, change.slot)? != self.wanted(last) {
+                    self.requeue_entry(change)?;
+                    self.rebase(change, false)?;
+                }
             }
         }
         self.rebase(entry, true)
@@ -748,14 +868,20 @@ impl Tx<'_> {
     /// Later edits of the same slot were made on top of this one. Now that it is settled, they
     /// build on what Wrike has, so that we never conflict with ourselves.
     fn rebase(&mut self, settled: &Entry, after: bool) -> Result<()> {
-        let server = serde_json::to_string(&self.server_value(settled.entity, settled.slot)?)?;
-        let (kind, lid) = settled.entity.code();
+        let server = self.server_value(settled.entity, settled.slot)?;
         let from = if after { settled.id.0 + 1 } else { settled.id.0 };
+        self.expect_from(settled, from, &server)
+    }
+
+    /// Sets what the unsent edits of a slot from `from` on expect.
+    fn expect_from(&self, settled: &Entry, from: i64, expected: &Value) -> Result<()> {
+        let expected = serde_json::to_string(expected)?;
+        let (kind, lid) = settled.entity.code();
         run(
             self.conn,
             "UPDATE outbox SET expected = ?5
              WHERE entity_kind = ?1 AND entity = ?2 AND slot = ?3 AND seq >= ?4 AND state IN (0, 6)",
-            params![kind, lid, settled.slot.key(), from, server],
+            params![kind, lid, settled.slot.key(), from, expected],
         )?;
         Ok(())
     }
@@ -763,17 +889,15 @@ impl Tx<'_> {
     /// Takes edits out of the views and asks the user about them. New things stay visible.
     pub fn set_aside(&mut self, edits: &[EditId], trouble: &Trouble) -> Result<()> {
         self.step(|tx| {
+            let problem = StoredProblem::from(trouble.clone());
+            let to = problem.state();
             for id in edits {
-                let to = match trouble {
-                    Trouble::Conflict | Trouble::TaskGone => IntentState::Parked,
-                    Trouble::Rejected(_) | Trouble::MaybeSent => IntentState::Failed,
-                };
                 let live = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                 let entry = tx.expect(*id, &live, to)?;
                 run(
                     tx.conn,
                     "UPDATE outbox SET problem = ?2 WHERE seq = ?1",
-                    params![id.0, serde_json::to_string(&StoredProblem::from(trouble.clone()))?],
+                    params![id.0, serde_json::to_string(&problem)?],
                 )?;
                 tx.move_to(&entry, to)?;
                 tx.forget_seen(&entry)?;
@@ -795,19 +919,24 @@ impl Tx<'_> {
             params![kind, lid, dropped.slot.key(), dropped.id.0],
         )?;
         if let Some(next) = next.filter(|_| !dropped.creates()) {
-            let server = self.server_value(dropped.entity, dropped.slot)?;
-            let server = match (server, &dropped.seen) {
-                (Value::Place { rank, .. }, Value::Place { next, .. }) => {
-                    Value::Place { rank, next: *next }
-                }
-                (server, _) => server,
-            };
-            run(
-                self.conn,
-                "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
-                params![next, serde_json::to_string(&server)?],
-            )?;
+            self.return_to_server(EditId(next), dropped)?;
         }
+        Ok(())
+    }
+
+    /// Lets an undo of `edit` go back to what Wrike has now in the slot of `like`.
+    fn return_to_server(&mut self, edit: EditId, like: &Entry) -> Result<()> {
+        let server = match (self.server_value(like.entity, like.slot)?, &like.seen) {
+            (Value::Place { rank, .. }, Value::Place { next, .. }) => {
+                Value::Place { rank, next: *next }
+            }
+            (server, _) => server,
+        };
+        run(
+            self.conn,
+            "UPDATE outbox SET seen = ?2 WHERE seq = ?1",
+            params![edit.0, serde_json::to_string(&server)?],
+        )?;
         Ok(())
     }
 
@@ -838,6 +967,12 @@ impl Tx<'_> {
                          WHERE seq = ?1",
                         params![edit.0, serde_json::to_string(&server)?],
                     )?;
+                    if !entry.creates()
+                        && !matches!(server, Value::Link(None) | Value::Comment(None))
+                    {
+                        // The user has now seen it, and it is what the edit replaces.
+                        tx.return_to_server(edit, &entry)?;
+                    }
                     tx.requeue_entry(&entry)
                 }
             }
@@ -920,6 +1055,14 @@ fn tidy(edit: &Edit) -> Edit {
             Edit::SetField(*task, *field, None)
         }
         other => other.clone(),
+    }
+}
+
+/// The neighbor of a place is only a way to describe it.
+fn same_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Place { rank: a, .. }, Value::Place { rank: b, .. }) => a == b,
+        _ => a == b,
     }
 }
 

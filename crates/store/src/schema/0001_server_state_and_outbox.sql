@@ -81,7 +81,7 @@ CREATE TABLE batch(
 -- `rank` and `status` are guesses for display, for moves and new tasks. They are never sent.
 -- `replaced_by` names the edit that carries this one's effect after coalescing. For the restore of
 -- a task that was never sent, it names the delete that was taken back.
--- `sent_upto` is the newest edit that was part of the request when this one was sent.
+-- `sent_upto` is the newest edit there was when this one was sent for the first time.
 CREATE TABLE outbox(
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   batch INTEGER NOT NULL REFERENCES batch(id),
