@@ -135,6 +135,12 @@ fn regression_no_description_is_skipped() {
     simulate_all(harsh, &[2957]);
 }
 
+/// Two changes in one second, and the answer that shows only the first one came last.
+#[test]
+fn regression_a_late_answer_from_the_same_second_is_put_right() {
+    simulate_all(harsh, &[30137, 30718]);
+}
+
 /// An earlier and a later move of the user come so close together that one of them got the blame for
 /// what both had moved, or for what had moved before it.
 #[test]

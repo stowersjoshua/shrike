@@ -622,6 +622,34 @@ fn an_older_answer_from_the_same_second_does_not_win() {
     assert_eq!(run.task(&ids.sand).unwrap().title, "Kim's");
 }
 
+/// Two changes in one second have the same time. An answer that shows only the first one comes late,
+/// after the list has shown both.
+#[test]
+fn a_late_answer_from_the_same_second_is_put_right() {
+    let (mut run, ids) = at_rest();
+    run.sim.outside().set_title(&ids.sand, "Kim's").unwrap();
+    run.pass(60);
+    let mut late = run.sim.world().task(&ids.sand).unwrap();
+    late.title = Some("Kim's first try".into());
+    let was_late = Rc::new(Cell::new(false));
+    let (id, sent) = (ids.sand.clone(), was_late.clone());
+    run.rewrite = Some(Box::new(move |request, reply| match reply {
+        Reply::Tasks(mut page) if reads(request, &id) && !sent.get() => {
+            sent.set(true);
+            for shown in page.items.iter_mut().filter(|shown| shown.id == id) {
+                shown.title.clone_from(&late.title);
+            }
+            Reply::Tasks(page)
+        }
+        reply => reply,
+    }));
+    run.open(&ids.sand);
+    run.step(Input::Viewing { scope: None, task: None });
+    run.pass(60);
+    assert!(was_late.get(), "nobody read the task by id");
+    assert_eq!(run.task(&ids.sand).unwrap().title, "Kim's");
+}
+
 /// Wrike says once that it does not know the task, and from then on it only fails.
 #[test]
 fn an_edit_does_not_wait_forever_for_a_task_that_was_missing_once() {

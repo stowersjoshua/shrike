@@ -68,6 +68,15 @@ impl Engine {
         }
 
         let applied = tx.apply_task(task, asked)?;
+        // Wrike tells whole seconds, so of two answers with the same time, the store cannot know
+        // which one is late. The list comes again, and what it says for good is right.
+        let is_late = |listed: &wire::Task| {
+            listed.updated_date == task.updated_date
+                && (applied != Applied::Stored || contradicts(listed, task))
+        };
+        if self.walks.seen.get(&task.id).is_some_and(is_late) {
+            self.walks.seen.remove(&task.id);
+        }
         if applied == Applied::Stored {
             self.family.note(task);
         }
@@ -290,6 +299,25 @@ fn is_here(view: &View<'_>, task: Option<TaskId>) -> Result<bool> {
         Some(task) => view.server_task(task)?.is_some(),
         None => false,
     })
+}
+
+/// Whether two answers about a task do not agree. What only one of them tells does not count.
+fn contradicts(one: &wire::Task, other: &wire::Task) -> bool {
+    fn differ<T: PartialEq>(one: &Option<T>, other: &Option<T>) -> bool {
+        matches!((one, other), (Some(one), Some(other)) if one != other)
+    }
+    differ(&one.title, &other.title)
+        || differ(&one.description, &other.description)
+        || differ(&one.scope, &other.scope)
+        || differ(&one.custom_status_id, &other.custom_status_id)
+        || differ(&one.importance, &other.importance)
+        || differ(&one.dates, &other.dates)
+        || differ(&one.priority, &other.priority)
+        || differ(&one.custom_fields, &other.custom_fields)
+        || differ(&one.parent_ids, &other.parent_ids)
+        || differ(&one.super_task_ids, &other.super_task_ids)
+        || differ(&one.responsible_ids, &other.responsible_ids)
+        || differ(&one.follower_ids, &other.follower_ids)
 }
 
 /// Whether what a list says about a task differs from what we have, in a way that Wrike does not
