@@ -141,6 +141,9 @@ quirks! {
         /// a new task yet. The answer to the write itself is always right. Default: no delay, as
         /// observed.
         read_delay: Duration = Duration::ZERO,
+        /// P22. How long after a move Wrike moves the tasks that depend on it. Default: no delay.
+        /// Not part of [`Quirks::random`].
+        cascade_delay: Duration = Duration::ZERO,
         /// P2. Requests beyond this get 429. Default: 400 in 60 seconds, the documented limit.
         rate_limit: Option<RateLimit> = Some(RateLimit { requests: 400, per: Duration::from_secs(60) }),
         /// The normal value of [`Answer::took`](crate::Answer::took). Default: 0.35 s, as observed.

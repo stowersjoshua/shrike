@@ -6,6 +6,7 @@ use std::time::Duration;
 use api::{ErrorCode, Id, NetError, Reply, Request};
 use jiff::Timestamp;
 
+use crate::cascade::Cascade;
 use crate::lag::{Hidden, Version};
 use crate::log::{Call, Entry};
 use crate::read::Reader;
@@ -29,6 +30,7 @@ pub struct Sim {
     /// When recent requests arrived, for the rate limit.
     recent: VecDeque<Timestamp>,
     late: Vec<Late>,
+    follows: VecDeque<Follow>,
     hidden: Hidden,
 }
 
@@ -39,6 +41,15 @@ struct Late {
     no: u64,
     request: Request,
     body: Option<Vec<u8>>,
+}
+
+/// What Wrike does by itself some time after a move.
+#[derive(Clone, Debug)]
+struct Follow {
+    at: Timestamp,
+    no: u64,
+    by: Id,
+    cascades: Vec<Cascade>,
 }
 
 /// What came back, and after how much time.
@@ -87,6 +98,7 @@ impl Sim {
             requests: 0,
             recent: VecDeque::new(),
             late: Vec::new(),
+            follows: VecDeque::new(),
             hidden: Hidden::new(),
         }
     }
@@ -272,11 +284,16 @@ impl Sim {
         change: impl FnOnce(&mut Writer<'_>) -> Result<T, NetError>,
     ) -> Result<T, NetError> {
         let is_client = by == *self.world.me();
+        let actor = by.clone();
         let mut writer = Writer::new(&mut self.world, &self.quirks, self.now, by);
         writer.may_all = !is_client;
         let result = change(&mut writer);
         let done = writer.finish(no, is_client);
         self.log.push_effects(done.effects);
+        if !done.cascades.is_empty() {
+            let at = self.now.checked_add(self.quirks.cascade_delay).unwrap_or(self.now);
+            self.follows.push_back(Follow { at, no, by: actor, cascades: done.cascades });
+        }
         let later = |delay| self.now.checked_add(delay).unwrap_or(self.now);
         let in_lists = later(hide.max(self.quirks.list_delay));
         let by_id = later(self.quirks.read_delay);
@@ -343,11 +360,13 @@ impl Sim {
             .map(|(place, _)| place)
         {
             let late = self.late.remove(next);
+            self.follow_until(late.at);
             self.now = self.now.max(late.at);
             let me = self.world.me().clone();
             // If it is refused now, nobody is there to hear it.
             let _ = self.perform(late.no, me, &late.request, late.body, Duration::ZERO);
         }
+        self.follow_until(then);
         self.now = self.now.max(then);
         let now = self.now;
         self.hidden.retain(|_, versions| {
@@ -356,9 +375,21 @@ impl Sim {
         });
     }
 
+    /// Moves the tasks after those that have moved.
+    fn follow_until(&mut self, then: Timestamp) {
+        while let Some(next) = self.follows.pop_front_if(|next| next.at <= then) {
+            self.now = self.now.max(next.at);
+            // Nothing in it can fail.
+            let _ = self.change(next.no, next.by, Duration::ZERO, |writer| {
+                next.cascades.iter().for_each(|cascade| writer.cascade(cascade));
+                Ok(())
+            });
+        }
+    }
+
     /// Whether everything that was asked for has happened and all answers show it.
     pub fn is_settled(&self) -> bool {
-        self.late.is_empty() && self.hidden.is_empty()
+        self.late.is_empty() && self.follows.is_empty() && self.hidden.is_empty()
     }
 
     pub(crate) fn push_entry(&mut self, by: Id, call: Call, result: Result<(), NetError>) {

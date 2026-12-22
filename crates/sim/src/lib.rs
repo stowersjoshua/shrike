@@ -31,6 +31,7 @@
 
 mod build;
 mod calendar;
+mod cascade;
 mod fault;
 mod generate;
 #[cfg(feature = "http")]
