@@ -232,6 +232,7 @@ impl Engine {
 
     /// Changes which spaces are kept.
     pub(crate) fn set_synced(&mut self, store: &mut Store, wanted: &[FolderId]) -> Result<()> {
+        self.push.is_stirred = true;
         self.write(store, |engine, tx| {
             let view = tx.view()?;
             let catalog = view.catalog()?;

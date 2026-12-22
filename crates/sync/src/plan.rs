@@ -1,0 +1,263 @@
+//! Deciding which edits can go now, and what has to be read for the others.
+
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use model::EditId;
+use store::{Entity, Intent, IntentState, Store, StoreError, View};
+
+use crate::decide::{Judge, Outcome, Verdict};
+use crate::job::{Job, Subject};
+use crate::line::Turn;
+use crate::moves::{Chains, Earlier};
+use crate::translate::{moves_task, shares_request};
+use crate::{Engine, Ms, Result};
+
+/// Writes on their way at once.
+const PARALLEL_WRITES: usize = 3;
+/// Edits to work on at once. The rest waits in the store.
+const MOST_AT_ONCE: usize = 60;
+
+/// What to do about the edits as things are now.
+#[derive(Debug, Default)]
+pub(crate) struct Plan {
+    /// The edits that can be sent, one group per request.
+    pub groups: Vec<Vec<EditId>>,
+    /// When an edit is due that has to wait.
+    pub wake: Option<Ms>,
+    /// It holds until this time if nothing happens that has to do with edits.
+    pub until: Ms,
+}
+
+/// The first half of a plan.
+#[derive(Default)]
+struct Judged {
+    outcomes: Vec<(Arc<Intent>, Outcome)>,
+    needs: Vec<(Subject, Ms)>,
+    plan: Plan,
+    /// Some edits were not looked at closely, although there is room for another request.
+    is_partial: bool,
+}
+
+impl Engine {
+    /// Takes in what became of edits and links.
+    pub(crate) fn notice_edits(&mut self, store: &mut Store) -> Result<()> {
+        self.push.is_stirred |= self.push.line.refresh(store)?;
+        self.push.is_stirred |= self.push.chains.refresh(store)?;
+        Ok(())
+    }
+
+    /// Settles what can be settled from what we know, notes what has to be read, and returns the
+    /// edits that can be sent, one group per request.
+    ///
+    /// This does nothing if nothing happened that has to do with edits. Otherwise it looks at a
+    /// limited number of them, so that a step costs the same however many wait.
+    pub(crate) fn settle_edits(&mut self, store: &mut Store) -> Result<Vec<Vec<EditId>>> {
+        loop {
+            self.notice_edits(store)?;
+            if !self.push.is_stirred && self.now < self.push.plan.until {
+                if self.options.verify {
+                    self.verify_plan(store)?;
+                }
+                break;
+            }
+            self.push.is_stirred = false;
+            self.push.needs.clear();
+            self.follow_moves(store)?;
+            self.forget_settled();
+            if self.options.verify {
+                self.push.line.verify(&store.view(), self.wall)?;
+            }
+            let judged = self.judge_all(store)?;
+            for (subject, since) in judged.needs {
+                self.push.need(subject, since);
+            }
+            self.push.plan = judged.plan;
+            if judged.outcomes.is_empty() {
+                break;
+            }
+            self.carry_out(store, judged.outcomes)?;
+            self.push.is_stirred = true;
+        }
+        if let Some(at) = self.push.plan.wake {
+            self.wake_at(at);
+        }
+        Ok(self.push.plan.groups.clone())
+    }
+
+    /// For tests: the same plan must come out if it is made again.
+    fn verify_plan(&mut self, store: &Store) -> Result<()> {
+        self.push.line.verify(&store.view(), self.wall)?;
+        let again = self.judge_all(store)?;
+        let plan = &self.push.plan;
+        let is_same = again.outcomes.is_empty()
+            && again.plan.groups == plan.groups
+            && again.plan.wake == plan.wake
+            && again.needs.iter().all(|(subject, _)| self.push.needs.contains_key(subject));
+        if is_same {
+            return Ok(());
+        }
+        let outcomes: Vec<_> = again.outcomes.iter().map(|(edit, what)| (edit.id, what)).collect();
+        Err(StoreError::Damaged(format!(
+            "the plan {plan:?} is old, now it is {:?} with {outcomes:?} and {:?}",
+            again.plan, again.needs
+        )))
+    }
+
+    fn judge_all(&mut self, store: &Store) -> Result<Judged> {
+        let mut chains = std::mem::take(&mut self.push.chains);
+        let judged = self.judge(store, &mut chains, true).and_then(|judged| {
+            if judged.is_partial { self.judge(store, &mut chains, false) } else { Ok(judged) }
+        });
+        self.push.chains = chains;
+        judged
+    }
+
+    /// Goes through the edits from the oldest on. With `is_quick`, only as many are compared with
+    /// what the store has as can be sent now.
+    fn judge(&self, store: &Store, chains: &mut Chains, is_quick: bool) -> Result<Judged> {
+        let view = store.view();
+        let line = &self.push.line;
+        let mut judged =
+            Judged { plan: Plan { until: Ms::MAX, ..Plan::default() }, ..Judged::default() };
+        if line.all().next().is_none() {
+            return Ok(judged);
+        }
+        let judge = self.judge_with(&view)?;
+        let mut verdicts: Vec<(&Arc<Intent>, Verdict)> = Vec::new();
+        for intent in line.away().filter(|edit| edit.state == IntentState::Uncertain) {
+            verdicts.push((intent, judge.uncertain(intent)?));
+        }
+
+        let flying = self.flights.values().filter(|f| matches!(f.job, Job::Write(_))).count();
+        let free = PARALLEL_WRITES.saturating_sub(flying);
+        let mut room = if is_quick { free } else { usize::MAX };
+        let mut busy = 0;
+        // All edits of a task are looked at together, because some have to stay together. The
+        // value says whether they are looked at closely.
+        let mut begun: BTreeMap<Entity, bool> = BTreeMap::new();
+        let mut last = None;
+        let mut walk = line.walk(self.wall);
+        let mut earlier = Earlier::default();
+        while let Some((intent, turn)) = walk.next(&view)? {
+            let counts = intent.state.is_live() && !line.is_stuck(intent);
+            let is_held = counts && earlier.hold(chains, &view, line, &self.family, intent)?;
+            let Some(turn) = turn else { continue };
+            if busy >= MOST_AT_ONCE && !begun.contains_key(&intent.entity) {
+                let last = *last.get_or_insert_with(|| {
+                    let all = begun.keys().filter_map(|entity| line.naming(*entity).next_back());
+                    all.map(|intent| intent.id).max()
+                });
+                if last.is_none_or(|last| last < intent.id) {
+                    break;
+                }
+                continue;
+            }
+            let verdict = match turn {
+                Turn::Blocked => Verdict::Wait,
+                Turn::NotBefore(at) => {
+                    Verdict::Later(self.now + at.as_millisecond() - self.wall.as_millisecond())
+                }
+                Turn::Ready if is_held => Verdict::Wait,
+                Turn::Ready => {
+                    let is_close = *begun.entry(intent.entity).or_insert(room > 0);
+                    judge.queued(intent, !is_close)?
+                }
+            };
+            if matches!(verdict, Verdict::Send) {
+                room = room.saturating_sub(1);
+            }
+            if matches!(verdict, Verdict::Look(..) | Verdict::Unsure | Verdict::Send) {
+                busy += 1;
+            }
+            verdicts.push((intent, verdict));
+        }
+
+        let mut ready: Vec<&Arc<Intent>> = Vec::new();
+        let is_ready: BTreeSet<EditId> = verdicts
+            .iter()
+            .filter(|(_, verdict)| matches!(verdict, Verdict::Send | Verdict::Do(_)))
+            .map(|(intent, _)| intent.id)
+            .collect();
+        let mut is_unsure = false;
+        for (intent, verdict) in verdicts {
+            match verdict {
+                Verdict::Wait => {}
+                Verdict::Unsure => is_unsure = true,
+                Verdict::Look(subject, since) => judged.needs.push((subject, since)),
+                Verdict::Later(at) => {
+                    judged.plan.wake = Some(judged.plan.wake.map_or(at, |wake| wake.min(at)));
+                }
+                Verdict::Send => {
+                    // A task must not lose its last place before it gets the new one.
+                    let mut moves = line.naming(intent.entity).filter(|other| {
+                        other.entity == intent.entity
+                            && other.state.is_live()
+                            && moves_task(&other.edit)
+                    });
+                    if !moves_task(&intent.edit) || moves.all(|other| is_ready.contains(&other.id))
+                    {
+                        ready.push(intent);
+                    }
+                }
+                Verdict::Do(outcome) => judged.outcomes.push((intent.clone(), outcome)),
+            }
+        }
+        judged.plan.groups = self.groups(&ready, free);
+        judged.plan.until = judge.until.get().min(judged.plan.wake.unwrap_or(Ms::MAX));
+        judged.is_partial =
+            is_unsure && is_quick && judged.outcomes.is_empty() && judged.plan.groups.len() < free;
+        Ok(judged)
+    }
+
+    pub(crate) fn judge_with<'a>(&'a self, view: &'a View<'a>) -> Result<Judge<'a>> {
+        let me = match view.catalog()?.me {
+            Some(me) => view.remote_contact(me)?,
+            None => None,
+        };
+        Ok(Judge {
+            now: self.now,
+            wall: self.wall.as_millisecond(),
+            view,
+            push: &self.push,
+            reads: &self.reads,
+            me,
+            until: Cell::new(Ms::MAX),
+        })
+    }
+
+    /// Puts edits of one task into one request, and lets only one request at a time name a task.
+    fn groups(&self, ready: &[&Arc<Intent>], free: usize) -> Vec<Vec<EditId>> {
+        let mut taken: BTreeSet<Entity> = BTreeSet::new();
+        let mut grouped = BTreeSet::new();
+        let mut groups = Vec::new();
+        for first in ready {
+            if groups.len() >= free {
+                break;
+            }
+            if grouped.contains(&first.id) {
+                continue;
+            }
+            let fits = |other: &&&Arc<Intent>| {
+                let is_alone = |intent: &Intent| self.push.alone.contains(&intent.id);
+                let both_move = moves_task(&first.edit) && moves_task(&other.edit);
+                other.id == first.id
+                    || (other.entity == first.entity
+                        && shares_request(&first.edit)
+                        && shares_request(&other.edit)
+                        && (both_move || !is_alone(first) && !is_alone(other)))
+            };
+            let group: Vec<_> = ready.iter().filter(fits).collect();
+            let entities: BTreeSet<Entity> =
+                group.iter().flat_map(|intent| &intent.names).copied().collect();
+            grouped.extend(group.iter().map(|intent| intent.id));
+            if entities.is_disjoint(&taken) {
+                groups.push(group.iter().map(|intent| intent.id).collect());
+            }
+            // Also if the group has to wait: then what comes after it waits as well.
+            taken.extend(entities);
+        }
+        groups
+    }
+}

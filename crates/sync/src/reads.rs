@@ -111,7 +111,7 @@ impl Engine {
         let mut urgent = Vec::new();
         for subject in self.push.needs.keys() {
             if let Subject::Task(task) = subject {
-                urgent.extend(view.remote_id(Entity::Task(*task))?);
+                urgent.extend(self.push.line.remote(&view, Entity::Task(*task))?);
             }
         }
         let mut visible = Vec::new();
@@ -162,7 +162,7 @@ impl Engine {
         self.reads.asked_links.clear();
         for subject in self.push.needs.keys() {
             if let Subject::Link(link) = subject
-                && let Some(id) = view.remote_id(Entity::Link(*link))?
+                && let Some(id) = self.push.line.remote(&view, Entity::Link(*link))?
             {
                 self.reads.asked_links.insert(id.clone(), *link);
                 urgent.push(id);

@@ -14,8 +14,8 @@ use api::{Id, NetError, Reply, Request};
 use jiff::{SignedDuration, Timestamp};
 use markup::Document;
 use model::{
-    AttentionItem, Edit, EditBatch, EditId, FieldValue, Importance, NewTask, Receipt, Resolution,
-    Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
+    AttentionItem, Edit, EditBatch, EditId, FieldValue, FolderId, Importance, NewTask, Receipt,
+    Resolution, Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
 };
 use sim::Sim;
 use store::{Entity, RequestNo, Store, View};
@@ -86,7 +86,13 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(sim: Sim, options: Options) -> Self {
+    pub fn new(sim: Sim, mut options: Options) -> Self {
+        options.verify = true;
+        Self::fast(sim, options)
+    }
+
+    /// Without the checks in every step, for measurements.
+    pub fn fast(sim: Sim, options: Options) -> Self {
         let mut run = Self {
             disturb: None,
             rewrite: None,
@@ -614,9 +620,13 @@ fn temporary_directory() -> TempDir {
 }
 
 pub fn new_task(run: &Run, title: &str, folder: &Id) -> Edit {
+    new_task_in(run.view().folder_by_remote(folder).unwrap().unwrap(), title)
+}
+
+pub fn new_task_in(folder: FolderId, title: &str) -> Edit {
     Edit::CreateTask(NewTask {
         title: title.into(),
-        folder: run.view().folder_by_remote(folder).unwrap(),
+        folder: Some(folder),
         parent: None,
         status: None,
         schedule: Schedule::UNSCHEDULED,

@@ -35,6 +35,13 @@ impl View<'_> {
         Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
     }
 
+    /// The tasks that this one directly waits for in Wrike.
+    pub fn predecessors(&self, task: TaskId) -> Result<Vec<TaskId>> {
+        let sql = "SELECT DISTINCT predecessor FROM link_base
+                   WHERE successor = ?1 AND state = 1 AND predecessor IS NOT NULL";
+        Ok(column(self.conn, sql, [task.0])?.into_iter().map(TaskId).collect())
+    }
+
     /// Tasks whose last answer could not be used.
     pub fn to_refetch(&self) -> Result<Vec<(TaskId, Id)>> {
         collect(self.conn, TO_REFETCH, [], |row| {

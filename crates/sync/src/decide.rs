@@ -1,14 +1,14 @@
 //! Judging one edit: what Wrike has, against what the user saw and what the user wants.
 
-use std::collections::BTreeSet;
+use std::cell::Cell;
 
 use api::{Id, wire};
 use model::{CommentId, Edit, LinkId, TaskId};
-use store::{Entity, Intent, IntentState, Slot, Trouble, Value, View};
+use store::{Entity, Intent, Slot, Trouble, Value, View};
 
 use crate::job::{Found, Subject};
-use crate::moves::Moves;
 use crate::push::Push;
+use crate::reads::Reads;
 use crate::same::{same_markup, same_value};
 use crate::translate::file_name;
 use crate::{MINUTE, Ms, Result, SECOND};
@@ -36,6 +36,9 @@ pub(crate) enum Verdict {
     /// Read this first, not earlier than at this time.
     Look(Subject, Ms),
     Later(Ms),
+    /// Everything that is needed was read. The rest takes a look into the store, which is left
+    /// for when there is room for another request.
+    Unsure,
     Send,
     Do(Outcome),
 }
@@ -66,18 +69,17 @@ pub(crate) struct Judge<'a> {
     pub wall: i64,
     pub view: &'a View<'a>,
     pub push: &'a Push,
-    /// Everything that is not settled, oldest first.
-    pub all: &'a [Intent],
-    pub moves: Moves<'a>,
+    pub reads: &'a Reads,
     /// The user's own id.
     pub me: Option<Id>,
-    /// Tasks that seem to be gone. It takes a while to be sure.
-    pub suspects: BTreeSet<TaskId>,
+    /// Until when the verdicts so far hold if nothing happens. After that a read is too old.
+    pub until: Cell<Ms>,
 }
 
 impl Judge<'_> {
-    /// An edit that Wrike does not have.
-    pub fn queued(&mut self, intent: &Intent) -> Result<Verdict> {
+    /// An edit that Wrike does not have and that could go now. `is_quick` leaves out whatever
+    /// needs the store.
+    pub fn queued(&self, intent: &Intent, is_quick: bool) -> Result<Verdict> {
         let refused = self.push.refused.get(&intent.id);
         let since = refused.map_or(0, |(at, _)| *at).max(self.now - FRESH);
         let verdict = match (&intent.edit, intent.entity) {
@@ -87,20 +89,20 @@ impl Judge<'_> {
                 Some(_) => self.new_link(intent, *predecessor, since),
             },
             (Edit::ChangeLink { .. } | Edit::RemoveLink(_), Entity::Link(link)) => {
-                self.link(intent, link, since)?
+                self.link(intent, link, since, is_quick)?
             }
             (Edit::AddComment { .. }, _) => self.new_comment(intent, since),
             (Edit::ChangeComment { .. } | Edit::DeleteComment(_), Entity::Comment(comment)) => {
-                self.comment(intent, comment, since)?
+                self.comment(intent, comment, since, is_quick)?
             }
             (Edit::AddAttachment { task, .. }, _) => {
-                match self.push.look(Subject::Files(*task), since) {
+                match self.look(Subject::Files(*task), since) {
                     None => Verdict::Look(Subject::Files(*task), since),
                     Some(Found::Gone) => GONE,
                     Some(_) => Verdict::Send,
                 }
             }
-            (_, Entity::Task(task)) => self.task(intent, task, since)?,
+            (_, Entity::Task(task)) => self.task(intent, task, since, is_quick)?,
             _ => aside(NOT_CONFIRMED),
         };
         Ok(match (verdict, refused) {
@@ -112,31 +114,44 @@ impl Judge<'_> {
         })
     }
 
-    fn task(&mut self, intent: &Intent, task: TaskId, since: Ms) -> Result<Verdict> {
-        if self.suspects.contains(&task) {
+    /// What a read has shown, if it is not too old.
+    fn look(&self, subject: Subject, since: Ms) -> Option<&Found> {
+        let look = self.push.looks.get(&subject).filter(|look| look.at >= since)?;
+        let old = look.at + FRESH + 1;
+        if old > self.now {
+            self.until.set(self.until.get().min(old));
+        }
+        Some(&look.found)
+    }
+
+    fn task(&self, intent: &Intent, task: TaskId, since: Ms, is_quick: bool) -> Result<Verdict> {
+        if self.reads.suspects.contains_key(&task) {
             return Ok(Verdict::Wait);
         }
-        let mut earlier = self.all.iter().filter(|other| {
-            other.id < intent.id
-                && other.state.is_live()
-                && named(&other.edit).contains(&task)
-                && !is_stuck(self.all, other)
-        });
+        let line = &self.push.line;
+        let mut earlier = line
+            .naming(Entity::Task(task))
+            .take_while(|other| other.id < intent.id)
+            .filter(|other| other.state.is_live() && !line.is_stuck(other));
         let waits = match intent.edit {
             // What the user changed before deleting a task goes first.
             Edit::DeleteTask(_) => earlier.next().is_some(),
             _ => earlier.any(|other| other.slot == Slot::Exists && other.entity == intent.entity),
         };
-        if waits {
-            return Ok(Verdict::Wait);
-        }
-        if intent.slot == Slot::Schedule && self.moves.hold(self.view, self.all, intent, task)? {
+        let is_moving = intent.slot == Slot::Schedule
+            && self.push.notes.moves.iter().any(|open| {
+                open.by != intent.id && open.before.iter().any(|(moved, _)| *moved == task)
+            });
+        if waits || is_moving {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
-        let Some(found) = self.push.look(subject, since) else {
+        let Some(found) = self.look(subject, since) else {
             return Ok(Verdict::Look(subject, since));
         };
+        if is_quick {
+            return Ok(Verdict::Unsure);
+        }
         let is_gone = matches!(found, Found::Gone);
         let is_here = !is_gone && self.view.server_task(task)?.is_some();
         match (&intent.edit, is_here) {
@@ -150,13 +165,11 @@ impl Judge<'_> {
             (_, true) => {}
             (_, false) => {
                 // Restoring a task brings its subtasks back.
-                let is_coming_back = self.all.iter().any(|other| {
-                    other.state.is_live() && matches!(other.edit, Edit::RestoreTask(_))
-                });
+                let is_coming_back = self.push.line.is_restoring();
                 let restored = self.push.restored_at.unwrap_or(0);
                 return Ok(if is_coming_back && !is_gone {
                     Verdict::Wait
-                } else if self.push.look(subject, restored).is_none() {
+                } else if self.look(subject, restored).is_none() {
                     Verdict::Look(subject, restored)
                 } else {
                     GONE
@@ -179,10 +192,11 @@ impl Judge<'_> {
         Ok(if is_expected { Verdict::Send } else { Verdict::Do(Outcome::Aside(Trouble::Conflict)) })
     }
 
-    fn link(&self, intent: &Intent, link: LinkId, since: Ms) -> Result<Verdict> {
+    fn link(&self, intent: &Intent, link: LinkId, since: Ms, is_quick: bool) -> Result<Verdict> {
         let subject = Subject::Link(link);
-        Ok(match self.push.look(subject, since) {
+        Ok(match self.look(subject, since) {
             None => Verdict::Look(subject, since),
+            Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::RemoveLink(_)) => {
                 Verdict::Do(Outcome::Removed)
             }
@@ -192,7 +206,7 @@ impl Judge<'_> {
 
     fn new_link(&self, intent: &Intent, predecessor: TaskId, since: Ms) -> Verdict {
         let subject = Subject::LinksOf(predecessor);
-        match self.push.look(subject, since) {
+        match self.look(subject, since) {
             None => Verdict::Look(subject, since),
             Some(found) => self.effect_on_links(intent, found).unwrap_or(Verdict::Send),
         }
@@ -217,10 +231,17 @@ impl Judge<'_> {
         })
     }
 
-    fn comment(&self, intent: &Intent, comment: CommentId, since: Ms) -> Result<Verdict> {
+    fn comment(
+        &self,
+        intent: &Intent,
+        comment: CommentId,
+        since: Ms,
+        is_quick: bool,
+    ) -> Result<Verdict> {
         let subject = Subject::Comment(comment);
-        Ok(match self.push.look(subject, since) {
+        Ok(match self.look(subject, since) {
             None => Verdict::Look(subject, since),
+            Some(_) if is_quick => Verdict::Unsure,
             Some(Found::Gone) if matches!(intent.edit, Edit::DeleteComment(_)) => {
                 Verdict::Do(Outcome::Removed)
             }
@@ -235,7 +256,7 @@ impl Judge<'_> {
             return Verdict::Later(self.now + COMMENT_HOLD - age);
         }
         let Some(subject) = subject(intent) else { return GONE };
-        let Some(found) = self.push.look(subject, since) else {
+        let Some(found) = self.look(subject, since) else {
             return Verdict::Look(subject, since);
         };
         // Known only if it was on its way before. Then the user may be sending it again although
@@ -263,7 +284,7 @@ impl Judge<'_> {
         };
         let Some(subject) = subject(intent) else { return Ok(aside(NOT_CONFIRMED)) };
         if let Subject::Task(task) = subject
-            && self.suspects.contains(&task)
+            && self.reads.suspects.contains_key(&task)
         {
             return Ok(Verdict::Wait);
         }
@@ -396,13 +417,6 @@ impl Judge<'_> {
             _ => Vec::new(),
         }
     }
-
-    /// Whether the edit can still change. Only then a time to come back is worth noting.
-    pub fn due(&self, intent: &Intent) -> Option<Ms> {
-        let at = intent.next_at.filter(|_| intent.state == IntentState::Queued)?;
-        let left = at.as_millisecond() - self.wall;
-        (left > 0).then_some(self.now + left)
-    }
 }
 
 /// What to read to find out whether an edit has arrived.
@@ -417,33 +431,6 @@ pub(crate) fn subject(intent: &Intent) -> Option<Subject> {
         (_, Entity::Link(link)) => Subject::Link(link),
         (_, Entity::Comment(comment)) => Subject::Comment(comment),
         (_, Entity::Attachment(_)) => return None,
-    })
-}
-
-/// The tasks that an edit names.
-pub(crate) fn named(edit: &Edit) -> Vec<TaskId> {
-    match edit {
-        Edit::AddParent(task, other)
-        | Edit::RemoveParent(task, other)
-        | Edit::MoveNextTo { task, anchor: other, .. }
-        | Edit::AddLink { predecessor: task, successor: other, .. } => vec![*task, *other],
-        Edit::CreateTask(new) => new.parent.into_iter().collect(),
-        other => other.task().into_iter().collect(),
-    }
-}
-
-/// Whether an edit waits for something that could not be created. Only the user can go on then,
-/// so other edits do not wait for it.
-pub(crate) fn is_stuck(all: &[Intent], intent: &Intent) -> bool {
-    let mut needs: Vec<Entity> = named(&intent.edit).into_iter().map(Entity::Task).collect();
-    if let Edit::AddComment { reply_to: Some(root), .. } = &intent.edit {
-        needs.push(Entity::Comment(*root));
-    }
-    if !creates(&intent.edit) {
-        needs.push(intent.entity);
-    }
-    all.iter().any(|other| {
-        other.state.needs_attention() && creates(&other.edit) && needs.contains(&other.entity)
     })
 }
 

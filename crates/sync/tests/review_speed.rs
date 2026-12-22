@@ -42,7 +42,7 @@ fn memory() -> String {
 fn loaded(tasks: usize) -> Run {
     let sim = Sim::generated(1, tasks);
     println!("simulator alone: {}", memory());
-    let mut run = Run::new(sim, Options::new(1));
+    let mut run = Run::fast(sim, Options::new(1));
     let from = run.now();
     run.pass_until(4 * 3600, |run| {
         run.status().last_success.is_some() && run.status().phase == SyncPhase::Idle

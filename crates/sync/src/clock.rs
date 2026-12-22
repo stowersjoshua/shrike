@@ -99,8 +99,10 @@ impl Engine {
         store: &mut Store,
         is_wrong: impl Fn(Ms) -> bool,
     ) -> Result<()> {
+        self.push.is_stirred = true;
+        self.push.line.refresh(store)?;
         let mut waiting = Vec::new();
-        for intent in store.view().unsettled()? {
+        for intent in self.push.line.all() {
             let wait = intent.next_at.map(|at| at.as_millisecond() - self.wall.as_millisecond());
             if intent.state == IntentState::Queued && wait.is_some_and(&is_wrong) {
                 waiting.push(intent.id);

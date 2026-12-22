@@ -65,6 +65,7 @@ fn the_ends_of_a_link_are_known_until_wrike_says_otherwise() {
     assert_eq!(view.link_ends(changed[0]).unwrap(), Some((one, two)));
     assert_eq!(view.link_ends(LinkId(99)).unwrap(), None);
     assert_eq!(view.successors(one).unwrap(), [two, three]);
+    assert_eq!(view.predecessors(three).unwrap(), [one]);
 
     // The user's edit does not count, because Wrike still moves the other task.
     w.edit(Edit::RemoveLink(changed[0]));

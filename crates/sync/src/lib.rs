@@ -34,9 +34,11 @@ mod decide;
 mod family;
 mod folders;
 mod job;
+mod line;
 mod marks;
 mod moves;
 mod open;
+mod plan;
 mod push;
 mod reads;
 mod reference;
@@ -154,11 +156,15 @@ pub struct Options {
     pub page_size: u32,
     /// Tasks per request when descriptions are loaded too.
     pub text_page_size: u32,
+    /// Checks in every step that what is remembered about edits is what the store has. This reads
+    /// all of them.
+    pub verify: bool,
 }
 
 impl Options {
     pub fn new(seed: u64) -> Self {
-        Self { seed, page_size: api::request::MAX_PAGE_SIZE, text_page_size: 200 }
+        let page_size = api::request::MAX_PAGE_SIZE;
+        Self { seed, page_size, text_page_size: 200, verify: false }
     }
 }
 
@@ -283,6 +289,7 @@ impl Engine {
             Input::Tick => {}
             Input::Reply(no, result) => {
                 if let Some(flight) = self.flights.remove(&no) {
+                    self.push.is_stirred = true;
                     self.answered(store, no, &flight, result)?;
                 }
             }
@@ -314,7 +321,8 @@ impl Engine {
         }
         let start = self.work(store)?;
         self.save(store)?;
-        let status = self.current_status(store)?;
+        self.notice_edits(store)?;
+        let status = self.current_status();
         let changed = self.status.as_ref() != Some(&status);
         self.status = Some(status.clone());
         Ok(Output {

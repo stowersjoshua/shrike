@@ -3,7 +3,8 @@
 //! twice or different.
 //!
 //! A run follows from its seed. The normal test run tries a few seeds; for a long simulation set
-//! how many: `PROPTEST_CASES=5000 ./dev/run cargo test --release -p sync --test simulation`.
+//! how many: `PROPTEST_CASES=5000 ./dev/run cargo test --release -p sync --test simulation`. To
+//! share the work between processes, give each of them a range: `PROPTEST_CASES=1000..2000`.
 //! A failure names its seeds. To look at one, add it to a regression test below.
 
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
@@ -448,11 +449,20 @@ fn review_converges_although_the_clock_jumps_a_little() {
     converges(200_000, |scenario| scenario.play_with_jumps(120));
 }
 
+/// The seeds to try, by default this many.
+fn wanted(count: u64) -> std::ops::Range<u64> {
+    let Ok(text) = std::env::var("PROPTEST_CASES") else { return 0..count };
+    match text.split_once("..") {
+        Some((from, to)) => from.parse().unwrap()..to.parse().unwrap(),
+        None => 0..text.parse().unwrap(),
+    }
+}
+
 fn converges(from: u64, play: fn(&mut Scenario)) {
-    let wanted = std::env::var("PROPTEST_CASES").ok().and_then(|text| text.parse().ok());
     let next = AtomicUsize::new(0);
     let failed = Mutex::new(Vec::new());
-    let count = wanted.unwrap_or(200_usize);
+    let seeds = wanted(200);
+    let (from, count) = (from + seeds.start, (seeds.end - seeds.start) as usize);
     std::thread::scope(|scope| {
         for _ in 0..6 {
             scope.spawn(|| {
@@ -522,8 +532,7 @@ fn simulate_all(seeds: &[u64]) {
 
 #[test]
 fn cap_offline_edits__converges_under_random_faults() {
-    let wanted = std::env::var("PROPTEST_CASES").ok().and_then(|text| text.parse().ok());
-    simulate_all(&(0..wanted.unwrap_or(CASES)).collect::<Vec<_>>());
+    simulate_all(&wanted(CASES).collect::<Vec<_>>());
 }
 
 // Seeds that failed once. What they found also has a test of its own in another file,

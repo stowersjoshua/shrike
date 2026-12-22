@@ -79,7 +79,7 @@ impl Family {
         self.is_changed = true;
     }
 
-    fn subtasks(&self, parent: &Id) -> impl Iterator<Item = Id> {
+    pub fn subtasks(&self, parent: &Id) -> impl Iterator<Item = Id> {
         let pairs = self.pairs.range((parent.clone(), Id::default())..);
         pairs.take_while(move |pair| pair.0 == *parent).map(|pair| pair.1.clone())
     }

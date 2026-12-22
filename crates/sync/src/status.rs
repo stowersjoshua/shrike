@@ -1,13 +1,13 @@
 //! What the user is told about the state of things, and what changed for the views.
 
 use model::{SyncPhase, SyncStatus};
-use store::{ChangeSet, Store};
+use store::ChangeSet;
 
+use crate::Engine;
 use crate::job::{Item, Job};
-use crate::{Engine, Result};
 
 impl Engine {
-    pub(crate) fn current_status(&self, store: &Store) -> Result<SyncStatus> {
+    pub(crate) fn current_status(&self) -> SyncStatus {
         let failing = [Job::Changes, Job::First, Job::Reference(Item::Account)]
             .into_iter()
             .filter_map(|job| self.troubles.get(&job))
@@ -30,8 +30,8 @@ impl Engine {
         } else {
             SyncPhase::Idle
         };
-        let pending = store.view().pending_count()?;
-        Ok(SyncStatus { phase, last_success: self.last_success, pending })
+        let pending = self.push.line.pending();
+        SyncStatus { phase, last_success: self.last_success, pending }
     }
 }
 
