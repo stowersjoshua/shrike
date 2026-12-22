@@ -1,27 +1,27 @@
 window 0,0 1200x800
   generic #filter-bar 236,46 964x39
-    button "Filter by title" 248,48 36x34
-      presentation "system-search-symbolic" 258,58 16x14
-    generic #add-filter 290,53 65x24
-      button "Filter" 291,54 63x22
-        img "list-add-symbolic" 300,54 11x22
-        label "Filter" 316,54 29x22
-    button "Status is not completed" 362,54 150x22
-      label "Status" 371,54 36x22
-      label "is not completed" 412,54 97x22
-    button "Remove Status is not completed" 512,54 22x22
-      presentation "window-close-symbolic" 514,59 14x12
-    togglebutton "Tasks without dates" #calendar-undated-toggle [checked] 866,53 85x24
-      label "No dates" 876,54 52x22
-      label "5" 933,54 8x22
-    togglebutton [checked] 957,53 57x24
-      label "Month" 967,54 38x22
-    togglebutton 1014,53 52x24
-      label "Week" 1024,54 32x22
-    button 1072,53 55x24
-      label "Today" 1082,54 35x22
-    button #saved-views 1133,53 55x24
-      label "Views" 1143,54 35x22
+    button "Filter by title" 246,53 24x24
+      presentation "system-search-symbolic" 246,58 24x14
+    generic #add-filter 276,53 65x24
+      button "Filter" 277,54 63x22
+        img "list-add-symbolic" 286,54 11x22
+        label "Filter" 302,54 29x22
+    button "Status is not completed" 348,54 150x22
+      label "Status" 357,54 36x22
+      label "is not completed" 398,54 97x22
+    button "Remove Status is not completed" 498,54 22x22
+      presentation "window-close-symbolic" 500,59 14x12
+    togglebutton "Tasks without dates" #calendar-undated-toggle [checked] 868,53 85x24
+      label "No dates" 878,54 52x22
+      label "5" 935,54 8x22
+    togglebutton [checked] 959,53 57x24
+      label "Month" 969,54 38x22
+    togglebutton 1016,53 52x24
+      label "Week" 1026,54 32x22
+    button 1074,53 55x24
+      label "Today" 1084,54 35x22
+    button #saved-views 1135,53 55x24
+      label "Views" 1145,54 35x22
   generic #calendar 236,85 964x715
     button "January 2027" #calendar-title 242,89 136x34
       togglebutton 242,89 136x34

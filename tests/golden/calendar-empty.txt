@@ -1,26 +1,26 @@
 window 0,0 960x700
   generic #filter-bar 236,46 724x39
-    searchbox "Filter by title" #filter-text 248,53 208x24
-      presentation "system-search-symbolic" 257,53 14x24
-      none "zeppelin" [focused] 277,53 150x24
-      presentation "edit-clear-symbolic" 433,53 14x24
-    generic #add-filter 462,53 65x24
-      button "Filter" 463,54 63x22
-        img "list-add-symbolic" 472,54 11x22
-        label "Filter" 488,54 29x22
-    button "Status is not completed" 534,54 150x22
-      label "Status" 543,54 36x22
-      label "is not completed" 584,54 97x22
-    button "Remove Status is not completed" 684,54 22x22
-      presentation "window-close-symbolic" 686,59 14x12
-    togglebutton [checked] 717,53 57x24
-      label "Month" 727,54 38x22
-    togglebutton 774,53 52x24
-      label "Week" 784,54 32x22
-    button 832,53 55x24
-      label "Today" 842,54 35x22
-    button #saved-views 893,53 55x24
-      label "Views" 903,54 35x22
+    searchbox "Filter by title" #filter-text 246,53 208x24
+      presentation "system-search-symbolic" 255,53 14x24
+      none "zeppelin" [focused] 275,53 150x24
+      presentation "edit-clear-symbolic" 431,53 14x24
+    generic #add-filter 460,53 65x24
+      button "Filter" 461,54 63x22
+        img "list-add-symbolic" 470,54 11x22
+        label "Filter" 486,54 29x22
+    button "Status is not completed" 532,54 150x22
+      label "Status" 541,54 36x22
+      label "is not completed" 582,54 97x22
+    button "Remove Status is not completed" 682,54 22x22
+      presentation "window-close-symbolic" 684,59 14x12
+    togglebutton [checked] 719,53 57x24
+      label "Month" 729,54 38x22
+    togglebutton 776,53 52x24
+      label "Week" 786,54 32x22
+    button 834,53 55x24
+      label "Today" 844,54 35x22
+    button #saved-views 895,53 55x24
+      label "Views" 905,54 35x22
   generic #calendar 236,85 724x615
     button "January 2027" #calendar-title 242,89 136x34
       togglebutton 242,89 136x34

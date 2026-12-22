@@ -2,24 +2,24 @@ window 0,0 360x640
   label "Loading your tasks for the first time. You can already work with what is here." 12,58 336x32
   button 100,99 160x34
     label "Choose spaces" 117,104 126x24
-  generic #filter-bar 0,145 360x39
-    button "Filter by title" 12,147 36x34
-      presentation "system-search-symbolic" 22,157 16x14
-    generic #add-filter 54,152 65x24
-      button "Filter" 55,153 63x22
-        img "list-add-symbolic" 64,153 11x22
-        label "Filter" 80,153 29x22
-    button "Status is not completed" 126,153 65x22
-      label "Status" 135,153 36x22
-      label "is not completed" 176,153 12x22
-    button "Remove Status is not completed" 191,153 22x22
-      presentation "window-close-symbolic" 193,158 14x12
-    generic #group-by 163,152 108x24
-      button "Group by none" 164,153 106x22
-        label "Group by" 173,153 53x22
-        label "none" 231,153 30x22
-    button #columns 277,152 71x24
-      label "Columns" 287,153 51x22
+  generic #filter-bar 0,145 486x39
+    button "Filter by title" 10,152 24x24
+      presentation "system-search-symbolic" 10,157 24x14
+    generic #add-filter 40,152 65x24
+      button "Filter" 41,153 63x22
+        img "list-add-symbolic" 50,153 11x22
+        label "Filter" 66,153 29x22
+    button "Status is not completed" 112,153 150x22
+      label "Status" 121,153 36x22
+      label "is not completed" 162,153 97x22
+    button "Remove Status is not completed" 262,153 22x22
+      presentation "window-close-symbolic" 264,158 14x12
+    generic #group-by 291,152 108x24
+      button "Group by none" 292,153 106x22
+        label "Group by" 301,153 53x22
+        label "none" 359,153 30x22
+    button #columns 405,152 71x24
+      label "Columns" 415,153 51x22
   generic #table 0,184 360x410
     presentation "syncing-symbolic" 132,293 96x96
     label "Tasks are still on their way" 12,413 336x22

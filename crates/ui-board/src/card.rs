@@ -209,8 +209,7 @@ impl Draw<'_> {
         let mut solid = palette.card_solid();
         if look.selected {
             solid = color::over(palette.selected, solid);
-        }
-        if hover {
+        } else if hover {
             solid = color::over(palette.hover, solid);
         }
         paint::fill(self.snapshot, rect, radius, solid);

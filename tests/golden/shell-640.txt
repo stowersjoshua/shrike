@@ -1,24 +1,24 @@
 window 0,0 640x800
   generic #filter-bar 0,46 640x39
-    button "Filter by title" 12,48 36x34
-      presentation "system-search-symbolic" 22,58 16x14
-    generic #add-filter 54,53 65x24
-      button "Filter" 55,54 63x22
-        img "list-add-symbolic" 64,54 11x22
-        label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 150x22
-      label "Status" 135,54 36x22
-      label "is not completed" 176,54 97x22
-    button "Remove Status is not completed" 276,54 22x22
-      presentation "window-close-symbolic" 278,59 14x12
-    button "Group by status" 372,54 112x22
-      label "Group by" 381,54 53x22
-      label "status" 439,54 36x22
-    button "Lanes off" 492,54 74x22
-      label "Lanes" 501,54 34x22
-      label "off" 540,54 17x22
-    button #saved-views 573,53 55x24
-      label "Views" 583,54 35x22
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    button "Group by status" 374,54 112x22
+      label "Group by" 383,54 53x22
+      label "status" 441,54 36x22
+    button "Lanes off" 494,54 74x22
+      label "Lanes" 503,54 34x22
+      label "off" 542,54 17x22
+    button #saved-views 575,53 55x24
+      label "Views" 585,54 35x22
   listbox "Board" #board [focused] 0,85 640x715
     group "Backlog, 5 tasks" 12,95 273x691
       label "Backlog" 46,103 51x26

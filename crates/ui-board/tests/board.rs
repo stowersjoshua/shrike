@@ -93,6 +93,112 @@ fn a_colleague_does_not_move_what_is_in_view() {
     });
 }
 
+/// Keys must not change a card that nobody sees any more.
+#[test]
+fn a_completed_card_that_is_hidden_leaves_the_keyboard_to_the_next() {
+    play("a_completed_card_that_is_hidden_leaves_the_keyboard_to_the_next", || async {
+        let stage = Stage::open(DemoBackend::new(), HARBOR, SIZE).await;
+        let selection = &stage.context.selection;
+        let is_enabled = |id: &str| {
+            let commands = stage.view.commands();
+            commands.iter().find(|command| command.id == id).expect("a command").is_enabled()
+        };
+        stage.view.focus();
+        stage.context.selection.select_only(tasks::HARBOR_TRIAL);
+        stage.run("complete").await;
+        // As in the table: the next one takes its place, but is not selected.
+        assert_eq!(selection.ids(), []);
+        let next = selection.cursor().expect("the next card");
+        assert_eq!(stage.parts("card", "cursor"), [stage.task(next).title]);
+        assert_eq!(stage.task(next).status, statuses::BACKLOG);
+        stage.context.edits.undo();
+        stage.settle().await;
+        // Undo brings it back as it was.
+        let trial = tasks::HARBOR_TRIAL;
+        assert_eq!((selection.ids(), selection.cursor()), (vec![trial], Some(trial)));
+
+        // Without another card in the column there is nothing for the keys.
+        selection.select_only(tasks::SHORELINE_DRIFT);
+        stage.settle().await;
+        stage.run("complete").await;
+        assert_eq!((selection.ids(), selection.cursor()), (vec![], None));
+        assert!(!is_enabled("open-task") && !is_enabled("complete"));
+
+        // One of several is gone, and the others stay selected.
+        let ids = [tasks::HARBOR_TRIAL, next];
+        selection.set(ids.into(), Some(next));
+        stage.settle().await;
+        let done = Edit::SetStatus(tasks::HARBOR_TRIAL, statuses::DONE);
+        stage.demo.colleague(people::MARA, &done).expect("a possible change");
+        stage.settle().await;
+        assert_eq!((selection.ids(), selection.cursor()), (vec![next], Some(next)));
+    });
+}
+
+/// The next press of the same key would otherwise move a card that nobody has looked at.
+#[test]
+fn a_card_that_was_moved_out_of_sight_leaves_no_cursor() {
+    play("a_card_that_was_moved_out_of_sight_leaves_no_cursor", || async {
+        let stage = Stage::open(DemoBackend::new(), HARBOR, SIZE).await;
+        let selection = &stage.context.selection;
+        stage.view.focus();
+        let is_done = |stage: &Stage| stage.task(tasks::HARBOR_TRIAL).status == statuses::DONE;
+        selection.select_only(tasks::HARBOR_TRIAL);
+        for _ in 0..8 {
+            if !is_done(&stage) {
+                stage.run("move-card-right").await;
+            }
+        }
+        assert!(is_done(&stage));
+        assert_eq!((selection.ids(), selection.cursor()), (vec![], None));
+        assert_eq!(stage.column_with_focus().as_deref(), Some("Done, 0 tasks"));
+        let before: Vec<_> = stage.context.data.tasks().tasks.iter().map(|t| t.status).collect();
+        stage.run("move-card-right").await;
+        let after: Vec<_> = stage.context.data.tasks().tasks.iter().map(|t| t.status).collect();
+        assert_eq!(before, after);
+    });
+}
+
+/// A search may open a task that the board does not show.
+#[test]
+fn a_task_that_was_never_on_the_board_stays_selected() {
+    play("a_task_that_was_never_on_the_board_stays_selected", || async {
+        let stage = Stage::open(DemoBackend::new(), HARBOR, SIZE).await;
+        let catalog = stage.context.data.catalog();
+        let all = stage.context.data.tasks();
+        let is_done = |task: &&model::Task| {
+            catalog.status_group(task.status) == model::StatusGroup::Completed
+        };
+        let done = all.tasks.iter().find(is_done).expect("a completed task").id;
+        stage.context.selection.select_only(done);
+        let edit = Edit::SetStatus(tasks::HARBOR_TRIAL, statuses::READY);
+        stage.demo.colleague(people::MARA, &edit).expect("a possible change");
+        stage.settle().await;
+        assert_eq!(stage.context.selection.cursor(), Some(done));
+    });
+}
+
+/// A task opens beside the board, which has less room then.
+#[test]
+fn the_card_with_the_cursor_stays_in_view_when_the_board_gets_narrower() {
+    let name = "the_card_with_the_cursor_stays_in_view_when_the_board_gets_narrower";
+    play(name, || async {
+        let stage = Stage::open(DemoBackend::new(), HARBOR, SIZE).await;
+        stage.context.selection.select_only(tasks::SHORELINE_DRIFT);
+        stage.settle().await;
+        // From the middle of the card to the right end of the board.
+        let room = || {
+            let (middle, _) = stage.card("In Review", "Shoreline drift model");
+            f64::from(stage.view.widget().width()) - middle
+        };
+        assert!((100.0..400.0).contains(&room()), "{}", room());
+        stage.view.widget().set_margin_end(400);
+        stage.settle().await;
+        // A card is more than 200 pixels wide.
+        assert!(room() >= 100.0, "{}", room());
+    });
+}
+
 #[test]
 fn sorted_cards_say_why_they_have_no_order() {
     play("sorted_cards_say_why_they_have_no_order", || async {

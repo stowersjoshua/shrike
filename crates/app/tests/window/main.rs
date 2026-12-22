@@ -4,6 +4,8 @@
 #![cfg(test)]
 #![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
 
+mod menus;
+mod panes;
 mod patches;
 mod stage;
 mod styles;

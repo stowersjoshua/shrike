@@ -1,22 +1,22 @@
 window 0,0 360x640
-  generic #filter-bar 0,46 360x39
-    button "Filter by title" 12,48 36x34
-      presentation "system-search-symbolic" 22,58 16x14
-    generic #add-filter 54,53 65x24
-      button "Filter" 55,54 63x22
-        img "list-add-symbolic" 64,54 11x22
-        label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 65x22
-      label "Status" 135,54 36x22
-      label "is not completed" 176,54 12x22
-    button "Remove Status is not completed" 191,54 22x22
-      presentation "window-close-symbolic" 193,59 14x12
-    togglebutton [checked] 178,53 57x24
-      label "Month" 188,54 38x22
-    togglebutton 235,53 52x24
-      label "Week" 245,54 32x22
-    button 293,53 55x24
-      label "Today" 303,54 35x22
+  generic #filter-bar 0,46 471x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    togglebutton [checked] 291,53 57x24
+      label "Month" 301,54 38x22
+    togglebutton 348,53 52x24
+      label "Week" 358,54 32x22
+    button 406,53 55x24
+      label "Today" 416,54 35x22
   generic #calendar 0,85 360x509
     button "January 2027" #calendar-title 6,89 136x34
       togglebutton 6,89 136x34

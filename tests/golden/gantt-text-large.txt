@@ -1,29 +1,29 @@
 window 0,0 1440x900
   generic #filter-bar 354,46 1086x39
-    button "Filter by title" 366,48 36x34
-      presentation "system-search-symbolic" 376,58 16x14
-    generic #add-filter 408,53 79x24
-      button "Filter" 409,54 77x22
-        img "list-add-symbolic" 418,54 11x22
-        label "Filter" 434,54 43x22
-    button "Status is not completed" 494,54 217x22
-      label "Status" 503,54 54x22
-      label "is not completed" 562,54 146x22
-    button "Remove Status is not completed" 711,54 22x22
-      presentation "window-close-symbolic" 713,59 14x12
-    togglebutton "Critical path" #gantt-critical 984,53 153x24
-      label "Critical path" 994,54 103x22
-      label "off" 1102,54 25x22
-    button #gantt-zoom 1143,53 98x24
-      togglebutton 1143,53 98x24
-        label "Weeks" 1153,54 58x22
-    button #gantt-today 1247,53 73x24
-      label "Today" 1257,54 53x22
-    button #saved-views 1326,53 72x24
-      label "Views" 1336,54 52x22
-    button "View options" 1404,53 24x24
-      togglebutton 1404,53 24x24
-        presentation "view-options-symbolic" 1409,53 14x24
+    button "Filter by title" 364,53 24x24
+      presentation "system-search-symbolic" 364,58 24x14
+    generic #add-filter 394,53 79x24
+      button "Filter" 395,54 77x22
+        img "list-add-symbolic" 404,54 11x22
+        label "Filter" 420,54 43x22
+    button "Status is not completed" 480,54 217x22
+      label "Status" 489,54 54x22
+      label "is not completed" 548,54 146x22
+    button "Remove Status is not completed" 697,54 22x22
+      presentation "window-close-symbolic" 699,59 14x12
+    togglebutton "Critical path" #gantt-critical 986,53 153x24
+      label "Critical path" 996,54 103x22
+      label "off" 1104,54 25x22
+    button #gantt-zoom 1145,53 98x24
+      togglebutton 1145,53 98x24
+        label "Weeks" 1155,54 58x22
+    button #gantt-today 1249,53 73x24
+      label "Today" 1259,54 53x22
+    button #saved-views 1328,53 72x24
+      label "Views" 1338,54 52x22
+    button "View options" 1406,53 24x24
+      togglebutton 1406,53 24x24
+        presentation "view-options-symbolic" 1411,53 14x24
   application "Gantt chart" #gantt [focused] 354,85 1086x815
     row "Airframe" [expanded] 354,137 608x33
     row "Machine prototype frame" [selected, cursor] 354,170 608x33

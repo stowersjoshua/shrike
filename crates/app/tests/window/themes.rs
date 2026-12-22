@@ -19,7 +19,7 @@ const VIEWS: [ViewKind; 5] =
 /// turns longer, but not more.
 const TURNS: usize = 100;
 
-fn theme(name: &str) -> PathBuf {
+pub fn theme(name: &str) -> PathBuf {
     let themes = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/themes");
     Path::new(themes).join(name)
 }
@@ -124,8 +124,13 @@ fn cap_theming__palette_file_changes_every_dark_view_within_a_second() {
 }
 
 /// Not GNOME's usual accent color, so that a blue that is written down somewhere is noticed.
-const LOOK: Look =
-    Look { size: (1280, 800), style: Style::Light, high_contrast: false, accent: "green" };
+const LOOK: Look = Look {
+    size: (1280, 800),
+    style: Style::Light,
+    high_contrast: false,
+    accent: "green",
+    text_scale: 1.0,
+};
 
 /// Without a theme, with this one from the start, and with this one after a complete one: the
 /// first run saves how the system looks, and `check` compares the others with it.

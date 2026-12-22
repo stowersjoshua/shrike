@@ -34,11 +34,19 @@ pub struct Look {
     pub high_contrast: bool,
     /// The name of GNOME's accent color.
     pub accent: &'static str,
+    /// The system's setting for larger text, 1.0 for none.
+    pub text_scale: f64,
 }
 
 impl Default for Look {
     fn default() -> Self {
-        Self { size: (1280, 800), style: Style::Light, high_contrast: false, accent: "blue" }
+        Self {
+            size: (1280, 800),
+            style: Style::Light,
+            high_contrast: false,
+            accent: "blue",
+            text_scale: 1.0,
+        }
     }
 }
 
@@ -191,6 +199,7 @@ impl Desktop {
         settings.set_gtk_cursor_blink(false);
         settings.set_gtk_decoration_layout(Some("appmenu:close"));
         settings.set_gtk_font_name(Some("Adwaita Sans 11"));
+        settings.set_gtk_xft_dpi((96.0 * 1024.0 * self.look.text_scale).round() as i32);
         let demo = DemoBackend::new();
         let options = app::Options {
             backend: Arc::new(demo.clone()),

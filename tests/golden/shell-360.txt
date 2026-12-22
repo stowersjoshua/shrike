@@ -1,27 +1,27 @@
 window 0,0 360x640
-  generic #filter-bar 0,46 360x39
-    button "Filter by title" 12,48 36x34
-      presentation "system-search-symbolic" 22,58 16x14
-    generic #add-filter 54,53 65x24
-      button "Filter" 55,54 63x22
-        img "list-add-symbolic" 64,54 11x22
-        label "Filter" 80,54 29x22
-    button "Status is not completed" 126,54 65x22
-      label "Status" 135,54 36x22
-      label "is not completed" 176,54 12x22
-    button "Remove Status is not completed" 191,54 22x22
-      presentation "window-close-symbolic" 193,59 14x12
-    togglebutton "Critical path" #gantt-critical 61,53 111x24
-      label "Critical path" 71,54 69x22
-      label "off" 145,54 17x22
-    button #gantt-zoom 178,53 79x24
-      togglebutton 178,53 79x24
-        label "Weeks" 188,54 39x22
-    button #gantt-today 263,53 55x24
-      label "Today" 273,54 35x22
-    button "View options" 324,53 24x24
-      togglebutton 324,53 24x24
-        presentation "view-options-symbolic" 329,53 14x24
+  generic #filter-bar 0,46 588x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    togglebutton "Critical path" #gantt-critical 291,53 111x24
+      label "Critical path" 301,54 69x22
+      label "off" 375,54 17x22
+    button #gantt-zoom 408,53 79x24
+      togglebutton 408,53 79x24
+        label "Weeks" 418,54 39x22
+    button #gantt-today 493,53 55x24
+      label "Today" 503,54 35x22
+    button "View options" 554,53 24x24
+      togglebutton 554,53 24x24
+        presentation "view-options-symbolic" 559,53 14x24
   application "Gantt chart" #gantt [focused] 0,85 360x509
     row "Airframe" [expanded] 0,129 151x28
     row "Machine prototype frame" 0,157 151x28

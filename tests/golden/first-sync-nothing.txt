@@ -3,18 +3,18 @@ window 0,0 1440x900
   button 1301,52 133x34
     label "Choose spaces" 1318,57 99x24
   generic #filter-bar 236,92 1204x39
-    button "Filter by title" 248,94 36x34
-      presentation "system-search-symbolic" 258,104 16x14
-    generic #add-filter 290,99 65x24
-      button "Filter" 291,100 63x22
-        img "list-add-symbolic" 300,100 11x22
-        label "Filter" 316,100 29x22
-    button "Status is not completed" 362,100 150x22
-      label "Status" 371,100 36x22
-      label "is not completed" 412,100 97x22
-    button "Remove Status is not completed" 512,100 22x22
-      presentation "window-close-symbolic" 514,105 14x12
-    label "0 active" 1371,92 57x38
+    button "Filter by title" 246,99 24x24
+      presentation "system-search-symbolic" 246,104 24x14
+    generic #add-filter 276,99 65x24
+      button "Filter" 277,100 63x22
+        img "list-add-symbolic" 286,100 11x22
+        label "Filter" 302,100 29x22
+    button "Status is not completed" 348,100 150x22
+      label "Status" 357,100 36x22
+      label "is not completed" 398,100 97x22
+    button "Remove Status is not completed" 498,100 22x22
+      presentation "window-close-symbolic" 500,105 14x12
+    label "0 active" 1373,92 57x38
   generic #my-work 236,131 1204x769
     presentation "syncing-symbolic" 790,429 96x96
     label "Tasks are still on their way" 538,549 600x22

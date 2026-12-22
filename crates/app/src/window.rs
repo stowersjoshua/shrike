@@ -2,6 +2,7 @@
 
 mod commands;
 mod keys;
+mod panes;
 mod tasks;
 
 use std::cell::{Cell, RefCell};
@@ -35,6 +36,8 @@ use crate::{sync_button, views};
 const DETAIL_OVERLAPS: f64 = 1199.0;
 const SIDEBAR_OVERLAPS: f64 = 859.0;
 const ONE_PANE: f64 = 599.0;
+/// In the same units. With text of one and a half times the size, it still fits into 360 pixels.
+const SIDEBAR_WIDTH: f64 = 236.0;
 
 /// The main window. Clones refer to the same one.
 #[derive(Clone, Debug)]
@@ -188,8 +191,8 @@ impl Window {
             bottom_bar: adw::ViewSwitcherBar::builder().stack(&folder_views).build(),
             folder_views,
             outer: adw::OverlaySplitView::builder()
-                .min_sidebar_width(236.0)
-                .max_sidebar_width(236.0)
+                .min_sidebar_width(SIDEBAR_WIDTH)
+                .max_sidebar_width(SIDEBAR_WIDTH)
                 .build(),
             inner: adw::OverlaySplitView::builder()
                 .sidebar_position(gtk::PackType::End)
@@ -219,6 +222,7 @@ impl Window {
         shell.registry.install(shell.commands());
         shell.leave_letters_to_entries(app);
         shell.quit_from_anywhere();
+        shell.close_sidebar_first();
         let pages = shell.pages.clone();
         shell.registry.install_for(TASK, shell.task_commands(), pages.upcast_ref());
         shell.menu.set_menu_model(Some(&shell.registry.menu(&[
@@ -425,6 +429,9 @@ impl Shell {
                 breakpoint.add_setter(&self.inner, "max-sidebar-width", Some(&all));
                 let whole = 1.0_f64.to_value();
                 breakpoint.add_setter(&self.inner, "sidebar-width-fraction", Some(&whole));
+                // It grows with the text, and with large text it would be wider than the window.
+                let least = SIDEBAR_WIDTH.to_value();
+                breakpoint.add_setter(&self.inner, "min-sidebar-width", Some(&least));
             }
             self.window.add_breakpoint(breakpoint);
         }
@@ -512,13 +519,14 @@ impl Shell {
             }
         });
         self.inner.connect_show_sidebar_notify(move |_| closed());
-        let hidden = self.call(|s| {
+        let toggled = self.call(|s| {
+            s.sidebar_toggled();
             if !s.outer.is_collapsed() {
                 let hidden = !s.outer.shows_sidebar();
                 s.local.update_session(|session| session.sidebar_hidden = hidden);
             }
         });
-        self.outer.connect_show_sidebar_notify(move |_| hidden());
+        self.outer.connect_show_sidebar_notify(move |_| toggled());
         for property in ["collapsed", "show-sidebar"] {
             let button = self.header.sidebar.clone();
             button.set_visible(self.outer.is_collapsed());
@@ -966,36 +974,6 @@ impl Shell {
             } else {
                 self.window.remove_css_class(density.css_class());
             }
-        }
-    }
-
-    fn focus_view(&self) {
-        match self.shown_view() {
-            Some(view) => view.focus(),
-            // From inside, this would go one row further.
-            None if self.pages.focus_child().is_none() => {
-                self.pages.child_focus(gtk::DirectionType::TabForward);
-            }
-            None => {}
-        }
-    }
-
-    /// Sidebar, content, detail pane, and around again.
-    fn focus_next_pane(&self) {
-        let focus = gtk::prelude::RootExt::focus(&self.window);
-        let inside = |pane: Option<gtk::Widget>| {
-            pane.is_some_and(|pane| focus.as_ref().is_some_and(|focus| focus.is_ancestor(&pane)))
-        };
-        if inside(self.outer.sidebar()) {
-            self.focus_view();
-        } else if inside(self.inner.sidebar()) || !self.inner.shows_sidebar() {
-            if self.outer.shows_sidebar() {
-                self.sidebar.focus();
-            } else {
-                self.focus_view();
-            }
-        } else {
-            self.detail.focus();
         }
     }
 

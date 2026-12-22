@@ -1,26 +1,26 @@
 window 0,0 1440x900
   generic #filter-bar 236,46 1204x39
-    searchbox "Filter by title" #filter-text 248,53 208x24
-      presentation "system-search-symbolic" 257,53 14x24
-      none "zebra" [focused] 277,53 150x24
-      presentation "edit-clear-symbolic" 433,53 14x24
-    generic #add-filter 462,53 65x24
-      button "Filter" 463,54 63x22
-        img "list-add-symbolic" 472,54 11x22
-        label "Filter" 488,54 29x22
-    button "Status is not completed" 534,54 150x22
-      label "Status" 543,54 36x22
-      label "is not completed" 584,54 97x22
-    button "Remove Status is not completed" 684,54 22x22
-      presentation "window-close-symbolic" 686,59 14x12
-    button "Group by status" 1172,54 112x22
-      label "Group by" 1181,54 53x22
-      label "status" 1239,54 36x22
-    button "Lanes off" 1292,54 74x22
-      label "Lanes" 1301,54 34x22
-      label "off" 1340,54 17x22
-    button #saved-views 1373,53 55x24
-      label "Views" 1383,54 35x22
+    searchbox "Filter by title" #filter-text 246,53 208x24
+      presentation "system-search-symbolic" 255,53 14x24
+      none "zebra" [focused] 275,53 150x24
+      presentation "edit-clear-symbolic" 431,53 14x24
+    generic #add-filter 460,53 65x24
+      button "Filter" 461,54 63x22
+        img "list-add-symbolic" 470,54 11x22
+        label "Filter" 486,54 29x22
+    button "Status is not completed" 532,54 150x22
+      label "Status" 541,54 36x22
+      label "is not completed" 582,54 97x22
+    button "Remove Status is not completed" 682,54 22x22
+      presentation "window-close-symbolic" 684,59 14x12
+    button "Group by status" 1174,54 112x22
+      label "Group by" 1183,54 53x22
+      label "status" 1241,54 36x22
+    button "Lanes off" 1294,54 74x22
+      label "Lanes" 1303,54 34x22
+      label "off" 1342,54 17x22
+    button #saved-views 1375,53 55x24
+      label "Views" 1385,54 35x22
   listbox "Board" #board 236,85 1204x815
     presentation "edit-find-symbolic" 790,372 96x96
     label "Nothing matches the filter" 538,492 600x22

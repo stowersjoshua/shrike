@@ -17,6 +17,7 @@ use ui_kit::{
 
 use crate::cell::Shared;
 use crate::chips::Chips;
+use crate::cursor::Hidden;
 use crate::drag::Drag;
 use crate::facts::Source;
 use crate::holder::Holder;
@@ -47,6 +48,11 @@ pub struct Board {
     pub follow: Cell<Option<TaskId>>,
     /// The card the cursor was on last, to go on from there if it is gone.
     pub last: Cell<(Place, usize)>,
+    /// The task that was there.
+    pub on: Cell<Option<TaskId>>,
+    /// All tasks on the board, also in collapsed columns and lanes.
+    pub shown: RefCell<HashSet<TaskId>>,
+    pub hidden: RefCell<Option<Hidden>>,
     /// The focus came before there were any cards.
     pub needs_cursor: Cell<bool>,
     /// Where extending the selection began.
@@ -123,6 +129,9 @@ pub fn new(context: ViewContext) -> Rc<dyn View> {
         stale: Cell::new(true),
         follow: Cell::new(None),
         last: Cell::default(),
+        on: Cell::new(None),
+        shown: RefCell::default(),
+        hidden: RefCell::default(),
         needs_cursor: Cell::new(false),
         pivot: Cell::new(None),
         pointing: Cell::new(false),
@@ -250,6 +259,9 @@ impl Board {
         let plan = Rc::new(plan::plan(&tasks.tasks, &settings, memory.lanes, folder, &cx));
         self.chips.update(&plan, &settings, &catalog);
         self.plan.replace(Some(plan.clone()));
+        let cards = plan.lanes.iter().flat_map(|lane| lane.cells.iter().flatten());
+        let on_board = cards.filter_map(|at| tasks.tasks.get(*at)).map(|task| task.id).collect();
+        let is_next = self.forget_hidden(on_board);
         let is_filtered = !tasks.tasks.is_empty() && settings.filter != Filter::default();
         // Columns without cards would say that there are no tasks.
         let is_missing = tasks.tasks.is_empty() && why_missing(data).is_some();
@@ -269,6 +281,10 @@ impl Board {
             page.scroll_to(&to);
         }
         self.cursor_after_update(&page);
+        if is_next {
+            self.cursor_to_next();
+        }
+        self.select_returned();
         self.find_start();
         self.reveal_followed();
         self.measure_later();
@@ -295,6 +311,16 @@ impl Board {
             let draft = change::draft(plan.by, &column.label.key, plan.workflow, &catalog);
             page.show_add(at, draft.is_some());
         }
+        let width = Cell::new(0.0);
+        page.sideways().connect_page_size_notify({
+            let weak = self.this.clone();
+            move |along| {
+                let before = width.replace(along.page_size());
+                if let Some(board) = weak.upgrade().filter(|_| along.page_size() < before) {
+                    board.narrowed(before);
+                }
+            }
+        });
         self.holder.set_child(Some(&page.root));
         self.page.replace(Some(page.clone()));
         page
@@ -370,6 +396,9 @@ impl Board {
         self.shared.cursor.replace(None);
         self.follow.set(None);
         self.last.set(Default::default());
+        self.on.set(None);
+        self.shown.take();
+        self.hidden.take();
         self.needs_cursor.set(self.shared.focused.get());
         self.moved.borrow_mut().clear();
         self.unsettled.set(false);
