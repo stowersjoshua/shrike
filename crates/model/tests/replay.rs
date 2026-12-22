@@ -29,6 +29,7 @@ fn new_task() -> NewTask {
         assignees: vec![ME, ME],
         importance: Importance::High,
         description: String::new(),
+        place: None,
     }
 }
 

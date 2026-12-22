@@ -33,6 +33,7 @@ enum Fault {
     UndoesOneEditOnly,
     ReversesComments,
     IgnoresTheLimit,
+    IgnoresThePlace,
     KeepsCompletedWork,
     CountsEveryPlace,
     KeepsOneFileOfEachName,
@@ -220,9 +221,14 @@ impl MemoryBackend {
                 let others = others.map(|i| i.task.rank.as_str());
                 Some(replay::rank_next_to(anchor, *side, others))
             }
-            Edit::CreateTask(_) => {
-                let top = state.items.values().map(|i| i.task.rank.as_str()).max();
-                Some(replay::rank_between(None, top))
+            Edit::CreateTask(new) => {
+                let ranks = || state.items.values().map(|i| i.task.rank.as_str());
+                let place = new.place.filter(|_| self.fault != Fault::IgnoresThePlace);
+                let anchor = place.and_then(|(id, side)| Some((state.items.get(&id)?, side)));
+                Some(match anchor {
+                    Some((item, side)) => replay::rank_next_to(&item.task.rank, side, ranks()),
+                    None => replay::rank_between(None, ranks().max()),
+                })
             }
             _ => None,
         };
@@ -557,7 +563,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 14] = [
+    let caught: [(Fault, Check); 15] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -568,6 +574,7 @@ fn every_fault_is_noticed() {
         (Fault::UndoesOneEditOnly, suite::undo_reverts_a_whole_batch),
         (Fault::ReversesComments, suite::comments_are_in_the_detail),
         (Fault::IgnoresTheLimit, suite::titles_are_searchable),
+        (Fault::IgnoresThePlace, suite::a_new_task_goes_where_it_was_typed),
         (Fault::KeepsCompletedWork, suite::my_work_holds_active_tasks_of_the_user),
         (Fault::CountsEveryPlace, suite::folders_count_their_open_tasks),
         (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),

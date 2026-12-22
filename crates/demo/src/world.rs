@@ -691,7 +691,7 @@ fn new_record(
     now: Timestamp,
 ) -> Record {
     let parent = new.parent.and_then(|parent| plan.task(parent));
-    let rank = plan.first_rank();
+    let rank = plan.rank_for_new(id, new.place);
     let context = Context { catalog, at: now, rank: Some(&rank) };
     let mut task = replay::create(id, new, parent, &context);
     task.author = who;

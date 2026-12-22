@@ -65,6 +65,7 @@ fn new_task(title: String) -> NewTask {
         assignees: Vec::new(),
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     }
 }
 

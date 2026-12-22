@@ -16,6 +16,7 @@ use rusqlite::{Connection, ToSql};
 
 use crate::error::{Result, StoreError};
 use crate::intent::{Entity, Entry, Intent, IntentState, Value, entries, entry, folded, target};
+use crate::outbox::place::drop_unknown_place;
 use crate::record::{
     self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, column, exists, group_code, read_link,
     read_task, run, value,
@@ -416,6 +417,8 @@ impl View<'_> {
     /// An edit is held back while something it names has no id in Wrike yet or is still to be
     /// restored, while another edit of the same thing is on its way, while an earlier one waits,
     /// or while its time has not come. Deleting a task comes after everything that was done to it.
+    /// A new task also waits for an earlier one that it was put next to, but only while that one
+    /// is on its way: a place is not worth holding back what was typed.
     pub fn sendable(&self, now: Timestamp) -> Result<Vec<Intent>> {
         let mut waiting = Vec::new();
         for entry in entries(self.conn, "WHERE o.state <= 4", [])? {
@@ -441,10 +444,19 @@ impl View<'_> {
         }
         // Creates that only go on after a decision of the user.
         let mut stuck: HashSet<(i64, i64)> = HashSet::new();
+        // New tasks that will soon have an id.
+        let mut coming: HashSet<TaskId> = HashSet::new();
         let mut ready = Vec::new();
         let mut used: HashSet<(i64, i64)> = HashSet::new();
         for (entry, named) in waiting {
             let own = entry.entity.code();
+            let mut unplaced = false;
+            if let Edit::CreateTask(new) = &entry.edit {
+                unplaced = new.place.is_some_and(|(anchor, _)| coming.contains(&anchor));
+                if let (Entity::Task(task), true) = (entry.entity, entry.state.is_live()) {
+                    coming.insert(task);
+                }
+            }
             if entry.state != IntentState::Queued {
                 if entry.state.needs_attention() && entry.creates() {
                     stuck.insert(own);
@@ -455,7 +467,7 @@ impl View<'_> {
             if !restores && named.iter().any(|item| restored.contains(item)) {
                 continue;
             }
-            let not_yet = entry.next_at.is_some_and(|at| at > now);
+            let not_yet = unplaced || entry.next_at.is_some_and(|at| at > now);
             let too_early = matches!(entry.edit, Edit::DeleteTask(_)) && used.contains(&own);
             if not_yet || too_early || named.iter().any(|item| busy.contains(item)) {
                 busy.extend(named);
@@ -473,6 +485,7 @@ impl View<'_> {
                     busy.insert(own);
                 } else if entry.creates() {
                     stuck.insert(own);
+                    coming.retain(|task| Entity::Task(*task) != entry.entity);
                 }
                 continue;
             }
@@ -487,7 +500,8 @@ impl View<'_> {
     }
 
     fn show_intent(&self, entry: Entry) -> Result<Intent> {
-        let edit = folded(self.conn, &entry)?;
+        let mut edit = folded(self.conn, &entry)?;
+        drop_unknown_place(self.conn, &mut edit)?;
         let device: String = meta(self.conn, "device")?.unwrap_or_default();
         Ok(Intent {
             wanted: target(&edit, entry.rank.as_deref()).1,

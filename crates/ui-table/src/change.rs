@@ -354,6 +354,7 @@ pub fn new_task(
         assignees: Vec::new(),
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     };
     match group {
         Some(Key::Status(id)) => task.status = Some(*id),

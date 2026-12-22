@@ -58,6 +58,7 @@ macro_rules! conformance_tests {
             folders_count_their_open_tasks,
             my_work_holds_active_tasks_of_the_user,
             the_manual_order_follows_moves,
+            a_new_task_goes_where_it_was_typed,
             links_are_in_sets_and_details,
             comments_are_in_the_detail,
             undo_reverts_a_whole_batch,
@@ -507,6 +508,7 @@ impl Probe {
             assignees: Vec::new(),
             importance: Importance::Normal,
             description: String::new(),
+            place: None,
         }
     }
 

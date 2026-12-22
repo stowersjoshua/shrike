@@ -364,6 +364,7 @@ fn local_ids_never_change_and_are_never_used_again() {
             assignees: vec![],
             importance: model::Importance::Normal,
             description: String::new(),
+            place: None,
         }))
         .created[0]
     };
@@ -478,6 +479,7 @@ fn a_new_task_gets_its_status_when_the_workflows_arrive() {
         assignees: vec![],
         importance: model::Importance::Normal,
         description: String::new(),
+        place: None,
     };
     let batch = model::EditBatch::one("New", Edit::CreateTask(new));
     store.submit(&batch, at(1)).unwrap();

@@ -133,6 +133,7 @@ impl Op {
                 assignees: record.task.assignees.clone(),
                 importance: record.task.importance,
                 description: record.description.clone(),
+                place: None,
             }),
             Self::DropLink(link) => Edit::RemoveLink(*link),
             Self::PutLink(link) if matches!(original, Edit::ChangeLink { .. }) => {
@@ -336,8 +337,13 @@ impl Plan {
         Some(replay::rank_next_to(&self.task(anchor)?.rank, side, ranks))
     }
 
-    /// Above every other task.
-    pub(crate) fn first_rank(&self) -> String {
+    /// Where a new task goes: next to the task it was put beside, or above every other one.
+    pub(crate) fn rank_for_new(&self, task: TaskId, place: Option<(TaskId, Side)>) -> String {
+        let beside = place.and_then(|(anchor, side)| self.rank_next_to(task, anchor, side));
+        beside.unwrap_or_else(|| self.first_rank())
+    }
+
+    fn first_rank(&self) -> String {
         let highest = self.records.values().map(|record| record.task.rank.as_str()).max();
         replay::rank_between(None, highest)
     }

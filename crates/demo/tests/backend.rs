@@ -44,6 +44,7 @@ fn new_task(title: &str) -> NewTask {
         assignees: vec![people::RAVI],
         importance: Importance::Normal,
         description: String::new(),
+        place: None,
     }
 }
 

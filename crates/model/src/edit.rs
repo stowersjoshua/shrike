@@ -121,6 +121,11 @@ pub struct NewTask {
     pub assignees: Vec<ContactId>,
     pub importance: Importance,
     pub description: String,
+    /// Directly above or below this task in the manual order. Without it, Wrike decides, which
+    /// means the top. A task that is gone by then is no reason to refuse the new one, so the
+    /// place is only a wish.
+    #[serde(default)]
+    pub place: Option<(TaskId, Side)>,
 }
 
 /// Edits made by one user action. They are shown, undone and reported together.

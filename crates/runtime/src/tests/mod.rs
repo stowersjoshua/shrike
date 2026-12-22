@@ -174,6 +174,7 @@ fn new_task(folder: FolderId, title: &str) -> Edit {
         assignees: Vec::new(),
         importance: model::Importance::Normal,
         description: String::new(),
+        place: None,
     })
 }
 
