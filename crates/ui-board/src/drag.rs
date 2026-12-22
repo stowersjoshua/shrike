@@ -3,26 +3,24 @@
 //! It is not GTK's drag and drop, which hands the pointer to the window system: that knows
 //! nothing of gaps between cards, cannot scroll the board, and tells no reasons.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 
 use gtk::graphene::Point;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
+use model::TaskId;
 use ui_kit::format;
 
 use crate::board::Board;
-use crate::moves::Moving;
-use crate::page::{Page, Place};
+use crate::moves::{Moving, SETTLE};
+use crate::page::{Page, Place, Spot};
 
 /// Near this many pixels from an edge the board scrolls.
 const EDGE_X: f64 = 56.0;
 const EDGE_Y: f64 = 48.0;
 /// Pixels per second right at the edge.
 const SPEED: f64 = 1400.0;
-/// If the data has not answered by then, the edit failed and the card is where it was.
-const SETTLE: Duration = Duration::from_millis(300);
 
 /// Cards that are being dragged, or were just dropped and wait for the data to follow.
 pub struct Drag {
@@ -31,6 +29,12 @@ pub struct Drag {
     from: (f64, f64),
     at: (f64, f64),
     origin: Place,
+    /// The card under the pointer.
+    lead: TaskId,
+    grip: (f64, f64),
+    /// What the pointer was over when the target was worked out: with many cards that takes too
+    /// long to do for every movement.
+    over: Option<(Place, usize)>,
     target: Option<Target>,
     pub dropped: bool,
 }
@@ -43,32 +47,35 @@ struct Target {
     refusal: Option<String>,
 }
 
-/// A press that may become a drag.
-#[derive(Clone, Copy, Debug)]
+/// A press that may become a drag. It holds the card and not its place, because others may come or
+/// go before the pointer moves.
+#[derive(Clone, Debug)]
 struct Press {
-    card: (Place, usize),
+    id: TaskId,
+    spot: Spot,
+    at: (f64, f64),
     /// From the corner of the card to the pointer.
     grip: (f64, f64),
 }
 
 pub fn install(board: &Rc<Board>) {
-    let pressed: Rc<Cell<Option<Press>>> = Rc::default();
+    let pressed: Rc<RefCell<Option<Press>>> = Rc::default();
     install_click(board, &pressed);
     let gesture = gtk::GestureDrag::builder().button(gdk::BUTTON_PRIMARY).build();
     let weak = Rc::downgrade(board);
     gesture.connect_drag_update(move |gesture, dx, dy| {
-        let (Some(board), Some((x, y))) = (weak.upgrade(), gesture.start_point()) else { return };
-        let at = (x + dx, y + dy);
-        if board.drag.borrow().as_ref().is_some_and(|drag| !drag.dropped) {
-            board.drag_to(at);
-        } else if let Some(press) = pressed.get()
-            && board.root.drag_check_threshold(0, 0, dx as i32, dy as i32)
+        let Some(board) = weak.upgrade() else { return };
+        let from = board.drag.borrow().as_ref().filter(|drag| !drag.dropped).map(|drag| drag.from);
+        if let Some((x, y)) = from {
+            board.drag_to((x + dx, y + dy));
+        } else if board.root.drag_check_threshold(0, 0, dx as i32, dy as i32)
+            && let Some(press) = pressed.take()
         {
-            pressed.set(None);
             // The click that began here is none.
             gesture.set_state(gtk::EventSequenceState::Claimed);
-            board.start_drag(press, (x, y));
-            board.drag_to(at);
+            let (x, y) = press.at;
+            board.start_drag(&press);
+            board.drag_to((x + dx, y + dy));
         }
     });
     let weak = Rc::downgrade(board);
@@ -104,7 +111,7 @@ pub fn install(board: &Rc<Board>) {
 
 /// Selecting and opening. A press on one of several selected cards may be the beginning of a drag
 /// of all of them, so it selects that one only when it turns out to be a click.
-fn install_click(board: &Rc<Board>, pressed: &Rc<Cell<Option<Press>>>) {
+fn install_click(board: &Rc<Board>, pressed: &Rc<RefCell<Option<Press>>>) {
     let click = gtk::GestureClick::builder().button(gdk::BUTTON_PRIMARY).build();
     let later: Rc<Cell<bool>> = Rc::default();
     click.connect_pressed({
@@ -114,7 +121,7 @@ fn install_click(board: &Rc<Board>, pressed: &Rc<Cell<Option<Press>>>) {
             board.pointing.set(true);
             board.root.grab_focus();
             later.set(false);
-            pressed.set(None);
+            pressed.take();
             let state = gesture.current_event_state();
             let toggle = state.contains(gdk::ModifierType::CONTROL_MASK);
             let extend = state.contains(gdk::ModifierType::SHIFT_MASK);
@@ -127,12 +134,10 @@ fn install_click(board: &Rc<Board>, pressed: &Rc<Cell<Option<Press>>>) {
                 }
                 None => {}
                 Some((card, corner)) => {
-                    let press = Press {
-                        card,
-                        grip: (x - f64::from(corner.x()), y - f64::from(corner.y())),
-                    };
-                    pressed.set(Some(press));
-                    let id = board.page().and_then(|p| p.cell(card.0)?.id_at(card.1));
+                    let known = board.identify(card);
+                    let id = known.as_ref().map(|(id, _)| *id);
+                    let grip = (x - f64::from(corner.x()), y - f64::from(corner.y()));
+                    pressed.replace(known.map(|(id, spot)| Press { id, spot, at: (x, y), grip }));
                     if extend {
                         board.extend_to(card);
                     } else if toggle {
@@ -153,7 +158,9 @@ fn install_click(board: &Rc<Board>, pressed: &Rc<Cell<Option<Press>>>) {
             let (Some(board), Some(press)) = (weak.upgrade(), pressed.take()) else { return };
             if later.take() {
                 board.pointing.set(true);
-                board.select_only(press.card);
+                if let Some(card) = board.find(&press) {
+                    board.select_only(card);
+                }
                 board.pointing.set(false);
             }
             // Not at the second press: that one may begin a drag.
@@ -171,31 +178,34 @@ fn install_click(board: &Rc<Board>, pressed: &Rc<Cell<Option<Press>>>) {
 }
 
 impl Board {
+    fn find(&self, press: &Press) -> Option<(Place, usize)> {
+        self.page()?.find(press.id, Some(&press.spot))
+    }
+
     /// The card at a point, and its corner.
     fn card_at(&self, x: f64, y: f64) -> Option<((Place, usize), Point)> {
         let page = self.page()?;
         let root = self.root.upcast_ref::<gtk::Widget>();
-        let (place, inside) = page.place_at(root, x, y)?;
+        let (place, inside) = page.place_at(root, x, y).filter(|at| page.shows(root, at.0, y))?;
         let index = page.cell(place)?.index_at(inside)?;
         let bounds = page.card_bounds(root, place, index)?;
         let over = bounds.contains_point(&Point::new(x as f32, y as f32));
         over.then(|| ((place, index), bounds.top_left()))
     }
 
-    fn start_drag(&self, press: Press, from: (f64, f64)) {
+    fn start_drag(&self, press: &Press) {
         self.finish_drop();
-        let Some(page) = self.page() else { return };
-        let moving = self.moving_with(press.card);
-        let id = page.cell(press.card.0).and_then(|cell| cell.id_at(press.card.1));
-        let Some(facts) = id.and_then(|id| self.shared.source.facts(id)) else { return };
-        self.shared.away.replace(moving.iter().map(|m| (m.id, m.column.clone())).collect());
+        let (Some(page), Some(card)) = (self.page(), self.find(press)) else { return };
+        let moving = self.moving_with(card);
+        let Some(facts) = self.shared.source.facts(press.id) else { return };
+        self.shared.away.replace(moving.iter().map(|m| (m.id, m.from.clone())).collect());
         self.update_looks();
         // Without lanes a whole column says why it is not possible, from the beginning.
         if page.lanes_len() == 1 {
             for column in 0..page.columns_len() {
                 let place = Place { column, lane: 0 };
                 if let Some(cell) = page.cell(place) {
-                    cell.set_refusal(self.refusal(&moving, place).as_deref());
+                    cell.set_refusal(self.refusal(&moving, place.into()).as_deref());
                 }
             }
         }
@@ -208,9 +218,12 @@ impl Board {
         self.announce(&format!("Dragging {what}. Escape cancels"));
         self.drag.replace(Some(Drag {
             moving,
-            from,
-            at: from,
-            origin: press.card.0,
+            from: press.at,
+            at: press.at,
+            origin: card.0,
+            lead: press.id,
+            grip: press.grip,
+            over: None,
             target: None,
             dropped: false,
         }));
@@ -230,15 +243,28 @@ impl Board {
     fn aim(&self) {
         let Some(page) = self.page() else { return };
         let (target, old, origin) = {
-            let drag = self.drag.borrow();
-            let Some(drag) = drag.as_ref().filter(|drag| !drag.dropped) else { return };
+            let mut drag = self.drag.borrow_mut();
+            let Some(drag) = drag.as_mut().filter(|drag| !drag.dropped) else { return };
             let root = self.root.upcast_ref::<gtk::Widget>();
-            let target = page.place_at(root, drag.at.0, drag.at.1).map(|(place, y)| {
-                let refusal = self.refusal(&drag.moving, place);
-                let ordered = self.plan().is_some_and(|plan| plan.manual) && refusal.is_none();
-                let gap = page.cell(place).filter(|_| ordered).map(|cell| cell.gap_at(y));
-                let gap = gap.filter(|gap| self.moves_anything(&drag.moving, place, *gap));
-                Target { place, gap, refusal }
+            let over = page
+                .place_at(root, drag.at.0, drag.at.1)
+                .map(|(place, y)| (place, page.cell(place).map_or(0, |cell| cell.gap_at(y))));
+            if over.is_some() && drag.over == over {
+                return;
+            }
+            drag.over = over;
+            let target = over.map(|(place, gap)| {
+                let edits = self.value_edits(&drag.moving, place.into());
+                let ordered = self.plan().is_some_and(|plan| plan.manual);
+                let gap = Some(gap).filter(|gap| {
+                    let ordered = ordered && page.cell(place).is_some();
+                    ordered
+                        && edits.as_ref().is_ok_and(|edits| {
+                            !edits.is_empty()
+                                || !self.order_edits(&drag.moving, place, *gap).is_empty()
+                        })
+                });
+                Target { place, gap, refusal: edits.err() }
             });
             (target, drag.target.clone(), drag.origin)
         };
@@ -365,7 +391,7 @@ impl Board {
         let (moving, target) = dropped;
         let moved = target.filter(|target| target.refusal.is_none()).is_some_and(|target| {
             self.pointing.set(true);
-            let moved = self.move_cards(&moving, target.place, target.gap);
+            let moved = self.move_cards(&moving, target.place.into(), target.gap);
             self.pointing.set(false);
             moved
         });
@@ -385,6 +411,31 @@ impl Board {
         glib::timeout_add_local_once(SETTLE, settle);
         // What came during the drag was held back.
         self.update();
+    }
+
+    /// The tasks changed during a drag. Those that were deleted cannot be dropped any more, and
+    /// something may be possible now that was not before, or the other way around.
+    pub fn check_drag(&self) {
+        let data = &self.shared.context.data;
+        let (lead, grip, count) = {
+            let mut drag = self.drag.borrow_mut();
+            let Some(drag) = drag.as_mut().filter(|drag| !drag.dropped) else { return };
+            drag.moving.retain(|card| data.task(card.id).is_some());
+            drag.over = None;
+            if !drag.moving.iter().any(|card| card.id == drag.lead)
+                && let Some(next) = drag.moving.first()
+            {
+                drag.lead = next.id;
+            }
+            (drag.lead, drag.grip, drag.moving.len())
+        };
+        match self.shared.source.facts(lead).filter(|_| count > 0) {
+            Some(facts) => {
+                self.layer.lift(&self.shared, facts, count, grip);
+                self.aim();
+            }
+            None => self.cancel_drag(),
+        }
     }
 
     pub fn cancel_drag(&self) {

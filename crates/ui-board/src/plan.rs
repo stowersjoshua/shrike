@@ -128,22 +128,28 @@ pub fn subtasks(tasks: &[Task], cx: &Context) -> HashMap<TaskId, (usize, usize)>
 /// `cards` are those of the cell in order, and `index` is the gap the user pointed at. `None` if
 /// the order does not change, or if there is nothing to be next to.
 pub fn anchor(cards: &[TaskId], index: usize, moving: &[TaskId]) -> Option<(TaskId, model::Side)> {
-    let index = index.min(cards.len());
-    let stays = |id: &&TaskId| !moving.contains(id);
-    let above = cards[..index].iter().rev().find(stays);
-    let below = cards[index..].iter().find(stays);
+    let after = arranged(cards, index, moving);
     // The result would be the same list.
-    let mut after: Vec<TaskId> = cards[..index].iter().filter(stays).copied().collect();
-    after.extend(moving);
-    after.extend(cards[index..].iter().filter(stays));
     if after == cards {
         return None;
     }
+    let first = after.iter().position(|id| Some(id) == moving.first())?;
+    let above = first.checked_sub(1).and_then(|at| after.get(at));
+    let below = after.get(first + moving.len());
     match (above, below) {
         (Some(above), _) => Some((*above, model::Side::Below)),
         (None, Some(below)) => Some((*below, model::Side::Above)),
         (None, None) => None,
     }
+}
+
+/// The cards of a cell after `moving` were put into the gap `index`.
+pub fn arranged(cards: &[TaskId], index: usize, moving: &[TaskId]) -> Vec<TaskId> {
+    let (before, after) = cards.split_at(index.min(cards.len()));
+    let on_the_move: HashSet<TaskId> = moving.iter().copied().collect();
+    let stays = |id: &&TaskId| !on_the_move.contains(id);
+    let before = before.iter().filter(stays);
+    before.chain(moving).chain(after.iter().filter(stays)).copied().collect()
 }
 
 #[cfg(test)]

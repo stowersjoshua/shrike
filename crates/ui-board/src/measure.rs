@@ -12,6 +12,8 @@ use model::TaskId;
 use ui_kit::Density;
 
 pub const MAX_LINES: u8 = 3;
+/// Several large folders.
+const MANY: usize = 20_000;
 
 /// All lengths in pixels. They grow with the text.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -152,9 +154,12 @@ impl Measurer {
         self.known.borrow().get(&id).map(|(_, count)| *count)
     }
 
-    /// Forgets tasks that are gone.
-    pub fn retain(&self, keep: impl Fn(TaskId) -> bool) {
-        self.known.borrow_mut().retain(|id, _| keep(*id));
+    /// Starts over once many tasks are known, most of them from folders seen long ago.
+    pub fn forget_many(&self) {
+        let mut known = self.known.borrow_mut();
+        if known.len() > MANY {
+            known.clear();
+        }
     }
 }
 

@@ -3,6 +3,7 @@
 #![expect(clippy::expect_used, reason = "a test may stop at the first surprise")]
 #![expect(clippy::print_stdout, reason = "measurements are for whoever runs them")]
 
+mod pointer;
 mod stage;
 
 use std::time::Instant;
@@ -76,8 +77,7 @@ fn a_colleague_does_not_move_what_is_in_view() {
         let scope = Scope::Folder(folders::ESTUARY_MAPPER);
         let stage = Stage::open(DemoBackend::new(), scope, SIZE).await;
         let scroll = stage.first_column_scroll();
-        scroll.set_value(400.0);
-        wait(100).await;
+        stage.scroll(400.0).await;
         let before = stage.in_view(0);
         assert!(before.len() > 5);
         // The card at the top of the column leaves it, far above of what is in view.
@@ -116,8 +116,7 @@ fn going_back_returns_to_where_every_column_was() {
     play("going_back_returns_to_where_every_column_was", || async {
         let scope = Scope::Folder(folders::ESTUARY_MAPPER);
         let stage = Stage::open(DemoBackend::new(), scope, SIZE).await;
-        stage.first_column_scroll().set_value(300.0);
-        wait(100).await;
+        stage.scroll(300.0).await;
         let before = stage.in_view(0);
         let position = stage.view.position();
         assert_ne!(position, Position::default());
@@ -126,7 +125,7 @@ fn going_back_returns_to_where_every_column_was() {
         assert_ne!(stage.in_view(0), before);
         stage.show(scope);
         stage.view.restore(position);
-        wait(200).await;
+        wait(500).await;
         assert_eq!(stage.in_view(0), before);
     });
 }

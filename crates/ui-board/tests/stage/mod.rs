@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use demo::DemoBackend;
-use gtk::glib;
+use gtk::glib::translate::IntoGlib;
 use gtk::prelude::*;
+use gtk::{gdk, glib, graphene};
 use model::{Backend, Scope, TaskId};
 use ui_kit::describe::{self, Part};
 use ui_kit::{
@@ -62,6 +63,7 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
         .env("GDK_DEBUG", "no-portals")
         .env("GSETTINGS_BACKEND", "memory")
         .env("GSK_RENDERER", "cairo")
+        .env("GTK_A11Y", "none")
         .stdin(Stdio::null())
         .output()
         .expect("run this with ./dev/run, which has the compositor");
@@ -72,6 +74,11 @@ pub fn play<F: Future<Output = ()>>(name: &str, act: impl FnOnce() -> F) {
         println!("{measured}");
     }
     assert!(text.contains("1 passed"), "{text}\n{errors}");
+    let warnings: Vec<_> = errors
+        .lines()
+        .filter(|line| line.contains("-CRITICAL **") || line.contains("-WARNING **"))
+        .collect();
+    assert!(warnings.is_empty(), "GTK complained:\n{}", warnings.join("\n"));
 }
 
 pub async fn wait(milliseconds: u64) {
@@ -123,6 +130,92 @@ impl Stage {
         let commands = self.view.commands();
         commands.iter().find(|command| command.id == id).expect("a command of the board").run();
         wait(100).await;
+    }
+
+    /// Where a card is, by the name of its column as [`Stage::columns`] has it.
+    pub fn card(&self, column: &str, title: &str) -> (f64, f64) {
+        let board = self.view.widget();
+        let mut found = None;
+        walk(&board, &mut |widget| {
+            if widget.has_css_class("board-column")
+                && describe::label(widget).is_some_and(|label| label.starts_with(column))
+            {
+                walk(widget, &mut |inner| {
+                    let named = describe::parts(inner).iter().any(|p| p.label == title);
+                    if named && inner.is_child_visible() {
+                        found = inner.compute_bounds(&board).map(|bounds| bounds.center());
+                    }
+                });
+            }
+        });
+        let found: graphene::Point = found.expect("a card in view");
+        (f64::from(found.x()), f64::from(found.y()))
+    }
+
+    /// The left edge of a column or its heading.
+    pub fn left_edge(&self, name: &str) -> f64 {
+        let board = self.view.widget();
+        let mut found = None;
+        walk(&board, &mut |widget| {
+            if found.is_none() && describe::label(widget).is_some_and(|l| l.starts_with(name)) {
+                found = widget.compute_bounds(&board).map(|bounds| f64::from(bounds.x()));
+            }
+        });
+        found.expect("a column")
+    }
+
+    fn controllers<T: IsA<gtk::EventController> + IsA<glib::Object>>(&self) -> Vec<T> {
+        let all = self.view.widget().observe_controllers();
+        (0..all.n_items()).filter_map(|at| all.item(at).and_downcast()).collect()
+    }
+
+    /// Pressing, moving and letting go as the pointer would. Scenes do it with a real one, but
+    /// there nobody else can change something in the middle.
+    pub fn press(&self, (x, y): (f64, f64)) {
+        for click in self.controllers::<gtk::GestureClick>() {
+            click.emit_by_name::<()>("pressed", &[&1_i32, &x, &y]);
+        }
+    }
+
+    /// From where it was pressed.
+    pub fn drag(&self, (x, y): (f64, f64)) {
+        for drag in self.controllers::<gtk::GestureDrag>() {
+            drag.emit_by_name::<()>("drag-update", &[&x, &y]);
+        }
+    }
+
+    pub async fn release(&self) {
+        for drag in self.controllers::<gtk::GestureDrag>() {
+            drag.emit_by_name::<()>("drag-end", &[&0.0, &0.0]);
+        }
+        wait(100).await;
+    }
+
+    pub async fn drag_card(&self, from: (f64, f64), to: (f64, f64)) {
+        self.press(from);
+        self.drag((to.0 - from.0, to.1 - from.1));
+        self.release().await;
+    }
+
+    pub async fn key(&self, key: gdk::Key) {
+        let none = gdk::ModifierType::empty();
+        let _handled = self.controllers::<gtk::EventControllerKey>().iter().any(|keys| {
+            keys.emit_by_name::<bool>("key-pressed", &[&key.into_glib(), &0_u32, &none])
+        });
+        wait(50).await;
+    }
+
+    /// Titles of the cards under the pointer, or the card with the keyboard.
+    pub fn parts(&self, kind: &str, state: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        walk(&self.view.widget(), &mut |widget| {
+            if widget.is_child_visible() {
+                let parts = describe::parts(widget).into_iter();
+                let parts = parts.filter(|p| p.kind == kind && p.state.contains(state));
+                found.extend(parts.map(|part| part.label));
+            }
+        });
+        found
     }
 
     pub fn task(&self, id: TaskId) -> model::Task {
@@ -193,6 +286,19 @@ impl Stage {
             }
         });
         found.expect("a column")
+    }
+
+    /// Scrolls the first column and waits until that is on screen, however busy the machine is.
+    pub async fn scroll(&self, to: f64) {
+        wait(50).await;
+        let before = self.meter.frames();
+        self.first_column_scroll().set_value(to);
+        for _ in 0..100 {
+            wait(50).await;
+            if self.meter.frames() > before {
+                return;
+            }
+        }
     }
 
     /// Titles of the cards of a column that are inside its visible part, with their height there.

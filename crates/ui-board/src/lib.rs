@@ -10,6 +10,7 @@
 //! | `card` | Draws a card, as a widget and under the pointer |
 //! | `cell` | The cards of one column in one lane: a list that has widgets only for what is seen |
 //! | `heading` | Titles of columns and lanes |
+//! | `holder` | Holds the page, and finishes its layout in one go |
 //! | `page` | Puts headings and cells together and scrolls them |
 //! | `drag` | A drag with the pointer, from press to drop |
 //! | `layer` | The cards under the pointer, and what is said about them |
@@ -32,6 +33,7 @@ mod cursor;
 mod drag;
 mod facts;
 mod heading;
+mod holder;
 mod idle;
 mod keys;
 mod layer;

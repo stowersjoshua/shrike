@@ -73,6 +73,11 @@ impl Meter {
         this
     }
 
+    /// How many frames were measured since the last [`Self::take`].
+    pub fn frames(&self) -> usize {
+        self.imp().spent.borrow().len()
+    }
+
     /// Milliseconds per frame since the last call, sorted.
     pub fn take(&self) -> Vec<f64> {
         let spent = self.imp().spent.take();
