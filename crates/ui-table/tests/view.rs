@@ -8,11 +8,13 @@ use std::rc::Rc;
 
 use demo::known::{folders, people, statuses};
 use gtk::prelude::*;
+use jiff::civil::date;
+use model::limits::Limit;
 use model::{
     Backend, Condition, Edit, FieldId, Property, Schedule, Scope, Sort, StatusGroup, TaskId, Test,
 };
 use support::{Stage, in_compositor, settle, visit, wait_until};
-use ui_kit::ViewKind;
+use ui_kit::{ViewKind, describe};
 
 /// The name and the count of a heading.
 fn counted(row: &str) -> Option<(&str, usize)> {
@@ -449,6 +451,47 @@ fn cap_bulk_edit__apply_moves_the_dates_that_a_task_has_by_now() {
 }
 
 #[test]
+fn moving_dates_too_far_says_why_and_moves_nothing() {
+    in_compositor("moving_dates_too_far_says_why_and_moves_nothing", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        let id = stage.task("Shoreline drift model");
+        let last_days = Schedule::Milestone { due: date(2099, 12, 30).at(17, 0, 0, 0) };
+        let edit = Edit::SetSchedule(id, last_days);
+        stage.backend.colleague(people::THEO, &edit).expect("allowed");
+        settle();
+        let schedule = || stage.cx.data.task(id).expect("it is listed").schedule;
+        assert_eq!(schedule(), last_days);
+        stage.cx.selection.select_only(id);
+        settle();
+        stage.run("move-dates");
+        for (typed, reason) in [
+            ("9999999", Limit::Longest.text()),
+            ("5", Limit::Last.text()),
+            ("soon", "Not a number of whole working days"),
+        ] {
+            shift_by(&stage, typed);
+            settle();
+            assert!(is_said(&stage, reason), "{typed}");
+        }
+        assert_eq!(schedule(), last_days);
+        // Once it is corrected, there is only the hint again.
+        shift_by(&stage, "-1");
+        settle();
+        assert_eq!(schedule(), stage.cx.data.catalog().calendar.move_by(last_days, -1));
+    });
+}
+
+/// Whether a line of text on screen begins with this.
+fn is_said(stage: &Stage, text: &str) -> bool {
+    let mut found = false;
+    visit(stage.window.upcast_ref(), &mut |widget| {
+        let label = widget.downcast_ref::<gtk::Label>().filter(|label| label.is_mapped());
+        found |= label.is_some_and(|label| label.text().starts_with(text));
+    });
+    found
+}
+
+#[test]
 fn a_new_task_stays_where_it_was_typed() {
     in_compositor("a_new_task_stays_where_it_was_typed", || {
         let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
@@ -676,5 +719,60 @@ fn a_hidden_view_waits_until_it_is_shown() {
         assert!(stage.rows().contains(&"Changed in the background".to_owned()));
         // Keeps the trait in use, so that the import says what the stage needs.
         assert!(stage.backend.catalog().folders.contains_key(&folders::HARBOR_DRONE));
+    });
+}
+
+#[test]
+fn a_click_on_the_lowest_row_is_not_taken_by_the_sideways_scroll_bar() {
+    in_compositor("a_click_on_the_lowest_row_is_not_taken_by_the_sideways_scroll_bar", || {
+        let stage = Stage::folder(ViewKind::Table, folders::HARBOR_DRONE);
+        // Before there is room for a few only.
+        let listed = stage.rows();
+        let widget = stage.view.widget();
+        // Not wide enough for the columns, and room for a few rows.
+        widget.set_margin_end(stage.window.width() - 500);
+        widget.set_margin_bottom(stage.window.height() - 263);
+        settle();
+        let mut bar = None;
+        visit(widget.upcast_ref(), &mut |widget| {
+            if let Some(scroller) = widget.downcast_ref::<gtk::ScrolledWindow>() {
+                bar.get_or_insert_with(|| scroller.hscrollbar());
+            }
+        });
+        let bar = bar.expect("a scroll bar");
+        let mut tasks = stage.cx.data.tasks().tasks.clone();
+        tasks.retain(|task| listed.iter().any(|row| row.contains(&task.title)));
+        assert!(tasks.len() > 12);
+        let mut lowest = 0.0_f32;
+        for hovering in [false, true] {
+            if hovering {
+                // GTK does this when the pointer comes near.
+                bar.add_css_class("hovering");
+                settle();
+            }
+            for task in &tasks[..12] {
+                stage.cx.selection.select_only(task.id);
+                stage.view.focus();
+                settle();
+                let mut row = None;
+                visit(widget.upcast_ref(), &mut |widget| {
+                    if widget.css_name() == "table-row"
+                        && widget.is_child_visible()
+                        && describe::label(widget).is_some_and(|label| label.contains(&task.title))
+                    {
+                        row = widget.compute_bounds(&stage.window);
+                    }
+                });
+                let row = row.expect(&task.title);
+                lowest = lowest.max(row.y() + row.height());
+                for y in [row.y() + 1.0, row.center().y(), row.y() + row.height() - 1.0] {
+                    let flags = gtk::PickFlags::DEFAULT;
+                    let at = stage.window.pick(200.0, f64::from(y), flags).expect("something");
+                    let taken = at == bar || at.is_ancestor(&bar);
+                    assert!(!taken, "{} at {y}, hovering: {hovering}", task.title);
+                }
+            }
+        }
+        assert!(lowest > 240.0, "one of them was the lowest on screen: {lowest}");
     });
 }
