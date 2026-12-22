@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use model::{Edit, Task, TaskId};
-use ui_kit::describe;
+use ui_kit::{Preedit, describe};
 
 use crate::cx::Cx;
 use crate::parts::{all_text, note};
@@ -75,6 +75,11 @@ impl Title {
         view.buffer().select_range(&end, &start);
     }
 
+    /// Saves what is typed, because the pane goes away.
+    pub(crate) fn flush(&self) {
+        self.0.commit();
+    }
+
     /// Another task will be shown, or none.
     pub(crate) fn leave(&self) {
         self.0.commit();
@@ -108,9 +113,11 @@ impl Inner {
     fn connect(self: &Rc<Self>) {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        let weak = Rc::downgrade(self);
+        let (weak, preedit) = (Rc::downgrade(self), Preedit::of(&self.view));
         keys.connect_key_pressed(move |_, key, _, _| {
-            let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed };
+            let Some(this) = weak.upgrade().filter(|_| !preedit.is_active()) else {
+                return glib::Propagation::Proceed;
+            };
             match key {
                 // A title has one line.
                 gdk::Key::Return | gdk::Key::KP_Enter => {
@@ -167,10 +174,11 @@ impl Inner {
         }
         self.say(None);
         let before = self.known.replace(text.clone());
+        let edit = Edit::SetTitle(task, text.clone());
+        let stored = self.cx.store(&format!("Renamed to “{text}”"), edit);
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let edit = Edit::SetTitle(task, text.clone());
-            let stored = this.cx.store(&format!("Renamed to “{text}”"), edit).await;
+            let stored = stored.await;
             // Keeps what was typed and lets Enter try again.
             if !stored && this.task.get() == Some(task) && *this.known.borrow() == text {
                 this.known.replace(before);

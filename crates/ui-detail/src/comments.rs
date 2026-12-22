@@ -1,5 +1,7 @@
 //! The discussion: threads with replies, and the field to write in.
 
+mod writing;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -13,7 +15,7 @@ use ui_kit::{Avatars, format, icon_button};
 use crate::attachments::Attachments;
 use crate::composer::{Composer, Purpose};
 use crate::cx::Cx;
-use crate::drafts::TaskDrafts;
+use crate::drafts::{TaskDrafts, join};
 use crate::editor::show_cursor;
 use crate::parts::{Section, Shown, arrange, clear, note};
 use crate::properties::contact;
@@ -33,6 +35,7 @@ struct Inner {
     list: gtk::Box,
     empty: gtk::Label,
     composer: Composer,
+    /// The task whose drafts are in the fields.
     task: Cell<Option<TaskId>>,
     all: Cell<bool>,
     threads: RefCell<HashMap<CommentId, Thread>>,
@@ -173,7 +176,14 @@ impl Comments {
     pub(crate) fn leave(&self) {
         self.flush();
         let this = &self.0;
-        this.task.set(None);
+        if this.task.take().is_none()
+            && let Some(task) = this.cx.task()
+        {
+            // Written before the older drafts were read. They are joined when that is done.
+            let markup = this.composer.editor().markup();
+            this.cx.drafts.change(task, |drafts| drafts.comment = join(&drafts.comment, &markup));
+        }
+        this.composer.clear();
         this.all.set(false);
         this.sent.set(None);
         this.replying.borrow_mut().clear();
@@ -195,8 +205,13 @@ impl Comments {
 
     /// Puts back what was half-written for this task.
     pub(crate) fn set_drafts(&self, task: TaskId, drafts: &TaskDrafts) {
-        self.0.task.set(Some(task));
-        self.0.composer.set_markup(&drafts.comment);
+        if self.0.task.replace(Some(task)) == Some(task) {
+            return;
+        }
+        // The user may have begun already. Then the older text comes first.
+        let both = join(&drafts.comment, &self.0.composer.editor().markup());
+        self.0.composer.set_markup(&both);
+        self.0.keep(task);
         if let Some(detail) = self.0.cx.detail() {
             self.0.update(&detail);
         }
@@ -230,6 +245,7 @@ impl Inner {
         self.earlier.set_visible(hidden > 0);
         self.earlier.set_label(&format!("Show {}", format::count(earlier, "earlier comment")));
 
+        self.rescue(detail);
         let drafts = self.cx.drafts.get(task);
         let mut widgets: Vec<gtk::Widget> = Vec::new();
         for (id, comments) in &threads[hidden..] {
@@ -296,76 +312,6 @@ impl Inner {
             }
         });
         Thread { root, reply }
-    }
-
-    fn open_reply(self: &Rc<Self>, id: CommentId) {
-        let Some(task) = self.cx.task() else { return };
-        let purpose = Purpose {
-            placeholder: "Write a reply…",
-            button: "Reply",
-            id: "detail-reply",
-            closes: true,
-        };
-        let weak = Rc::downgrade(self);
-        let composer = Composer::new(self.cx.data(), purpose, {
-            let cx = self.cx.clone();
-            move |markup| {
-                let (cx, weak) = (cx.clone(), weak.clone());
-                async move {
-                    let edit =
-                        Edit::AddComment { task, markup: markup.clone(), reply_to: Some(id) };
-                    let stored = send(&cx, "Reply added", edit).await;
-                    if stored && let Some(this) = weak.upgrade() {
-                        this.close_reply(task, id, Some(&markup));
-                    }
-                    stored
-                }
-            }
-        });
-        let draft = self.cx.drafts.get(task).replies.get(&id).cloned().unwrap_or_default();
-        composer.set_markup(&draft);
-        let drafts = self.cx.drafts.clone();
-        composer
-            .on_pause(move |markup| {
-                drafts.change(task, |drafts| {
-                    drafts.replies.insert(id, markup);
-                });
-            })
-            .tie(composer.widget());
-        let weak = Rc::downgrade(self);
-        composer.on_cancel(move || {
-            if let Some(this) = weak.upgrade() {
-                this.close_reply(task, id, None);
-            }
-        });
-        self.replying.borrow_mut().insert(id, composer);
-    }
-
-    /// Closes the field and forgets its draft. With `sent`, only if nothing was added since.
-    fn close_reply(self: &Rc<Self>, task: TaskId, id: CommentId, sent: Option<&str>) {
-        let open = self.replying.borrow().get(&id).cloned();
-        let here = self.cx.task() == Some(task);
-        if here
-            && let (Some(composer), Some(sent)) = (&open, sent)
-            && composer.editor().markup() != sent
-        {
-            return;
-        }
-        self.cx.drafts.change(task, |drafts| {
-            if sent.is_none_or(|sent| drafts.replies.get(&id).is_some_and(|draft| draft == sent)) {
-                drafts.replies.remove(&id);
-            }
-        });
-        if !here {
-            return;
-        }
-        self.replying.borrow_mut().remove(&id);
-        if let Some(detail) = self.cx.detail() {
-            self.update(&detail);
-        }
-        if let Some(thread) = self.threads.borrow().get(&id) {
-            thread.reply.grab_focus();
-        }
     }
 
     fn row(self: &Rc<Self>, comment: &Comment, first: bool) -> gtk::Widget {
@@ -487,67 +433,6 @@ impl Inner {
         root.append(&body);
         root.append(&state);
         Row { root, time, actions, change, body, state, shown: Shown::new() }
-    }
-
-    fn open_change(self: &Rc<Self>, id: CommentId, markup: &str) {
-        let Some(task) = self.cx.task() else { return };
-        let purpose = Purpose {
-            placeholder: "Change the comment…",
-            button: "Save",
-            id: "detail-change-comment",
-            closes: true,
-        };
-        let weak = Rc::downgrade(self);
-        let composer = Composer::new(self.cx.data(), purpose, {
-            let cx = self.cx.clone();
-            move |markup| {
-                let (cx, weak) = (cx.clone(), weak.clone());
-                async move {
-                    let edit = Edit::ChangeComment { comment: id, markup };
-                    let stored = send(&cx, "Comment changed", edit).await;
-                    if stored && let Some(this) = weak.upgrade() {
-                        this.close_change(task, id);
-                    }
-                    // The field is gone or keeps its text.
-                    false
-                }
-            }
-        });
-        let draft = self.cx.drafts.get(task).changes.get(&id).cloned();
-        composer.set_markup(draft.as_deref().unwrap_or(markup));
-        let drafts = self.cx.drafts.clone();
-        composer
-            .on_pause(move |markup| {
-                drafts.change(task, |drafts| {
-                    drafts.changes.insert(id, markup);
-                });
-            })
-            .tie(composer.widget());
-        let weak = Rc::downgrade(self);
-        composer.on_cancel(move || {
-            if let Some(this) = weak.upgrade() {
-                this.close_change(task, id);
-            }
-        });
-        self.changing.borrow_mut().insert(id, composer);
-    }
-
-    fn close_change(self: &Rc<Self>, task: TaskId, id: CommentId) {
-        self.cx.drafts.change(task, |drafts| {
-            drafts.changes.remove(&id);
-        });
-        let gone = self.changing.borrow_mut().remove(&id);
-        if let Some(composer) = gone
-            && let Some(row) = composer.widget().parent().and_downcast::<gtk::Box>()
-        {
-            // Later, because one of its buttons may be running this.
-            glib::idle_add_local_once(move || row.remove(composer.widget()));
-        }
-        if self.cx.task() == Some(task)
-            && let Some(detail) = self.cx.detail()
-        {
-            self.update(&detail);
-        }
     }
 }
 

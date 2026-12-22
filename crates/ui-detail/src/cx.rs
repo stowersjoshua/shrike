@@ -1,6 +1,7 @@
 //! What all parts of the pane share: the task that is shown and the way to change it.
 
 use std::cell::{Cell, RefCell};
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -68,10 +69,12 @@ impl Cx {
         self.view.edits.submit_one(done, edit);
     }
 
-    /// Submits one edit, and says whether it was stored. A refusal is already on screen.
-    pub(crate) async fn store(&self, done: &str, edit: Edit) -> bool {
+    /// Submits one edit at once. The answer says whether it was stored; a refusal is already on
+    /// screen.
+    pub(crate) fn store(&self, done: &str, edit: Edit) -> impl Future<Output = bool> + use<> {
         let batch = EditBatch::one(done, edit);
-        self.view.edits.submit_and_wait(done.to_owned(), batch).await.is_some()
+        let stored = self.view.edits.submit_and_wait(done.to_owned(), batch);
+        async move { stored.await.is_some() }
     }
 }
 

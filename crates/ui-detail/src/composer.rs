@@ -127,7 +127,9 @@ impl Composer {
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         keys.connect_key_pressed(move |_, key, _, modifiers| {
-            let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed };
+            let Some(this) = weak.upgrade().filter(|this| !this.editor.is_composing()) else {
+                return glib::Propagation::Proceed;
+            };
             match key {
                 gdk::Key::Return | gdk::Key::KP_Enter
                     if modifiers.contains(gdk::ModifierType::CONTROL_MASK) =>
@@ -193,6 +195,12 @@ impl Composer {
         self.0.editor.view().grab_focus();
     }
 
+    /// Something else will be written here. What was written must be safe by now.
+    pub(crate) fn clear(&self) {
+        // Even an empty field remembers what Ctrl+Z would bring back.
+        self.0.editor.set_markup("");
+    }
+
     pub(crate) fn set_markup(&self, markup: &str) {
         if self.0.editor.markup() != markup {
             self.0.editor.set_markup(markup);
@@ -222,6 +230,8 @@ impl Inner {
         if !self.send_button.is_sensitive() {
             return;
         }
+        // The draft is what is sent, so that it is gone when this is stored, and still there if not.
+        self.editor.flush();
         let markup = self.editor.markup();
         self.sending.set(true);
         self.refresh();

@@ -103,6 +103,11 @@ impl Subtasks {
         self.0.entry.grab_focus();
     }
 
+    /// Another task will be shown. What was typed is in the drafts already.
+    pub(crate) fn leave(&self) {
+        self.set_draft("");
+    }
+
     /// Another task is shown: put its half-written subtask in place.
     pub(crate) fn set_draft(&self, text: &str) {
         if self.0.entry.text() != text {
@@ -213,11 +218,11 @@ impl Inner {
             importance: Importance::Normal,
             description: String::new(),
         };
+        let batch = EditBatch::one("Add subtask", Edit::CreateTask(task));
+        let stored = self.cx.view.edits.submit_and_wait(format!("Added “{title}”"), batch);
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let batch = EditBatch::one("Add subtask", Edit::CreateTask(task));
-            let edits = this.cx.view.edits.clone();
-            let stored = edits.submit_and_wait(format!("Added “{title}”"), batch).await;
+            let stored = stored.await;
             // Typing may have gone on, or another task may be shown; only what was stored goes.
             if stored.is_some() {
                 if this.cx.task() == Some(parent) && this.entry.text().trim() == title {

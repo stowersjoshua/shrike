@@ -199,6 +199,7 @@ impl Pane {
 
     /// Hands everything half-written to the drafts and saves them.
     fn keep_drafts(&self) {
+        self.title.flush();
         self.description.flush();
         self.comments.flush();
         self.cx.drafts.save();
@@ -211,6 +212,7 @@ impl Pane {
         self.title.leave();
         self.description.leave();
         self.comments.leave();
+        self.subtasks.leave();
         self.cx.drafts.save();
         self.cx.set_task(task);
         self.problems.forget();
@@ -265,7 +267,14 @@ impl Pane {
                         this.show(&detail);
                         this.show_problems();
                     }
-                    Err(error) => this.show_error(&error),
+                    Err(error) => {
+                        this.description.flush();
+                        this.comments.flush();
+                        let drafts = this.cx.drafts.read(task).await;
+                        if this.cx.task() == Some(task) {
+                            this.show_error(&error, drafts.plain_text());
+                        }
+                    }
                 }
             }
             this.loading.set(false);
@@ -279,13 +288,24 @@ impl Pane {
         recent.truncate(RECENT);
     }
 
-    fn show_error(self: &Rc<Self>, error: &BackendError) {
+    /// `written` is what was typed for this task and not sent.
+    fn show_error(self: &Rc<Self>, error: &BackendError, written: String) {
         let page = match error {
-            BackendError::NotFound => empty_state(
-                "user-trash-symbolic",
-                "This task is gone",
-                "It was deleted, or it was moved to a place that you cannot see.",
-            ),
+            BackendError::NotFound => {
+                let mut why =
+                    "It was deleted, or it was moved to a place that you cannot see.".to_owned();
+                if !written.is_empty() {
+                    why.push_str(" What you were writing here is kept.");
+                }
+                let page = empty_state("user-trash-symbolic", "This task is gone", &why);
+                if !written.is_empty() {
+                    let clipboard = self.root.clipboard();
+                    ui_kit::add_way_out(&page, "Copy what you wrote", move || {
+                        clipboard.set_text(&written);
+                    });
+                }
+                page
+            }
             error => {
                 let page = empty_state(
                     "dialog-error-symbolic",
