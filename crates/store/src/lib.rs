@@ -19,6 +19,8 @@ mod display;
 mod error;
 mod folder_counts;
 mod intent;
+mod news;
+mod notes;
 mod outbox;
 mod project;
 mod record;

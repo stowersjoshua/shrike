@@ -9,8 +9,8 @@ use std::sync::Arc;
 use jiff::Timestamp;
 
 use crate::{
-    AttachmentId, AttentionItem, Catalog, EditBatch, EditId, FolderId, Receipt, Resolution, Scope,
-    SearchHit, SearchQuery, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Catalog, ContactId, EditBatch, EditId, FolderId, Receipt,
+    Resolution, Scope, SearchHit, SearchQuery, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 /// Open tasks in each folder; see [`Backend::folder_counts`].
@@ -62,6 +62,15 @@ pub trait Backend: Send + Sync {
     fn attention(&self) -> Reply<Vec<AttentionItem>>;
 
     fn resolve(&self, edit: EditId, how: Resolution) -> Reply<()>;
+
+    /// What others did that concerns the user, oldest first. Everything is given out once and
+    /// never again, also after a restart, so only the part that tells the user may ask. Something
+    /// new comes with an [`Event::Changed`].
+    ///
+    /// What was there before the first sync is no news, and neither is what the user did.
+    fn take_news(&self) -> Reply<Vec<News>> {
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
 
     /// Tells the sync engine what is on screen, so that it is refreshed first. Nothing at all
     /// means that nobody is looking, as while the window is hidden: checks then become rare.
@@ -118,6 +127,28 @@ pub enum Event {
     Sync(SyncStatus),
     /// The number of entries in [`Backend::attention`] changed.
     Attention(usize),
+}
+
+/// See [`Backend::take_news`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct News {
+    pub task: TaskId,
+    /// As it is now, in plain text.
+    pub task_title: String,
+    pub what: NewsKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NewsKind {
+    /// The task is now assigned to the user. Wrike does not say by whom.
+    Assigned,
+    /// A comment mentions the user, by name or as part of a group.
+    Mentioned {
+        /// The author of the comment, if Wrike told.
+        by: Option<ContactId>,
+        /// The comment in plain text, without what it quotes.
+        text: String,
+    },
 }
 
 /// What changed. With `reset`, reload everything; the other fields are then empty.

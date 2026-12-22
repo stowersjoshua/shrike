@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use model::replay;
 use model::{
     AttachmentId, CommentId, Edit, EditBatch, EditId, FieldValue, LinkId, Receipt, Resolution,
-    Side, TaskId, UndoToken,
+    TaskId, UndoToken,
 };
 use rusqlite::params;
 
@@ -317,24 +317,6 @@ impl Tx<'_> {
         }
     }
 
-    /// A task directly below or above, and the side of it on which `task` is now.
-    fn neighbor(&self, task: TaskId, rank: &str) -> Result<Option<(TaskId, Side)>> {
-        let below = value(
-            self.conn,
-            "SELECT lid FROM task WHERE rank < ?1 AND lid != ?2 ORDER BY rank DESC LIMIT 1",
-            params![rank, task.0],
-        )?;
-        if let Some(id) = below {
-            return Ok(Some((TaskId(id), Side::Above)));
-        }
-        let above = value(
-            self.conn,
-            "SELECT lid FROM task WHERE rank > ?1 AND lid != ?2 ORDER BY rank LIMIT 1",
-            params![rank, task.0],
-        )?;
-        Ok(above.map(|id| (TaskId(id), Side::Below)))
-    }
-
     /// Marks everything whose appearance depends on an edit.
     pub(crate) fn touch(&mut self, entry: &Entry) -> Result<()> {
         match entry.entity {
@@ -588,6 +570,9 @@ impl Tx<'_> {
                     let live = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                     done.push(tx.expect(*id, &live, IntentState::Acknowledged)?);
                 }
+            }
+            for entry in &done {
+                tx.assigned_by_us(entry)?;
             }
             let first = edits.first().map(|id| entry(tx.conn, *id)).transpose()?;
             let applied = match &first {

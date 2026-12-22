@@ -16,8 +16,9 @@ use model::replay::{self, Effect};
 use model::{
     Attachment, AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, Comment,
     CommentId, Edit, EditBatch, EditId, Event, FolderCounts, FolderId, FolderKind, Link, LinkId,
-    Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SearchTarget, StatusGroup,
-    SyncPhase, SyncState, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    News, NewsKind, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SearchTarget,
+    StatusGroup, SyncPhase, SyncState, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet,
+    UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +39,7 @@ enum Fault {
     CountsEveryPlace,
     KeepsOneFileOfEachName,
     TrustsFileNames,
+    TellsWhatTheUserDid,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -500,6 +502,20 @@ impl Backend for MemoryBackend {
         reply(Err(BackendError::NotFound))
     }
 
+    fn take_news(&self) -> Reply<Vec<News>> {
+        let inner = self.lock();
+        let mine =
+            |item: &&Item| inner.catalog.me.is_some_and(|me| item.task.assignees.contains(&me));
+        let told = inner.state.items.values().filter(mine).map(|item| News {
+            task: item.task.id,
+            task_title: item.task.title.clone(),
+            what: NewsKind::Assigned,
+        });
+        // Nobody else does anything here.
+        let is_wrong = self.fault == Fault::TellsWhatTheUserDid;
+        reply(Ok(told.filter(|_| is_wrong).collect()))
+    }
+
     fn set_viewing(&self, _: Option<Scope>, _: Option<TaskId>) {}
 
     fn sync_now(&self) {}
@@ -563,7 +579,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 15] = [
+    let caught: [(Fault, Check); 16] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -579,6 +595,7 @@ fn every_fault_is_noticed() {
         (Fault::CountsEveryPlace, suite::folders_count_their_open_tasks),
         (Fault::KeepsOneFileOfEachName, suite::kept_files_can_be_attached),
         (Fault::TrustsFileNames, suite::kept_files_have_safe_names),
+        (Fault::TellsWhatTheUserDid, suite::what_the_user_does_is_no_news),
     ];
     std::thread::scope(|scope| {
         let runs = caught.map(|(fault, check)| (fault, scope.spawn(move || check(backend(fault)))));

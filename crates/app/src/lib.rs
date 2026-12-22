@@ -8,6 +8,7 @@ mod commands;
 mod header;
 mod history;
 mod local;
+mod notify;
 mod pages;
 mod palette;
 mod pending;

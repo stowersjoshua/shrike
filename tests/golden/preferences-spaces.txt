@@ -351,12 +351,15 @@ window 0,0 1280x900
         switch [checked] 846,490 46x26
           none "switch-on-symbolic" 851,495 16x16
           none "switch-off-symbolic" 871,495 16x16
-    tablist 514,176 251x34
-      tab [focused] 514,176 124x34
-        presentation "applications-graphics-symbolic" 526,185 16x16
-        label "Appearance" 548,185 78x16
-      tab [checked] 641,176 124x34
-        presentation "space-symbolic" 668,185 16x16
-        label "Spaces" 690,185 48x16
+    tablist 443,176 393x34
+      tab [focused] 443,176 129x34
+        presentation "applications-graphics-symbolic" 457,185 16x16
+        label "Appearance" 479,185 78x16
+      tab 575,176 129x34
+        presentation "preferences-system-notifications-symbolic" 587,185 16x16
+        label "Notifications" 609,185 83x16
+      tab [checked] 707,176 129x34
+        presentation "space-symbolic" 736,185 16x16
+        label "Spaces" 758,185 48x16
     button 920,176 34x34
       presentation "window-close-symbolic" 925,181 24x24

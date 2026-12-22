@@ -10,8 +10,8 @@ use demo::known::{fields, folders, people, statuses, tasks};
 use demo::{Clock, DataSet, DemoBackend, Options, Script, Sending};
 use model::{
     Backend, BackendError, Edit, EditBatch, Event, FieldValue, Importance, LinkKind, NewTask,
-    Problem, Resolution, Schedule, Scope, SearchQuery, SearchTarget, Side, SyncPhase, SyncState,
-    Task, TaskId, TaskSet,
+    NewsKind, Problem, Resolution, Schedule, Scope, SearchQuery, SearchTarget, Side, SyncPhase,
+    SyncState, Task, TaskId, TaskSet,
 };
 use support::{drain, wait};
 
@@ -453,6 +453,35 @@ fn a_busy_morning_reaches_every_subscriber() {
     assert!(task(&backend, tasks::WATER_INGRESS_TEST).assignees.contains(&people::RAVI));
     let comments = wait(backend.detail(tasks::SHORELINE_DRIFT)).unwrap().comments;
     assert_eq!(comments.last().and_then(|comment| comment.author), Some(people::INES));
+}
+
+#[test]
+fn colleagues_make_news_and_the_user_does_not() {
+    let backend = DemoBackend::new();
+    let news = || wait(backend.take_news()).unwrap();
+    assert_eq!(news(), [], "what the data set starts with is no news");
+    backend.play_now(&Script::busy_morning()).unwrap();
+    let [mention, assignment] = &news()[..] else { panic!("a mention and an assignment") };
+    assert_eq!(mention.task, tasks::SHORELINE_DRIFT);
+    let what = NewsKind::Mentioned {
+        by: Some(people::INES),
+        text: "@Ravi Venn the harbor mouth looks right now. Thank you!".to_owned(),
+    };
+    assert_eq!(mention.what, what);
+    assert_eq!(assignment.task, tasks::WATER_INGRESS_TEST);
+    assert_eq!(assignment.what, NewsKind::Assigned);
+    assert_eq!(assignment.task_title, task(&backend, tasks::WATER_INGRESS_TEST).title);
+    assert_eq!(news(), [], "given out once");
+
+    // Assigned already, taken away before anybody was told, and not about the user.
+    let edit = |edit| backend.colleague(people::MARA, &edit).unwrap();
+    edit(Edit::AddAssignee(tasks::WATER_INGRESS_TEST, people::RAVI));
+    edit(Edit::AddAssignee(tasks::NAVIGATION, people::RAVI));
+    edit(Edit::RemoveAssignee(tasks::NAVIGATION, people::RAVI));
+    edit(Edit::AddAssignee(tasks::NAVIGATION, people::INES));
+    let markup = "Ravi Venn, no mention".to_owned();
+    edit(Edit::AddComment { task: tasks::NAVIGATION, markup, reply_to: None });
+    assert_eq!(news(), []);
 }
 
 #[test]

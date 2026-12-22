@@ -96,6 +96,8 @@ pub(crate) struct Work {
     pub old_closure: Option<HashSet<(i64, i64)>>,
     pub catalog: bool,
     pub reset: bool,
+    /// What may be news: task, comment or 0, and when it happened if that has to be looked at.
+    pub news: BTreeMap<(i64, i64), Option<i64>>,
 }
 
 /// Notes a new state and keeps the one from before the write.
@@ -284,6 +286,7 @@ impl<'a> Tx<'a> {
             return Err(StoreError::Poisoned);
         }
         self.settle()?;
+        self.keep_news()?;
         let after = Counts::read(self.conn)?;
         let tasks = self.changed_tasks()?;
         let work = &self.work;

@@ -67,6 +67,24 @@ impl Script {
         })
     }
 
+    /// Up to three things that concern the user, each after its wait: a mention and two
+    /// assignments. Needs the standard data set.
+    pub fn news(waits: &[Duration]) -> Self {
+        let mention = mention(people::RAVI, "Ravi Venn");
+        let markup = format!("{mention} is <b>drift</b> &lt; 2 m &amp; falling?");
+        let edits = [
+            (
+                people::INES,
+                Edit::AddComment { task: tasks::SHORELINE_DRIFT, markup, reply_to: None },
+            ),
+            (people::MARA, Edit::AddAssignee(tasks::WATER_INGRESS_TEST, people::RAVI)),
+            (people::THEO, Edit::AddAssignee(tasks::NAVIGATION, people::RAVI)),
+        ];
+        waits.iter().zip(edits).fold(Self::new(), |script, (wait, (who, edit))| {
+            script.then(*wait, Step::Colleague(who, edit))
+        })
+    }
+
     /// The connection drops for ten seconds and comes back.
     pub fn short_outage() -> Self {
         Self::new()

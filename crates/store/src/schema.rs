@@ -6,7 +6,10 @@ use crate::error::{Result, StoreError};
 
 /// Steps from an empty database to the current one, in order. Never change a step that was
 /// released; add a new one. The position in this list is SQLite's `user_version`.
-pub(crate) const MIGRATIONS: &[&str] = &[include_str!("schema/0001_server_state_and_outbox.sql")];
+pub(crate) const MIGRATIONS: &[&str] = &[
+    include_str!("schema/0001_server_state_and_outbox.sql"),
+    include_str!("schema/0002_news.sql"),
+];
 
 const DERIVED: &str = include_str!("schema/derived.sql");
 
@@ -121,7 +124,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = fill(dir.path());
         let mut store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 2);
+        assert_eq!(version(&store.conn).unwrap(), 3);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
         assert_eq!(store.view().unsettled().unwrap().len(), 1);
@@ -130,6 +133,30 @@ mod tests {
         // And only once.
         let store = Store::open_with(dir.path(), &later()).unwrap();
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
+    }
+
+    /// Otherwise every task that the user already had would be news when it changes next.
+    #[test]
+    fn an_older_database_knows_which_tasks_the_user_already_had() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open_with(dir.path(), &MIGRATIONS[..1]).unwrap();
+        store
+            .conn
+            .execute_batch(
+                r#"INSERT INTO contact(lid, remote_id) VALUES (4, 'ME');
+                   INSERT INTO meta VALUES ('me', 4);
+                   INSERT INTO task_base(remote_id, state, json) VALUES
+                     ('T1', 1, '{"id":"T1","title":"A","responsibleIds":["YOU","ME"]}'),
+                     ('T2', 1, '{"id":"T2","title":"B","responsibleIds":[]}'),
+                     ('T3', 1, '{"id":"T3","title":"C"}'), ('T4', 0, NULL);"#,
+            )
+            .unwrap();
+        drop(store);
+        store = Store::open(dir.path()).unwrap();
+        let mine: Vec<Option<bool>> =
+            crate::record::column(&store.conn, "SELECT mine FROM task_base ORDER BY lid", [])
+                .unwrap();
+        assert_eq!(mine, [Some(true), Some(false), None, None]);
     }
 
     #[test]
@@ -141,7 +168,7 @@ mod tests {
         assert!(Store::open_with(dir.path(), &broken).is_err());
         // The first of the two steps was finished, so a version with only that one can go on.
         let store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 2);
+        assert_eq!(version(&store.conn).unwrap(), 3);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
     }
@@ -152,7 +179,7 @@ mod tests {
         fill(dir.path());
         drop(Store::open_with(dir.path(), &later()).unwrap());
         let error = Store::open(dir.path()).unwrap_err();
-        assert!(matches!(error, StoreError::TooNew { found: 2, known: 1 }), "{error}");
+        assert!(matches!(error, StoreError::TooNew { found: 3, known: 2 }), "{error}");
         assert!(Store::open_with(dir.path(), &later()).is_ok());
     }
 

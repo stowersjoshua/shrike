@@ -5,8 +5,8 @@ use std::sync::Arc;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, EditBatch, EditId, Event, FolderCounts,
-    FolderId, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail,
-    TaskId, TaskPatch, TaskSet, UndoToken,
+    FolderId, News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncStatus,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use super::{Bench, wait};
@@ -63,6 +63,7 @@ pass_on! {
     fn undo(token: UndoToken) -> Reply<Receipt>;
     fn attention() -> Reply<Vec<AttentionItem>>;
     fn resolve(edit: EditId, how: Resolution) -> Reply<()>;
+    fn take_news() -> Reply<Vec<News>>;
     fn set_viewing(scope: Option<Scope>, task: Option<TaskId>);
     fn sync_now();
     fn set_synced(spaces: Vec<FolderId>) -> Reply<()>;

@@ -1,0 +1,5 @@
+size 1280x900
+open "Harbor Drone" table
+key ctrl+comma
+click "Notifications"
+expect "Mentions"

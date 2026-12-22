@@ -97,7 +97,7 @@ fn nearest_folder(plan: &Plan, task: TaskId) -> Option<FolderId> {
 }
 
 /// Drops the tags, so that a search for "input" does not find every checklist.
-fn plain(markup: &str) -> String {
+pub(crate) fn plain(markup: &str) -> String {
     let mut text = String::with_capacity(markup.len());
     let mut inside = false;
     for c in markup.chars() {

@@ -11,8 +11,9 @@ use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId, Edit,
-    EditBatch, EditId, Event, FolderCounts, FolderId, Receipt, Reply, Resolution, Scope, SearchHit,
-    SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    EditBatch, EditId, Event, FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope,
+    SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
+    UndoToken,
 };
 
 use crate::clock::Clock;
@@ -90,9 +91,14 @@ impl DemoBackend {
     /// The standard plan moved to surround today, for trying things out by hand. Edits stay
     /// pending for a moment, as they do with the real server.
     pub fn interactive() -> Self {
+        Self::interactive_with(Duration::ZERO)
+    }
+
+    /// The same, with answers that take a while.
+    pub fn interactive_with(latency: Duration) -> Self {
         let clock = Clock::system();
         let sending = Sending::After(Duration::from_millis(900));
-        Self::with(DataSet::new(&clock), clock, Options { sending, ..Options::default() })
+        Self::with(DataSet::new(&clock), clock, Options { latency, sending })
     }
 
     /// Use the same clock for the data and the backend.
@@ -127,7 +133,7 @@ impl DemoBackend {
         self.0.lock().viewing
     }
 
-    /// Changes something as another person. Returns the tasks this created.
+    /// Changes something as another person, which may be news for the user. Returns the tasks this created.
     pub fn colleague(&self, who: ContactId, edit: &Edit) -> Result<Vec<TaskId>, BackendError> {
         let now = self.0.now();
         let mut state = self.0.lock();
@@ -360,6 +366,10 @@ impl Backend for DemoBackend {
             inner.accepted(state, touched);
             Ok(())
         })
+    }
+
+    fn take_news(&self) -> Reply<Vec<News>> {
+        self.reply(|inner| Ok(inner.lock().world.take_news()))
     }
 
     fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>) {

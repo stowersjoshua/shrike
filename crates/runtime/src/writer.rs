@@ -347,6 +347,7 @@ impl Writer {
         }
         if last_success > self.shared.status().last_success {
             self.failures = 0;
+            self.store()?.synced_at(clock::now())?;
             // The status says that everything on screen is right, so views need to know first.
             self.flush()?;
         }

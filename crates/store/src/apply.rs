@@ -64,6 +64,7 @@ struct BaseRow {
     updated: Option<i64>,
     fetched_no: i64,
     acked_no: i64,
+    mine: Option<bool>,
     json: Option<String>,
 }
 
@@ -124,7 +125,8 @@ impl Tx<'_> {
     fn base_row(&self, lid: i64) -> Result<BaseRow> {
         self.conn
             .prepare_cached(
-                "SELECT state, updated, fetched_no, acked_no, json FROM task_base WHERE lid = ?1",
+                "SELECT state, updated, fetched_no, acked_no, mine, json FROM task_base
+                 WHERE lid = ?1",
             )?
             .query_row([lid], |row| {
                 Ok(BaseRow {
@@ -132,7 +134,8 @@ impl Tx<'_> {
                     updated: row.get(1)?,
                     fetched_no: row.get(2)?,
                     acked_no: row.get(3)?,
-                    json: row.get(4)?,
+                    mine: row.get(4)?,
+                    json: row.get(5)?,
                 })
             })
             .optional()?
@@ -184,14 +187,23 @@ impl Tx<'_> {
             true => IN_BIN,
             false => PRESENT,
         };
+        let mine = self.note_assignment(lid, task, old.state, old.mine)?;
         // While our own write is being confirmed, everything asked before now is out of date.
         let now = RequestNo(self.requests).number();
         let (fetched, acked) = if confirms { (now, now) } else { (asked, old.acked_no) };
         run(
             self.conn,
             "UPDATE task_base SET state = ?2, updated = ?3, fetched_no = ?4, acked_no = ?5,
-               refetch = 0, missing_since = NULL, json = ?6 WHERE lid = ?1",
-            params![lid, state, merged.updated_date.map(|t| t.as_second()), fetched, acked, json],
+               refetch = 0, missing_since = NULL, mine = ?6, json = ?7 WHERE lid = ?1",
+            params![
+                lid,
+                state,
+                merged.updated_date.map(|t| t.as_second()),
+                fetched,
+                acked,
+                mine,
+                json
+            ],
         )?;
         if old.state != state || old.json.as_deref() != Some(json.as_str()) {
             self.work.tasks.insert(lid);
@@ -309,7 +321,8 @@ impl Tx<'_> {
         run(conn, &format!("UPDATE {} SET remote_id = NULL WHERE lid = ?1", keep.table()), [from])?;
         match keep {
             Entity::Task(_) => {
-                let columns = "state, updated, fetched_no, acked_no, refetch, missing_since, json";
+                let columns =
+                    "state, updated, fetched_no, acked_no, refetch, missing_since, mine, json";
                 let sql = format!(
                     "UPDATE task_base SET ({columns}) =
                        (SELECT {columns} FROM task_base WHERE lid = ?1) WHERE lid = ?2"
@@ -667,6 +680,9 @@ impl Tx<'_> {
             params![lid, task, json, edited, asked.number(), confirms],
         )?;
         self.work.comments.insert(lid);
+        if state == UNKNOWN && !confirms {
+            self.note_mention(lid, task, comment)?;
+        }
         if state != PRESENT {
             // Answers to it may have come in first.
             let same_task = "SELECT lid FROM comment_base WHERE task = ?1 AND state = 1";
@@ -938,27 +954,6 @@ impl Tx<'_> {
             params![task.0, GONE, keep, RequestNo(self.requests).number()],
         )?;
         self.work.tasks.insert(task.0);
-        Ok(())
-    }
-
-    /// How far a feed was read, or any other notes of the sync engine. Commit it together with
-    /// the rows it stands for.
-    pub fn set_feed(&mut self, name: &str, state: &str) -> Result<()> {
-        run(
-            self.conn,
-            "INSERT INTO feed VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET state = ?2",
-            [name, state],
-        )?;
-        Ok(())
-    }
-
-    /// Small state of the interface. The value is JSON owned by the caller.
-    pub fn save_local(&mut self, key: &str, value: &str) -> Result<()> {
-        run(
-            self.conn,
-            "INSERT INTO local_value VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = ?2",
-            [key, value],
-        )?;
         Ok(())
     }
 }

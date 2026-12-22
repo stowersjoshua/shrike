@@ -1,5 +1,7 @@
 //! Plain text out of Wrike's HTML dialect, for search and short descriptions.
 
+use std::ops::Range;
+
 /// Removes tags and resolves entities. Tags that separate blocks become a space, so that the
 /// last word of one paragraph does not join the first of the next.
 pub(crate) fn plain(markup: &str) -> String {
@@ -41,6 +43,91 @@ pub(crate) fn plain(markup: &str) -> String {
     out
 }
 
+/// The markup without what it quotes, because a quote repeats what was said before.
+pub(crate) fn without_quotes(markup: &str) -> String {
+    let mut out = String::with_capacity(markup.len());
+    let (mut depth, mut from) = (0_usize, 0);
+    for (range, tag) in tags(markup).filter(|(_, tag)| tag.name == "blockquote") {
+        if depth == 0 {
+            out.push_str(&markup[from..range.start]);
+            out.push(' ');
+        }
+        depth = if tag.closes { depth.saturating_sub(1) } else { depth + 1 };
+        from = range.end;
+    }
+    if depth == 0 {
+        out.push_str(&markup[from..]);
+    }
+    out
+}
+
+/// Whom the markup mentions: ids of contacts, `@assignees` or `@followers`.
+pub(crate) fn mentions(markup: &str) -> Vec<String> {
+    let links = tags(markup).filter(|(_, tag)| tag.name == "a" && !tag.closes);
+    let mentions = links.filter(|(_, tag)| {
+        let class = attribute(tag.rest, "class").unwrap_or_default();
+        class.split_whitespace().any(|class| class == "stream-user-id")
+    });
+    mentions.filter_map(|(_, tag)| attribute(tag.rest, "rel")).collect()
+}
+
+struct Tag<'a> {
+    name: String,
+    closes: bool,
+    /// Its attributes.
+    rest: &'a str,
+}
+
+/// Every tag with its place. A `<` that does not start one is skipped.
+fn tags(markup: &str) -> impl Iterator<Item = (Range<usize>, Tag<'_>)> {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        loop {
+            let end = at + markup[at..].find('>')?;
+            let start = markup[at..end].rfind('<').map(|start| at + start);
+            at = end + 1;
+            let Some(start) = start else { continue };
+            let inner = &markup[start + 1..end];
+            let name = inner.strip_prefix('/').unwrap_or(inner);
+            let length = name.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(name.len());
+            let tag = Tag {
+                name: name[..length].to_ascii_lowercase(),
+                closes: inner.starts_with('/'),
+                rest: &name[length..],
+            };
+            return Some((start..end + 1, tag));
+        }
+    })
+}
+
+/// The value of an attribute, with its entities resolved.
+fn attribute(mut rest: &str, wanted: &str) -> Option<String> {
+    loop {
+        rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
+        if rest.is_empty() {
+            return None;
+        }
+        let end = rest.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(rest.len());
+        let name = &rest[..end];
+        rest = rest[end..].trim_start();
+        let mut value = "";
+        if let Some(after) = rest.strip_prefix('=') {
+            let after = after.trim_start();
+            let quote = after.chars().next().filter(|c| matches!(c, '"' | '\''));
+            let (body, end) = match quote {
+                Some(quote) => (&after[1..], after[1..].find(quote)),
+                None => (after, after.find(char::is_whitespace)),
+            };
+            let end = end.unwrap_or(body.len());
+            value = &body[..end];
+            rest = body[end..].strip_prefix(['"', '\'']).unwrap_or(&body[end..]);
+        }
+        if name.eq_ignore_ascii_case(wanted) {
+            return Some(plain(value));
+        }
+    }
+}
+
 /// Appends text with every run of white space reduced to one space.
 fn push(out: &mut String, text: &str) {
     for c in text.chars() {
@@ -79,7 +166,41 @@ fn entity(text: &str) -> (char, usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::plain;
+    use super::{mentions, plain, without_quotes};
+
+    #[test]
+    fn finds_whom_a_comment_mentions() {
+        let mention = r#"<a class="stream-user-id avatar" rel="KUX1">&#64;Alex</a>"#;
+        assert_eq!(mentions(&format!("2 < 3, {mention} and {mention}!")), ["KUX1", "KUX1"]);
+        let group =
+            "<A rel='&#64;followers' data-x = y CLASS='avatar stream-user-id quasi-contact'>";
+        assert_eq!(mentions(group), ["@followers"]);
+        for other in [
+            "@Alex KUX1",
+            r#"<a href="https://example.com" rel="KUX1">stream-user-id</a>"#,
+            r#"<a class="stream-user-ids" rel="KUX1">x</a>"#,
+            r#"&lt;a class="stream-user-id" rel="KUX1"&gt;"#,
+            r#"<a class="stream-user-id">nobody</a>"#,
+            r#"<a class="stream-user-id" rel="KUX1""#,
+            "<",
+            ">",
+            "<>",
+            "</>",
+            "<a =>",
+            "<a class=>",
+            "<a class='",
+        ] {
+            assert_eq!(mentions(other), Vec::<String>::new(), "{other}");
+        }
+    }
+
+    #[test]
+    fn leaves_out_quotes_and_what_they_quote() {
+        let quoted = r#"Yes.<blockquote data-user="KU">Old <blockquote>older</blockquote> old"#;
+        assert_eq!(plain(&without_quotes(&format!("{quoted}</blockquote>Now?"))), "Yes. Now?");
+        assert_eq!(plain(&without_quotes(quoted)), "Yes.");
+        assert_eq!(without_quotes("a <b>c</b> </p>"), "a <b>c</b> </p>");
+    }
 
     #[test]
     fn keeps_the_words_and_drops_the_markup() {
