@@ -8,7 +8,7 @@ use gtk::graphene::{Point, Rect};
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{accessible, glib, gsk, pango};
-use model::{Importance, SyncState};
+use model::{Importance, Property, SyncState};
 use ui_kit::paint::{self, TextStyle};
 use ui_kit::{Palette, color, describe};
 
@@ -35,6 +35,7 @@ mod imp {
         pub facts: RefCell<Option<Facts>>,
         pub title: RefCell<Option<pango::Layout>>,
         pub look: Cell<Look>,
+        pub values: RefCell<Values>,
     }
 
     #[glib::object_subclass]
@@ -82,7 +83,7 @@ mod imp {
             let hover = widget.state_flags().contains(gtk::StateFlags::PRELIGHT);
             let size = (widget.width() as f32, widget.height() as f32);
             let draw = Draw { snapshot, widget: widget.upcast_ref(), shared, metrics };
-            draw.card(facts, &title, size, look, hover);
+            self.values.replace(draw.card(facts, &title, size, look, hover));
             if look.away {
                 snapshot.pop();
             }
@@ -118,6 +119,13 @@ impl Card {
         }
     }
 
+    /// Where the card shows this property, if it does and was drawn already.
+    pub fn place_of(&self, property: Property) -> Option<Rect> {
+        let values = self.imp().values.borrow();
+        let (_, from, to) = values.iter().find(|(shown, ..)| *shown == property)?;
+        Some(Rect::new(*from, 0.0, to - from, self.height() as f32))
+    }
+
     /// `title` is the layout of the title, if there is one already.
     pub fn bind(&self, facts: Facts, title: Option<pango::Layout>) {
         let imp = self.imp();
@@ -144,6 +152,9 @@ impl Card {
     }
 }
 
+/// Where the values below the title begin and end, from the left edge of the card.
+pub type Values = Vec<(Property, f32, f32)>;
+
 /// Draws with the fonts of `widget`.
 pub struct Draw<'a> {
     pub snapshot: &'a gtk::Snapshot,
@@ -156,6 +167,7 @@ pub struct Draw<'a> {
 const SPACE: f32 = 8.0;
 
 impl Draw<'_> {
+    /// Returns where the values are.
     pub fn card(
         &self,
         facts: &Facts,
@@ -163,7 +175,7 @@ impl Draw<'_> {
         (width, height): (f32, f32),
         look: Look,
         hover: bool,
-    ) {
+    ) -> Values {
         let palette = Palette::current();
         let rect = Rect::new(0.0, 0.0, width, height);
         let radius = self.metrics.radius;
@@ -174,16 +186,18 @@ impl Draw<'_> {
         self.snapshot.translate(&Point::new(pad_x, pad_y));
         self.snapshot.append_layout(title, &palette.fg);
         self.snapshot.restore();
+        let mut values = Values::new();
         if facts.has_details() {
             let middle = height - pad_y - self.metrics.details as f32 / 2.0;
             let (left, right) = (pad_x, width - pad_x);
-            self.details(facts, (&palette, card), (left, right), middle.round());
+            values = self.details(facts, (&palette, card), (left, right), middle.round());
         }
         if look.cursor {
             paint::outline(self.snapshot, rect, radius, 2.0, palette.accent);
         } else if look.selected {
             paint::outline(self.snapshot, rect, radius, 1.0, palette.accent);
         }
+        values
     }
 
     /// Returns the color of the card.
@@ -229,7 +243,8 @@ impl Draw<'_> {
         (palette, card): (&Palette, RGBA),
         (left, right): (f32, f32),
         middle: f32,
-    ) {
+    ) -> Values {
+        let mut values = Values::new();
         let unit = self.metrics.unit;
         let space = SPACE * unit;
         let mut end = right;
@@ -251,17 +266,10 @@ impl Draw<'_> {
 
         let mut x = left;
         let size = (paint::AVATAR * unit).round();
-        let step = (size * 0.8).round();
+        let step = (paint::AVATAR_STEP * unit).round();
         let context = self.widget.pango_context();
-        // Back to front, so that the first person is on top.
-        for (at, person) in facts.people.iter().enumerate().rev() {
+        for (at, person) in facts.people.iter().enumerate() {
             let at = (x + at as f32 * step, middle - (size / 2.0).round());
-            // A thin rim keeps those that overlap apart.
-            let rim = 1.5 * unit;
-            let around = Rect::new(at.0 - rim, at.1 - rim, size + 2.0 * rim, size + 2.0 * rim);
-            if facts.people.len() > 1 {
-                paint::fill(self.snapshot, around, size / 2.0 + rim, card);
-            }
             paint::avatar(self.snapshot, &context, at, size, person);
         }
         if let Some(last) = facts.people.len().checked_sub(1) {
@@ -271,11 +279,16 @@ impl Draw<'_> {
             x -= space / 2.0;
             x += self.text(&format!("+{}", facts.more_people), x, middle, -1, palette.dim) + space;
         }
+        if x > left {
+            values.push((Property::Assignees, left, x));
+        }
         if let Some(due) = &facts.due {
             // The red of the style is made for shapes; small text needs more contrast.
             let red = color::readable(palette.error, card, 4.5);
             let color = if due.overdue { red } else { palette.dim };
+            let from = x;
             x += self.text(&due.text, x, middle, -1, color) + space;
+            values.push((Property::Due, from, x));
         }
         let arrow = match facts.importance {
             Importance::High => Some((HIGH, palette.today)),
@@ -284,15 +297,19 @@ impl Draw<'_> {
         };
         if let Some((shape, color)) = arrow {
             let color = color::readable(color, card, 3.0);
+            let from = x;
             x += self.icon(shape, x, middle, 1.7, color) + space;
+            values.push((Property::Importance, from, x));
         }
         if let Some((name, color)) = &facts.status {
             let swatch = paint::SWATCH;
             let room = end - x - swatch - 5.0 * unit;
             if room > 24.0 * unit {
+                let from = x;
                 paint::swatch(self.snapshot, x, (middle - swatch / 2.0).round(), *color);
                 x += swatch + 5.0 * unit;
                 x += self.text_within(name, x, middle, room, palette.dim) + space;
+                values.push((Property::Status, from, x));
             }
         }
         if let Some(parent) = &facts.parent {
@@ -303,6 +320,7 @@ impl Draw<'_> {
                 self.text_within(parent, x, middle, room, palette.dim);
             }
         }
+        values
     }
 
     /// Returns where it begins.

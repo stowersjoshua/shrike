@@ -8,10 +8,10 @@ use std::time::Instant;
 use adw::prelude::*;
 use gtk::{accessible, gdk, glib};
 use model::query::Context;
-use model::{Edit, Filter, Problem, Scope, TaskId};
+use model::{Edit, Filter, Problem, Property, Scope, TaskId};
 use ui_kit::{
-    Command, Load, Notice, Position, View, ViewContext, ViewKind, add_way_out, describe,
-    empty_state,
+    Command, Load, Notice, Position, View, ViewContext, ViewKind, describe, load_failed,
+    nothing_to_show,
 };
 
 use crate::cell::Shared;
@@ -214,10 +214,7 @@ impl Board {
             Load::Loading => return,
             Load::Failed(error) => {
                 self.stale.set(false);
-                let page = empty_state("dialog-error-symbolic", "Could not load tasks", &error);
-                let data = data.clone();
-                add_way_out(&page, "Try again", move || data.reload());
-                self.show_instead(&page);
+                self.show_instead(&load_failed(data, &error));
                 return;
             }
             Load::Ready => {}
@@ -229,7 +226,12 @@ impl Board {
         let started = Instant::now();
         let shared = &self.shared;
         let (tasks, catalog, now) = (data.tasks(), data.catalog(), data.clock().now());
-        let cx = Context { catalog: &catalog, today: now.date(), zone: now.time_zone() };
+        let cx = Context {
+            catalog: &catalog,
+            today: now.date(),
+            zone: now.time_zone(),
+            first_weekday: ui_kit::first_weekday(),
+        };
         let settings = shared.context.options.get();
         let folder = match self.scope.get() {
             Some(Scope::Folder(id)) => Some(id),
@@ -239,13 +241,7 @@ impl Board {
         self.chips.update(&plan, &settings, &catalog);
         self.plan.replace(Some(plan.clone()));
         if plan.matches == 0 && !tasks.tasks.is_empty() && settings.filter != Filter::default() {
-            let page =
-                empty_state("view-board-symbolic", "No tasks match", "The filter hides them all.");
-            let options = shared.context.options.clone();
-            add_way_out(&page, "Clear filters", move || {
-                options.update(|settings| settings.filter = Filter::default());
-            });
-            self.show_instead(&page);
+            self.show_instead(&nothing_to_show(&shared.context, ViewKind::Board));
             return;
         }
 
@@ -361,7 +357,7 @@ impl Board {
     }
 
     pub fn announce(&self, text: &str) {
-        self.root.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
+        ui_kit::announce(&self.root, text);
     }
 
     /// Says so when Wrike refused a move. The card is back by then: the data no longer has it.
@@ -446,13 +442,15 @@ impl View for Handle {
         keys::commands(&self.0)
     }
 
-    fn anchor(&self, task: TaskId) -> Option<(gtk::Widget, gdk::Rectangle)> {
+    fn anchor(&self, task: TaskId, property: Property) -> Option<(gtk::Widget, gdk::Rectangle)> {
         let board = &self.0;
         let page = board.page()?;
         let key = board.shared.cursor.borrow().as_ref().map(|(_, key)| key.clone());
         let (place, index) = page.find(task, key.as_ref())?;
         let root = board.root.upcast_ref::<gtk::Widget>();
         let bounds = page.card_bounds(root, place, index)?;
+        let value = page.cell(place)?.card(task).and_then(|card| card.place_of(property));
+        let bounds = value.map_or(bounds, |value| value.offset_r(bounds.x(), bounds.y()));
         // Scrolling moves the widgets only in the next frame, so add the way they will go.
         let at = |page: &Page| {
             (page.sideways().value(), page.upright(place).map_or(0.0, |up| up.value()))

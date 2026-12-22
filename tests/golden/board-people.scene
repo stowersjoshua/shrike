@@ -1,0 +1,9 @@
+# The initials of everybody stay readable.
+size 1440x900
+style light
+open "Harbor Drone" board
+click card:"Shoreline drift model"
+key a
+type "theo"
+key Return
+key Escape

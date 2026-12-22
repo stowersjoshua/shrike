@@ -51,7 +51,13 @@ fn pressed(board: &Board, key: gdk::Key, state: gdk::ModifierType) -> bool {
         gdk::Key::Page_Down | gdk::Key::KP_Page_Down => board.page_away(1.0),
         gdk::Key::Home | gdk::Key::KP_Home => board.end_of_column(false),
         gdk::Key::End | gdk::Key::KP_End => board.end_of_column(true),
-        gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::space if !extend => {
+        gdk::Key::space if !extend => {
+            if let Some(card) = board.cursor() {
+                board.toggle(card);
+            }
+            return true;
+        }
+        gdk::Key::Return | gdk::Key::KP_Enter if !extend => {
             if let Some(id) = board.shared.context.selection.cursor() {
                 board.shared.context.navigate.open_task(id);
             }
@@ -103,19 +109,19 @@ pub fn commands(board: &Rc<Board>) -> Vec<Command> {
             .keys(&["<Control>Down"])
             .also("order rank board")
             .when(with_card.clone()),
-        command("toggle-card", "Select or deselect the card", tasks, |b| {
+        command("pick-task", "Select or deselect", tasks, |b| {
             if let Some(card) = b.cursor() {
                 b.toggle(card);
             }
         })
         .keys(&["x"])
         .when(with_card),
-        command("select-all-cards", "Select all cards", tasks, Board::select_all)
-            .keys(&["<Control>a"]),
+        command("select-all", "Select all tasks", tasks, Board::select_all).keys(&["<Control>a"]),
         command("collapse-column", "Collapse or show the column", view, Board::collapse)
             .keys(&["minus"])
             .also("hide expand"),
-        command("group-board", "Group the board by…", view, chips::choose_group)
+        command("group-by", "Group by…", view, chips::choose_group)
+            .keys(&["g"])
             .also("columns status assignee importance field"),
         command("board-lanes", "Divide the board into lanes…", view, chips::choose_lanes)
             .also("swimlanes rows"),

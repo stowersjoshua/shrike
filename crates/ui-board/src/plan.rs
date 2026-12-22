@@ -152,6 +152,7 @@ mod tests {
     use demo::known::{folders, statuses, tasks};
     use demo::{Clock, DataSet, DemoBackend};
     use gtk::glib;
+    use jiff::civil::Weekday;
     use jiff::tz::TimeZone;
     use model::{Backend, Scope, Side};
 
@@ -165,7 +166,12 @@ mod tests {
         let set = glib::MainContext::new().block_on(backend.tasks(Scope::Folder(folder)));
         let tasks = set.expect("a known folder").tasks;
         let today = clock.now().date();
-        let cx = Context { catalog: &data.catalog, today, zone: &TimeZone::UTC };
+        let cx = Context {
+            catalog: &data.catalog,
+            today,
+            zone: &TimeZone::UTC,
+            first_weekday: Weekday::Sunday,
+        };
         let plan = plan(&tasks, settings, lanes, Some(folder), &cx);
         Shown { plan, tasks }
     }
@@ -222,7 +228,12 @@ mod tests {
         };
         let some: Vec<Task> = all.iter().filter(keep).cloned().collect();
         let today = clock.now().date();
-        let cx = Context { catalog: &data.catalog, today, zone: &TimeZone::UTC };
+        let cx = Context {
+            catalog: &data.catalog,
+            today,
+            zone: &TimeZone::UTC,
+            first_weekday: Weekday::Sunday,
+        };
         let settings = ViewSettings { show_completed: true, ..ViewSettings::default() };
         let plan = plan(&some, &settings, None, None, &cx);
         for id in stray {

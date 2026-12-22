@@ -1,0 +1,9 @@
+# Selecting does not open; a double click does. The pane then follows the cursor.
+size 1440x900
+style light
+open "Harbor Drone" board
+double-click card:"Accessibility pass"
+expect "detail-title"
+key Down
+key space
+key Down
