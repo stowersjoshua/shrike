@@ -1,0 +1,143 @@
+window 0,0 960x900
+  generic #filter-bar 0,46 960x39
+    button "Filter by title" 12,48 36x34
+      presentation "system-search-symbolic" 22,58 16x14
+    generic #add-filter 54,53 79x24
+      button "Filter" 55,54 77x22
+        img "list-add-symbolic" 64,54 11x22
+        label "Filter" 80,54 43x22
+    button "Status is not completed" 140,54 217x22
+      label "Status" 149,54 54x22
+      label "is not completed" 208,54 146x22
+    button "Remove Status is not completed" 357,54 22x22
+      presentation "window-close-symbolic" 359,59 14x12
+    togglebutton "Tasks without dates" #calendar-undated-toggle 605,53 114x24
+      label "No dates" 615,54 77x22
+      label "8" 697,54 12x22
+    togglebutton [checked] 725,53 76x24
+      label "Month" 735,54 57x22
+    togglebutton 801,53 68x24
+      label "Week" 811,54 48x22
+    button 875,53 73x24
+      label "Today" 885,54 53x22
+  generic #calendar 0,85 960x815
+    button "January 2027" #calendar-title 6,89 187x34
+      togglebutton [focused] 6,89 187x34
+        label "January 2027" 14,91 155x30
+    button "Previous" #calendar-previous 195,89 36x34
+      presentation "go-previous-symbolic" 205,98 16x16
+    button "Next" #calendar-next 233,89 36x34
+      presentation "go-next-symbolic" 243,98 16x16
+    label "Sun" 0,123 138x21
+    label "Mon" 138,123 137x21
+    label "Tue" 275,123 137x21
+    label "Wed" 412,123 137x21
+    label "Thu" 549,123 137x21
+    label "Fri" 686,123 137x21
+    label "Sat" 823,123 137x21
+    group "Calendar" #calendar-grid 0,149 960x751
+      day "2026-12-27" [day off] 0,149 137x125
+      day "2026-12-28" 137,149 137x125
+      day "2026-12-29" 274,149 137x125
+      day "2026-12-30" 411,149 138x125
+      day "2026-12-31" 549,149 137x125
+      day "2027-01-01" [day off] 686,149 137x125
+      day "2027-01-02" [day off] 823,149 137x125
+      bar "Drop duplicate packets at the gateway" [In Progress · Dec 30, 2026 → Jan 4 · 3 days · overdue] 414,178 546x28
+      bar "Ingest" [In Progress · Dec 29, 2026 → Feb 11 · 32 days] 277,208 683x28
+      day "2027-01-03" [day off] 0,274 137x125
+      day "2027-01-04" 137,274 137x125
+      day "2027-01-05" 274,274 137x125
+      day "2027-01-06" 411,274 138x125
+      day "2027-01-07" 549,274 137x125
+      day "2027-01-08" 686,274 137x125
+      day "2027-01-09" [day off] 823,274 137x125
+      bar "Drop duplicate packets at the gateway" [In Progress · Dec 30, 2026 → Jan 4 · 3 days · overdue, goes on] 0,303 272x28
+      bar "Ingest" [In Progress · Dec 29, 2026 → Feb 11 · 32 days, goes on] 0,333 960x28
+      day "2027-01-10" [day off] 0,399 137x125
+      more "2027-01-10" [+1 more] 0,488 137x28
+      day "2027-01-11" 137,399 137x125
+      more "2027-01-11" [+2 more] 137,488 137x28
+      day "2027-01-12" 274,399 137x125
+      more "2027-01-12" [+2 more] 274,488 137x28
+      day "2027-01-13" 411,399 138x125
+      more "2027-01-13" [+3 more] 411,488 138x28
+      day "2027-01-14" 549,399 137x125
+      more "2027-01-14" [+5 more] 549,488 137x28
+      day "2027-01-15" 686,399 137x125
+      more "2027-01-15" [+5 more] 686,488 137x28
+      day "2027-01-16" [day off] 823,399 137x125
+      more "2027-01-16" [+5 more] 823,488 137x28
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days] 140,428 820x28
+      bar "One command to flash every board" [In Progress · Jan 11 → Jan 26 · 12 days] 140,458 820x28
+      day "2027-01-17" [day off] 0,525 137x125
+      more "2027-01-17" [+5 more] 0,614 137x28
+      day "2027-01-18" [today] 137,525 137x125
+      more "2027-01-18" [+6 more] 137,614 137x28
+      day "2027-01-19" 274,525 137x125
+      more "2027-01-19" [+6 more] 274,614 137x28
+      day "2027-01-20" 411,525 138x125
+      more "2027-01-20" [+6 more] 411,614 138x28
+      day "2027-01-21" 549,525 137x125
+      more "2027-01-21" [+8 more] 549,614 137x28
+      day "2027-01-22" 686,525 137x125
+      more "2027-01-22" [+6 more] 686,614 137x28
+      day "2027-01-23" [day off] 823,525 137x125
+      more "2027-01-23" [+4 more] 823,614 137x28
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 0,554 960x28
+      bar "One command to flash every board" [In Progress · Jan 11 → Jan 26 · 12 days, goes on] 0,584 960x28
+      day "2027-01-24" [day off] 0,650 137x125
+      more "2027-01-24" [+4 more] 0,739 137x28
+      day "2027-01-25" 137,650 137x125
+      more "2027-01-25" [+4 more] 137,739 137x28
+      day "2027-01-26" 274,650 137x125
+      more "2027-01-26" [+5 more] 274,739 137x28
+      day "2027-01-27" 411,650 138x125
+      more "2027-01-27" [+4 more] 411,739 138x28
+      day "2027-01-28" 549,650 137x125
+      more "2027-01-28" [+4 more] 549,739 137x28
+      day "2027-01-29" 686,650 137x125
+      more "2027-01-29" [+2 more] 686,739 137x28
+      day "2027-01-30" [day off] 823,650 137x125
+      more "2027-01-30" [+1 more] 823,739 137x28
+      bar "Calibration certificate for the depth sensor" [Waiting on Somebody Outside the Company · Jan 11 → Jan 29 · 15 days, goes on] 0,679 821x28
+      bar "One command to flash every board" [In Progress · Jan 11 → Jan 26 · 12 days, goes on] 0,709 409x28
+      bar "Salt-proof connector for all sensors" [Ready · Jan 27 → Feb 5 · 8 days] 414,709 546x28
+      day "2027-01-31" [day off] 0,775 137x125
+      day "2027-02-01" 137,775 137x125
+      day "2027-02-02" 274,775 137x125
+      day "2027-02-03" 411,775 138x125
+      day "2027-02-04" 549,775 137x125
+      day "2027-02-05" 686,775 137x125
+      day "2027-02-06" [day off] 823,775 137x125
+      bar "Salt-proof connector for all sensors" [Ready · Jan 27 → Feb 5 · 8 days, goes on] 0,804 821x28
+      milestone "Release 0.14" [Ready · Feb 3 (milestone)] 414,834 133x28
+      bar "Load test with twenty simulated boats" [Backlog · Feb 5 → Feb 10 · 4 days] 689,834 271x28
+      bar "Ingest" [In Progress · Dec 29, 2026 → Feb 11 · 32 days, goes on] 0,864 960x28
+  button "Show or hide the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Platform" #page-title 123,0 83x46
+  generic #view-switcher 268,6 378x34
+    tablist 268,6 378x34
+      tab 271,9 81x28
+        label "Table" 279,11 65x24
+      separator 353,12 1x22
+      tab 355,9 85x28
+        label "Board" 363,11 69x24
+      separator 441,12 1x22
+      tab 443,9 81x28
+        label "Gantt" 451,11 65x24
+      separator 525,12 1x22
+      tab [checked] 527,9 116x28
+        label "Calendar" 535,11 100x24
+  button "4 edits need you, 2 edits waiting to be sent" #sync 833,10 28x26
+    togglebutton 833,10 28x26
+      img "dialog-warning-symbolic" 839,10 16x26
+  button "New task" #new-task 867,8 36x30
+    img "list-add-symbolic" 877,10 16x26
+  button 915,0 34x46
+    presentation "window-close-symbolic" 920,11 24x24

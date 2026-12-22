@@ -1,0 +1,11 @@
+# Escape lets go of a bar without changing anything. The second one is grabbed on a Friday and
+# dropped on a Wednesday, three working days later, and moves by just that.
+open "Harbor Drone" calendar
+click calendar-next
+press bar:"Insurance certificate"
+move day:2027-02-02
+key Escape
+release
+expect-not "Undo"
+drag bar:"Harbor trial dry run" day:2027-02-17
+expect "Moved to Feb 16"

@@ -1,0 +1,7 @@
+# The title opens the months of a year.
+style dark
+open "Harbor Drone" calendar
+click calendar-title
+click "Mar"
+expect "March 2027"
+click calendar-title

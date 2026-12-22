@@ -1,0 +1,9 @@
+# The list of tasks without dates is below the grid when there is no space beside it. Hidden at
+# first, shown with one key.
+size 640x700
+style dark
+open "Sensors backlog" calendar
+expect-not calendar-undated
+key ctrl+5
+key u
+expect calendar-undated

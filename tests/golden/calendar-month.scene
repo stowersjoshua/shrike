@@ -1,0 +1,7 @@
+# January from its first week. Tasks are above the tasks they belong to, days off are shaded,
+# and today is marked.
+open "Harbor Drone" calendar
+expect "January 2027"
+expect bar:"Shoreline drift model"
+expect milestone:"Seal supplier selected"
+expect more:2027-01-19

@@ -1,0 +1,6 @@
+# High contrast, large text and comfortable rows at once.
+size 960x900
+contrast high
+text-scale 1.5
+density comfortable
+open "Platform" calendar

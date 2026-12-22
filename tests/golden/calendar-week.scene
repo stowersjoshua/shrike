@@ -1,0 +1,6 @@
+# One week with everything in it, larger and with faces.
+open "Harbor Drone" calendar
+click "Week"
+expect "January 17 – 23, 2027"
+expect bar:"Offline chart packs"
+expect-not more:2027-01-19

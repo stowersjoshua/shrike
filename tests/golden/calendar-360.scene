@@ -1,0 +1,4 @@
+# On a phone's width the number of hidden tasks loses its word.
+size 360x640
+open "Harbor Drone" calendar
+expect more:2027-01-19

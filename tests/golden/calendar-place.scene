@@ -1,0 +1,5 @@
+# A task without dates gets some when it is dragged from the list onto a day.
+open "Sensors backlog" calendar
+drag "Current meter on loan" day:2027-01-20
+expect "Scheduled for Jan 20"
+expect bar:"Current meter on loan"

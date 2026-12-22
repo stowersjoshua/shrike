@@ -1,0 +1,6 @@
+# Shift and the arrows choose days, and Return starts a task on them.
+open "Harbor Drone" calendar
+key ctrl+5
+key shift+Right
+key shift+Right
+key shift+Down
