@@ -95,6 +95,34 @@ fn a_title_that_was_held_back_does_not_replace_a_newer_one() {
     assert_eq!(run.attention().len(), 1, "the user is asked");
 }
 
+/// The answer to a look is on its way for 40 seconds, so it is as old as that when it comes.
+#[test]
+fn a_look_that_was_slow_does_not_count() {
+    let (mut run, ids) = at_rest();
+    let sand = ids.sand.clone();
+    let is_first = Cell::new(true);
+    run.disturb = Some(Box::new(move |request| {
+        let is_slow = reads(request, &sand) && is_first.replace(false);
+        is_slow.then_some(Fault::Slow(Duration::from_secs(40)))
+    }));
+    run.submit(Edit::SetTitle(run.id(&ids.sand), "Mine".into()));
+    run.pass(20);
+    run.sim.outside().set_title(&ids.sand, "Theirs").unwrap();
+    run.pass(300);
+    assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "Theirs");
+    assert_eq!(run.attention().len(), 1, "the user is asked");
+}
+
+/// If all answers are slow, edits leave nevertheless.
+#[test]
+fn slow_answers_do_not_hold_up_edits_forever() {
+    let (mut run, ids) = at_rest();
+    run.disturb = Some(Box::new(|_| Some(Fault::Slow(Duration::from_secs(20)))));
+    run.submit(Edit::SetTitle(run.id(&ids.sand), "Mine".into()));
+    run.pass(300);
+    assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "Mine");
+}
+
 /// The look for one edit does not count for a later one: what a colleague did in between is not
 /// what the user saw. This works today, but nothing else would notice if it did not.
 #[test]

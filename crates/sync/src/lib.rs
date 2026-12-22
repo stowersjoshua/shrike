@@ -35,6 +35,7 @@ mod family;
 mod folders;
 mod job;
 mod line;
+mod lost;
 mod marks;
 mod moves;
 mod open;

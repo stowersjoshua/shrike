@@ -298,7 +298,14 @@ impl Scenario {
                     && own.effect.what == What::Rescheduled
                     && (own.to == turn.from || (0..=TOGETHER).contains(&apart))
             });
-            if is_as_moved {
+            // The same if the user's move left this task where it was.
+            let is_overlapping = self.run.sim.log().entries().iter().any(|entry| {
+                let apart = before.effect.at.as_second() - entry.at.as_second();
+                field == Field::Dates
+                    && matches!(&entry.call, Call::Client(request) if field.asked(request).is_some())
+                    && (0..=TOGETHER).contains(&apart)
+            });
+            if is_as_moved || is_overlapping {
                 continue;
             }
             let asked = self.request(turn.effect.no).and_then(|request| field.asked(request));
@@ -374,6 +381,16 @@ impl Scenario {
                 && field.wanted(&edit.edit).is_some_and(|(_, to)| Some(to.as_str()) == last_value)
         };
         if later.iter().any(is_last) {
+            return;
+        }
+        // The same if it was like that after this change, and something else came later.
+        let is_overruled = later.iter().any(|edit| {
+            edit.state == IntentState::Void
+                && field.wanted(&edit.edit).is_some_and(|(_, wanted)| {
+                    turns[arrived.map_or(0, |at| at + 1)..].iter().any(|turn| turn.to == wanted)
+                })
+        });
+        if is_overruled {
             return;
         }
         // An edit can arrive although it was taken back when its answer was missing.
@@ -460,6 +477,14 @@ impl Scenario {
                 "\n  {:?} of action {action} at {}: {on:?} {wanted} {:?}",
                 edit.id, edit.created, edit.state
             );
+        }
+        story.push_str("\nRequests:");
+        for entry in self.run.sim.log().entries() {
+            if (no.saturating_sub(12)..=no + 1).contains(&entry.no) {
+                let (call, fault) = (format!("{:?}", entry.call), &entry.fault);
+                let call: String = call.chars().take(300).collect();
+                let _ = write!(story, "\n  {} {} {fault:?} {call}", entry.at, entry.no);
+            }
         }
         let asked = self.request(no).and_then(|request| field.asked(request));
         let task = match self.request(no) {

@@ -5,7 +5,9 @@ user saw. These rules came out of the second review of the engine:
 
 - **A look counts only from after the edit.** What was read before can be older than what a colleague did.
   Whatever changes, moves or deletes a task leaves within 5 seconds of the answer to that look, or there
-  is another look. The same goes for the tasks that Wrike moves along.
+  is another look. The same goes for the tasks that Wrike moves along. An answer that took longer than that
+  is old when it comes and does not count, unless three in a row were slow: then the connection is slow, and
+  edits must leave nevertheless.
 - **After a lost answer**, an edit is sent again only if the task's `updatedDate` is the one from before.
   Otherwise the edit may have arrived and somebody may have reversed it. A link does not tell when it was
   changed, so after ten minutes without a look the user decides.
@@ -42,7 +44,7 @@ user saw. These rules came out of the second review of the engine:
 
 **Why.** An edit that is lost, sent twice or sent over the work of a colleague costs more than a question.
 Between the last look and the write there is always a moment that Wrike's API gives us no way to close.
-For the same reason, dates that a colleague gives a linked task in the very second of the user's move can be
+For the same reason, dates that a colleague gives a linked task within two seconds of the user's move can be
 taken for Wrike's own doing. Comparing the size of the shift would catch that, but it would also ask without
 need wherever Wrike counts working days differently from us.
 

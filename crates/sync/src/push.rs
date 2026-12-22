@@ -14,7 +14,7 @@ use store::{
 };
 
 use crate::answers::Failure;
-use crate::decide::{Outcome, creates, subject};
+use crate::decide::{FRESH_TASK, Outcome, creates, subject};
 use crate::job::{Flight, Found, Job, Look, Subject, Want, What};
 use crate::line::Line;
 use crate::marks::Notes;
@@ -120,7 +120,9 @@ impl Engine {
     pub(crate) fn saw(&mut self, subject: Subject, at: Ms, found: Found) {
         let is_too_old = self.push.made.get(&subject).is_some_and(|made| at < *made);
         if !is_too_old && self.push.looks.get(&subject).is_none_or(|look| look.at <= at) {
-            self.push.looks.insert(subject, Look { at, came: self.now, found });
+            let before = self.push.looks.get(&subject).map_or(0, |look| look.slow);
+            let slow = if self.now - at > FRESH_TASK { before + 1 } else { 0 };
+            self.push.looks.insert(subject, Look { at, came: self.now, found, slow });
         }
     }
 
