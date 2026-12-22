@@ -1148,3 +1148,25 @@ These results override UNVERIFIED claims above.
 | Folder list rows | Include `createdDate`, `updatedDate`, `parentIds`, `workflowId`, `permalink`, `sharedIds` |
 | Description tags seen | `br li ul ol a label input b strong i em s span p h2 h3 table tr td img` (`label`+`input` are checklists) |
 | Comment tags seen | `a` (mentions and links) |
+
+## 22. Probed live with writes (2026-12-21)
+
+Two throwaway tasks in a private space were created, linked, moved and deleted. Like section 21, these
+results override UNVERIFIED claims above. Each was seen once, on one account.
+
+| Question | Result |
+|---|---|
+| Time per write | Create, change, link and delete each took 0.3 to 0.4 s |
+| Finding a new task by `metadata` | Works at once, so an uncertain create can be checked before it is sent again |
+| New task in the account-wide delta | Present at once |
+| Creating a dependency | Does **not** change `updatedDate` of either task. The task delta cannot see link changes made elsewhere |
+| Moving a predecessor later through the API | Wrike moves the dependent task too, before the next read. It keeps its duration and skips the weekend |
+| `updatedDate` of a task moved that way | Changes, so the delta reports it |
+| Moving the predecessor back | The dependent task also went back to its earlier dates |
+| Answer to `PUT /tasks/{id}` | Holds only the edited task, never the dependents that moved |
+| Dates sent without a time | Become 09:00 and 17:00 on the default schedule; two days are 960 minutes |
+| Deleting a task | Answer has scope `RbTask`, and `updatedDate` changes |
+| Deleted task in the deltas | Gone from the account-wide delta. Present at once in `/folders/{RbRoot}/tasks?descendants=true&updatedDate=…` |
+| Deleted task by id | Still readable, with scope `RbTask` |
+
+Not tested: deleting a link, and whether that changes `updatedDate`.

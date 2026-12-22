@@ -9,6 +9,9 @@ The engine is a deterministic step function without I/O. Full design: `docs/rese
 - One account-wide task delta replaces per-space deltas. ID scans still run per synced space.
 - Fetch by id in groups of at most 400.
 - Load the workflows of each space, not only the account's.
+- The task delta does not report new links (section 22), so links made elsewhere are found by a periodic scan
+  that reads `dependencyIds` for each synced space.
+- An uncertain create is checked with the `metadata` filter before it is sent again.
 
 **Why.** Wrike has no change feed, no conditional writes and no idempotency keys, so correctness has to
 come from recorded intent, checking uncertain results by reading, and periodic scans.
