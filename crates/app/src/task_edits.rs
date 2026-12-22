@@ -167,7 +167,7 @@ fn set_importance(tasks: &[Task], to: Importance) -> (String, Vec<Edit>) {
         .filter(|task| task.importance != to)
         .map(|task| Edit::SetImportance(task.id, to))
         .collect();
-    (format!("Importance set to {}", importance_text(to).to_lowercase()), changes)
+    (format!("Importance set to {}", importance_text(to)), changes)
 }
 
 /// The values that every task has.

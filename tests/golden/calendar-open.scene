@@ -1,0 +1,8 @@
+# As in the other views: a double click opens the task, then a click shows another.
+style light
+open "Harbor Drone" calendar
+click bar:"Live track overlay"
+expect-not "detail-title"
+double-click bar:"Live track overlay"
+expect "detail-title"
+click bar:"Depth filter tuning"

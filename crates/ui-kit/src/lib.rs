@@ -8,6 +8,7 @@
 //! |---|---|
 //! | People and status marks | [`Avatars`], [`Swatch`], or [`paint`] on a canvas |
 //! | Choose a person, status, folder or date | [`person_picker`], [`status_picker`], [`folder_picker`], [`date_picker`], opened with [`pop_at`] |
+//! | A layout for narrow windows | [`max_width`], which keeps the focus |
 //! | Controls in the filter bar | [`chip_button`], [`chip_menu`], [`chip_toggle`] |
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`Notice`] |
@@ -18,6 +19,7 @@
 //!
 //! Give widgets that a test clicks a name with `set_widget_name`; scenes find them by it.
 
+mod adapt;
 mod announce;
 mod chip;
 mod clock;
@@ -43,6 +45,7 @@ mod theme;
 mod toast;
 mod view;
 
+pub use adapt::max_width;
 pub use announce::announce;
 pub use chip::*;
 pub use clock::*;

@@ -3,6 +3,13 @@
 //! GTK crashes on its own `announce` without that bus, which other tests hide: they set
 //! `GTK_A11Y=none`. These run the way a desktop without it would.
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a helper that fails is a failed test"
+)]
+#![expect(clippy::print_stdout, reason = "the outer process reads that the test passed")]
+
 use std::cell::RefCell;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
@@ -88,11 +95,13 @@ fn on(desktop: Desktop, name: &str, a11y: Option<&str>, test: impl FnOnce()) {
 /// Lets GTK work until this is true.
 fn until(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(10);
+    // Wakes the loop, so that it looks again and notices the deadline.
+    let tick = glib::timeout_add_local(Duration::from_millis(5), || glib::ControlFlow::Continue);
     while !done() {
         assert!(Instant::now() < deadline, "waited too long: {what}");
-        glib::MainContext::default().iteration(false);
-        std::thread::sleep(Duration::from_millis(1));
+        glib::MainContext::default().iteration(true);
     }
+    tick.remove();
 }
 
 /// A window with a widget that has the focus, and a label that never had it.

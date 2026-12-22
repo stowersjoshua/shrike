@@ -1,9 +1,9 @@
 //! Follows the data: what a load, a colleague or a filter changes, and what to show instead.
 
 use adw::prelude::*;
-use model::{Filter, TaskId, TaskPatch};
+use model::{TaskId, TaskPatch};
 use timeline::{Input, Plan, Scale};
-use ui_kit::{Load, Position, add_way_out, empty_state};
+use ui_kit::{Load, Position, ViewKind, load_failed, nothing_to_show};
 
 use crate::view::{Gantt, Stale};
 
@@ -107,13 +107,8 @@ impl Gantt {
         let rows = self.chart.borrow().rows.len();
         let data = &self.context.data;
         let page = match data.load() {
-            Load::Failed(error) if rows == 0 => {
-                let page = empty_state("dialog-error-symbolic", "Could not load the tasks", &error);
-                let data = data.clone();
-                add_way_out(&page, "Try again", move || data.reload());
-                page
-            }
-            Load::Ready if rows == 0 => self.empty_page(),
+            Load::Failed(error) if rows == 0 => load_failed(data, &error),
+            Load::Ready if rows == 0 => nothing_to_show(&self.context, ViewKind::Gantt),
             _ => {
                 self.root.set_visible_child_name("chart");
                 return;
@@ -121,31 +116,5 @@ impl Gantt {
         };
         self.message.set_child(Some(&page));
         self.root.set_visible_child_name("message");
-    }
-
-    pub fn empty_page(&self) -> adw::StatusPage {
-        let options = self.context.options.clone();
-        let settings = options.get();
-        if self.context.data.tasks().tasks.is_empty() {
-            let text = "New tasks appear here, with a bar as soon as they have dates.";
-            let page = empty_state("view-gantt-symbolic", "No tasks yet", text);
-            let run = self.call(|this| this.context.navigate.new_task(ui_kit::Draft::default()));
-            add_way_out(&page, "New task", run);
-            page
-        } else if settings.filter != Filter::default() {
-            let text = "There are tasks here, but the filter hides all of them.";
-            let page = empty_state("edit-find-symbolic", "Nothing matches the filter", text);
-            add_way_out(&page, "Clear filter", move || {
-                options.update(|settings| settings.filter = Filter::default());
-            });
-            page
-        } else {
-            let text = "Completed tasks are hidden.";
-            let page = empty_state("view-gantt-symbolic", "Everything is done", text);
-            add_way_out(&page, "Show completed tasks", move || {
-                options.update(|settings| settings.show_completed = true);
-            });
-            page
-        }
     }
 }

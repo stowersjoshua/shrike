@@ -27,7 +27,7 @@
 //! theme FILE                 # replaces the theme file while the window is open, by renaming
 //! theme-in-place FILE        # writes into the same file instead
 //! theme-none                 # deletes it
-//! expect-color accent ab12cd # what canvases draw with, at most a second after `theme`
+//! expect-color accent ab12cd # what canvases draw with, soon after `theme`
 //! expect TARGET              # fails if it is not on screen
 //! expect-not TARGET
 //! ```

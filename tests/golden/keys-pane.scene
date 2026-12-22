@@ -1,0 +1,9 @@
+# Enter opens the pane and the keys go on in the view, also where the header gets narrower.
+size 1280x800
+open "Harbor Drone" table
+key Down
+key Down
+key Return
+wait 200
+key Down
+expect "4 edits need you"

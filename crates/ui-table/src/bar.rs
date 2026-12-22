@@ -124,7 +124,7 @@ impl Bulk {
                 content.append(&button);
             }
         }
-        let delete = icon_button("user-trash-symbolic", "Delete");
+        let delete = icon_button("user-trash-symbolic", "Move to the recycle bin");
         on_click(&delete, view, |view, _| view.delete());
         content.append(&delete);
         let root = gtk::ScrolledWindow::builder()

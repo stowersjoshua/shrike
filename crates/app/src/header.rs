@@ -2,10 +2,9 @@
 
 use adw::prelude::*;
 use gtk::glib;
-use ui_kit::{Clock, describe, icon_button};
+use ui_kit::{Clock, describe, icon_button, max_width};
 
 use crate::sync_button::SyncButton;
-use crate::window::max_width;
 
 #[derive(Clone, Debug)]
 pub struct Header {
@@ -109,11 +108,14 @@ impl Header {
         let (status, problems) =
             (self.sync.text.upcast_ref(), self.sync.problems_text.upcast_ref());
         let new = self.new_text.upcast_ref();
-        let medium = max_width(810.0);
-        let small = max_width(700.0);
-        let narrow = max_width(560.0);
+        // Where one is matters more than that all is well.
+        let wide = max_width(content, 980.0);
+        let medium = max_width(content, 810.0);
+        let small = max_width(content, 700.0);
+        let narrow = max_width(content, 560.0);
         for (breakpoint, hidden) in [
-            (&medium, &[location, status, problems][..]),
+            (&wide, &[location, status][..]),
+            (&medium, &[location, status, problems]),
             (&small, &[location, status, problems, new]),
             (&narrow, &[location, status, problems, new, self.switcher.upcast_ref()]),
         ] {
@@ -127,7 +129,7 @@ impl Header {
             breakpoint.connect_apply(move |_| sync.set_narrow(true));
             breakpoint.connect_unapply(move |_| again.set_narrow(false));
         }
-        for breakpoint in [medium, small, narrow] {
+        for breakpoint in [wide, medium, small, narrow] {
             content.add_breakpoint(breakpoint);
         }
     }

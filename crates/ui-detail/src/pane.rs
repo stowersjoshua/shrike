@@ -293,7 +293,7 @@ impl Pane {
                     &error.to_string(),
                 );
                 let weak = Rc::downgrade(self);
-                ui_kit::add_way_out(&page, "Try Again", move || {
+                ui_kit::add_way_out(&page, "Try again", move || {
                     if let Some(this) = weak.upgrade() {
                         this.load();
                     }

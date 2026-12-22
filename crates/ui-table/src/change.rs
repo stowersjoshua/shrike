@@ -124,7 +124,7 @@ pub fn date(
     catalog: &Catalog,
     today: Date,
 ) -> Option<Change> {
-    let name = if property == Property::Start { "Start" } else { "Due date" };
+    let name = if property == Property::Start { "Start date" } else { "Due date" };
     let what = match to {
         Some(to) => format!("{name} set to {}", format::short_date(to, today)),
         None => format!("{name} removed"),

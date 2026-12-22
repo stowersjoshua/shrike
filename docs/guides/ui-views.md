@@ -7,9 +7,31 @@ For tasks that own a `ui-*` crate.
 - Everything works with the keyboard; focus is always visible; canvases describe their parts with `ui_kit::describe`.
 - Speed: demo with 5,000 generated tasks must open the view within one frame budget of work on the main thread where possible (measure in release: build of the model, bind of a row or snapshot, and memory), scrolling must never rebuild; write the measurement as an ignored test or bench and report the numbers. The owner has a 360 Hz display, so per-frame work while scrolling has to stay under about 2 ms.
 - Live changes: a colleague's edit or a sync patch must not move the scroll position, close an editor or lose what is being typed.
+- Views feel like one application. See "The same in every view" below.
 - Never call `parent()` on a row's widget inside a list factory's bind (it destroys the row).
 - You own your view crate, golden scenes named `tests/golden/<view>-*.scene` with their .png/.txt, and ONE line in crates/app/src/views.rs that connects your view. Other views are being built at the same time: do not re-accept golden images of other scenes even if your view changes them (list them in the PR; the integrator does it). If ui-kit lacks something small and general you may add it there in its own commit; say so in the PR. Do not change behavior others rely on.
 - No scheduling, filtering, sorting or undo rules in UI code; `model`, `timeline` and `markup` have them. If you find a bug there, write a failing test and report it.
+
+## The same in every view
+
+What a click does:
+
+- A click selects a task and never opens it. Ctrl and Shift add to the selection, as in a list of files.
+- A double click does what Enter does: it opens the task in the detail pane, or goes to the folder. A folder opens in the view that was used there last, or else in the same kind of view.
+- While the pane is open, it shows the task at the cursor at once, also when the cursor moves by keyboard. The shell does this; a view only has to tell `Selection`.
+- In a table, a click on a value of the row that is already selected edits the value.
+- Results open with one click: search, the palette, Recent, Pending edits, and popovers that list tasks. There is nothing to select in them.
+- Space or `x` selects without a mouse. In My Work `x` completes, because that is what the list is for.
+
+Everything else:
+
+- Pages without tasks come from `ui_kit::nothing_to_show` and `ui_kit::load_failed`, so that they say and offer the same.
+- One name per command, whatever the view: "Select all tasks", "Expand all rows", "Move to the recycle bin". Use the same `id` too, because scenes and the palette find commands by it.
+- Say what changed as "Start date set to Jan 28", with values as they are shown elsewhere.
+- Dates and spans are written by `ui_kit::format`, weeks start on `ui_kit::first_weekday()`, and colors come from `Palette`, which knows about high contrast.
+- Breakpoints come from `ui_kit::max_width`. One made by hand loses the focus.
+- Tell a screen reader something with `ui_kit::announce`, never with GTK's `announce`, which ends the program on desktops without a bus for assistive technology.
+- `View::anchor` is told which property is edited. Return the place of that value, such as its cell, and the task only if the value is not on screen.
 
 ## Finishing
 

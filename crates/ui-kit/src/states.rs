@@ -2,8 +2,9 @@
 
 use gtk::glib;
 use gtk::prelude::*;
+use model::{Filter, Scope};
 
-use crate::describe;
+use crate::{Draft, LiveData, ViewContext, ViewKind, describe};
 
 /// A page for when there is nothing to show. Say why.
 pub fn empty_state(icon: &str, title: &str, description: &str) -> adw::StatusPage {
@@ -24,6 +25,50 @@ pub fn add_way_out(page: &adw::StatusPage, label: &str, run: impl Fn() + 'static
         .build();
     button.connect_clicked(move |_| run());
     page.set_child(Some(&button));
+}
+
+/// For [`crate::Load::Failed`], with a button that reads the tasks again.
+pub fn load_failed(data: &LiveData, error: &str) -> adw::StatusPage {
+    let page = empty_state("dialog-error-symbolic", "Could not load the tasks", error);
+    let data = data.clone();
+    add_way_out(&page, "Try again", move || data.reload());
+    page
+}
+
+/// Says why a view has no task to show, and offers the way out: a new task, no filter, or the
+/// completed ones.
+pub fn nothing_to_show(context: &ViewContext, kind: ViewKind) -> adw::StatusPage {
+    let options = context.options.clone();
+    let has_tasks = !context.data.tasks().tasks.is_empty();
+    if has_tasks && options.get().filter != Filter::default() {
+        let text = "There are tasks here, but the filter hides all of them.";
+        let page = empty_state("edit-find-symbolic", "Nothing matches the filter", text);
+        add_way_out(&page, "Clear filters", move || {
+            options.update(|settings| settings.filter = Filter::default());
+        });
+        page
+    } else if kind == ViewKind::MyWork {
+        let text = "Active tasks that are assigned to you appear here.";
+        empty_state("object-select-symbolic", "Nothing to do", text)
+    } else if has_tasks {
+        let text = "Completed and canceled tasks are hidden.";
+        let page = empty_state("object-select-symbolic", "Everything is done", text);
+        add_way_out(&page, "Show completed tasks", move || {
+            options.update(|settings| settings.show_completed = true);
+        });
+        page
+    } else {
+        let page = empty_state(kind.icon(), "No tasks yet", "New tasks appear here.");
+        let navigate = context.navigate.clone();
+        let folder = match context.data.scope() {
+            Some(Scope::Folder(id)) => Some(id),
+            _ => None,
+        };
+        add_way_out(&page, "New task", move || {
+            navigate.new_task(Draft { folder, ..Draft::default() });
+        });
+        page
+    }
 }
 
 /// A bar above the content for a state that lasts, such as being offline.

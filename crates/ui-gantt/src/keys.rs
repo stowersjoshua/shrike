@@ -146,14 +146,16 @@ impl Gantt {
                 View,
                 self.call(|this| this.fold_all(false)),
             )
-            .also("open unfold"),
+            .keys(&["plus", "equal", "KP_Add"])
+            .also("open unfold subtasks"),
             Command::new(
                 "collapse-all",
                 "Collapse all rows",
                 View,
                 self.call(|this| this.fold_all(true)),
             )
-            .also("close fold"),
+            .keys(&["minus", "KP_Subtract"])
+            .also("close fold subtasks"),
             Command::new(
                 "widen-list",
                 "Make the task list wider",
@@ -352,8 +354,12 @@ impl Gantt {
 
     fn open_cursor(&self) {
         let Some(at) = self.cursor_row() else { return };
-        let row = self.chart.borrow().row(at).copied();
-        match row.map(|row| row.item) {
+        let item = self.chart.borrow().row(at).map(|row| row.item);
+        self.open_item(item);
+    }
+
+    pub fn open_item(&self, item: Option<Item>) {
+        match item {
             Some(Item::Task(task)) => self.context.navigate.open_task(task),
             Some(Item::Folder(id)) => {
                 self.context.navigate.open_scope(model::Scope::Folder(id), None);

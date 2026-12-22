@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use model::{Scope, Task, TaskId, ViewSettings};
+use model::{FolderId, Scope, Task, TaskId, ViewSettings};
 use ui_kit::{
     Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Navigate,
     Notice, Position, Prefs, Selection, ThemeFile, Toasts, View, ViewContext, ViewKind,
-    ViewOptions, icon_button, places, pop_at,
+    ViewOptions, icon_button, max_width, places, pop_at,
 };
 
 use crate::commands::{DETAIL, Registry, TASK, VIEW};
@@ -103,7 +103,7 @@ impl Navigate for Navigator {
             Scope::MyWork => Page::MyWork,
             Scope::Folder(id) => {
                 let known = view.filter(|kind| ViewKind::FOLDER.contains(kind));
-                Page::Folder(id, known.unwrap_or_else(|| shell.local.last_view(id)))
+                Page::Folder(id, known.unwrap_or_else(|| shell.view_for(id)))
             }
         });
     }
@@ -354,7 +354,7 @@ impl Shell {
 
     fn window_breakpoints(&self) {
         for width in [DETAIL_OVERLAPS, SIDEBAR_OVERLAPS, ONE_PANE] {
-            let breakpoint = max_width(width);
+            let breakpoint = max_width(&self.window, width);
             breakpoint.add_setter(&self.inner, "collapsed", Some(&true.to_value()));
             if width <= SIDEBAR_OVERLAPS {
                 breakpoint.add_setter(&self.outer, "collapsed", Some(&true.to_value()));
@@ -508,7 +508,14 @@ impl Shell {
         self.leave();
         self.history.borrow_mut().visit(page);
         self.show(page.into());
+        self.focus_view();
         self.remember(page);
+    }
+
+    /// The view that was used last for the folder. A new one opens like the folder before it.
+    fn view_for(&self, folder: FolderId) -> ViewKind {
+        let shown = self.shown.get().filter(|kind| ViewKind::FOLDER.contains(kind));
+        self.local.last_view(folder).or(shown).unwrap_or(ViewKind::Table)
     }
 
     fn leave(&self) {
@@ -521,6 +528,7 @@ impl Shell {
         let place = step(&mut self.history.borrow_mut());
         if let Some(place) = place {
             self.show(place);
+            self.focus_view();
         }
     }
 
@@ -733,8 +741,7 @@ impl Shell {
     fn open(&self, item: Item) {
         match item {
             Item::Folder(id) if self.context.data.catalog().folders.contains_key(&id) => {
-                self.go(Page::Folder(id, self.local.last_view(id)));
-                self.focus_view();
+                self.go(Page::Folder(id, self.view_for(id)));
             }
             Item::Folder(_) => self.toasts.info("This folder no longer exists"),
             Item::Task(id) => {
@@ -1345,12 +1352,4 @@ impl Shell {
         }
         all
     }
-}
-
-pub fn max_width(width: f64) -> adw::Breakpoint {
-    adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-        adw::BreakpointConditionLengthType::MaxWidth,
-        width,
-        adw::LengthUnit::Sp,
-    ))
 }

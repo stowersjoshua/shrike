@@ -59,7 +59,7 @@ impl TableView {
         }
         let picked = self.this.clone();
         commands.extend([
-            command("select-all", "Select all", Tasks, &["<Control>a"], |t| t.select_all()),
+            command("select-all", "Select all tasks", Tasks, &["<Control>a"], |t| t.select_all()),
             command("select-none", "Clear the selection", Tasks, &["Escape"], |t| t.clear_picked())
                 .when(move || picked.upgrade().is_some_and(|this| this.has_picked())),
             on_tasks(command("move-dates", "Move the dates", Tasks, &["<Shift>d"], |this| {
@@ -72,13 +72,15 @@ impl TableView {
                 t.copy(true);
             }))
             .also("clipboard url"),
-            on_tasks(command("delete-tasks", "Delete", Tasks, &["Delete"], |t| t.delete()))
-                .also("remove trash recycle bin"),
-            command("open-all", "Expand all", View, &["plus", "equal", "KP_Add"], |t| {
+            on_tasks(command("delete-tasks", "Move to the recycle bin", Tasks, &["Delete"], |t| {
+                t.delete()
+            }))
+            .also("delete remove trash"),
+            command("expand-all", "Expand all rows", View, &["plus", "equal", "KP_Add"], |t| {
                 t.fold_all(true);
             })
             .also("unfold subtasks"),
-            command("close-all", "Collapse all", View, &["minus", "KP_Subtract"], |t| {
+            command("collapse-all", "Collapse all rows", View, &["minus", "KP_Subtract"], |t| {
                 t.fold_all(false);
             })
             .also("fold subtasks"),
@@ -368,7 +370,7 @@ impl TableView {
                 ("Location…", "task.set-folders"),
             ],
             &[("Copy", "view.copy-tasks"), ("Copy as links", "view.copy-links")],
-            &[("Delete", "view.delete-tasks")],
+            &[("Move to the recycle bin", "view.delete-tasks")],
         ];
         for entries in sections {
             let section = gio::Menu::new();
