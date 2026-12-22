@@ -1,0 +1,8 @@
+# A folder in no space is listed below the spaces, and opens like them.
+size 1100x700
+style light
+outside "Operations"
+open my-work
+click "Operations"+-96,0
+expect "Workshop move"
+click "Operations"

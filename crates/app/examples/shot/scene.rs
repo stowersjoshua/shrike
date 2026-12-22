@@ -11,6 +11,7 @@
 //! start-theme FILE           # the user's theme file; FILE is in tests/golden/themes
 //! account 3                  # somebody is signed in, with so many edits that Wrike lacks
 //! answer refused             # to a token or to signing out: ok, never, or a name in stage.rs
+//! outside "Operations"          # this space is a folder at the top of the account, in no space
 //! first-sync my-work Harbor  # has not finished: only these have tasks; nothing: no spaces yet
 //! uncertain                  # nobody knows whether a new task was created
 //! window sign-in             # instead of the main window: also running, slow, or a problem
@@ -66,6 +67,8 @@ pub struct Scene {
     pub kept: usize,
     pub answer: String,
     pub first_sync: Option<FirstSync>,
+    /// The title of a space that is a folder in no space instead.
+    pub outside: Option<String>,
     pub is_uncertain: bool,
     pub page: Option<Page>,
     pub steps: Vec<Step>,
@@ -159,6 +162,7 @@ impl Scene {
             kept: 0,
             answer: "ok".to_owned(),
             first_sync: None,
+            outside: None,
             is_uncertain: false,
             page: None,
             steps: Vec::new(),
@@ -225,6 +229,10 @@ impl Scene {
                     "nothing" => FirstSync::Nothing,
                     _ => FirstSync::Only(rest.to_vec()),
                 });
+                return Ok(());
+            }
+            "outside" => {
+                self.outside = Some(first()?.to_owned());
                 return Ok(());
             }
             "uncertain" => {
