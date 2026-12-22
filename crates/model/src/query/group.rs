@@ -7,6 +7,7 @@ use super::Context;
 use super::filter::{field_text, week_start};
 use super::sort::{Keys, Kind, MISSING, SortKey, importance, number, options_of};
 use crate::calendar::add_days;
+use crate::dates_input::format_duration;
 use crate::{
     Color, ContactId, FieldId, FieldValue, FolderId, Importance, Property, StatusGroup, StatusId,
     Task,
@@ -175,7 +176,7 @@ pub(super) fn label(key: Key, property: Property, cx: &Context) -> Label {
         Key::When(when) => when.title().to_owned(),
         Key::Month(first) => first.strftime("%B %Y").to_string(),
         Key::Minutes(minutes) => match property {
-            Property::Duration => days_text(*minutes),
+            Property::Duration => format_duration(*minutes),
             _ => field_text(&FieldValue::Duration(*minutes), cx).into_owned(),
         },
         Key::Checkbox(true) => "Yes".to_owned(),
@@ -189,14 +190,6 @@ pub(super) fn label(key: Key, property: Property, cx: &Context) -> Label {
         _ => None,
     };
     Label { key, title, color }
-}
-
-/// Working time in days, such as "1.5 days".
-fn days_text(minutes: i64) -> String {
-    let hundredths = (minutes * 100 + crate::MINUTES_PER_DAY / 2) / crate::MINUTES_PER_DAY;
-    let text = format!("{}.{:02}", hundredths / 100, hundredths % 100);
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "1" { "1 day".to_owned() } else { format!("{text} days") }
 }
 
 fn option_color(field: FieldId, value: &str, cx: &Context) -> Option<Color> {

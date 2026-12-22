@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use common::*;
 use model::query;
+use model::search::{Candidate, rank};
 use model::{Condition, ContactId, DateRange, Filter, Property, Sort, Test, ViewSettings};
 
 const RUNS: usize = 51;
@@ -94,5 +95,11 @@ fn views_of_20_000_tasks_fit_in_a_frame() {
     time("my work", &mut || {
         black_box(query::my_work(&tasks, &Filter::default(), &cx));
     });
+    for text in ["s", "sonar 12", "hdr", ""] {
+        time(&format!("palette: \"{text}\""), &mut || {
+            let titles = tasks.iter().map(|task| Candidate { title: &task.title, recent: None });
+            black_box(rank(text, titles, 50));
+        });
+    }
     assert!(slowest < Duration::from_millis(16), "slower than one frame at 60 Hz: {slowest:?}");
 }

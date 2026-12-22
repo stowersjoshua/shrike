@@ -7,8 +7,11 @@
 //! [`Backend`] (how the two sides talk).
 //!
 //! The logic that views and backends share sits in modules: [`replay`] (what an edit does to a
-//! task), [`query`] (filter, sort, group, arrange) and [`calendar`] (working days, moving tasks).
+//! task), [`query`] (filter, sort, group, arrange), [`calendar`] (working days, moving tasks),
+//! [`dates_input`] (typed dates and durations) and [`search`] (ranking titles in the palette).
 //! None of it reads a clock: today and the time zone are always parameters.
+//!
+//! With the feature `conformance` there is also a test suite that every [`Backend`] has to pass.
 
 mod backend;
 pub mod calendar;
