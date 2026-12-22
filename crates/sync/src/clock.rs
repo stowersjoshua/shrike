@@ -105,7 +105,7 @@ impl Engine {
         is_wrong: impl Fn(Ms) -> bool,
     ) -> Result<()> {
         self.push.is_stirred = true;
-        self.push.line.refresh(store)?;
+        self.push.line.refresh(store, self.now, self.wall)?;
         let mut waiting = Vec::new();
         for intent in self.push.line.all() {
             let wait = intent.next_at.map(|at| at.as_millisecond() - self.wall.as_millisecond());

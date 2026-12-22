@@ -129,6 +129,8 @@ pub(crate) enum Subject {
 #[derive(Clone, Debug)]
 pub(crate) struct Look {
     pub at: Ms,
+    /// When the answer came.
+    pub came: Ms,
     pub found: Found,
 }
 

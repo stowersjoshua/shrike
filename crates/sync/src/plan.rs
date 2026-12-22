@@ -4,10 +4,10 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use model::EditId;
+use model::{EditId, TaskId};
 use store::{Entity, Intent, IntentState, Store, StoreError, View};
 
-use crate::decide::{Judge, Outcome, Verdict};
+use crate::decide::{FRESH, Judge, Outcome, Verdict};
 use crate::job::{Job, Subject};
 use crate::line::Turn;
 use crate::moves::{Chains, Earlier};
@@ -43,7 +43,7 @@ struct Judged {
 impl Engine {
     /// Takes in what became of edits and links.
     pub(crate) fn notice_edits(&mut self, store: &mut Store) -> Result<()> {
-        self.push.is_stirred |= self.push.line.refresh(store)?;
+        self.push.is_stirred |= self.push.line.refresh(store, self.now, self.wall)?;
         self.push.is_stirred |= self.push.chains.refresh(store)?;
         Ok(())
     }
@@ -134,6 +134,9 @@ impl Engine {
         let free = PARALLEL_WRITES.saturating_sub(flying);
         let mut room = if is_quick { free } else { usize::MAX };
         let mut busy = 0;
+        // Tasks with an edit that waits only for a look at other tasks. The rest of their edits
+        // waits as well, so that they can share a request.
+        let mut looking: BTreeSet<Entity> = BTreeSet::new();
         // All edits of a task are looked at together, because some have to stay together. The
         // value says whether they are looked at closely.
         let mut begun: BTreeMap<Entity, bool> = BTreeMap::new();
@@ -162,7 +165,17 @@ impl Engine {
                 Turn::Ready if is_held => Verdict::Wait,
                 Turn::Ready => {
                     let is_close = *begun.entry(intent.entity).or_insert(room > 0);
-                    judge.queued(intent, !is_close)?
+                    match judge.queued(intent, !is_close)? {
+                        Verdict::Send => {
+                            let missing = self.unseen_followers(&view, chains, &judge, intent)?;
+                            judged.needs.extend(missing.iter().skip(1));
+                            let first = missing.first();
+                            looking.extend(first.map(|_| intent.entity));
+                            first
+                                .map_or(Verdict::Send, |(task, since)| Verdict::Look(*task, *since))
+                        }
+                        verdict => verdict,
+                    }
                 }
             };
             if matches!(verdict, Verdict::Send) {
@@ -191,6 +204,7 @@ impl Engine {
                 Verdict::Later(at) => {
                     judged.plan.wake = Some(judged.plan.wake.map_or(at, |wake| wake.min(at)));
                 }
+                Verdict::Send if looking.contains(&intent.entity) => {}
                 Verdict::Send => {
                     // A task must not lose its last place before it gets the new one.
                     let mut moves = line.naming(intent.entity).filter(|other| {
@@ -213,6 +227,34 @@ impl Engine {
         Ok(judged)
     }
 
+    /// What has to be read before an edit may move other tasks. Afterward, only a look from right
+    /// before tells what Wrike moved from what somebody else had changed until then.
+    fn unseen_followers(
+        &self,
+        view: &View<'_>,
+        chains: &mut Chains,
+        judge: &Judge<'_>,
+        intent: &Intent,
+    ) -> Result<Vec<(Subject, Ms)>> {
+        let since = self.push.line.since(intent.id).max(self.now - FRESH);
+        let mut missing = Vec::new();
+        for task in chains.followers(view, &self.push.line, &self.family, intent)? {
+            let subject = Subject::Task(task);
+            if judge.look(subject, since).is_none() && self.is_readable(view, task)? {
+                missing.push((subject, since));
+            }
+        }
+        Ok(missing)
+    }
+
+    /// Whether an answer about a task is to be expected. One that cannot be read must not hold up
+    /// the others.
+    pub(crate) fn is_readable(&self, view: &View<'_>, task: TaskId) -> Result<bool> {
+        let remote = self.push.line.remote(view, Entity::Task(task))?;
+        Ok(!self.reads.suspects.contains_key(&task)
+            && !remote.is_some_and(|id| self.reads.is_bad(&id)))
+    }
+
     pub(crate) fn judge_with<'a>(&'a self, view: &'a View<'a>) -> Result<Judge<'a>> {
         let me = match view.catalog()?.me {
             Some(me) => view.remote_contact(me)?,
@@ -220,7 +262,6 @@ impl Engine {
         };
         Ok(Judge {
             now: self.now,
-            wall: self.wall.as_millisecond(),
             view,
             push: &self.push,
             reads: &self.reads,

@@ -79,6 +79,11 @@ pub(crate) struct Notes {
     /// Dates that Wrike gave to a task because the user moved an earlier one. An edit that was
     /// made on top of the old dates does not conflict with them.
     pub moved: BTreeMap<EditId, Schedule>,
+    /// Edits that left, and when the task was last changed before that. If that is still so, the
+    /// edit did not arrive. New tasks are here as well, without a time.
+    pub sent: BTreeMap<EditId, Option<Timestamp>>,
+    /// Dates that Wrike made of those that the user asked for, where it had to correct them.
+    pub given: BTreeMap<EditId, Schedule>,
 }
 
 /// An edit that can make Wrike move other tasks.
@@ -87,6 +92,9 @@ pub(crate) struct Move {
     pub by: EditId,
     /// The dates of those tasks before.
     pub before: Vec<(TaskId, Schedule)>,
+    /// When those tasks were last changed before.
+    #[serde(default)]
+    pub updated: BTreeMap<TaskId, Timestamp>,
 }
 
 impl Marks {
