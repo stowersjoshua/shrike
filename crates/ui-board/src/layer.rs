@@ -203,7 +203,7 @@ impl DragLayer {
             let tall = text_height as f32 + 4.0;
             let wide = (text_width as f32 + 12.0).max(tall);
             let badge = Rect::new(width - wide + 7.0, -8.0, wide, tall);
-            paint::fill(snapshot, badge, tall / 2.0, palette.accent);
+            paint::fill(snapshot, badge, tall / 2.0, palette.accent_text_bg);
             let x = badge.x() + (wide - text_width as f32) / 2.0;
             text.draw(snapshot, &layout, (x, badge.y() + tall / 2.0), palette.accent_fg);
         }

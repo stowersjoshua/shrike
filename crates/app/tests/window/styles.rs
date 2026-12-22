@@ -85,14 +85,6 @@ impl Picture {
 const TEXT: f32 = 4.5;
 const SHAPE: f32 = 3.0;
 
-/// How much contrast this text needs at least.
-fn wanted(text: RGBA, below: RGBA, palette: &Palette) -> f32 {
-    let same = |a: RGBA, b: RGBA| (color::contrast(a, b) - 1.0).abs() < 0.01;
-    // White on the accent color, as GNOME has it in every button that suggests something.
-    let button = same(below, palette.accent) && same(text, palette.accent_fg);
-    if button { SHAPE } else { TEXT }
-}
-
 /// The contrast of a bar with what is around it. Its text does not reach the first rows of
 /// pixels, so what is there is its fill or its outline. A milestone is a diamond without text.
 fn outline(picture: &Picture, bar: &Rect, below: RGBA) -> f32 {
@@ -111,7 +103,6 @@ fn outline(picture: &Picture, bar: &Rect, below: RGBA) -> f32 {
 
 /// Text in this widget, the window or a popover, that is hard to read, and how much there is in all.
 fn unreadable(root: &gtk::Widget, picture: &Picture) -> Result<(Vec<String>, usize), Failure> {
-    let palette = Palette::current();
     let node = drawn(root).ok_or("nothing is drawn")?;
     let mut found = Vec::new();
     let everywhere = Rect::new(0.0, 0.0, root.width() as f32, root.height() as f32);
@@ -125,11 +116,10 @@ fn unreadable(root: &gtk::Widget, picture: &Picture) -> Result<(Vec<String>, usi
         let best = colors.iter().map(|(color, _)| color::contrast(*color, below));
         // Not text that something else covers.
         read += usize::from(best.fold(0.0, f32::max) > 1.0 + (ratio - 1.0) * 0.7);
-        let wanted = wanted(text.color, below, &palette);
-        if ratio < wanted {
+        if ratio < TEXT {
             let (at, text, below) = (text.at, text.color.to_str(), below.to_str());
             let place = format!("{},{}", at.x().round(), at.y().round());
-            let what = format!("text {text} on {below}: {ratio:.2}, not {wanted}");
+            let what = format!("text {text} on {below}: {ratio:.2}, not {TEXT}");
             bad.entry(what).or_insert(place);
         }
     }

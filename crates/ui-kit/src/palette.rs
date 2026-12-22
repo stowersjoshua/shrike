@@ -6,7 +6,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gtk::gdk::RGBA;
+use gtk::gdk::{self, RGBA};
 use gtk::glib;
 use gtk::prelude::*;
 use model::Color;
@@ -27,7 +27,7 @@ pub struct Palette {
     pub fg: RGBA,
     /// Secondary text.
     pub dim: RGBA,
-    /// Hints, and links between bars.
+    /// Outlines that say what something is, and links between bars. Never text.
     pub faint: RGBA,
     /// Separators and grid lines.
     pub line: RGBA,
@@ -35,6 +35,9 @@ pub struct Palette {
     /// Selection and focus only, never a status.
     pub accent: RGBA,
     pub accent_fg: RGBA,
+    /// The accent color behind text of the color [`Palette::accent_fg`], a little darker or
+    /// lighter if that is needed to read it.
+    pub accent_text_bg: RGBA,
     /// Background of a selected row.
     pub selected: RGBA,
     pub error: RGBA,
@@ -69,6 +72,9 @@ const PROBES: [&str; 18] = [
     "critical",
     "offtime",
 ];
+
+/// What WCAG asks for text, and a little more, because a screen rounds colors.
+const READABLE: f32 = 4.52;
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<Palette>>> = const { RefCell::new(None) };
@@ -142,6 +148,7 @@ impl Palette {
             hover,
             accent,
             accent_fg,
+            accent_text_bg: color::behind_text(accent, accent_fg, READABLE),
             selected,
             error,
             warning,
@@ -164,6 +171,37 @@ impl Palette {
     }
 }
 
+thread_local! {
+    /// What CSS cannot compute, as variables for the stylesheets.
+    static COMPUTED: (gtk::CssProvider, RefCell<String>) = Default::default();
+}
+
+/// Makes the computed colors known to the stylesheets, from now on and after every change.
+pub(crate) fn init(display: &gdk::Display) {
+    COMPUTED.with(|(provider, _)| {
+        // A theme file can still set them.
+        let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+        gtk::style_context_add_provider_for_display(display, provider, priority);
+    });
+    publish();
+}
+
+fn publish() {
+    let palette = Palette::current();
+    let css = format!(
+        ":root {{ --accent-text-bg-color: {}; --accent-text-away-color: {}; }}",
+        palette.accent_text_bg,
+        color::away_from(palette.accent_fg),
+    );
+    COMPUTED.with(|(provider, loaded)| {
+        // Loading makes GTK compute the style of every widget again.
+        if *loaded.borrow() != css {
+            provider.load_from_string(&css);
+            loaded.replace(css);
+        }
+    });
+}
+
 /// Forgets the colors and redraws everything. Called when any style source changes.
 pub(crate) fn invalidate() {
     CURRENT.set(None);
@@ -174,6 +212,7 @@ pub(crate) fn invalidate() {
     glib::idle_add_local_full(glib::Priority::HIGH, || {
         QUEUED.set(false);
         CURRENT.set(None);
+        publish();
         CHANGED.with(Clone::clone).emit(&());
         for window in gtk::Window::list_toplevels() {
             redraw(&window);

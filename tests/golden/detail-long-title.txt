@@ -336,17 +336,6 @@ window 0,0 1440x900
         importance "Mapping software" [Normal] 1084,871 100x28
         field "Mapping software / Subsystem" [Console] 1184,871 110x28
         field "Mapping software / Test site" 1294,871 110x28
-      row "Shared calibration target" 236,899 832x28
-        box "Shared calibration target" 236,899 30x28
-        title "Shared calibration target" 266,899 260x28
-        status "Shared calibration target" [In Progress] 526,899 130x28
-        assignee "Shared calibration target" [Cosmo Janda] 656,899 150x28
-        start "Shared calibration target" [Jan 12] 806,899 104x28
-        due "Shared calibration target" [Jan 22] 910,899 104x28
-        days "Shared calibration target" [9] 1014,899 70x28
-        importance "Shared calibration target" [Normal] 1084,899 100x28
-        field "Shared calibration target / Subsystem" [Sensors] 1184,899 110x28
-        field "Shared calibration target / Test site" 1294,899 110x28
       row "Columns" #table-header 236,85 832x30
         column "Title" 266,85 260x30
         column "Status" 526,85 130x30

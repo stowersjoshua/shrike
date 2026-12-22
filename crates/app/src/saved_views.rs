@@ -4,11 +4,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use gtk::glib;
 use gtk::prelude::*;
+use gtk::{gdk, glib};
 use model::{Backend, FolderId, Scope, ViewSettings};
 use serde::{Deserialize, Serialize};
-use ui_kit::{LiveData, View, ViewOptions, chip_button, describe, icon_button, pop_at};
+use ui_kit::{LiveData, View, ViewOptions, chip_button, describe, fit_narrow, icon_button, pop_at};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct SavedView {
@@ -142,11 +142,16 @@ impl SavedViews {
                 });
             }
         });
-        // A narrow window hides the chip, but the command still works.
-        let shown =
-            Some(self.button.clone().upcast()).filter(|button: &gtk::Widget| button.is_visible());
-        if let Some(anchor) = shown.or_else(|| self.button.parent()) {
-            pop_at(&popover, &anchor, None);
+        if self.button.is_visible() {
+            pop_at(&popover, &self.button, None);
+            return;
+        }
+        // A narrow window hides the chip, but the command still works. The place of the chip can be
+        // scrolled out of sight, where a popover would close at once, so it opens at the end of
+        // the bar.
+        if let Some(bar) = self.button.ancestor(gtk::ScrolledWindow::static_type()) {
+            let end = gdk::Rectangle::new(bar.width() - 1, 0, 1, bar.height());
+            pop_at(&popover, &bar, Some(end));
         }
     }
 
@@ -204,7 +209,7 @@ impl SavedViews {
             .css_classes(["saved-views"])
             .build();
         let popover = gtk::Popover::builder()
-            .child(&content)
+            .child(&fit_narrow(&content))
             .has_arrow(false)
             .css_classes(["picker"])
             .build();

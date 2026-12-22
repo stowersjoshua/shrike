@@ -6,8 +6,10 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Edit, EditBatch, LinkId, LinkKind, MINUTES_PER_DAY, TaskId};
-use timeline::{End, Hit, Point, check_link, describe_link, lag_text, parse_lag};
-use ui_kit::{Choice, Mark, Pick, describe, focus_after, picker, pop_at, task_menu};
+use timeline::{End, Hit, Point, check_link, describe_link, lag_text};
+use ui_kit::{
+    Choice, Mark, Pick, describe, fit_narrow, focus_after, picker, pop_at, read_lag, task_menu,
+};
 
 use crate::canvas::Layer;
 use crate::chart::Zone;
@@ -221,6 +223,8 @@ impl Gantt {
             .build();
         let names: Vec<&str> = KINDS.iter().map(|(_, name)| *name).collect();
         let kind = gtk::DropDown::from_strings(&names);
+        kind.set_list_factory(kind.factory().as_ref());
+        kind.set_factory(Some(&shortened_text()));
         let now = KINDS.iter().position(|(kind, _)| *kind == link.kind).unwrap_or(0);
         kind.set_selected(now as u32);
         describe::set_label(&kind, "Kind of link");
@@ -228,7 +232,7 @@ impl Gantt {
 
         let (lag, hint) = lag_field(link.lag);
         let shown = lag.text();
-        let lag_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let lag_row = adw::WrapBox::builder().child_spacing(8).line_spacing(8).build();
         lag_row.append(&lag);
         lag_row.append(&gtk::Label::new(Some("of work between")));
 
@@ -248,7 +252,7 @@ impl Gantt {
         content.append(&lag_row);
         content.append(&hint);
         content.append(&remove);
-        let popover = gtk::Popover::builder().child(&content).has_arrow(false).build();
+        let popover = gtk::Popover::builder().child(&fit_narrow(&content)).has_arrow(false).build();
 
         // Applied when the form closes, so that a kind and a lag are one edit.
         let keep = Rc::new(Cell::new(true));
@@ -279,7 +283,7 @@ impl Gantt {
         if let Some(text) = lag.delegate().and_downcast::<gtk::Text>() {
             let (popover, lag) = (popover.downgrade(), lag.downgrade());
             text.connect_activate(move |_| {
-                let understood = lag.upgrade().is_some_and(|lag| read_lag(&lag).is_some());
+                let understood = lag.upgrade().is_some_and(|lag| typed_lag(&lag).is_some());
                 if let Some(popover) = popover.upgrade().filter(|_| understood) {
                     popover.popdown();
                 }
@@ -295,7 +299,7 @@ impl Gantt {
                 let chosen = KINDS.get(kind.selected() as usize).map(|k| k.0);
                 let kind = chosen.filter(|kind| *kind != link.kind).unwrap_or(current.kind);
                 // The text also counts if it was not confirmed with Enter.
-                let typed = if lag.text() == shown { Some(current.lag) } else { read_lag(&lag) };
+                let typed = if lag.text() == shown { Some(current.lag) } else { typed_lag(&lag) };
                 let minutes = typed.unwrap_or(current.lag);
                 if typed.is_none() {
                     let text = lag.text();
@@ -354,7 +358,7 @@ impl Gantt {
         let move_it =
             gtk::Button::builder().label("Move").css_classes(["suggested-action"]).build();
         move_it.set_widget_name("chain-move");
-        let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let line = adw::WrapBox::builder().child_spacing(8).line_spacing(8).build();
         line.append(&days);
         line.append(&gtk::Label::new(Some("working days")));
         line.append(&move_it);
@@ -366,10 +370,16 @@ impl Gantt {
             Kind::Chain => format!("Move {tasks} and everything linked to {them}"),
             Kind::Move | Kind::Due => format!("Move {tasks}"),
         };
-        let title = gtk::Label::builder().label(title).xalign(0.0).css_classes(["heading"]).build();
+        let title = gtk::Label::builder()
+            .label(title)
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["heading"])
+            .build();
         let hint = gtk::Label::builder()
             .label(format!("A negative number moves {them} earlier."))
             .xalign(0.0)
+            .wrap(true)
             .css_classes(["dimmed", "caption"])
             .build();
         let content = gtk::Box::builder()
@@ -383,7 +393,7 @@ impl Gantt {
         content.append(&title);
         content.append(&line);
         content.append(&hint);
-        let popover = gtk::Popover::builder().child(&content).has_arrow(false).build();
+        let popover = gtk::Popover::builder().child(&fit_narrow(&content)).has_arrow(false).build();
 
         let weak = self.this.clone();
         let show = Rc::new(move |days: i64| {
@@ -436,6 +446,28 @@ impl Gantt {
     }
 }
 
+/// For the button of a drop-down with long texts, which GTK never shortens. Their begin and their
+/// end tell them apart.
+fn shortened_text() -> gtk::SignalListItemFactory {
+    let factory = gtk::SignalListItemFactory::new();
+    factory.connect_setup(|_, item| {
+        let label =
+            gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::Middle).build();
+        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+            item.set_child(Some(&label));
+        }
+    });
+    factory.connect_bind(|_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else { return };
+        let label = item.child().and_downcast::<gtk::Label>();
+        let text = item.item().and_downcast::<gtk::StringObject>();
+        if let (Some(label), Some(text)) = (label, text) {
+            label.set_text(&text.string());
+        }
+    });
+    factory
+}
+
 /// The most working days that a form moves by.
 const MOST_DAYS: i64 = 999;
 
@@ -444,8 +476,8 @@ const LAG: &str = "Type 2 d, 1.5 d or 4 h, or −1 d to overlap";
 /// In working days.
 const LONGEST_LAG: f64 = 999.0;
 
-fn read_lag(field: &gtk::SpinButton) -> Option<i64> {
-    let minutes = parse_lag(&field.text())?;
+fn typed_lag(field: &gtk::SpinButton) -> Option<i64> {
+    let minutes = read_lag(&field.text()).ok()?;
     let longest = LONGEST_LAG as i64 * MINUTES_PER_DAY;
     (-longest..=longest).contains(&minutes).then_some(minutes)
 }
@@ -459,7 +491,7 @@ fn lag_field(minutes: i64) -> (gtk::SpinButton, gtk::Label) {
     field.set_width_chars(9);
     field.set_numeric(false); // Units are letters.
     field.connect_input(|field| {
-        Some(read_lag(field).map(|minutes| minutes as f64 / MINUTES_PER_DAY as f64).ok_or(()))
+        Some(typed_lag(field).map(|minutes| minutes as f64 / MINUTES_PER_DAY as f64).ok_or(()))
     });
     let last = Cell::new(None);
     field.connect_output(move |field| {
@@ -467,7 +499,7 @@ fn lag_field(minutes: i64) -> (gtk::SpinButton, gtk::Label) {
         let same = last.replace(Some(minutes)) == Some(minutes);
         let text = lag_text(minutes);
         // Text that is not understood stays to be corrected, until a button changes the number.
-        if field.text() != text && !(same && read_lag(field).is_none()) {
+        if field.text() != text && !(same && typed_lag(field).is_none()) {
             field.set_text(&text);
         }
         glib::Propagation::Stop
@@ -486,7 +518,7 @@ fn lag_field(minutes: i64) -> (gtk::SpinButton, gtk::Label) {
         .build();
     let below = hint.downgrade();
     field.connect_changed(move |field| {
-        let wrong = read_lag(field).is_none();
+        let wrong = typed_lag(field).is_none();
         let Some(hint) = below.upgrade() else { return };
         if wrong {
             field.add_css_class("error");
@@ -503,4 +535,30 @@ fn lag_field(minutes: i64) -> (gtk::SpinButton, gtk::Label) {
         field.update_state(&[gtk::accessible::State::Invalid(state)]);
     });
     (field, hint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_lag_is_shown_in_a_form_that_can_be_typed() {
+        let cases = [
+            ("1.5 d", "1.5 d"),
+            ("4h", "4 h"),
+            ("0.5", "4 h"),
+            ("2", "2 d"),
+            ("−1 d", "−1 d"),
+            ("-2 h", "−2 h"),
+            ("+1d 2h", "1.25 d"),
+            ("1d 1h", "1 d 1 h"),
+            ("100 min", "1 h 40 min"),
+            ("", "0 d"),
+        ];
+        for (typed, shown) in cases {
+            let minutes = read_lag(typed).expect(typed);
+            assert_eq!(lag_text(minutes), shown);
+            assert_eq!(read_lag(shown), Ok(minutes), "{shown}");
+        }
+    }
 }

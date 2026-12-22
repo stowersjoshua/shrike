@@ -110,6 +110,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
 fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title("Notifications")
+        .name("notifications")
         .icon_name("preferences-system-notifications-symbolic")
         .build();
     let group = adw::PreferencesGroup::builder()

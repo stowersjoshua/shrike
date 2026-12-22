@@ -4,10 +4,12 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use model::dates_input::parse_duration;
-use model::{Catalog, Edit, EditBatch, MINUTES_PER_DAY, Schedule, StatusGroup, Task};
+use model::dates_input::{DurationInputError, read_duration};
+use model::{Catalog, Edit, EditBatch, MINUTES_PER_DAY, Schedule, StatusGroup, Task, limits};
 
-use crate::{Edits, LiveData, ViewContext, chip_button, describe, format};
+use crate::{
+    Edits, LiveData, ViewContext, announce, chip_button, chip_row, describe, format, picker,
+};
 
 /// A batch and what to say when it is stored.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,27 +96,42 @@ pub fn schedules(what: &str, tasks: &[Task], to: impl Fn(Schedule) -> Schedule) 
     })
 }
 
-/// Working days to move by, from text such as `3`, `-2d` or `1w`.
-pub fn parse_shift(text: &str) -> Option<i64> {
+/// Working days to move by, from text such as `3`, `-2d` or `1w`. The error says what to type
+/// instead.
+pub fn read_shift(text: &str) -> Result<i64, String> {
     let text = text.trim();
     let (sign, rest) = match text.strip_prefix(['-', '−']) {
         Some(rest) => (-1, rest),
         None => (1, text.strip_prefix('+').unwrap_or(text)),
     };
-    let minutes = parse_duration(rest)?;
-    (minutes % MINUTES_PER_DAY == 0 && minutes > 0).then_some(sign * minutes / MINUTES_PER_DAY)
+    match read_duration(rest) {
+        Ok(minutes) if minutes > 0 && minutes % MINUTES_PER_DAY == 0 => {
+            Ok(sign * minutes / MINUTES_PER_DAY)
+        }
+        Err(error @ DurationInputError::TooLong) => Err(error.to_string()),
+        _ => Err("Not a number of whole working days. Try 3, -2 or 1w.".to_owned()),
+    }
 }
+
+/// Why these tasks cannot move that far, if Wrike would refuse it.
+fn too_far(tasks: &[Task], days: i64, catalog: &Catalog) -> Option<String> {
+    let moved = tasks.iter().map(|task| catalog.calendar.move_by(task.schedule, days));
+    moved.filter_map(|schedule| limits::passed(&schedule)).next().map(|limit| format!("{limit}."))
+}
+
+const SHIFT_HINT: &str = "Working days. A minus moves to earlier dates.";
 
 /// Moves dates by a number of working days that is typed or clicked.
 pub fn shift_picker(tasks: Vec<Task>, cx: &ViewContext) -> gtk::Popover {
     let entry = gtk::Entry::builder().placeholder_text("3, -2 or 1w").build();
     describe::set_label(&entry, "Working days to move by");
     let hint = gtk::Label::builder()
-        .label("Working days. A minus moves to earlier dates.")
+        .label(SHIFT_HINT)
         .xalign(0.0)
+        .wrap(true)
         .css_classes(["dimmed", "caption"])
         .build();
-    let quick = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let quick = chip_row();
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(8)
@@ -123,25 +140,48 @@ pub fn shift_picker(tasks: Vec<Task>, cx: &ViewContext) -> gtk::Popover {
     content.append(&entry);
     content.append(&hint);
     content.append(&quick);
-    let popover =
-        gtk::Popover::builder().child(&content).has_arrow(false).css_classes(["picker"]).build();
+    let popover = picker::popover(&picker::fit_narrow(&content));
+    // The place of the hint says what is wrong, so that nothing moves.
+    let explain = {
+        let (entry, hint) = (entry.downgrade(), hint.downgrade());
+        move |why: Option<&str>| {
+            let (Some(entry), Some(hint)) = (entry.upgrade(), hint.upgrade()) else { return };
+            hint.set_text(why.unwrap_or(SHIFT_HINT));
+            if let Some(why) = why {
+                entry.add_css_class("error");
+                hint.set_css_classes(&["error", "caption"]);
+                announce(&hint, why);
+            } else {
+                entry.remove_css_class("error");
+                hint.set_css_classes(&["dimmed", "caption"]);
+            }
+        }
+    };
     let apply = {
         let (edits, data) = (cx.edits.clone(), cx.data.clone());
         let catalog = cx.data.catalog();
-        let popover = popover.downgrade();
+        let (popover, explain) = (popover.downgrade(), explain.clone());
         Rc::new(move |days: i64| {
+            let tasks = current(&tasks, &data);
+            if let Some(why) = too_far(&tasks, days, &catalog) {
+                explain(Some(&why));
+                return;
+            }
             if let Some(popover) = popover.upgrade() {
                 popover.popdown();
             }
-            submit(&edits, shift(&current(&tasks, &data), days, &catalog));
+            submit(&edits, shift(&tasks, days, &catalog));
         })
     };
-    entry.connect_changed(|entry| entry.remove_css_class("error"));
+    entry.connect_changed({
+        let explain = explain.clone();
+        move |_| explain(None)
+    });
     entry.connect_activate({
         let apply = apply.clone();
-        move |entry| match parse_shift(&entry.text()) {
-            Some(days) => apply(days),
-            None => entry.add_css_class("error"),
+        move |entry| match read_shift(&entry.text()) {
+            Ok(days) => apply(days),
+            Err(why) => explain(Some(&why)),
         }
     });
     for (label, days) in [("−1 week", -5), ("−1 day", -1), ("+1 day", 1), ("+1 week", 5)] {

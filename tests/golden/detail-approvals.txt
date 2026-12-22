@@ -571,17 +571,6 @@ window 0,0 1180x1500
         importance "Report for the river authority" [Normal] 1084,1459 100x28
         field "Report for the river authority / Subsystem" 1184,1459 110x28
         field "Report for the river authority / Test site" 1294,1459 110x28
-      row "Figures" 236,1487 944x28
-        box "Figures" 236,1487 30x28
-        title "Figures" 266,1487 260x28
-        status "Figures" [Backlog] 526,1487 130x28
-        assignee "Figures" [Odalys Fenn] 656,1487 150x28
-        start "Figures" [Apr 5] 806,1487 104x28
-        due "Figures" [Apr 16] 910,1487 104x28
-        days "Figures" [10] 1014,1487 70x28
-        importance "Figures" [Normal] 1084,1487 100x28
-        field "Figures / Subsystem" 1184,1487 110x28
-        field "Figures / Test site" 1294,1487 110x28
       row "Columns" #table-header 236,85 944x30
         column "Title" 266,85 260x30
         column "Status" 526,85 130x30
