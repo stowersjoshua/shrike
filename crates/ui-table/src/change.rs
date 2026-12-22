@@ -2,6 +2,7 @@
 
 use jiff::civil::Date;
 use model::dates_input::{format_duration, parse_duration};
+use model::fields_input::{format_clock_time, parse_clock_time, parse_number};
 use model::query::{Key, When};
 use model::{
     Catalog, ContactId, Edit, EditBatch, Field, FieldId, FieldKind, FieldValue, FolderId,
@@ -264,7 +265,7 @@ impl Typed {
                     text.clone()
                 }
                 Some(FieldValue::Choice(text)) => text.clone(),
-                Some(FieldValue::Duration(minutes)) => clock_text(*minutes),
+                Some(FieldValue::Duration(minutes)) => format_clock_time(*minutes),
                 _ => String::new(),
             },
         }
@@ -317,61 +318,15 @@ pub fn parse_field(text: &str, kind: &FieldKind) -> Result<Option<FieldValue>, S
     }
     Ok(Some(match kind {
         FieldKind::Number { .. } | FieldKind::Percentage { .. } | FieldKind::Currency { .. } => {
-            FieldValue::Number(parse_number(text).ok_or("Not a number. Try 1250.5.")?)
+            FieldValue::Number(parse_number(text).map_err(|error| error.to_string())?)
         }
         FieldKind::Duration => {
-            FieldValue::Duration(parse_clock(text).ok_or("Not a time. Try 1:30, 2h or 45m.")?)
+            FieldValue::Duration(parse_clock_time(text).map_err(|error| error.to_string())?)
         }
         FieldKind::Dropdown { .. } => FieldValue::Choice(text.to_owned()),
         FieldKind::Text => FieldValue::Text(text.to_owned()),
         _ => return Err("This field cannot be typed.".to_owned()),
     }))
-}
-
-/// Plain decimal text. A comma is accepted only where it can mean nothing but thousands.
-fn parse_number(text: &str) -> Option<String> {
-    let text = text.trim_end_matches('%').trim().replace([' ', '\u{a0}'], "").replace('−', "-");
-    let (sign, digits) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.as_str()),
-    };
-    let (whole, rest) = digits.split_once('.').map_or((digits, None), |(a, b)| (a, Some(b)));
-    let groups: Vec<_> = whole.split(',').collect();
-    let grouped = groups.len() == 1
-        || (!groups[0].is_empty() && groups[0].len() <= 3)
-            && groups[1..].iter().all(|group| group.len() == 3);
-    let whole = groups.concat();
-    let is_digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    let some = !whole.is_empty() || rest.is_some_and(|rest| !rest.is_empty());
-    if !grouped || !some || !is_digits(&whole) || !rest.is_none_or(is_digits) {
-        return None;
-    }
-    let whole = if whole.is_empty() { "0" } else { whole.as_str() };
-    Some(match rest.filter(|rest| !rest.is_empty()) {
-        Some(rest) => format!("{sign}{whole}.{rest}"),
-        None => format!("{sign}{whole}"),
-    })
-}
-
-/// Minutes of clock time: `1:30`, `2h`, `1h 15m`, `45m`. A bare number means hours.
-fn parse_clock(text: &str) -> Option<i64> {
-    let text = text.to_lowercase();
-    if let Some((hours, minutes)) = text.split_once(':') {
-        let (hours, minutes) = (hours.trim().parse::<u32>().ok()?, minutes.trim());
-        let minutes = minutes.parse::<u32>().ok().filter(|m| *m < 60 && minutes.len() == 2)?;
-        return Some(i64::from(hours) * 60 + i64::from(minutes));
-    }
-    if let Ok(hours) = text.trim().replace(',', ".").parse::<f64>() {
-        return (0.0..100_000.0).contains(&hours).then(|| (hours * 60.0).round() as i64);
-    }
-    // Days and weeks would be working time, which this is not.
-    if text.contains(['d', 'w']) { None } else { parse_duration(&text) }
-}
-
-fn clock_text(minutes: i64) -> String {
-    let sign = if minutes < 0 { "-" } else { "" };
-    let minutes = minutes.unsigned_abs();
-    format!("{sign}{}:{:02}", minutes / 60, minutes % 60)
 }
 
 /// Whether a new task can be put into this group right away.
