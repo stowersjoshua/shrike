@@ -208,39 +208,42 @@ window 0,0 1440x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1440x900
-    list 454,240 532x164
-      listitem 454,240 532x55
-        label "Name" 468,250 504x14
-        label "Mara Okafor" 468,267 504x16
-      listitem 454,295 532x55
-        label "Company" 468,305 504x14
-        label "Tidewater Robotics" 468,322 504x16
-      listitem 454,350 532x54
-        label "Address" 468,360 504x14
-        label "app-eu.wrike.com" 468,377 504x16
-    label "The token is in your keyring. You can revoke it in Wrike at any time." 454,428 532x19
-    list 454,459 532x44
-      button 454,459 532x44
-        label "Enter a new access token" 638,461 164x40
-    label "Removes the token and all data of this account from this computer." 454,527 532x19
-    list 454,558 532x44
-      button 454,558 532x44
-        label "Sign out…" 687,560 66x40
-    tablist 457,176 525x34
-      tab 457,176 129x34
-        presentation "applications-graphics-symbolic" 471,185 16x16
-        label "Appearance" 493,185 78x16
-      tab 589,176 129x34
-        presentation "preferences-system-notifications-symbolic" 601,185 16x16
-        label "Notifications" 623,185 83x16
-      tab 721,176 129x34
-        presentation "space-symbolic" 750,185 16x16
-        label "Spaces" 772,185 48x16
-      tab [checked] 853,176 129x34
-        presentation "avatar-default-symbolic" 879,185 16x16
-        label "Account" 901,185 54x16
-    button 1000,176 34x34
-      presentation "window-close-symbolic" 1005,181 24x24
+    list 438,240 563x164
+      listitem 438,240 563x55
+        label "Name" 452,250 535x14
+        label "Mara Okafor" 452,267 535x16
+      listitem 438,295 563x55
+        label "Company" 452,305 535x14
+        label "Tidewater Robotics" 452,322 535x16
+      listitem 438,350 563x54
+        label "Address" 452,360 535x14
+        label "app-eu.wrike.com" 452,377 535x16
+    label "The token is in your keyring. You can revoke it in Wrike at any time." 438,428 563x19
+    list 438,459 563x44
+      button 438,459 563x44
+        label "Enter a new access token" 637,461 164x40
+    label "Removes the token and all data of this account from this computer." 438,527 563x19
+    list 438,558 563x44
+      button 438,558 563x44
+        label "Sign out…" 686,560 66x40
+    tablist 391,176 657x34
+      tab 391,176 129x34
+        presentation "applications-graphics-symbolic" 405,185 16x16
+        label "Appearance" 427,185 78x16
+      tab 523,176 129x34
+        presentation "preferences-system-notifications-symbolic" 535,185 16x16
+        label "Notifications" 557,185 83x16
+      tab 655,176 129x34
+        presentation "space-symbolic" 684,185 16x16
+        label "Spaces" 706,185 48x16
+      tab 787,176 129x34
+        presentation "mail-attachment-symbolic" 825,185 16x16
+        label "Files" 847,185 31x16
+      tab [checked] 919,176 129x34
+        presentation "avatar-default-symbolic" 945,185 16x16
+        label "Account" 967,185 54x16
+    button 1060,176 34x34
+      presentation "window-close-symbolic" 1065,181 24x24
   alertdialog 0,0 1440x900
     label "Not signed out" 580,396 280x22
     label "The keyring is locked. Unlock it and try again." 556,428 328x19

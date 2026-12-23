@@ -1,0 +1,17 @@
+window 0,0 640x800
+  group #viewer 0,0 640x800
+    generic #viewer-place 0,46 640x712
+      textbox "notes.txt" #viewer-text [focused] 0,46 640x712
+    label "notes.txt" #viewer-name 292,7 56x16
+    label "612 bytes" #viewer-about 292,23 56x16
+    button "Save as…" #viewer-save 509,8 36x30
+      presentation "document-save-symbolic" 519,15 16x16
+    button "Open with another application" #viewer-open 551,8 36x30
+      presentation "adw-external-link-symbolic" 561,15 16x16
+    button "Close the file" #viewer-close 593,8 36x30
+      presentation "window-close-symbolic" 603,15 16x16
+    button "Previous file" #viewer-back 261,764 30x30
+      presentation "go-previous-symbolic" 261,771 30x16
+    label "5 of 9" #viewer-position 291,764 59x30
+    button "Next file" #viewer-next 350,764 30x30
+      presentation "go-next-symbolic" 350,771 30x16

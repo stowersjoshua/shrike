@@ -1,0 +1,6 @@
+size 1280x900
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+sync offline
+click "notes.txt"
+expect "Try again"

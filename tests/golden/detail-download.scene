@@ -1,0 +1,9 @@
+# The row keeps its place while the file is on its way.
+style dark
+download 3892000 9730004
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+scroll detail-pane 400
+click "probe-manual.pdf"
+wait 600
+expect "Cancel the download of probe-manual.pdf"

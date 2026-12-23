@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::process::Command;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use adw::prelude::*;
@@ -121,6 +121,8 @@ async fn play(
         demo: demo.clone(),
         first_sync: scene.first_sync.clone(),
         is_uncertain: scene.is_uncertain,
+        download: scene.download,
+        downloads: Mutex::default(),
     });
     let account: Rc<dyn Account> = Rc::new(StandIn {
         person: scene.account.map(|_| stage::person()),

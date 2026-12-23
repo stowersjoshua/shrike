@@ -1,0 +1,24 @@
+window 0,0 1280x900
+  group #viewer 0,0 1280x900
+    generic #viewer-place 0,46 1280x812
+      img "profile-plot.png" #viewer-picture [focused] 0,46 1280x812
+        picture "profile-plot.png" [480 × 300 at 100%] 400,302 480x300
+    label "profile-plot.png" #viewer-name 588,7 104x16
+    label "480 × 300 · 240 kB" #viewer-about 588,23 104x16
+    button "Save as…" #viewer-save 1149,8 36x30
+      presentation "document-save-symbolic" 1159,15 16x16
+    button "Open with another application" #viewer-open 1191,8 36x30
+      presentation "adw-external-link-symbolic" 1201,15 16x16
+    button "Close the file" #viewer-close 1233,8 36x30
+      presentation "window-close-symbolic" 1243,15 16x16
+    button "Previous file" #viewer-back 581,864 30x30
+      presentation "go-previous-symbolic" 581,871 30x16
+    label "3 of 9" #viewer-position 611,864 59x30
+    button "Next file" #viewer-next 670,864 30x30
+      presentation "go-next-symbolic" 670,871 30x16
+    button "Smaller" #viewer-smaller 1159,864 30x30
+      presentation "zoom-out-symbolic" 1159,871 30x16
+    button "100%, change to fit or real size" #viewer-scale 1189,864 55x30
+      label "100%" 1193,864 47x30
+    button "Larger" #viewer-larger 1244,864 30x30
+      presentation "zoom-in-symbolic" 1244,871 30x16

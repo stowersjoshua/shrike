@@ -39,6 +39,7 @@ ui-board.workspace = true
 ui-gantt.workspace = true
 ui-detail.workspace = true
 ui-calendar.workspace = true
+ui-viewer.workspace = true
 
 [build-dependencies]
 glib-build-tools.workspace = true

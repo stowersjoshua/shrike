@@ -1,5 +1,7 @@
 //! The preferences dialog. Every change applies at once.
 
+mod files;
+
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
@@ -17,6 +19,7 @@ use crate::sign_out::Kept;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Spaces,
+    Files,
     Account,
 }
 
@@ -24,6 +27,7 @@ impl Tab {
     pub fn id(self) -> &'static str {
         match self {
             Self::Spaces => "spaces",
+            Self::Files => "files",
             Self::Account => "account",
         }
     }
@@ -36,13 +40,18 @@ pub fn dialog(
     theme: Option<&ThemeFile>,
     signed_in: Option<&Rc<dyn Account>>,
 ) -> adw::PreferencesDialog {
-    // Without a height of its own, a narrow window shows a low sheet that hides "Sign out…".
-    let dialog =
-        adw::PreferencesDialog::builder().search_enabled(false).content_height(560).build();
+    // Without a height of its own, a narrow window shows a low sheet that hides "Sign out…". In less
+    // than this width, five pages have their switcher at the bottom.
+    let dialog = adw::PreferencesDialog::builder()
+        .search_enabled(false)
+        .content_width(760)
+        .content_height(560)
+        .build();
     dialog.set_widget_name("preferences");
     dialog.add(&appearance(prefs, theme));
     dialog.add(&notifications(data, toasts));
     dialog.add(&spaces(data, toasts));
+    dialog.add(&files::page(data, toasts));
     if let Some(signed_in) = signed_in
         && let Some(person) = signed_in.person()
     {

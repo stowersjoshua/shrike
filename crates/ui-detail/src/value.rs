@@ -75,22 +75,6 @@ fn clock_time(minutes: i64) -> String {
     }
 }
 
-/// Bytes for people: "18 kB", "1.9 GB".
-pub(crate) fn file_size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["bytes", "kB", "MB", "GB", "TB"];
-    let mut size = bytes as f64;
-    let mut unit = 0;
-    while size >= 999.5 && unit + 1 < UNITS.len() {
-        size /= 1000.0;
-        unit += 1;
-    }
-    if unit > 0 && size < 9.95 {
-        format!("{size:.1} {}", UNITS[unit])
-    } else {
-        format!("{size:.0} {}", UNITS[unit])
-    }
-}
-
 #[cfg(test)]
 #[expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
 mod tests {
@@ -115,14 +99,5 @@ mod tests {
         assert_eq!(clock_time(450), "7 h 30 min");
         assert_eq!(clock_time(-90), "−1 h 30 min");
         assert_eq!(clock_time(31_680), "528 h");
-    }
-
-    #[test]
-    fn sizes_are_short() {
-        assert_eq!(file_size(612), "612 bytes");
-        assert_eq!(file_size(18_204), "18 kB");
-        assert_eq!(file_size(3_481_220), "3.5 MB");
-        assert_eq!(file_size(1_932_735_283), "1.9 GB");
-        assert_eq!(file_size(999_900), "1.0 MB");
     }
 }

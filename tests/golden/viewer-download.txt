@@ -1,0 +1,21 @@
+window 0,0 1280x900
+  group #viewer 0,0 1280x900
+    generic #viewer-place 0,46 1280x812
+      label "Getting the file" 530,386 220x16
+      progressbar "Download of winch.jpg" 530,414 220x8
+      label "1.4 MB of 3.5 MB" #viewer-progress 530,434 220x16
+      button "Cancel the download" #viewer-cancel [focused] 585,474 109x44
+        label "Cancel" 617,484 45x24
+    label "winch.jpg" #viewer-name 609,7 62x16
+    label "3.5 MB" #viewer-about 609,23 62x16
+    button "Save as…" #viewer-save 1149,8 36x30
+      presentation "document-save-symbolic" 1159,15 16x16
+    button "Open with another application" #viewer-open 1191,8 36x30
+      presentation "adw-external-link-symbolic" 1201,15 16x16
+    button "Close the file" #viewer-close 1233,8 36x30
+      presentation "window-close-symbolic" 1243,15 16x16
+    button "Previous file" #viewer-back 581,864 30x30
+      presentation "go-previous-symbolic" 581,871 30x16
+    label "4 of 9" #viewer-position 611,864 59x30
+    button "Next file" #viewer-next 670,864 30x30
+      presentation "go-next-symbolic" 670,871 30x16

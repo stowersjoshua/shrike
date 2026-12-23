@@ -88,6 +88,7 @@ dependencies = [
  "ui-gantt",
  "ui-kit",
  "ui-table",
+ "ui-viewer",
  "wayland-client",
  "wayland-protocols-misc",
  "wayland-protocols-wlr",
@@ -3046,6 +3047,17 @@ dependencies = [
  "libadwaita",
  "model",
  "serde_json",
+ "tracing",
+ "ui-kit",
+]
+
+[[package]]
+name = "ui-viewer"
+version = "0.2.0"
+dependencies = [
+ "gtk4",
+ "libadwaita",
+ "model",
  "tracing",
  "ui-kit",
 ]

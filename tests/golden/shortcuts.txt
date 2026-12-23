@@ -343,469 +343,518 @@ window 0,0 1280x900
       label "View" 744,106 32x24
     togglebutton 794,103 80x30
       label "Timeline" 806,106 56x24
-    label "General" 382,166 516x16
-    list 382,197 516x494
-      listitem 382,197 516x55
-        label "Go to or do anything" 394,216 410x16
-        label 813,210 73x28
-          label "Ctrl" 813,210 35x28
-          label "K" 854,210 32x28
-      listitem 382,252 516x55
-        label "Search descriptions and comments" 394,271 364x16
-        label 767,265 119x28
-          label "Ctrl" 767,265 35x28
-          label "Shift" 808,265 40x28
-          label "F" 854,265 32x28
-      listitem 382,307 516x55
-        label "Undo" 394,326 410x16
-        label 813,320 73x28
-          label "Ctrl" 813,320 35x28
-          label "Z" 854,320 32x28
-      listitem 382,362 516x55
-        label "Redo" 394,381 364x16
-        label 767,375 119x28
-          label "Ctrl" 767,375 35x28
-          label "Shift" 808,375 40x28
-          label "Z" 854,375 32x28
-      listitem 382,417 516x55
-        label "Sync now" 394,436 410x16
-        label 813,430 73x28
-          label "Ctrl" 813,430 35x28
-          label "R" 854,430 32x28
-      listitem 382,472 516x55
-        label "Preferences" 394,491 410x16
-        label 813,485 73x28
-          label "Ctrl" 813,485 35x28
-          label "," 854,485 32x28
-      listitem 382,527 516x55
-        label "Keyboard shortcuts" 394,546 410x16
-        label 813,540 73x28
-          label "Ctrl" 813,540 35x28
-          label "?" 854,540 32x28
-      listitem 382,582 516x55
-        label "Open the menu" 394,601 446x16
-        label 849,595 37x28
-          label "F10" 849,595 37x28
-      listitem 382,637 516x54
-        label "Quit" 394,656 320x16
-        label 723,650 163x28
-          label "Ctrl" 723,650 35x28
-          label "Q" 764,650 32x28
-          label "/" 802,650 5x28
-          label "Ctrl" 813,650 35x28
-          label "W" 854,650 32x28
-    label "Navigation" 382,724 516x16
-    list 382,755 516x604
-      listitem 382,755 516x55
-        label "Recent items" 394,774 410x16
-        label 813,768 73x28
-          label "Ctrl" 813,768 35x28
-          label "E" 854,768 32x28
-      listitem 382,810 516x55
-        label "Back" 394,829 413x16
-        label 816,823 70x28
-          label "Alt" 816,823 32x28
-          label "←" 854,823 32x28
-      listitem 382,865 516x55
-        label "Forward" 394,884 413x16
-        label 816,878 70x28
-          label "Alt" 816,878 32x28
-          label "→" 854,878 32x28
-      listitem 382,920 516x55
-        label "Go to the folder above" 394,939 413x16
-        label 816,933 70x28
-          label "Alt" 816,933 32x28
-          label "↑" 854,933 32x28
-      listitem 382,975 516x55
-        label "Next pane" 394,994 451x16
-        label 854,988 32x28
-          label "F6" 854,988 32x28
-      listitem 382,1030 516x55
-        label "Star or unstar this folder" 394,1049 410x16
-        label 813,1043 73x28
-          label "Ctrl" 813,1043 35x28
-          label "D" 854,1043 32x28
-      listitem 382,1085 516x55
-        label "Go to My Work" 394,1104 410x16
-        label 813,1098 73x28
-          label "Ctrl" 813,1098 35x28
-          label "1" 854,1098 32x28
-      listitem 382,1140 516x55
-        label "Go to Table" 394,1159 410x16
-        label 813,1153 73x28
-          label "Ctrl" 813,1153 35x28
-          label "2" 854,1153 32x28
-      listitem 382,1195 516x55
-        label "Go to Board" 394,1214 410x16
-        label 813,1208 73x28
-          label "Ctrl" 813,1208 35x28
-          label "3" 854,1208 32x28
-      listitem 382,1250 516x55
-        label "Go to Gantt" 394,1269 410x16
-        label 813,1263 73x28
-          label "Ctrl" 813,1263 35x28
-          label "4" 854,1263 32x28
-      listitem 382,1305 516x54
-        label "Go to Calendar" 394,1324 410x16
-        label 813,1318 73x28
-          label "Ctrl" 813,1318 35x28
-          label "5" 854,1318 32x28
-    label "Tasks" 382,1392 516x16
-    list 382,1423 516x1704
-      listitem 382,1423 516x55
-        label "New task" 394,1442 410x16
-        label 813,1436 73x28
-          label "Ctrl" 813,1436 35x28
-          label "N" 854,1436 32x28
-      listitem 382,1478 516x55
-        label "New subtask" 394,1497 364x16
-        label 767,1491 119x28
-          label "Ctrl" 767,1491 35x28
-          label "Shift" 808,1491 40x28
-          label "N" 854,1491 32x28
-      listitem 382,1533 516x55
-        label "Open in Wrike" 394,1552 364x16
-        label 767,1546 119x28
-          label "Ctrl" 767,1546 35x28
-          label "Shift" 808,1546 40x28
-          label "O" 854,1546 32x28
-      listitem 382,1588 516x55
-        label "Copy link" 394,1607 364x16
-        label 767,1601 119x28
-          label "Ctrl" 767,1601 35x28
-          label "Shift" 808,1601 40x28
-          label "C" 854,1601 32x28
-      listitem 382,1643 516x55
-        label "Set the status" 394,1662 451x16
-        label 854,1656 32x28
-          label "S" 854,1656 32x28
-      listitem 382,1698 516x55
-        label "Assign people" 394,1717 451x16
-        label 854,1711 32x28
-          label "A" 854,1711 32x28
-      listitem 382,1753 516x55
-        label "Set the due date" 394,1772 451x16
-        label 854,1766 32x28
-          label "D" 854,1766 32x28
-      listitem 382,1808 516x55
-        label "Set the importance" 394,1827 451x16
-        label 854,1821 32x28
-          label "P" 854,1821 32x28
-      listitem 382,1863 516x55
-        label "Change the location" 394,1882 451x16
-        label 854,1876 32x28
-          label "L" 854,1876 32x28
-      listitem 382,1918 516x55
-        label "Write a comment" 394,1937 451x16
-        label 854,1931 32x28
-          label "C" 854,1931 32x28
-      listitem 382,1973 516x55
-        label "Rename the task" 394,1992 451x16
-        label 854,1986 32x28
-          label "F2" 854,1986 32x28
-      listitem 382,2028 516x55
-        label "Edit the description" 394,2047 451x16
-        label 854,2041 32x28
-          label "E" 854,2041 32x28
-      listitem 382,2083 516x55
-        label "Add a subtask" 394,2102 451x16
-        label 854,2096 32x28
-          label "+" 854,2096 32x28
-      listitem 382,2138 516x55
-        label "Open the task" 394,2157 451x16
-        label 854,2151 32x28
-          label "⏎" 854,2151 32x28
-      listitem 382,2193 516x55
-        label "Change the value at the cursor" 394,2212 451x16
-        label 854,2206 32x28
-          label "F2" 854,2206 32x28
-      listitem 382,2248 516x55
-        label "Select or deselect" 394,2267 451x16
-        label 854,2261 32x28
-          label "X" 854,2261 32x28
-      listitem 382,2303 516x55
-        label "Complete" 394,2322 410x16
-        label 813,2316 73x28
-          label "Ctrl" 813,2316 35x28
-          label "⏎" 854,2316 32x28
-      listitem 382,2358 516x55
-        label "Select all tasks" 394,2377 410x16
-        label 813,2371 73x28
-          label "Ctrl" 813,2371 35x28
-          label "A" 854,2371 32x28
-      listitem 382,2413 516x55
-        label "Clear the selection" 394,2432 425x16
-        label 828,2426 58x28
-          label "Escape" 828,2426 58x28
-      listitem 382,2468 516x55
-        label "Move the dates" 394,2487 405x16
-        label 808,2481 78x28
-          label "Shift" 808,2481 40x28
-          label "D" 854,2481 32x28
-      listitem 382,2523 516x55
-        label "Copy" 394,2542 410x16
-        label 813,2536 73x28
-          label "Ctrl" 813,2536 35x28
-          label "C" 854,2536 32x28
-      listitem 382,2578 516x55
-        label "Copy as links" 394,2597 364x16
-        label 767,2591 119x28
-          label "Ctrl" 767,2591 35x28
-          label "Shift" 808,2591 40x28
-          label "L" 854,2591 32x28
-      listitem 382,2633 516x55
-        label "Move to the recycle bin" 394,2652 431x16
-        label 834,2646 52x28
-          label "Delete" 834,2646 52x28
-      listitem 382,2688 516x55
-        label "Add a task in this group" 394,2707 451x16
-        label 854,2701 32x28
-          label "N" 854,2701 32x28
-      listitem 382,2743 516x55
-        label "Move cards to the next column" 394,2762 315x16
-        label 718,2756 168x28
-          label "Ctrl" 718,2756 35x28
-          label "→" 759,2756 32x28
-          label "/" 797,2756 5x28
-          label "Shift" 808,2756 40x28
-          label "→" 854,2756 32x28
-      listitem 382,2798 516x55
-        label "Move cards to the previous column" 394,2817 315x16
-        label 718,2811 168x28
-          label "Ctrl" 718,2811 35x28
-          label "←" 759,2811 32x28
-          label "/" 797,2811 5x28
-          label "Shift" 808,2811 40x28
-          label "←" 854,2811 32x28
-      listitem 382,2853 516x55
-        label "Move cards up" 394,2872 410x16
-        label 813,2866 73x28
-          label "Ctrl" 813,2866 35x28
-          label "↑" 854,2866 32x28
-      listitem 382,2908 516x55
-        label "Move cards down" 394,2927 410x16
-        label 813,2921 73x28
-          label "Ctrl" 813,2921 35x28
-          label "↓" 854,2921 32x28
-      listitem 382,2963 516x55
-        label "New task on this day" 394,2982 451x16
-        label 854,2976 32x28
-          label "N" 854,2976 32x28
-      listitem 382,3018 516x55
-        label "Move one week earlier" 394,3037 410x16
-        label 813,3031 73x28
-          label "Ctrl" 813,3031 35x28
-          label "↑" 854,3031 32x28
-      listitem 382,3073 516x54
-        label "Move one week later" 394,3092 410x16
-        label 813,3086 73x28
-          label "Ctrl" 813,3086 35x28
-          label "↓" 854,3086 32x28
-    label "Folders" 382,3160 516x16
-    list 382,3191 516x164
-      listitem 382,3191 516x55
-        label "New folder" 394,3210 372x16
-        label 775,3204 111x28
-          label "Ctrl" 775,3204 35x28
-          label "Alt" 816,3204 32x28
-          label "N" 854,3204 32x28
-      listitem 382,3246 516x55
-        label "Rename the folder in the sidebar" 394,3265 451x16
-        label 854,3259 32x28
-          label "F2" 854,3259 32x28
-      listitem 382,3301 516x54
-        label "Delete the folder in the sidebar" 394,3320 431x16
-        label 834,3314 52x28
-          label "Delete" 834,3314 52x28
-    label "View" 382,3388 516x16
-    list 382,3419 516x1099
-      listitem 382,3419 516x55
-        label "Saved views" 394,3438 451x16
-        label 854,3432 32x28
-          label "V" 854,3432 32x28
-      listitem 382,3474 516x55
-        label "Show or hide sidebar" 394,3493 405x16
-        label 808,3487 78x28
-          label "Shift" 808,3487 40x28
-          label "F9" 854,3487 32x28
-      listitem 382,3529 516x55
-        label "Show or hide the detail pane" 394,3548 451x16
-        label 854,3542 32x28
-          label "F9" 854,3542 32x28
-      listitem 382,3584 516x55
-        label "Filter this view" 394,3603 410x16
-        label 813,3597 73x28
-          label "Ctrl" 813,3597 35x28
-          label "F" 854,3597 32x28
-      listitem 382,3639 516x55
-        label "Expand all rows" 394,3658 343x16
-        label 746,3652 140x28
-          label "+" 746,3652 32x28
-          label "/" 784,3652 5x28
-          label "=" 795,3652 32x28
-          label "/" 833,3652 5x28
-          label "KP +" 844,3652 42x28
-      listitem 382,3694 516x55
-        label "Collapse all rows" 394,3713 392x16
-        label 795,3707 91x28
-          label "-" 795,3707 32x28
-          label "/" 833,3707 5x28
-          label "KP -" 844,3707 42x28
-      listitem 382,3749 516x55
-        label "Group by…" 394,3768 451x16
-        label 854,3762 32x28
-          label "G" 854,3762 32x28
-      listitem 382,3804 516x55
-        label "Show or hide columns" 394,3823 451x16
-        label 854,3817 32x28
-          label "C" 854,3817 32x28
-      listitem 382,3859 516x55
-        label "Sort by this column" 394,3878 451x16
-        label 854,3872 32x28
-          label "O" 854,3872 32x28
-      listitem 382,3914 516x55
-        label "Hide this column" 394,3933 451x16
-        label 854,3927 32x28
-          label "H" 854,3927 32x28
-      listitem 382,3969 516x55
-        label "Move this column left" 394,3988 405x16
-        label 808,3982 78x28
-          label "Shift" 808,3982 40x28
-          label "←" 854,3982 32x28
-      listitem 382,4024 516x55
-        label "Move this column right" 394,4043 405x16
-        label 808,4037 78x28
-          label "Shift" 808,4037 40x28
-          label "→" 854,4037 32x28
-      listitem 382,4079 516x55
-        label "Make this column wider" 394,4098 451x16
-        label 854,4092 32x28
-          label ">" 854,4092 32x28
-      listitem 382,4134 516x55
-        label "Make this column narrower" 394,4153 451x16
-        label 854,4147 32x28
-          label "<" 854,4147 32x28
-      listitem 382,4189 516x55
-        label "Collapse or show the column" 394,4208 451x16
-        label 854,4202 32x28
-          label "-" 854,4202 32x28
-      listitem 382,4244 516x55
-        label "Make the task list wider" 394,4263 410x16
-        label 813,4257 73x28
-          label "Ctrl" 813,4257 35x28
-          label ">" 854,4257 32x28
-      listitem 382,4299 516x55
-        label "Make the task list narrower" 394,4318 410x16
-        label 813,4312 73x28
-          label "Ctrl" 813,4312 35x28
-          label "<" 854,4312 32x28
-      listitem 382,4354 516x55
-        label "Show months" 394,4373 451x16
-        label 854,4367 32x28
-          label "M" 854,4367 32x28
-      listitem 382,4409 516x55
-        label "Show weeks" 394,4428 451x16
-        label 854,4422 32x28
-          label "W" 854,4422 32x28
-      listitem 382,4464 516x54
-        label "Show or hide tasks without dates" 394,4483 451x16
-        label 854,4477 32x28
-          label "U" 854,4477 32x28
-    label "Timeline" 382,4551 516x16
-    list 382,4582 516x934
-      listitem 382,4582 516x55
-        label "Go to today" 394,4601 451x16
-        label 854,4595 32x28
-          label "T" 854,4595 32x28
-      listitem 382,4637 516x55
-        label "Go to the selected bar" 394,4656 451x16
-        label 854,4650 32x28
-          label "G" 854,4650 32x28
-      listitem 382,4692 516x55
-        label "Move one working day later" 394,4711 410x16
-        label 813,4705 73x28
-          label "Ctrl" 813,4705 35x28
-          label "→" 854,4705 32x28
-      listitem 382,4747 516x55
-        label "Move one working day earlier" 394,4766 410x16
-        label 813,4760 73x28
-          label "Ctrl" 813,4760 35x28
-          label "←" 854,4760 32x28
-      listitem 382,4802 516x55
-        label "Make due one working day later" 394,4821 364x16
-        label 767,4815 119x28
-          label "Ctrl" 767,4815 35x28
-          label "Shift" 808,4815 40x28
-          label "→" 854,4815 32x28
-      listitem 382,4857 516x55
-        label "Make due one working day earlier" 394,4876 364x16
-        label 767,4870 119x28
-          label "Ctrl" 767,4870 35x28
-          label "Shift" 808,4870 40x28
-          label "←" 854,4870 32x28
-      listitem 382,4912 516x55
-        label "Move with everything linked to it…" 394,4931 405x16
-        label 808,4925 78x28
-          label "Shift" 808,4925 40x28
-          label "M" 854,4925 32x28
-      listitem 382,4967 516x55
-        label "Link to a task that waits for this one…" 394,4986 451x16
-        label 854,4980 32x28
-          label "R" 854,4980 32x28
-      listitem 382,5022 516x55
-        label "Link to a task that this one waits for…" 394,5041 405x16
-        label 808,5035 78x28
-          label "Shift" 808,5035 40x28
-          label "R" 854,5035 32x28
-      listitem 382,5077 516x55
-        label "Change or remove a link…" 394,5096 410x16
-        label 813,5090 73x28
-          label "Ctrl" 813,5090 35x28
-          label "L" 854,5090 32x28
-      listitem 382,5132 516x55
-        label "Show or hide the critical path" 394,5151 405x16
-        label 808,5145 78x28
-          label "Shift" 808,5145 40x28
-          label "C" 854,5145 32x28
-      listitem 382,5187 516x55
-        label "Zoom in" 394,5206 220x16
-        label 623,5200 263x28
-          label "Ctrl" 623,5200 35x28
-          label "+" 664,5200 32x28
-          label "/" 702,5200 5x28
-          label "Ctrl" 713,5200 35x28
-          label "=" 754,5200 32x28
-          label "/" 792,5200 5x28
-          label "Ctrl" 803,5200 35x28
-          label "KP +" 844,5200 42x28
-      listitem 382,5242 516x55
-        label "Zoom out" 394,5261 310x16
-        label 713,5255 173x28
-          label "Ctrl" 713,5255 35x28
-          label "-" 754,5255 32x28
-          label "/" 792,5255 5x28
-          label "Ctrl" 803,5255 35x28
-          label "KP -" 844,5255 42x28
-      listitem 382,5297 516x55
-        label "Fit the whole plan" 394,5316 310x16
-        label 713,5310 173x28
-          label "Ctrl" 713,5310 35x28
-          label "0" 754,5310 32x28
-          label "/" 792,5310 5x28
-          label "Ctrl" 803,5310 35x28
-          label "KP 0" 844,5310 42x28
-      listitem 382,5352 516x55
-        label "Go back a month or week" 394,5371 416x16
-        label 819,5365 67x28
-          label "Page_Up" 819,5365 67x28
-      listitem 382,5407 516x55
-        label "Go forward a month or week" 394,5426 397x16
-        label 800,5420 86x28
-          label "Page_Down" 800,5420 86x28
-      listitem 382,5462 516x54
-        label "Go to the selected task" 394,5481 451x16
-        label 854,5475 32x28
-          label "G" 854,5475 32x28
+    togglebutton 613,139 55x30
+      label "Files" 625,142 31x24
+    label "General" 382,202 516x16
+    list 382,233 516x494
+      listitem 382,233 516x55
+        label "Go to or do anything" 394,252 410x16
+        label 813,246 73x28
+          label "Ctrl" 813,246 35x28
+          label "K" 854,246 32x28
+      listitem 382,288 516x55
+        label "Search descriptions and comments" 394,307 364x16
+        label 767,301 119x28
+          label "Ctrl" 767,301 35x28
+          label "Shift" 808,301 40x28
+          label "F" 854,301 32x28
+      listitem 382,343 516x55
+        label "Undo" 394,362 410x16
+        label 813,356 73x28
+          label "Ctrl" 813,356 35x28
+          label "Z" 854,356 32x28
+      listitem 382,398 516x55
+        label "Redo" 394,417 364x16
+        label 767,411 119x28
+          label "Ctrl" 767,411 35x28
+          label "Shift" 808,411 40x28
+          label "Z" 854,411 32x28
+      listitem 382,453 516x55
+        label "Sync now" 394,472 410x16
+        label 813,466 73x28
+          label "Ctrl" 813,466 35x28
+          label "R" 854,466 32x28
+      listitem 382,508 516x55
+        label "Preferences" 394,527 410x16
+        label 813,521 73x28
+          label "Ctrl" 813,521 35x28
+          label "," 854,521 32x28
+      listitem 382,563 516x55
+        label "Keyboard shortcuts" 394,582 410x16
+        label 813,576 73x28
+          label "Ctrl" 813,576 35x28
+          label "?" 854,576 32x28
+      listitem 382,618 516x55
+        label "Open the menu" 394,637 446x16
+        label 849,631 37x28
+          label "F10" 849,631 37x28
+      listitem 382,673 516x54
+        label "Quit" 394,692 320x16
+        label 723,686 163x28
+          label "Ctrl" 723,686 35x28
+          label "Q" 764,686 32x28
+          label "/" 802,686 5x28
+          label "Ctrl" 813,686 35x28
+          label "W" 854,686 32x28
+    label "Navigation" 382,760 516x16
+    list 382,791 516x604
+      listitem 382,791 516x55
+        label "Recent items" 394,810 410x16
+        label 813,804 73x28
+          label "Ctrl" 813,804 35x28
+          label "E" 854,804 32x28
+      listitem 382,846 516x55
+        label "Back" 394,865 413x16
+        label 816,859 70x28
+          label "Alt" 816,859 32x28
+          label "←" 854,859 32x28
+      listitem 382,901 516x55
+        label "Forward" 394,920 413x16
+        label 816,914 70x28
+          label "Alt" 816,914 32x28
+          label "→" 854,914 32x28
+      listitem 382,956 516x55
+        label "Go to the folder above" 394,975 413x16
+        label 816,969 70x28
+          label "Alt" 816,969 32x28
+          label "↑" 854,969 32x28
+      listitem 382,1011 516x55
+        label "Next pane" 394,1030 451x16
+        label 854,1024 32x28
+          label "F6" 854,1024 32x28
+      listitem 382,1066 516x55
+        label "Star or unstar this folder" 394,1085 410x16
+        label 813,1079 73x28
+          label "Ctrl" 813,1079 35x28
+          label "D" 854,1079 32x28
+      listitem 382,1121 516x55
+        label "Go to My Work" 394,1140 410x16
+        label 813,1134 73x28
+          label "Ctrl" 813,1134 35x28
+          label "1" 854,1134 32x28
+      listitem 382,1176 516x55
+        label "Go to Table" 394,1195 410x16
+        label 813,1189 73x28
+          label "Ctrl" 813,1189 35x28
+          label "2" 854,1189 32x28
+      listitem 382,1231 516x55
+        label "Go to Board" 394,1250 410x16
+        label 813,1244 73x28
+          label "Ctrl" 813,1244 35x28
+          label "3" 854,1244 32x28
+      listitem 382,1286 516x55
+        label "Go to Gantt" 394,1305 410x16
+        label 813,1299 73x28
+          label "Ctrl" 813,1299 35x28
+          label "4" 854,1299 32x28
+      listitem 382,1341 516x54
+        label "Go to Calendar" 394,1360 410x16
+        label 813,1354 73x28
+          label "Ctrl" 813,1354 35x28
+          label "5" 854,1354 32x28
+    label "Tasks" 382,1428 516x16
+    list 382,1459 516x1704
+      listitem 382,1459 516x55
+        label "New task" 394,1478 410x16
+        label 813,1472 73x28
+          label "Ctrl" 813,1472 35x28
+          label "N" 854,1472 32x28
+      listitem 382,1514 516x55
+        label "New subtask" 394,1533 364x16
+        label 767,1527 119x28
+          label "Ctrl" 767,1527 35x28
+          label "Shift" 808,1527 40x28
+          label "N" 854,1527 32x28
+      listitem 382,1569 516x55
+        label "Open in Wrike" 394,1588 364x16
+        label 767,1582 119x28
+          label "Ctrl" 767,1582 35x28
+          label "Shift" 808,1582 40x28
+          label "O" 854,1582 32x28
+      listitem 382,1624 516x55
+        label "Copy link" 394,1643 364x16
+        label 767,1637 119x28
+          label "Ctrl" 767,1637 35x28
+          label "Shift" 808,1637 40x28
+          label "C" 854,1637 32x28
+      listitem 382,1679 516x55
+        label "Set the status" 394,1698 451x16
+        label 854,1692 32x28
+          label "S" 854,1692 32x28
+      listitem 382,1734 516x55
+        label "Assign people" 394,1753 451x16
+        label 854,1747 32x28
+          label "A" 854,1747 32x28
+      listitem 382,1789 516x55
+        label "Set the due date" 394,1808 451x16
+        label 854,1802 32x28
+          label "D" 854,1802 32x28
+      listitem 382,1844 516x55
+        label "Set the importance" 394,1863 451x16
+        label 854,1857 32x28
+          label "P" 854,1857 32x28
+      listitem 382,1899 516x55
+        label "Change the location" 394,1918 451x16
+        label 854,1912 32x28
+          label "L" 854,1912 32x28
+      listitem 382,1954 516x55
+        label "Write a comment" 394,1973 451x16
+        label 854,1967 32x28
+          label "C" 854,1967 32x28
+      listitem 382,2009 516x55
+        label "Rename the task" 394,2028 451x16
+        label 854,2022 32x28
+          label "F2" 854,2022 32x28
+      listitem 382,2064 516x55
+        label "Edit the description" 394,2083 451x16
+        label 854,2077 32x28
+          label "E" 854,2077 32x28
+      listitem 382,2119 516x55
+        label "Add a subtask" 394,2138 451x16
+        label 854,2132 32x28
+          label "+" 854,2132 32x28
+      listitem 382,2174 516x55
+        label "Open the task" 394,2193 451x16
+        label 854,2187 32x28
+          label "⏎" 854,2187 32x28
+      listitem 382,2229 516x55
+        label "Change the value at the cursor" 394,2248 451x16
+        label 854,2242 32x28
+          label "F2" 854,2242 32x28
+      listitem 382,2284 516x55
+        label "Select or deselect" 394,2303 451x16
+        label 854,2297 32x28
+          label "X" 854,2297 32x28
+      listitem 382,2339 516x55
+        label "Complete" 394,2358 410x16
+        label 813,2352 73x28
+          label "Ctrl" 813,2352 35x28
+          label "⏎" 854,2352 32x28
+      listitem 382,2394 516x55
+        label "Select all tasks" 394,2413 410x16
+        label 813,2407 73x28
+          label "Ctrl" 813,2407 35x28
+          label "A" 854,2407 32x28
+      listitem 382,2449 516x55
+        label "Clear the selection" 394,2468 425x16
+        label 828,2462 58x28
+          label "Escape" 828,2462 58x28
+      listitem 382,2504 516x55
+        label "Move the dates" 394,2523 405x16
+        label 808,2517 78x28
+          label "Shift" 808,2517 40x28
+          label "D" 854,2517 32x28
+      listitem 382,2559 516x55
+        label "Copy" 394,2578 410x16
+        label 813,2572 73x28
+          label "Ctrl" 813,2572 35x28
+          label "C" 854,2572 32x28
+      listitem 382,2614 516x55
+        label "Copy as links" 394,2633 364x16
+        label 767,2627 119x28
+          label "Ctrl" 767,2627 35x28
+          label "Shift" 808,2627 40x28
+          label "L" 854,2627 32x28
+      listitem 382,2669 516x55
+        label "Move to the recycle bin" 394,2688 431x16
+        label 834,2682 52x28
+          label "Delete" 834,2682 52x28
+      listitem 382,2724 516x55
+        label "Add a task in this group" 394,2743 451x16
+        label 854,2737 32x28
+          label "N" 854,2737 32x28
+      listitem 382,2779 516x55
+        label "Move cards to the next column" 394,2798 315x16
+        label 718,2792 168x28
+          label "Ctrl" 718,2792 35x28
+          label "→" 759,2792 32x28
+          label "/" 797,2792 5x28
+          label "Shift" 808,2792 40x28
+          label "→" 854,2792 32x28
+      listitem 382,2834 516x55
+        label "Move cards to the previous column" 394,2853 315x16
+        label 718,2847 168x28
+          label "Ctrl" 718,2847 35x28
+          label "←" 759,2847 32x28
+          label "/" 797,2847 5x28
+          label "Shift" 808,2847 40x28
+          label "←" 854,2847 32x28
+      listitem 382,2889 516x55
+        label "Move cards up" 394,2908 410x16
+        label 813,2902 73x28
+          label "Ctrl" 813,2902 35x28
+          label "↑" 854,2902 32x28
+      listitem 382,2944 516x55
+        label "Move cards down" 394,2963 410x16
+        label 813,2957 73x28
+          label "Ctrl" 813,2957 35x28
+          label "↓" 854,2957 32x28
+      listitem 382,2999 516x55
+        label "New task on this day" 394,3018 451x16
+        label 854,3012 32x28
+          label "N" 854,3012 32x28
+      listitem 382,3054 516x55
+        label "Move one week earlier" 394,3073 410x16
+        label 813,3067 73x28
+          label "Ctrl" 813,3067 35x28
+          label "↑" 854,3067 32x28
+      listitem 382,3109 516x54
+        label "Move one week later" 394,3128 410x16
+        label 813,3122 73x28
+          label "Ctrl" 813,3122 35x28
+          label "↓" 854,3122 32x28
+    label "Folders" 382,3196 516x16
+    list 382,3227 516x164
+      listitem 382,3227 516x55
+        label "New folder" 394,3246 372x16
+        label 775,3240 111x28
+          label "Ctrl" 775,3240 35x28
+          label "Alt" 816,3240 32x28
+          label "N" 854,3240 32x28
+      listitem 382,3282 516x55
+        label "Rename the folder in the sidebar" 394,3301 451x16
+        label 854,3295 32x28
+          label "F2" 854,3295 32x28
+      listitem 382,3337 516x54
+        label "Delete the folder in the sidebar" 394,3356 431x16
+        label 834,3350 52x28
+          label "Delete" 834,3350 52x28
+    label "View" 382,3424 516x16
+    list 382,3455 516x1099
+      listitem 382,3455 516x55
+        label "Saved views" 394,3474 451x16
+        label 854,3468 32x28
+          label "V" 854,3468 32x28
+      listitem 382,3510 516x55
+        label "Show or hide sidebar" 394,3529 405x16
+        label 808,3523 78x28
+          label "Shift" 808,3523 40x28
+          label "F9" 854,3523 32x28
+      listitem 382,3565 516x55
+        label "Show or hide the detail pane" 394,3584 451x16
+        label 854,3578 32x28
+          label "F9" 854,3578 32x28
+      listitem 382,3620 516x55
+        label "Filter this view" 394,3639 410x16
+        label 813,3633 73x28
+          label "Ctrl" 813,3633 35x28
+          label "F" 854,3633 32x28
+      listitem 382,3675 516x55
+        label "Expand all rows" 394,3694 343x16
+        label 746,3688 140x28
+          label "+" 746,3688 32x28
+          label "/" 784,3688 5x28
+          label "=" 795,3688 32x28
+          label "/" 833,3688 5x28
+          label "KP +" 844,3688 42x28
+      listitem 382,3730 516x55
+        label "Collapse all rows" 394,3749 392x16
+        label 795,3743 91x28
+          label "-" 795,3743 32x28
+          label "/" 833,3743 5x28
+          label "KP -" 844,3743 42x28
+      listitem 382,3785 516x55
+        label "Group by…" 394,3804 451x16
+        label 854,3798 32x28
+          label "G" 854,3798 32x28
+      listitem 382,3840 516x55
+        label "Show or hide columns" 394,3859 451x16
+        label 854,3853 32x28
+          label "C" 854,3853 32x28
+      listitem 382,3895 516x55
+        label "Sort by this column" 394,3914 451x16
+        label 854,3908 32x28
+          label "O" 854,3908 32x28
+      listitem 382,3950 516x55
+        label "Hide this column" 394,3969 451x16
+        label 854,3963 32x28
+          label "H" 854,3963 32x28
+      listitem 382,4005 516x55
+        label "Move this column left" 394,4024 405x16
+        label 808,4018 78x28
+          label "Shift" 808,4018 40x28
+          label "←" 854,4018 32x28
+      listitem 382,4060 516x55
+        label "Move this column right" 394,4079 405x16
+        label 808,4073 78x28
+          label "Shift" 808,4073 40x28
+          label "→" 854,4073 32x28
+      listitem 382,4115 516x55
+        label "Make this column wider" 394,4134 451x16
+        label 854,4128 32x28
+          label ">" 854,4128 32x28
+      listitem 382,4170 516x55
+        label "Make this column narrower" 394,4189 451x16
+        label 854,4183 32x28
+          label "<" 854,4183 32x28
+      listitem 382,4225 516x55
+        label "Collapse or show the column" 394,4244 451x16
+        label 854,4238 32x28
+          label "-" 854,4238 32x28
+      listitem 382,4280 516x55
+        label "Make the task list wider" 394,4299 410x16
+        label 813,4293 73x28
+          label "Ctrl" 813,4293 35x28
+          label ">" 854,4293 32x28
+      listitem 382,4335 516x55
+        label "Make the task list narrower" 394,4354 410x16
+        label 813,4348 73x28
+          label "Ctrl" 813,4348 35x28
+          label "<" 854,4348 32x28
+      listitem 382,4390 516x55
+        label "Show months" 394,4409 451x16
+        label 854,4403 32x28
+          label "M" 854,4403 32x28
+      listitem 382,4445 516x55
+        label "Show weeks" 394,4464 451x16
+        label 854,4458 32x28
+          label "W" 854,4458 32x28
+      listitem 382,4500 516x54
+        label "Show or hide tasks without dates" 394,4519 451x16
+        label 854,4513 32x28
+          label "U" 854,4513 32x28
+    label "Timeline" 382,4587 516x16
+    list 382,4618 516x934
+      listitem 382,4618 516x55
+        label "Go to today" 394,4637 451x16
+        label 854,4631 32x28
+          label "T" 854,4631 32x28
+      listitem 382,4673 516x55
+        label "Go to the selected bar" 394,4692 451x16
+        label 854,4686 32x28
+          label "G" 854,4686 32x28
+      listitem 382,4728 516x55
+        label "Move one working day later" 394,4747 410x16
+        label 813,4741 73x28
+          label "Ctrl" 813,4741 35x28
+          label "→" 854,4741 32x28
+      listitem 382,4783 516x55
+        label "Move one working day earlier" 394,4802 410x16
+        label 813,4796 73x28
+          label "Ctrl" 813,4796 35x28
+          label "←" 854,4796 32x28
+      listitem 382,4838 516x55
+        label "Make due one working day later" 394,4857 364x16
+        label 767,4851 119x28
+          label "Ctrl" 767,4851 35x28
+          label "Shift" 808,4851 40x28
+          label "→" 854,4851 32x28
+      listitem 382,4893 516x55
+        label "Make due one working day earlier" 394,4912 364x16
+        label 767,4906 119x28
+          label "Ctrl" 767,4906 35x28
+          label "Shift" 808,4906 40x28
+          label "←" 854,4906 32x28
+      listitem 382,4948 516x55
+        label "Move with everything linked to it…" 394,4967 405x16
+        label 808,4961 78x28
+          label "Shift" 808,4961 40x28
+          label "M" 854,4961 32x28
+      listitem 382,5003 516x55
+        label "Link to a task that waits for this one…" 394,5022 451x16
+        label 854,5016 32x28
+          label "R" 854,5016 32x28
+      listitem 382,5058 516x55
+        label "Link to a task that this one waits for…" 394,5077 405x16
+        label 808,5071 78x28
+          label "Shift" 808,5071 40x28
+          label "R" 854,5071 32x28
+      listitem 382,5113 516x55
+        label "Change or remove a link…" 394,5132 410x16
+        label 813,5126 73x28
+          label "Ctrl" 813,5126 35x28
+          label "L" 854,5126 32x28
+      listitem 382,5168 516x55
+        label "Show or hide the critical path" 394,5187 405x16
+        label 808,5181 78x28
+          label "Shift" 808,5181 40x28
+          label "C" 854,5181 32x28
+      listitem 382,5223 516x55
+        label "Zoom in" 394,5242 220x16
+        label 623,5236 263x28
+          label "Ctrl" 623,5236 35x28
+          label "+" 664,5236 32x28
+          label "/" 702,5236 5x28
+          label "Ctrl" 713,5236 35x28
+          label "=" 754,5236 32x28
+          label "/" 792,5236 5x28
+          label "Ctrl" 803,5236 35x28
+          label "KP +" 844,5236 42x28
+      listitem 382,5278 516x55
+        label "Zoom out" 394,5297 310x16
+        label 713,5291 173x28
+          label "Ctrl" 713,5291 35x28
+          label "-" 754,5291 32x28
+          label "/" 792,5291 5x28
+          label "Ctrl" 803,5291 35x28
+          label "KP -" 844,5291 42x28
+      listitem 382,5333 516x55
+        label "Fit the whole plan" 394,5352 310x16
+        label 713,5346 173x28
+          label "Ctrl" 713,5346 35x28
+          label "0" 754,5346 32x28
+          label "/" 792,5346 5x28
+          label "Ctrl" 803,5346 35x28
+          label "KP 0" 844,5346 42x28
+      listitem 382,5388 516x55
+        label "Go back a month or week" 394,5407 416x16
+        label 819,5401 67x28
+          label "Page_Up" 819,5401 67x28
+      listitem 382,5443 516x55
+        label "Go forward a month or week" 394,5462 397x16
+        label 800,5456 86x28
+          label "Page_Down" 800,5456 86x28
+      listitem 382,5498 516x54
+        label "Go to the selected task" 394,5517 451x16
+        label 854,5511 32x28
+          label "G" 854,5511 32x28
+    label "Files" 382,5585 516x16
+    list 382,5616 516x494
+      listitem 382,5616 516x55
+        label "Previous file" 394,5635 451x16
+        label 854,5629 32x28
+          label "←" 854,5629 32x28
+      listitem 382,5671 516x55
+        label "Next file" 394,5690 451x16
+        label 854,5684 32x28
+          label "→" 854,5684 32x28
+      listitem 382,5726 516x55
+        label "Move a picture up" 394,5745 410x16
+        label 813,5739 73x28
+          label "Ctrl" 813,5739 35x28
+          label "↑" 854,5739 32x28
+      listitem 382,5781 516x55
+        label "Move a picture down" 394,5800 410x16
+        label 813,5794 73x28
+          label "Ctrl" 813,5794 35x28
+          label "↓" 854,5794 32x28
+      listitem 382,5836 516x55
+        label "Move a picture left" 394,5855 410x16
+        label 813,5849 73x28
+          label "Ctrl" 813,5849 35x28
+          label "←" 854,5849 32x28
+      listitem 382,5891 516x55
+        label "Move a picture right" 394,5910 410x16
+        label 813,5904 73x28
+          label "Ctrl" 813,5904 35x28
+          label "→" 854,5904 32x28
+      listitem 382,5946 516x55
+        label "Open with another application" 394,5965 410x16
+        label 813,5959 73x28
+          label "Ctrl" 813,5959 35x28
+          label "O" 854,5959 32x28
+      listitem 382,6001 516x55
+        label "Save as…" 394,6020 410x16
+        label 813,6014 73x28
+          label "Ctrl" 813,6014 35x28
+          label "S" 854,6014 32x28
+      listitem 382,6056 516x54
+        label "Close the file" 394,6075 335x16
+        label 738,6069 148x28
+          label "Escape" 738,6069 58x28
+          label "/" 802,6069 5x28
+          label "Ctrl" 813,6069 35x28
+          label "W" 854,6069 32x28
     scrollbar 929,91 11x764
     searchbox 440,51 400x34
       presentation "system-search-symbolic" 449,51 16x34

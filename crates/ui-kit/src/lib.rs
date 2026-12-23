@@ -21,6 +21,8 @@
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | How much is open in a folder | [`OpenCounts`] |
+//! | Get, open and save a file, and say how far it is | [`download`], [`open_outside`], [`save_copy`] |
+//! | Show files over the whole window | [`Navigate::show_files`] |
 //! | Dates and durations as text | [`format`], and [`read_lag`] for what is typed |
 //! | Rules of your own | [`add_style`] |
 //!
@@ -37,6 +39,7 @@ pub mod copy;
 pub mod describe;
 mod edits;
 mod field_form;
+mod files;
 mod filter_bar;
 mod filter_text;
 pub mod format;
@@ -68,6 +71,7 @@ pub use chip::*;
 pub use clock::*;
 pub use command::*;
 pub use edits::*;
+pub use files::*;
 pub use filter_bar::*;
 pub use filter_text::{describe_condition, property_text};
 pub use lag::read_lag;

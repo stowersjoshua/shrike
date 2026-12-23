@@ -1,0 +1,6 @@
+size 360x640
+style dark
+open "Harbor Drone" table
+key ctrl+comma
+click "Files"
+expect "No files"

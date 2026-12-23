@@ -27,6 +27,7 @@ ui-board = { path = "crates/ui-board" }
 ui-gantt = { path = "crates/ui-gantt" }
 ui-detail = { path = "crates/ui-detail" }
 ui-calendar = { path = "crates/ui-calendar" }
+ui-viewer = { path = "crates/ui-viewer" }
 
 # External crates. One version for the whole workspace.
 adw = { package = "libadwaita", version = "0.9.2", features = ["v1_9", "gtk_v4_22"] }

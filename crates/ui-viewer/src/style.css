@@ -1,0 +1,15 @@
+/* Files over the whole window. */
+
+.viewer { background: var(--view-bg-color); color: var(--view-fg-color); }
+.viewer-place { outline: none; }
+.viewer-name { font-weight: 600; }
+.viewer-bar { padding: 6px; min-height: 30px; }
+.viewer-bar button { min-width: 30px; min-height: 30px; padding: 0; }
+.viewer-bar button.viewer-scale { min-width: 3.6em; padding: 0 4px; font-weight: normal; }
+.viewer-position { min-width: 4.5em; }
+viewer-picture { outline: 0 solid transparent; outline-offset: -2px; }
+viewer-picture:focus-visible { outline: 2px solid var(--accent-color); }
+textview.viewer-text, textview.viewer-text text { background: none; }
+textview.viewer-text { padding: 12px 18px 24px; }
+.viewer-progress { padding: 24px; }
+.viewer-progress progressbar { min-width: 220px; }

@@ -73,6 +73,9 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | Alt+Left, Alt+Right, Alt+Up | Back, forward, the folder above |
 | F9, Shift+F9, F6 | Detail pane, sidebar, next pane |
+| Left, Right, Escape | In a file: previous file, next file, close it |
+| +, -, 0 | In a picture: larger, smaller, all of it or its real size |
+| Ctrl+O, Ctrl+S | In a file: open with another application, save as |
 | Ctrl+? | All shortcuts of the current view |
 
 ## Where data lives
@@ -81,7 +84,7 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 |---|---|
 | `~/.config/shrike/` | `theme.css`, if you or matugen made one |
 | `~/.local/share/shrike/` | Tasks, edits that were not sent yet, and pictures you pasted |
-| `~/.cache/shrike/` | Downloaded files; they can be deleted at any time |
+| `~/.cache/shrike/` | Downloaded files; they can be deleted at any time, also in the preferences |
 | `~/.local/state/shrike/` | The log |
 
 Other programs of your account can read these files, so encrypt the disk.

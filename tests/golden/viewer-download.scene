@@ -1,0 +1,8 @@
+size 1280x900
+style dark
+download 1392000 3481220
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+click "winch.jpg"
+wait 600
+expect "Cancel the download"

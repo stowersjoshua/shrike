@@ -30,11 +30,19 @@ pub enum CommandGroup {
     Folders,
     View,
     Timeline,
+    Files,
 }
 
 impl CommandGroup {
-    pub const ALL: [Self; 6] =
-        [Self::General, Self::Navigation, Self::Tasks, Self::Folders, Self::View, Self::Timeline];
+    pub const ALL: [Self; 7] = [
+        Self::General,
+        Self::Navigation,
+        Self::Tasks,
+        Self::Folders,
+        Self::View,
+        Self::Timeline,
+        Self::Files,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -44,6 +52,7 @@ impl CommandGroup {
             Self::Folders => "Folders",
             Self::View => "View",
             Self::Timeline => "Timeline",
+            Self::Files => "Files",
         }
     }
 }

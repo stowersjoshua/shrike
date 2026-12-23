@@ -24,6 +24,12 @@ impl Shell {
         }
     }
 
+    /// A file lies over everything. What is below cannot be reached by keys or a screen reader.
+    pub(super) fn cover(&self, is_covered: bool) {
+        self.outer.set_child_visible(!is_covered);
+        self.registry.cover(is_covered);
+    }
+
     pub(super) fn has_focus_in(&self, pane: Option<gtk::Widget>) -> bool {
         let focus = GtkWindowExt::focus(&self.window);
         pane.zip(focus).is_some_and(|(pane, focus)| focus == pane || focus.is_ancestor(&pane))

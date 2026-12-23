@@ -1,0 +1,8 @@
+# Going on from a text. Only the button starts a program.
+size 1280x900
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+click "notes.txt"
+key Right
+expect "6 of 9"
+expect "Open probe-manual.pdf"

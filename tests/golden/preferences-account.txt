@@ -331,36 +331,39 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    list 374,240 532x164
-      listitem 374,240 532x55
-        label "Name" 388,250 504x14
-        label "Mara Okafor" 388,267 504x16
-      listitem 374,295 532x55
-        label "Company" 388,305 504x14
-        label "Tidewater Robotics" 388,322 504x16
-      listitem 374,350 532x54
-        label "Address" 388,360 504x14
-        label "app-eu.wrike.com" 388,377 504x16
-    label "The token is in your keyring. You can revoke it in Wrike at any time." 374,428 532x19
-    list 374,459 532x44
-      button 374,459 532x44
-        label "Enter a new access token" 558,461 164x40
-    label "Removes the token and all data of this account from this computer, also 1 edit that Wrike does not have yet." 374,527 532x37
-    list 374,576 532x44
-      button 374,576 532x44
-        label "Sign out…" 607,578 66x40
-    tablist 377,176 525x34
-      tab [focused] 377,176 129x34
-        presentation "applications-graphics-symbolic" 391,185 16x16
-        label "Appearance" 413,185 78x16
-      tab 509,176 129x34
-        presentation "preferences-system-notifications-symbolic" 521,185 16x16
-        label "Notifications" 543,185 83x16
-      tab 641,176 129x34
-        presentation "space-symbolic" 670,185 16x16
-        label "Spaces" 692,185 48x16
-      tab [checked] 773,176 129x34
-        presentation "avatar-default-symbolic" 799,185 16x16
-        label "Account" 821,185 54x16
-    button 920,176 34x34
-      presentation "window-close-symbolic" 925,181 24x24
+    list 358,240 563x164
+      listitem 358,240 563x55
+        label "Name" 372,250 535x14
+        label "Mara Okafor" 372,267 535x16
+      listitem 358,295 563x55
+        label "Company" 372,305 535x14
+        label "Tidewater Robotics" 372,322 535x16
+      listitem 358,350 563x54
+        label "Address" 372,360 535x14
+        label "app-eu.wrike.com" 372,377 535x16
+    label "The token is in your keyring. You can revoke it in Wrike at any time." 358,428 563x19
+    list 358,459 563x44
+      button 358,459 563x44
+        label "Enter a new access token" 557,461 164x40
+    label "Removes the token and all data of this account from this computer, also 1 edit that Wrike does not have yet." 358,527 563x37
+    list 358,576 563x44
+      button 358,576 563x44
+        label "Sign out…" 606,578 66x40
+    tablist 311,176 657x34
+      tab [focused] 311,176 129x34
+        presentation "applications-graphics-symbolic" 325,185 16x16
+        label "Appearance" 347,185 78x16
+      tab 443,176 129x34
+        presentation "preferences-system-notifications-symbolic" 455,185 16x16
+        label "Notifications" 477,185 83x16
+      tab 575,176 129x34
+        presentation "space-symbolic" 604,185 16x16
+        label "Spaces" 626,185 48x16
+      tab 707,176 129x34
+        presentation "mail-attachment-symbolic" 745,185 16x16
+        label "Files" 767,185 31x16
+      tab [checked] 839,176 129x34
+        presentation "avatar-default-symbolic" 865,185 16x16
+        label "Account" 887,185 54x16
+    button 980,176 34x34
+      presentation "window-close-symbolic" 985,181 24x24

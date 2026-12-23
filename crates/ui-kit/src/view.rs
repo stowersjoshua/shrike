@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 
-use model::{Property, Scope, TaskId, ViewSettings};
+use model::{Attachment, AttachmentId, Property, Scope, TaskId, ViewSettings};
 use serde::{Deserialize, Serialize};
 
 use crate::{Command, Edits, LiveData, Prefs, Selection, Signal, Subscription};
@@ -96,6 +96,30 @@ pub trait Navigate {
 
     /// Asks for a new task, with these fields already filled in.
     fn new_task(&self, draft: Draft);
+
+    /// Shows pictures and texts over the whole window, one after the other.
+    fn show_files(&self, _: FilesToShow) {}
+}
+
+/// The files of a task, to look at one after the other.
+#[derive(Clone)]
+pub struct FilesToShow {
+    pub task: TaskId,
+    /// In the order in which the user sees them.
+    pub files: Vec<Attachment>,
+    /// The first one to show.
+    pub first: AttachmentId,
+    /// Called at the end with the file that was shown last, to give the focus back to its row.
+    pub closed: Rc<dyn Fn(AttachmentId)>,
+}
+
+impl fmt::Debug for FilesToShow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FilesToShow")
+            .field("task", &self.task)
+            .field("first", &self.first)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What is already known about a task to create, such as the column whose + was clicked.
