@@ -40,7 +40,7 @@ sudo dnf install ./target/packaging/45/shrike-0*.x86_64.rpm
 
 This builds in a clean container without a network, then installs and starts the package in a fresh
 one. For a version tag, the workflow `release` does the same on GitHub and attaches the packages to a
-draft release. The owner publishes it, and `dev/copr v0.1.0` then hands that version to COPR.
+draft release. The owner publishes it, and `dev/copr` then hands that version to COPR.
 
 ## First start
 
