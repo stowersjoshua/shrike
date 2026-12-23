@@ -833,7 +833,7 @@ Source: `docs/special-syntax`.
 
 - `span` color is a **highlight**. Only these colors are kept, others become the closest one: `#E1BEE7 #BBDEFB #C8E6C9 #FFCC80 #F8BBD0 #DBDBDB #FFFFFF #8E24AA #1E88E5 #43A047 #F57C00 #D81B60 #707070 #191919`.
 - Links: `http`, `https`, `ftp`, `mailto` only. Add `rel="nofollow"` to links that leave Wrike.
-- `<img>` may use only attachments of the task as source. The exact `src` form is not documented (P30).
+- `<img>` may use only attachments of the task as source. The exact `src` form is not documented; the forms seen are in `docs/adr/2026-12-23-pictures-are-files-of-the-task.md`.
 - Tables are plain N×M, no merged cells.
 - `<p>`, `<div>`, `<code>` in descriptions, checklists and mentions in descriptions are not documented. The renderer must tolerate unknown tags by showing their text, and the editor must refuse to overwrite a description it cannot represent.
 - The server may rewrite the HTML that it stores. After a save, keep the returned `description` as the new base.

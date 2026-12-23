@@ -19,3 +19,9 @@ id = "batch"
 given = "one action that changed many tasks"
 when = "Ctrl+Z is pressed"
 then = "all of them are reverted together"
+
+[[criteria]]
+id = "links"
+given = "a deleted task that was linked to others"
+when = "the deletion is undone"
+then = "its links are back in Wrike with their kind and lag, and no dates have changed without the user knowing"

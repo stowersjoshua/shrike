@@ -19,3 +19,9 @@ id = "checklist"
 given = "a checklist in a description"
 when = "an item is ticked"
 then = "only that item changes in the stored markup"
+
+[[criteria]]
+id = "pictures"
+given = "a description with pictures that are files of the task"
+when = "it is shown or edited"
+then = "the pictures are seen in their places, also offline once they were seen, and nothing is asked for at any other address"
