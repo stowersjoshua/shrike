@@ -390,13 +390,7 @@ impl Form {
         let choices = self.choices.borrow();
         match choices.folder.and_then(|id| catalog.folders.get(&id)) {
             Some(folder) => {
-                let above = places::location(&catalog, folder.id);
-                let text = if above.is_empty() {
-                    folder.title.clone()
-                } else {
-                    format!("{above} / {}", folder.title)
-                };
-                self.folder.show_text(&text, false);
+                self.folder.show_text(&places::path(&catalog, folder.id), false);
             }
             None => self.folder.show_text("Choose…", true),
         }
@@ -503,8 +497,8 @@ impl Form {
         let this = self.clone();
         glib::spawn_future_local(async move {
             let batch = EditBatch::one("Create task", edit);
-            let ids = this.edits.submit_and_wait(format!("Created “{title}”"), batch).await;
-            let Some(ids) = ids else {
+            let created = this.edits.submit_and_wait(format!("Created “{title}”"), batch).await;
+            let Some(created) = created else {
                 // The dialog stays open with everything that was typed.
                 this.create.set_sensitive(true);
                 this.trouble.set(Some("The task was not saved. Nothing you typed is lost."));
@@ -517,7 +511,7 @@ impl Form {
             } else {
                 this.dialog.close();
             }
-            if let Some(id) = ids.first() {
+            if let Some(id) = created.tasks.first() {
                 (this.created)(*id);
             }
         });

@@ -1,7 +1,9 @@
 //! The main window: puts the parts together and moves between pages.
 
 mod commands;
+mod folders;
 mod keys;
+mod pages;
 mod panes;
 mod tasks;
 
@@ -20,7 +22,7 @@ use ui_kit::{
 };
 
 use crate::account::Account;
-use crate::commands::{Registry, TASK, VIEW};
+use crate::commands::{Registry, SIDEBAR, TASK, VIEW};
 use crate::header::Header;
 use crate::history::{History, Page, Place};
 use crate::local::{Item, Local, Visit};
@@ -84,6 +86,9 @@ struct Shell {
     /// `None` in the demo.
     account: Option<Rc<dyn Account>>,
     signed_out: Signal<()>,
+    /// The folders above the open one, outermost first.
+    above: RefCell<Vec<FolderId>>,
+    expected: Cell<Option<folders::Expected>>,
 }
 
 impl std::fmt::Debug for Shell {
@@ -185,7 +190,7 @@ impl Window {
             sidebar: Sidebar::new(&data),
             palette: CommandPalette::new(&data, &local, &registry),
             notice: Notice::new(),
-            recent: RecentPage::new(&local),
+            recent: RecentPage::new(&local, &data),
             pending: PendingPage::new(&data),
             pages: gtk::Stack::builder().vexpand(true).build(),
             bottom_bar: adw::ViewSwitcherBar::builder().stack(&folder_views).build(),
@@ -213,6 +218,8 @@ impl Window {
             switching: Cell::new(false),
             account,
             signed_out: Signal::new(),
+            above: RefCell::default(),
+            expected: Cell::new(None),
             toasts,
             registry,
             context,
@@ -225,8 +232,10 @@ impl Window {
         shell.close_sidebar_first();
         let pages = shell.pages.clone();
         shell.registry.install_for(TASK, shell.task_commands(), pages.upcast_ref());
+        let sidebar = shell.sidebar.widget();
+        shell.registry.install_for(SIDEBAR, shell.sidebar_commands(), sidebar);
         shell.menu.set_menu_model(Some(&shell.registry.menu(&[
-            &["new-task", "sync-now"],
+            &["new-task", "new-folder", "sync-now"],
             &["undo", "redo"],
             &["toggle-sidebar", "preferences", "shortcuts", "about"],
         ])));
@@ -387,6 +396,7 @@ impl Shell {
         bar.pack_end(&search);
         let page = adw::ToolbarView::builder().content(self.sidebar.widget()).build();
         page.add_top_bar(&bar);
+        page.add_bottom_bar(&new_folder_button());
         page.set_widget_name("sidebar");
         page.upcast()
     }
@@ -491,10 +501,15 @@ impl Shell {
         self.sidebar
             .on_action(move |item, action| {
                 let Some(shell) = weak.upgrade() else { return };
-                match action {
-                    Action::Star => shell.toggle_star(item),
-                    Action::OpenInWrike => shell.with_permalink(Some(item), Self::open_link),
-                    Action::CopyLink => shell.with_permalink(Some(item), Self::copy_link),
+                match (action, item) {
+                    (Action::NewFolder, Item::Folder(id)) => shell.new_folder(Some(id), Some(id)),
+                    (Action::Rename, Item::Folder(id)) => shell.rename_folder(id, Some(id)),
+                    (Action::Delete, Item::Folder(id)) => shell.delete_folder(id),
+                    // Only folders have these.
+                    (Action::NewFolder | Action::Rename | Action::Delete, Item::Task(_)) => {}
+                    (Action::Star, _) => shell.toggle_star(item),
+                    (Action::OpenInWrike, _) => shell.with_permalink(Some(item), Self::open_link),
+                    (Action::CopyLink, _) => shell.with_permalink(Some(item), Self::copy_link),
                 }
             })
             .tie(window);
@@ -527,6 +542,13 @@ impl Shell {
             }
         });
         self.outer.connect_show_sidebar_notify(move |_| toggled());
+        // What can be done to a folder there depends on the row.
+        let moved = self.call(|s| {
+            if s.has_focus_in(s.outer.sidebar()) {
+                s.registry.refresh();
+            }
+        });
+        self.window.connect_focus_widget_notify(move |_| moved());
         for property in ["collapsed", "show-sidebar"] {
             let header = self.header.clone();
             header.sidebar_changed(&self.outer);
@@ -576,241 +598,6 @@ impl Shell {
         }
     }
 
-    // Pages
-
-    /// Goes to a page and adds it to the history.
-    fn go(&self, page: Page) {
-        self.leave();
-        self.history.borrow_mut().visit(page);
-        self.show(page.into());
-        self.focus_view();
-        self.remember(page);
-    }
-
-    /// The view that was used last for the folder. A new one opens like the folder before it.
-    fn view_for(&self, folder: FolderId) -> ViewKind {
-        let shown = self.shown.get().filter(|kind| ViewKind::FOLDER.contains(kind));
-        self.local.last_view(folder).or(shown).unwrap_or(ViewKind::Table)
-    }
-
-    fn leave(&self) {
-        let position = self.shown_view().map(|view| view.position()).unwrap_or_default();
-        self.history.borrow_mut().leave(position);
-    }
-
-    fn step(&self, step: impl FnOnce(&mut History) -> Option<Place>) {
-        self.leave();
-        let place = step(&mut self.history.borrow_mut());
-        if let Some(place) = place {
-            self.show(place);
-            self.focus_view();
-        }
-    }
-
-    fn remember(&self, page: Page) {
-        self.local.update_session(|session| session.page = Some(page));
-        if let Page::Folder(id, kind) = page {
-            self.local.remember_view(id, kind);
-            let catalog = self.context.data.catalog();
-            if let Some(folder) = catalog.folders.get(&id) {
-                self.local.visited(Visit {
-                    item: Item::Folder(id),
-                    title: folder.title.clone(),
-                    location: places::location(&catalog, id),
-                });
-            }
-        }
-    }
-
-    fn show(&self, place: Place) {
-        let page = place.page;
-        let scope_changed = page.scope().is_some() && page.scope() != self.context.data.scope();
-        if scope_changed {
-            self.context.selection.clear();
-        }
-        if let Some(old) = self.shown_view()
-            && page.view() != self.shown.get()
-        {
-            old.set_visible(false);
-        }
-        self.shown.set(page.view());
-        if let Some(scope) = page.scope() {
-            if scope_changed {
-                // Before the scope changes, so these are not yet choices of the user to store.
-                self.loading.set(true);
-                self.load_options(scope);
-                self.loading.set(false);
-                self.context.data.set_scope(scope);
-                for view in self.views.borrow().values() {
-                    view.set_scope(scope);
-                }
-            }
-            if let Some(view) = self.shown_view() {
-                view.set_visible(true);
-                if place.position != Position::default() {
-                    view.restore(place.position);
-                }
-            }
-        }
-        self.switching.set(true);
-        match page {
-            Page::Folder(_, kind) => {
-                self.folder_views.set_visible_child_name(kind.id());
-                self.pages.set_visible_child_name("folder");
-            }
-            Page::MyWork => self.pages.set_visible_child_name(ViewKind::MyWork.id()),
-            Page::Recent => {
-                self.recent.update();
-                self.pages.set_visible_child_name("recent");
-            }
-            Page::Pending => {
-                self.pending.update();
-                self.pages.set_visible_child_name("pending");
-            }
-        }
-        self.switching.set(false);
-        self.sidebar.set_current(page);
-        if let Page::Folder(id, _) = page
-            && !self.local.is_starred(Item::Folder(id))
-        {
-            self.sidebar.reveal(id);
-        }
-        self.show_title();
-        self.install_view();
-        self.tell_viewing();
-    }
-
-    /// Title, switcher and filter bar of the current page.
-    fn show_title(&self) {
-        let Some(page) = self.history.borrow().current() else { return };
-        let catalog = self.context.data.catalog();
-        let (title, location, starred) = match page {
-            Page::MyWork => ("My Work".to_owned(), String::new(), false),
-            Page::Recent => ("Recent".to_owned(), String::new(), false),
-            Page::Pending => ("Pending edits".to_owned(), String::new(), false),
-            Page::Folder(id, _) => (
-                catalog.folders.get(&id).map(|f| f.title.clone()).unwrap_or_default(),
-                places::location(&catalog, id),
-                self.local.is_starred(Item::Folder(id)),
-            ),
-        };
-        self.window.set_title(Some(&format!("{title} – Shrike")));
-        self.header.set_place(&title, &location, starred);
-        let folder = matches!(page, Page::Folder(..));
-        self.header.show_switcher(folder);
-        self.bottom_bar.set_visible(folder);
-        self.filter_bar.widget().set_visible(page.view().is_some());
-    }
-
-    /// The view that is on screen, built if this is its first time.
-    fn shown_view(&self) -> Option<Rc<dyn View>> {
-        self.shown.get().map(|kind| self.view(kind))
-    }
-
-    fn view(&self, kind: ViewKind) -> Rc<dyn View> {
-        if let Some(view) = self.views.borrow().get(&kind) {
-            return view.clone();
-        }
-        let view = views::build(kind, self.context.clone());
-        let holder = if kind == ViewKind::MyWork {
-            self.pages.child_by_name(kind.id())
-        } else {
-            self.folder_views.child_by_name(kind.id())
-        };
-        if let Some(holder) = holder.and_downcast::<adw::Bin>() {
-            holder.set_child(Some(&view.widget()));
-        }
-        if let Some(scope) = self.context.data.scope() {
-            view.set_scope(scope);
-        }
-        self.views.borrow_mut().insert(kind, view.clone());
-        view
-    }
-
-    /// Puts the current view's controls and commands in place.
-    fn install_view(&self) {
-        match self.shown_view() {
-            Some(view) => {
-                let settings = view.settings_popover();
-                let mut tools = view.toolbar();
-                if view.kind() != ViewKind::MyWork {
-                    tools.push(self.saved_views.button_for(&view).clone());
-                }
-                self.filter_bar.set_tools(&tools, settings.as_ref());
-                self.registry.install_for(VIEW, view.commands(), &view.widget());
-            }
-            None => {
-                self.filter_bar.set_tools(&[], None);
-                self.registry.install_for(VIEW, Vec::new(), self.pages.upcast_ref());
-            }
-        }
-        self.registry.refresh();
-    }
-
-    fn view_switched(&self) {
-        if self.switching.get() {
-            return;
-        }
-        let name = self.folder_views.visible_child_name();
-        let kind = name.and_then(|name| ViewKind::from_id(&name));
-        if let Some(kind) = kind {
-            self.switch_view(kind);
-        }
-    }
-
-    fn switch_view(&self, kind: ViewKind) {
-        let page = self.history.borrow().current();
-        match (page, kind) {
-            (_, ViewKind::MyWork) => self.go(Page::MyWork),
-            (Some(Page::Folder(id, _)), kind) => self.go(Page::Folder(id, kind)),
-            // From other pages, back to the last folder in that view.
-            _ => {
-                let visits = self.local.recent();
-                let folder = visits.iter().find_map(|visit| match visit.item {
-                    Item::Folder(id) => Some(id),
-                    Item::Task(_) => None,
-                });
-                match folder {
-                    Some(id) => self.go(Page::Folder(id, kind)),
-                    None => self.toasts.info("Open a folder first"),
-                }
-            }
-        }
-    }
-
-    fn load_options(&self, scope: Scope) {
-        self.saved_views.show_scope(scope);
-        if let Some(known) = self.local.known_settings(scope) {
-            self.context.options.set(known);
-            return;
-        }
-        self.context.options.set(ViewSettings::default());
-        let (local, options, data) =
-            (self.local.clone(), self.context.options.clone(), self.context.data.clone());
-        glib::spawn_future_local(async move {
-            let saved = local.settings(scope).await;
-            // Do not overwrite another scope, or what the user changed in the meantime.
-            let untouched = options.get() == ViewSettings::default();
-            if let Some(saved) = saved
-                && data.scope() == Some(scope)
-                && untouched
-            {
-                options.set(saved);
-            }
-        });
-    }
-
-    fn options_changed(&self) {
-        let Some(scope) = self.context.data.scope().filter(|_| !self.loading.get()) else { return };
-        let options = self.context.options.get();
-        let known = self.local.known_settings(scope);
-        if known.as_ref() != Some(&options)
-            && (known.is_some() || options != ViewSettings::default())
-        {
-            self.local.save_settings(scope, &options);
-        }
-    }
-
     // Tasks
 
     fn open(&self, item: Item) {
@@ -835,6 +622,12 @@ impl Shell {
         }
         self.tell_viewing();
         self.registry.refresh();
+        self.name_task(task, true);
+    }
+
+    /// Says above the detail pane where the task is, and adds it to the recent items if it was
+    /// opened just now.
+    fn name_task(&self, task: TaskId, is_visit: bool) {
         let this = self.this.clone();
         let reply = self.context.data.backend().detail(task);
         glib::spawn_future_local(async move {
@@ -854,8 +647,10 @@ impl Shell {
             if this.open_task.get() == Some(task) {
                 this.detail_title.set_text(&location);
             }
-            let title = detail.task.title;
-            this.local.visited(Visit { item: Item::Task(task), title, location });
+            if is_visit {
+                let title = detail.task.title;
+                this.local.visited(Visit { item: Item::Task(task), title, location });
+            }
         });
     }
 
@@ -915,12 +710,20 @@ impl Shell {
     fn catalog_changed(&self) {
         self.sidebar.set_catalog(self.context.data.catalog());
         self.update_sidebar();
+        self.leave_lost_folder();
         self.show_title();
+        self.show_expected();
+        if self.history.borrow().current() == Some(Page::Recent) {
+            self.recent.update();
+        }
+        if let Some(task) = self.open_task.get() {
+            self.name_task(task, false);
+        }
     }
 
     fn update_sidebar(&self) {
         let catalog = self.context.data.catalog();
-        let recent = self.local.recent();
+        let recent = self.local.recent(&catalog);
         let stars = self
             .local
             .stars()
@@ -1006,4 +809,20 @@ impl Shell {
             None => otherwise(&self.context.edits),
         }
     }
+}
+
+/// Always in sight below the tree, however long that is, because a menu on a right click has to be
+/// known first.
+fn new_folder_button() -> gtk::Button {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    content.append(&gtk::Image::from_icon_name("list-add-symbolic"));
+    content.append(&gtk::Label::new(Some("New folder")));
+    let button = gtk::Button::builder()
+        .child(&content)
+        .action_name("win.new-folder")
+        .css_classes(["flat", "new-folder"])
+        .build();
+    button.set_widget_name("new-folder");
+    ui_kit::describe::set_label(&button, "New folder");
+    button
 }

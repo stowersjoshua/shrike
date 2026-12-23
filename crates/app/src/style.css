@@ -30,6 +30,13 @@ button.search label { font-weight: normal; }
 .navigation-list .heading-row { font-size: 0.85em; font-weight: 600; opacity: var(--dim-opacity); margin-top: 8px; }
 .navigation-list .hint-row { font-size: 0.85em; opacity: var(--dim-opacity); }
 
+/* Aligned with the rows above it. */
+button.new-folder { margin: 6px; padding: 0 8px; min-height: 28px; font-weight: normal; }
+button.new-folder image { -gtk-icon-size: 14px; }
+
+/* Naming a folder */
+.folder-dialog { padding: 6px 18px 18px; }
+
 /* Detail pane */
 .detail-pane { background: var(--window-bg-color); border-left: 1px solid var(--line-color); }
 .detail { padding: 14px 16px; }

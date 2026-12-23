@@ -1,0 +1,8 @@
+# Without the folder that was open, the one above it is.
+open "Harbor Drone" table
+key ctrl+alt+n
+type "Sea trials"
+key Return
+key ctrl+z
+expect "Undone: Created “Sea trials”"
+expect title:"Airframe"

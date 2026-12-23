@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gtk::prelude::*;
+use adw::prelude::*;
 use gtk::{gio, glib};
 
 /// Entries of the menu on tasks: what they say, and the action they start. Those of a view, which
@@ -18,6 +18,7 @@ const SECTIONS: [&[(&str, &str)]; 5] = [
         ("Move the dates…", "view.move-dates"),
         ("Importance…", "task.set-importance"),
         ("Location…", "task.set-folders"),
+        ("Move to new folder…", "task.move-to-new-folder"),
     ],
     &[("New subtask", "win.new-subtask"), ("Open in Wrike", "win.open-in-wrike")],
     &[("Copy", "view.copy-tasks"), ("Copy as links", "view.copy-links")],
@@ -53,13 +54,18 @@ pub fn focus_after(
         let (view, back) = (view.clone(), back.clone());
         glib::idle_add_local_once(move || {
             let Some(view) = view.upgrade() else { return };
-            let focus = view.root().and_then(|root| root.focus());
-            let is_elsewhere = focus.is_some_and(|focus| {
-                focus.is_mapped()
-                    && (focus.ancestor(gtk::Popover::static_type()).is_some()
-                        || focus.ancestor(adw::Dialog::static_type()).is_some()
-                        || focus.is::<gtk::Text>())
-            });
+            let Some(root) = view.root() else { return };
+            // A dialog that is still coming up has not taken the focus yet, and must keep it.
+            let has_dialog = root
+                .downcast_ref::<adw::ApplicationWindow>()
+                .is_some_and(|window| window.visible_dialog().is_some());
+            let is_elsewhere = has_dialog
+                || root.focus().is_some_and(|focus| {
+                    focus.is_mapped()
+                        && (focus.ancestor(gtk::Popover::static_type()).is_some()
+                            || focus.ancestor(adw::Dialog::static_type()).is_some()
+                            || focus.is::<gtk::Text>())
+                });
             if !is_elsewhere {
                 back();
             }

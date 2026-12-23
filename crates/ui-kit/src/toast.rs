@@ -3,6 +3,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use gtk::prelude::*;
+
+/// What a toast without an extra button needs next to its text, in pixels.
+const BESIDE_TEXT: i32 = 96;
+
 /// Shows toasts. Use them for events; use a [`crate::Notice`] for a state that lasts.
 #[derive(Clone, Debug)]
 pub struct Toasts {
@@ -24,6 +29,7 @@ impl Toasts {
     /// Something went wrong. Say what happened and what to do next. Stays longer.
     pub fn error(&self, text: &str) {
         let toast = self.build(text);
+        toast.set_custom_title(Some(&self.whole(text)));
         toast.set_timeout(10);
         toast.set_priority(adw::ToastPriority::High);
         self.overlay.add_toast(toast);
@@ -45,6 +51,26 @@ impl Toasts {
         if let Some(old) = old {
             old.dismiss();
         }
+    }
+
+    /// The text on as many lines as it takes, because the end often says what to do.
+    fn whole(&self, text: &str) -> gtk::Label {
+        let label = gtk::Label::builder()
+            .label(text)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .natural_wrap_mode(gtk::NaturalWrapMode::None)
+            .xalign(0.0)
+            .css_classes(["heading"])
+            .build();
+        // The overlay makes a toast as high as the text is on one line, so ask for the rest.
+        let room = self.overlay.width() - BESIDE_TEXT;
+        let (_, wanted, _, _) = label.measure(gtk::Orientation::Horizontal, -1);
+        if room > 0 && wanted > room {
+            let (lines, _, _, _) = label.measure(gtk::Orientation::Vertical, room);
+            label.set_height_request(lines);
+        }
+        label
     }
 
     fn build(&self, text: &str) -> adw::Toast {

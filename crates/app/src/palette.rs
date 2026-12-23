@@ -299,7 +299,7 @@ impl Inner {
         let catalog = self.data.catalog();
         let few = query.is_empty() && self.mode.get() != Mode::Recent;
         let limit = if few { 6 } else { usize::MAX };
-        let visits = self.local.recent().into_iter().take(limit).enumerate();
+        let visits = self.local.recent(&catalog).into_iter().take(limit).enumerate();
         visits
             .map(|(at, visit)| {
                 let icon = match visit.item {

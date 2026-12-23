@@ -1,0 +1,107 @@
+window 0,0 360x640
+  generic #filter-bar 0,46 497x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    button "Group by status" 292,54 112x22
+      label "Group by" 301,54 53x22
+      label "status" 359,54 36x22
+    button "Lanes off" 412,54 74x22
+      label "Lanes" 421,54 34x22
+      label "off" 460,54 17x22
+  listbox "Board" #board 0,85 360x509
+    group "Requested, 1 task" 12,95 273x485
+      label "Requested" 46,103 68x26
+      label "1" 121,103 8x26
+      button "Collapse Requested" 231,104 24x24
+        presentation "pan-start-symbolic" 231,109 24x14
+      button "New task in Requested" 255,104 24x24
+        presentation "list-add-symbolic" 255,109 24x14
+      option "Boat insurance for the season, due Feb 4, assigned to Noor Castellane" 20,135 257x60
+        card "Boat insurance for the season" 20,135 257x60
+    group "Scheduled, 0 tasks" 295,95 273x485
+      label "Scheduled" 329,103 68x26
+      label "0" 404,103 8x26
+      button "Collapse Scheduled" 514,104 24x24
+        presentation "pan-start-symbolic" 514,109 24x14
+      button "New task in Scheduled" 538,104 24x24
+        presentation "list-add-symbolic" 538,109 24x14
+    group "Under Way, 0 tasks" 578,95 273x485
+      label "Under Way" 612,103 70x26
+      label "0" 689,103 8x26
+      button "Collapse Under Way" 797,104 24x24
+        presentation "pan-start-symbolic" 797,109 24x14
+      button "New task in Under Way" 821,104 24x24
+        presentation "list-add-symbolic" 821,109 24x14
+    group "Waiting on Somebody Outside the Company, 1 task" 861,95 273x485
+      label "Waiting on Somebody Outside the Company" 895,103 170x26
+      label "1" 1072,103 8x26
+      button "Collapse Waiting on Somebody Outside the Company" 1080,104 24x24
+        presentation "pan-start-symbolic" 1080,109 24x14
+      button "New task in Waiting on Somebody Outside the Company" 1104,104 24x24
+        presentation "list-add-symbolic" 1104,109 24x14
+    group "Closed, 0 tasks" 1144,95 273x485
+      label "Closed" 1178,103 45x26
+      label "0" 1230,103 8x26
+      button "Collapse Closed" 1363,104 24x24
+        presentation "pan-start-symbolic" 1363,109 24x14
+      button "New task in Closed" 1387,104 24x24
+        presentation "list-add-symbolic" 1387,109 24x14
+    group "Dropped, 0 tasks" 1427,95 273x485
+      label "Dropped" 1461,103 55x26
+      label "0" 1523,103 8x26
+      button "Collapse Dropped" 1646,104 24x24
+        presentation "pan-start-symbolic" 1646,109 24x14
+      button "New task in Dropped" 1670,104 24x24
+        presentation "list-add-symbolic" 1670,109 24x14
+    scrollbar 0,583 360x11
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Insurance, permits, harbor authority correspondence and everything else that needs a signature" #page-title 123,0 102x46
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,597 328x40
+    tab 16,597 80x40
+      presentation "view-table-symbolic" 48,601 16x16
+      label "Table" 38,617 36x20
+    tab [checked] 99,597 80x40
+      presentation "view-board-symbolic" 131,601 16x16
+      label "Board" 120,617 38x20
+    tab 182,597 80x40
+      presentation "view-gantt-symbolic" 214,601 16x16
+      label "Gantt" 204,617 36x20
+    tab 265,597 79x40
+      presentation "view-calendar-symbolic" 296,601 16x16
+      label "Calendar" 277,617 55x20
+  dialog 0,0 360x640
+    list 18,486 324x136
+      listitem #folder-name 18,486 324x55
+        label "Name" 32,497 32x14
+        label "Name" 32,497 31x14
+        textbox "Letters that were answered and need nothing more than a place to rest" [focused] 32,488 296x50
+      listitem #folder-place 18,541 324x81
+        img "folder-symbolic" 32,543 16x77
+        label "Place" 60,549 246x14
+        label "Operations / Insurance, permits, harbor authority correspondence and everything else that needs a signature" 60,566 246x48
+        img "pan-down-symbolic" 312,543 16x77
+    button 6,440 79x34
+      label "Cancel" 23,445 45x24
+    label "New folder" 133,449 95x16
+    button #folder-save 291,440 63x34
+      label "Create" 301,445 43x24

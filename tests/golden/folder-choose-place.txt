@@ -1,0 +1,145 @@
+window 0,0 640x800
+  generic #filter-bar 0,46 640x39
+    button "Filter by title" 10,53 24x24
+      presentation "system-search-symbolic" 10,58 24x14
+    generic #add-filter 40,53 65x24
+      button "Filter" 41,54 63x22
+        img "list-add-symbolic" 50,54 11x22
+        label "Filter" 66,54 29x22
+    button "Status is not completed" 112,54 150x22
+      label "Status" 121,54 36x22
+      label "is not completed" 162,54 97x22
+    button "Remove Status is not completed" 262,54 22x22
+      presentation "window-close-symbolic" 264,59 14x12
+    label "26 active" 564,46 66x38
+  generic #my-work 0,85 640x715
+    treegrid "My Work" #table 0,85 640x715
+      row "Overdue, 2" 0,85 640x42
+      row "Drop duplicate packets at the gateway" 0,127 640x32
+        box "Drop duplicate packets at the gateway" 12,127 30x32
+        title "Drop duplicate packets at the gateway" 42,127 352x32
+        status "Drop duplicate packets at the gateway" [In Progress] 394,127 130x32
+        due "Drop duplicate packets at the gateway" [Jan 4] 524,127 104x32
+      row "Expenses for December" 0,159 640x32
+        box "Expenses for December" 12,159 30x32
+        title "Expenses for December" 42,159 352x32
+        status "Expenses for December" [To Do] 394,159 130x32
+        due "Expenses for December" [Jan 15] 524,159 104x32
+      row "Today, 3" 0,191 640x42
+      row "Outlier filter" 0,233 640x32
+        box "Outlier filter" 12,233 30x32
+        title "Outlier filter" 42,233 352x32
+        status "Outlier filter" [In Progress] 394,233 130x32
+        due "Outlier filter" [Jan 18] 524,233 104x32
+      row "Write down the packet format" 0,265 640x32
+        box "Write down the packet format" 12,265 30x32
+        title "Write down the packet format" 42,265 352x32
+        status "Write down the packet format" [In Review] 394,265 130x32
+        due "Write down the packet format" [Jan 18] 524,265 104x32
+      row "Candidate B" 0,297 640x32
+        box "Candidate B" 12,297 30x32
+        title "Candidate B" 42,297 352x32
+        status "Candidate B" [Phone Call] 394,297 130x32
+        due "Candidate B" [Jan 18] 524,297 104x32
+      row "Add a task" 0,329 640x32
+      row "This week, 5" 0,361 640x42
+      row "Candidate A" 0,403 640x32
+        box "Candidate A" 12,403 30x32
+        title "Candidate A" 42,403 352x32
+        status "Candidate A" [On Site] 394,403 130x32
+        due "Candidate A" [Jan 20] 524,403 104x32
+      row "Alert when a boat stops reporting" 0,435 640x32
+        box "Alert when a boat stops reporting" 12,435 30x32
+        title "Alert when a boat stops reporting" [needs attention] 42,435 352x32
+        status "Alert when a boat stops reporting" [In Progress] 394,435 130x32
+        due "Alert when a boat stops reporting" [Jan 21] 524,435 104x32
+      row "Book the train to the coast" 0,467 640x32
+        box "Book the train to the coast" 12,467 30x32
+        title "Book the train to the coast" 42,467 352x32
+        status "Book the train to the coast" [To Do] 394,467 130x32
+        due "Book the train to the coast" [Jan 21] 524,467 104x32
+      row "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 0,499 640x32
+        box "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 12,499 30x32
+        title "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" 42,499 352x32
+        status "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Ready] 394,499 130x32
+        due "Fix <b>\"depth & speed\"</b> labels when units = 'ft'" [Jan 22] 524,499 104x32
+      row "Answer the harbor office about data access" 0,531 640x32
+        box "Answer the harbor office about data access" 12,531 30x32
+        title "Answer the harbor office about data access" [needs attention] 42,531 352x32
+        status "Answer the harbor office about data access" [In Progress] 394,531 130x32
+        due "Answer the harbor office about data access" [Jan 22] 524,531 104x32
+      row "Later, 13" 0,563 640x42
+      row "Keep raw packets for ninety days" 0,605 640x32
+        box "Keep raw packets for ninety days" 12,605 30x32
+        title "Keep raw packets for ninety days" [needs attention] 42,605 352x32
+        status "Keep raw packets for ninety days" [Ready] 394,605 130x32
+        due "Keep raw packets for ninety days" [Jan 26] 524,605 104x32
+      row "Shoreline drift model" 0,637 640x32
+        box "Shoreline drift model" 12,637 30x32
+        title "Shoreline drift model" 42,637 352x32
+        status "Shoreline drift model" [In Review] 394,637 130x32
+        due "Shoreline drift model" [Jan 28] 524,637 104x32
+      row "Yearly safety briefing for everybody on site" 0,669 640x32
+        box "Yearly safety briefing for everybody on site" 12,669 30x32
+        title "Yearly safety briefing for everybody on site" 42,669 352x32
+        status "Yearly safety briefing for everybody on site" [Scheduled] 394,669 130x32
+        due "Yearly safety briefing for everybody on site" [Jan 28] 524,669 104x32
+      row "Survey plan for the spring campaign" 0,701 640x32
+        box "Survey plan for the spring campaign" 12,701 30x32
+        title "Survey plan for the spring campaign" 42,701 352x32
+        status "Survey plan for the spring campaign" [In Progress] 394,701 130x32
+        due "Survey plan for the spring campaign" [Jan 29] 524,701 104x32
+      row "Offline chart packs" 0,733 640x32
+        box "Offline chart packs" 12,733 30x32
+        title "Offline chart packs" [pending] 42,733 352x32
+        status "Offline chart packs" [Blocked] 394,733 130x32
+        due "Offline chart packs" [Jan 30] 524,733 104x32
+      row "Replay harness for logs" 0,765 640x32
+        box "Replay harness for logs" 12,765 30x32
+        title "Replay harness for logs" 42,765 352x32
+        status "Replay harness for logs" [Ready] 394,765 130x32
+        due "Replay harness for logs" [Feb 9] 524,765 104x32
+      row "Load test with twenty simulated boats" 0,797 640x32
+        box "Load test with twenty simulated boats" 12,797 30x32
+        title "Load test with twenty simulated boats" 42,797 352x32
+        status "Load test with twenty simulated boats" [Backlog] 394,797 130x32
+        due "Load test with twenty simulated boats" [Feb 10] 524,797 104x32
+    scrollbar 629,85 11x715
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back [disabled] 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "My Work" #page-title 123,0 58x46
+  button "4 edits need you" #problems 513,10 28x26
+    img "dialog-warning-symbolic" 519,10 16x26
+  button "New task" #new-task 547,8 36x30
+    img "list-add-symbolic" 557,10 16x26
+  button 595,0 34x46
+    presentation "window-close-symbolic" 600,11 24x24
+  dialog 0,0 640x800
+    label "“Drop duplicate packets at the gateway” goes into it. It stays in folders that are not below the place you choose." 128,341 384x32
+    list 128,385 384x109
+      listitem #folder-name 128,385 384x55
+        label "Name" 142,396 32x14
+        label "Name" 142,396 31x14
+        textbox "This week" 142,387 316x50
+        presentation "adw-entry-edit-symbolic" 464,395 34x34
+      listitem #folder-place 128,440 384x54
+        img "folder-symbolic" 142,442 16x50
+        label "Place" 170,450 306x14
+        label "Choose a space or folder" 170,467 306x16
+        img "pan-down-symbolic" 482,442 16x50
+        img "system-search-symbolic" 142,504 16x16
+        none "Find a folder or project" [focused] 166,504 308x16
+        list 128,531 360x58
+          listitem [selected] 132,535 352x30
+            img "folder-symbolic" 142,542 16x16
+            label "Errands" 170,535 48x30
+            label "Personal" 421,535 55x30
+    button 116,295 79x34
+      label "Cancel" 133,300 45x24
+    label "Move to new folder" 246,304 148x16
+    button #folder-save [disabled] 468,295 56x34
+      label "Move" 478,300 36x24

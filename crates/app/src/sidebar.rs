@@ -12,6 +12,7 @@ use ui_kit::{LiveData, OpenCounts, Signal, Subscription, places};
 use crate::history::Page;
 use crate::local::Item;
 
+mod menu;
 mod rows;
 
 use rows::{RowWidgets, factory, mark};
@@ -47,6 +48,10 @@ pub enum Target {
 /// What the menu of a row can do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    /// Makes one below this place.
+    NewFolder,
+    Rename,
+    Delete,
     Star,
     OpenInWrike,
     CopyLink,
@@ -143,6 +148,25 @@ impl Sidebar {
         self.inner.list.scroll_to(current.unwrap_or(0), gtk::ListScrollFlags::FOCUS, None);
     }
 
+    /// Puts the focus on the row of this folder, if there is one.
+    pub fn focus_on(&self, folder: FolderId) {
+        let is_it = |node: &Node| match node {
+            Node::Star { item, .. } => *item == Item::Folder(folder),
+            Node::Folder { path } => path.last() == Some(&folder),
+            _ => false,
+        };
+        self.inner.focus_row(is_it);
+    }
+
+    /// The folder whose row has the focus.
+    pub fn focused_folder(&self) -> Option<FolderId> {
+        let node = self.inner.focused_row()?.node.borrow().clone()?;
+        match target_of(&node)? {
+            Target::Item(Item::Folder(id)) => Some(id),
+            _ => None,
+        }
+    }
+
     /// A row was chosen.
     pub fn on_open(&self, f: impl Fn(Target) + 'static) -> Subscription {
         self.inner.open.connect(move |target| f(*target))
@@ -203,6 +227,7 @@ impl Sidebar {
     /// Folders were added, renamed or moved.
     pub fn set_catalog(&self, catalog: Arc<Catalog>) {
         let expanded = self.expanded();
+        let focused = self.inner.focused_row().and_then(|row| row.node.borrow().clone());
         self.inner.catalog.replace(catalog);
         let nodes: Vec<_> = (0..self.inner.store.n_items())
             .filter_map(|at| self.inner.store.item(at))
@@ -212,6 +237,19 @@ impl Sidebar {
         self.inner.store.remove_all();
         self.inner.show(&nodes);
         self.expand(&expanded);
+        // The row that had the focus is a new one now, or it is gone and the one above it is next.
+        let Some(node) = focused else { return };
+        if self.inner.focus_row(|other| *other == node) {
+            return;
+        }
+        let Node::Folder { path } = node else { return self.focus() };
+        let above = (1..path.len()).rev().map(|length| &path[..length]);
+        let is_found = |path: &[FolderId]| {
+            self.inner.focus_row(|other| matches!(other, Node::Folder { path: p } if p == path))
+        };
+        if !above.into_iter().any(is_found) {
+            self.focus();
+        }
     }
 
     /// The paths that are open now, to save them.
@@ -274,89 +312,21 @@ impl Inner {
         self.list.add_controller(keys);
     }
 
-    /// A menu on a right click, a long press, the Menu key and Shift+F10.
-    fn connect_menu(self: &Rc<Self>) {
-        let click = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
-        let weak = Rc::downgrade(self);
-        click.connect_pressed(move |gesture, _, x, y| {
-            if weak.upgrade().is_some_and(|this| this.menu_at(x, y)) {
-                gesture.set_state(gtk::EventSequenceState::Claimed);
-            }
-        });
-        self.list.add_controller(click);
-        let hold = gtk::GestureLongPress::builder().touch_only(true).build();
-        let weak = Rc::downgrade(self);
-        hold.connect_pressed(move |gesture, x, y| {
-            if weak.upgrade().is_some_and(|this| this.menu_at(x, y)) {
-                gesture.set_state(gtk::EventSequenceState::Claimed);
-            }
-        });
-        self.list.add_controller(hold);
-        let keys = gtk::ShortcutController::new();
-        let weak = Rc::downgrade(self);
-        let open = gtk::CallbackAction::new(move |_, _| {
-            let opened = weak.upgrade().and_then(|this| {
-                let row = this.focused_row()?;
-                this.show_menu(&row, None)
-            });
-            if opened.is_some() { glib::Propagation::Stop } else { glib::Propagation::Proceed }
-        });
-        let trigger = gtk::ShortcutTrigger::parse_string("Menu|<Shift>F10");
-        keys.add_shortcut(gtk::Shortcut::new(trigger, Some(open)));
-        self.list.add_controller(keys);
-    }
-
-    fn menu_at(&self, x: f64, y: f64) -> bool {
-        let row = self.list.pick(x, y, gtk::PickFlags::DEFAULT).and_then(|hit| {
-            // The padding around a row belongs to the list's own widget for it.
-            let rows = self.rows.borrow();
-            let row = rows.iter().find(|row| {
-                hit == row.root
-                    || hit.is_ancestor(&row.root)
-                    || (hit != self.list && row.root.is_ancestor(&hit))
-            });
-            row.cloned()
-        });
-        let at = gdk::Rectangle::new(x as i32, y as i32, 1, 1);
-        row.and_then(|row| self.show_menu(&row, Some(at))).is_some()
-    }
-
-    /// `None` if the row has no menu, such as a heading.
-    fn show_menu(&self, row: &RowWidgets, at: Option<gdk::Rectangle>) -> Option<()> {
-        let node = row.node.borrow().clone()?;
-        let Target::Item(item) = target_of(&node)? else { return None };
-        let at = match at {
-            Some(at) => at,
-            None => {
-                let below = gtk::graphene::Point::new(24.0, row.root.height() as f32);
-                let below = row.root.compute_point(&self.list, &below)?;
-                gdk::Rectangle::new(below.x() as i32, below.y() as i32, 1, 1)
-            }
-        };
-        let star = if self.starred.borrow().contains(&item) { "Unstar" } else { "Star" };
-        let entries = [
-            ("star", star, Action::Star),
-            ("open-in-wrike", "Open in Wrike", Action::OpenInWrike),
-            ("copy-link", "Copy link", Action::CopyLink),
-        ];
-        let (menu, actions) = (gio::Menu::new(), gio::SimpleActionGroup::new());
-        for (id, title, action) in entries {
-            menu.append(Some(title), Some(&format!("place.{id}")));
-            let entry = gio::SimpleAction::new(id, None);
-            let chosen = self.action.clone();
-            entry.connect_activate(move |_, _| chosen.emit(&(item, action)));
-            actions.add_action(&entry);
-        }
-        let popover = gtk::PopoverMenu::from_model(Some(&menu));
-        popover.set_has_arrow(false);
-        popover.insert_action_group("place", Some(&actions));
-        ui_kit::pop_at(popover.upcast_ref(), &self.list, Some(at));
-        Some(())
+    /// Returns whether there is such a row.
+    fn focus_row(&self, is_it: impl Fn(&Node) -> bool) -> bool {
+        let found = (0..self.tree.n_items())
+            .find(|at| self.tree.row(*at).as_ref().and_then(node_of).is_some_and(|n| is_it(&n)));
+        let Some(at) = found else { return false };
+        self.list.grab_focus();
+        self.list.scroll_to(at, gtk::ListScrollFlags::FOCUS, None);
+        true
     }
 
     fn focused_row(&self) -> Option<RowWidgets> {
         let focus = self.list.root()?.focus()?;
-        self.rows.borrow().iter().find(|row| row.root.is_ancestor(&focus)).cloned()
+        // It is on the arrow of a row after a click there.
+        let has_it = |row: &&RowWidgets| row.root.is_ancestor(&focus) || row.root == focus;
+        self.rows.borrow().iter().find(has_it).cloned()
     }
 
     fn focused(&self) -> Option<gtk::TreeListRow> {
