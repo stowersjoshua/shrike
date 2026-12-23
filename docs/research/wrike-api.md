@@ -173,7 +173,7 @@ Sources: `docs/new-changes-in-api-ids-internal-structure-v4`, `getidsempty`.
 - A space is also a folder in the tree: the space id appears as a folder id under the root in the archived tree example [2019], and the official collection calls `/folders/{spaceId}/folders` [Postman].
 - Users, groups and invitations share the contact id space in most parameters.
 
-`GET /ids`: `type*`, `ids*:J` (max 1000) converts numeric v2 ids, such as the number in `https://www.wrike.com/open.htm?id=123456`.
+`GET /ids`: `type*`, `ids*:J` (max 1000) converts numeric v2 ids, such as the number in `https://www.wrike.com/open.htm?id=123456`. Unknown numbers are missing in the answer; one above 2147483647 gives 400 for the whole list (seen with `ApiV2Attachment`, 2026-12-23).
 
 - `type`: `ApiV2Account`, `ApiV2User`, `ApiV2Folder`, `ApiV2Task`, `ApiV2Comment`, `ApiV2Attachment`, `ApiV2Timelog`, `ApiV2RequestForm`.
 - Response items: `{ "id": "IEAEXMPLKQ000001", "apiV2Id": "123456" }`. Order is not guaranteed; match on `apiV2Id`.
