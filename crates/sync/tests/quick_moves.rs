@@ -537,3 +537,30 @@ fn dates_that_the_user_gives_soon_after_a_move_are_looked_after_as_well() {
     }
     assert!(unnoticed.is_empty(), "moved away, and nobody was told: {unnoticed:?} seconds later");
 }
+
+/// The user moves both linked tasks and deletes the second one at once, and takes that back after a
+/// while. Wrike has moved it along just before it was gone, `delay` milliseconds after the first one.
+#[test]
+fn a_deleted_task_that_wrike_moved_late_does_not_come_back_somewhere_else_unnoticed() {
+    let mut unnoticed = Vec::new();
+    let mut moved = 0;
+    for delay in (3000..5000).step_by(100) {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        run.sim.quirks().cascade_delay = Duration::from_millis(delay);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        let moves = [(first, planned(9)), (second, planned(12))];
+        run.try_submit_all(moves.map(|(task, to)| Edit::SetSchedule(task, to)).to_vec()).unwrap();
+        run.pass_until(30, |run| run.pending() == 0);
+        let deletion = run.submit(Edit::DeleteTask(second));
+        run.pass(600);
+        moved += usize::from(start_of(&run, &chain[1]) != date(2026, 3, 12));
+        assert!(run.undo(deletion.undo));
+        run.pass(900);
+        if start_of(&run, &chain[1]) != date(2026, 3, 12) && !asks_about(&run, &chain[1]) {
+            unnoticed.push(delay);
+        }
+    }
+    assert!(moved > 0, "Wrike never moved it, so this has tested nothing");
+    assert!(unnoticed.is_empty(), "moved, and nobody was told, with a delay of {unnoticed:?} ms");
+}
