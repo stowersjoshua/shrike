@@ -22,6 +22,7 @@
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | How much is open in a folder | [`OpenCounts`] |
 //! | Get, open and save a file, and say how far it is | [`download`], [`open_outside`], [`save_copy`] |
+//! | A picture from a file | [`read_picture`], away from the main thread |
 //! | Show files over the whole window | [`Navigate::show_files`] |
 //! | Dates and durations as text | [`format`], and [`read_lag`] for what is typed |
 //! | Rules of your own | [`add_style`] |
@@ -51,6 +52,7 @@ mod open_counts;
 pub mod paint;
 mod palette;
 mod picker;
+mod picture;
 pub mod places;
 mod preedit;
 mod prefs;
@@ -81,6 +83,7 @@ pub use members::*;
 pub use open_counts::*;
 pub use palette::*;
 pub use picker::*;
+pub use picture::*;
 pub use preedit::*;
 pub use prefs::*;
 pub use saving::{Saving, all_saved, forget_problems};

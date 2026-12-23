@@ -141,6 +141,21 @@ struct RecentAttachments {
     versions: bool,
 }
 
+/// The only kind that is asked for.
+#[derive(Clone, Serialize, Deserialize)]
+enum Numbered {
+    #[serde(rename = "ApiV2Attachment")]
+    Attachment,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Numbers {
+    #[serde(rename = "type")]
+    kind: Numbered,
+    ids: Vec<u32>,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Preview {
@@ -284,6 +299,10 @@ impl Request {
                 call(Get, many("attachments", ids)?, &Versions { versions: *versions })
             }
             Self::GetAttachmentUrl { id } => call(Get, below("attachments", id, "url")?, none),
+            Self::ConvertAttachmentNumbers { numbers } => {
+                let params = Numbers { kind: Numbered::Attachment, ids: numbers.clone() };
+                call(Get, "/ids".into(), &params)
+            }
             Self::DownloadAttachment { id, save_to } => {
                 let request = call(Get, below("attachments", id, "download")?, none)?;
                 Ok(HttpRequest { save_to: Some(save_to.clone()), ..request })
@@ -483,6 +502,10 @@ impl Request {
             (Get, ["attachments"]) => {
                 let RecentAttachments { created_date, versions } = read(pairs)?;
                 Self::ListRecentAttachments { created: created_date, versions }
+            }
+            (Get, ["ids"]) => {
+                let Numbers { ids, .. } = read(pairs)?;
+                Self::ConvertAttachmentNumbers { numbers: ids }
             }
             (Get, ["attachments", id, "url"]) => {
                 nothing(pairs, Self::GetAttachmentUrl { id: read_id(id)? })?

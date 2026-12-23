@@ -20,6 +20,7 @@ use self::shape::Look;
 pub(crate) use self::shape::Shape;
 pub(crate) use self::style::Format;
 use crate::parts::all_text;
+use crate::pictures::Pictures;
 use crate::rich_view::RichView;
 
 mod content;
@@ -82,6 +83,7 @@ struct Inner {
     /// Since when there are changes that nobody was told to save.
     unsaved: Cell<Option<Instant>>,
     copied: RefCell<Option<(String, RichText)>>,
+    pictures: RefCell<Option<Rc<Pictures>>>,
     paste_files: RefCell<Option<PasteFiles>>,
     changed: Signal<()>,
     paused: Signal<()>,
@@ -113,6 +115,7 @@ impl Editor {
             count: Cell::new(0),
             unsaved: Cell::new(None),
             copied: RefCell::default(),
+            pictures: RefCell::default(),
             paste_files: RefCell::default(),
             changed: Signal::new(),
             paused: Signal::new(),
@@ -166,6 +169,11 @@ impl Editor {
     /// What was written, in Wrike's markup. Nothing but white space gives an empty text.
     pub(crate) fn markup(&self) -> String {
         if self.is_empty() { String::new() } else { self.document().to_html() }
+    }
+
+    /// Where the pictures in the text come from. Set it before the text.
+    pub(crate) fn set_pictures(&self, pictures: &Rc<Pictures>) {
+        self.0.pictures.replace(Some(pictures.clone()));
     }
 
     /// Starts with another text. It cannot be taken back with Ctrl+Z.

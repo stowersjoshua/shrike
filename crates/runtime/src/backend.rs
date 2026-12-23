@@ -20,7 +20,7 @@ use tokio::task::AbortHandle;
 use crate::carrier::Carrier;
 use crate::disk::Lock;
 use crate::engine::{Input, Maker, SPACES_CHOSEN};
-use crate::files::{Downloads, Form, Keeper, Kept, fetch_ahead};
+use crate::files::{Downloads, Form, Keeper, Kept, Pictures, fetch_ahead};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
 use crate::releases::Releases;
@@ -72,6 +72,7 @@ struct Inner {
     queue: Arc<Queue<Command>>,
     readers: Readers,
     downloads: Arc<Downloads>,
+    pictures: Arc<Pictures>,
     kept: Kept,
     /// What uses the directories of the account outside of the threads.
     working: Arc<Working>,
@@ -151,6 +152,7 @@ impl LocalBackend {
         let downloads = Downloads::new(place.cache, limit, to_ask, to_know, working.clone());
         let downloads = Arc::new(downloads);
         let ahead = tokio.spawn(fetch_ahead(downloads.clone()));
+        let pictures = Arc::new(Pictures::new(downloads.clone(), notes.clone()));
         let keeper = Keeper { downloads: downloads.clone(), glance: settings.glance, notes };
         let keeping = tokio.spawn(keeper.run());
         Ok(Self(Arc::new(Inner {
@@ -158,6 +160,7 @@ impl LocalBackend {
             queue,
             readers,
             downloads,
+            pictures,
             kept,
             working,
             releases: Releases::new(settings),
@@ -394,6 +397,15 @@ impl Backend for LocalBackend {
 
     fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {
         self.0.downloads.get(attachment, Form::Preview)
+    }
+
+    fn pictures(
+        &self,
+        task: TaskId,
+        addresses: Vec<String>,
+    ) -> Reply<Vec<Result<AttachmentId, BackendError>>> {
+        let pictures = self.0.pictures.clone();
+        self.spawn(async move { pictures.find(task, &addresses).await })
     }
 
     fn file_use(&self) -> Reply<FileUse> {

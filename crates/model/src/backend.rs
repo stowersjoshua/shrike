@@ -137,6 +137,20 @@ pub trait Backend: Send + Sync {
         self.attachment_file(attachment)
     }
 
+    /// Which files of a task the pictures in its description are, by their addresses. The answers are
+    /// in the same order, with [`BackendError::NotFound`] for an address that names no file of this
+    /// task, which includes everything on other servers. Asks Wrike about an address that is new,
+    /// never the address itself; if that fails, the answers for the others are still there. The
+    /// rules are in `docs/adr/2026-12-23-pictures-are-files-of-the-task.md`.
+    fn pictures(
+        &self,
+        task: TaskId,
+        addresses: Vec<String>,
+    ) -> Reply<Vec<Result<AttachmentId, BackendError>>> {
+        let _ = task;
+        Box::pin(std::future::ready(Ok(vec![Err(BackendError::NotFound); addresses.len()])))
+    }
+
     /// Stores content that has no file yet, such as a pasted picture, so that
     /// [`crate::Edit::AddAttachment`] can name it. When the answer arrives it is safe on disk.
     /// The file is called `name`, without the characters that no file name may have. It stays

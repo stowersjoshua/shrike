@@ -55,6 +55,7 @@ pub use generate::WorldSpec;
 pub use log::{Call, Change, Effect, Entity, Entry, Log, What};
 pub use outside::Outside;
 pub use quirks::{Gone, LastParent, Quirks, RateLimit};
+pub use read::attachment_number;
 pub use rng::Rng;
 pub use server::{Answer, Disk, Files, Sim};
 pub use small::SmallWorld;

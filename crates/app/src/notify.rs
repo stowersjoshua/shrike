@@ -448,6 +448,7 @@ pass_on! {
     fn set_synced(spaces: Vec<FolderId>) -> Reply<()>;
     fn attachment_file(attachment: AttachmentId) -> Reply<PathBuf>;
     fn attachment_preview(attachment: AttachmentId) -> Reply<PathBuf>;
+    fn pictures(task: TaskId, addresses: Vec<String>) -> Reply<Vec<Result<AttachmentId, BackendError>>>;
     fn attachment_progress(attachment: AttachmentId) -> Receiver<DownloadProgress>;
     fn file_use() -> Reply<FileUse>;
     fn set_file_limit(bytes: u64) -> Reply<FileUse>;

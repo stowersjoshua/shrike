@@ -24,6 +24,7 @@ mod links;
 mod new_task;
 mod pane;
 mod parts;
+mod pictures;
 mod problems;
 mod properties;
 mod render;
@@ -31,6 +32,7 @@ mod rich_view;
 mod subtasks;
 mod task_picker;
 mod title;
+mod toolbar;
 mod value;
 
 pub use new_task::new_task;

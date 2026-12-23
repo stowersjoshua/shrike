@@ -357,7 +357,7 @@ impl Inner {
         if row.shown.set((author.clone(), comment.markup.clone())) {
             clear(&row.body);
             let document = Document::parse(&comment.markup);
-            row.body.append(&render::document(&document, None));
+            row.body.append(&render::document(&document, None, None));
         }
         row.body.set_visible(changing.is_none());
         if let Some(composer) = changing

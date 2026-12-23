@@ -242,7 +242,7 @@ fn descriptions(b: &mut Builder) {
     );
     b.describe(
         tasks::TWO_PARENTS,
-        "A flat plate with three spheres. Sonar uses it for the patch test, mapping for the drift comparison.",
+        "A flat plate with three spheres. Sonar uses it for the patch test, mapping for the drift comparison. It has to be found again here:<br /><img src=\"https://example.com/attachments/target-place.png\" alt=\"Where the target lies\" /><br />Lower it at slack water, <b>never from the stern</b>.",
     );
 }
 
@@ -278,6 +278,11 @@ fn attachments(b: &mut Builder) {
         INES,
         b.past(-20, 13, 10),
     );
+    let files = [("target-place.png", "image/png", 512_300), ("target.txt", "text/plain", 1_204)];
+    for (name, content_type, size) in files {
+        let created = b.past(-6, 11, 45);
+        b.attach(tasks::TWO_PARENTS, name, Some(content_type), Some(size), YUNA, created);
+    }
 }
 
 fn discussion(b: &mut Builder) {

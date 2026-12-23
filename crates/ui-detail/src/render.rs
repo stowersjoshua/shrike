@@ -9,38 +9,52 @@ use markup::{Block, Check, Content, Document, Image, Inline, List, ListItem, Par
 use ui_kit::describe;
 
 use crate::editor::HEADINGS;
+use crate::pictures::{Pictures, Use, mark};
 
 /// Tables with more columns than this scroll sideways instead of getting too narrow.
 const FITTING_COLUMNS: usize = 4;
 
+/// The lines around a picture matter more there than the picture.
+const IN_EDITOR: Use = Use::Edit(240);
+
 /// Called with the position of a check box among all of the document, and what it is now.
 pub(crate) type OnCheck = Rc<dyn Fn(usize, bool)>;
 
-struct Renderer {
+struct Renderer<'a> {
     on_check: Option<OnCheck>,
+    /// Without them, a picture is only a mark.
+    pictures: Option<&'a Rc<Pictures>>,
+    used: Cell<Use>,
     checks: Cell<usize>,
 }
 
-/// `on_check` makes the check boxes work; they count as [`markup::set_checkbox`] does.
-pub(crate) fn document(document: &Document, on_check: Option<OnCheck>) -> gtk::Box {
-    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.add_css_class("detail-document");
-    Renderer { on_check, checks: Cell::new(0) }.blocks(&root, &document.blocks);
-    root
+/// `on_check` makes the check boxes work; they count as [`markup::set_checkbox`] does. Without it,
+/// nothing in the document does anything.
+pub(crate) fn document(
+    document: &Document,
+    on_check: Option<OnCheck>,
+    pictures: Option<&Rc<Pictures>>,
+) -> gtk::Box {
+    let used = Cell::new(if on_check.is_some() { Use::Read } else { Use::Look });
+    let renderer = Renderer { on_check, pictures, used, checks: Cell::new(0) };
+    renderer.document(&document.blocks)
 }
 
 /// One block that the editor shows but does not edit.
-pub(crate) fn block(block: &Block) -> gtk::Widget {
-    let root = document(&Document { blocks: vec![block.clone()] }, None);
+pub(crate) fn block(block: &Block, pictures: Option<&Rc<Pictures>>) -> gtk::Widget {
+    let used = Cell::new(IN_EDITOR);
+    let renderer = Renderer { on_check: None, pictures, used, checks: Cell::new(0) };
+    let root = renderer.document(std::slice::from_ref(block));
     root.add_css_class("detail-object");
     root.upcast()
 }
 
-/// A picture between words.
-pub(crate) fn object(content: &Content) -> gtk::Widget {
-    match content {
-        Content::Image(image) => picture(image),
-        content => {
+/// A picture between words, for an editor.
+pub(crate) fn object(content: &Content, pictures: Option<&Rc<Pictures>>) -> gtk::Widget {
+    match (content, pictures) {
+        (Content::Image(image), Some(pictures)) => pictures.widget(image, IN_EDITOR),
+        (Content::Image(image), None) => mark(image, ONLY_IN_WRIKE),
+        (content, _) => {
             let inline = Inline::new(content.clone(), markup::Style::default());
             text(&markup::to_pango(&[inline])).upcast()
         }
@@ -62,19 +76,52 @@ fn text(pango: &str) -> gtk::Label {
         .build()
 }
 
-/// Pictures are not downloaded: the address can point anywhere, and asking for it tells its owner
-/// who reads the task.
-fn picture(image: &Image) -> gtk::Widget {
-    let name = if image.alt().is_empty() { "Picture" } else { image.alt() };
-    let line = gtk::Box::builder().spacing(6).css_classes(["detail-picture"]).build();
-    line.append(&gtk::Image::from_icon_name("image-x-generic-symbolic"));
-    line.append(&gtk::Label::builder().label(name).ellipsize(pango::EllipsizeMode::End).build());
-    line.set_halign(gtk::Align::Start);
-    line.set_tooltip_text(Some("Pictures in the text are shown in Wrike"));
-    line.upcast()
+const ONLY_IN_WRIKE: &str = "This picture is shown in Wrike";
+
+fn is_picture(inline: &Inline) -> bool {
+    matches!(inline.content, Content::Image(_))
 }
 
-impl Renderer {
+impl Renderer<'_> {
+    fn document(&self, blocks: &[Block]) -> gtk::Box {
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        root.add_css_class("detail-document");
+        self.blocks(&root, blocks);
+        root
+    }
+
+    fn picture(&self, image: &Image) -> gtk::Widget {
+        match self.pictures {
+            Some(pictures) => pictures.widget(image, self.used.get()),
+            None => mark(image, ONLY_IN_WRIKE),
+        }
+    }
+
+    /// Words, with the pictures between them on lines of their own. `label` makes a piece of text
+    /// from its markup.
+    fn words(&self, content: &[Inline], label: impl Fn(&str) -> gtk::Label) -> gtk::Widget {
+        if self.pictures.is_none() || !content.iter().any(is_picture) {
+            return label(&markup::to_pango(content)).upcast();
+        }
+        let root = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true);
+        let root = root.build();
+        for piece in content.chunk_by(|a, b| !is_picture(a) && !is_picture(b)) {
+            if let [Inline { content: Content::Image(image), .. }] = piece {
+                root.append(&self.picture(image));
+                continue;
+            }
+            // The picture has a line of its own already.
+            let is_break = |inline: &Inline| matches!(inline.content, Content::LineBreak);
+            let first = piece.iter().take_while(|inline| is_break(inline)).count();
+            let last = piece.iter().rev().take_while(|inline| is_break(inline)).count();
+            let piece = piece.get(first..piece.len() - last).unwrap_or_default();
+            if !plain(piece).trim().is_empty() {
+                root.append(&label(&markup::to_pango(piece)));
+            }
+        }
+        root.upcast()
+    }
+
     fn blocks(&self, root: &gtk::Box, blocks: &[Block]) {
         // Lines of loose text are one label, so that they can be selected together.
         let mut loose: Vec<String> = Vec::new();
@@ -85,7 +132,9 @@ impl Renderer {
             }
         };
         for block in blocks {
-            if let Block::Paragraph(Paragraph { check: None, element: None, content }) = block {
+            if let Block::Paragraph(Paragraph { check: None, element: None, content }) = block
+                && (self.pictures.is_none() || !content.iter().any(is_picture))
+            {
                 loose.push(markup::to_pango(content));
                 continue;
             }
@@ -102,28 +151,25 @@ impl Renderer {
             Block::Paragraph(paragraph) => match &paragraph.check {
                 Some(check) => self.check(check, &paragraph.content),
                 // A picture on a line of its own.
-                None if matches!(
-                    paragraph.content.as_slice(),
-                    [Inline { content: Content::Image(_), .. }]
-                ) =>
-                {
-                    object(&paragraph.content[0].content)
-                }
-                None => {
-                    let label = text(&markup::to_pango(&paragraph.content));
-                    label.add_css_class("detail-paragraph");
-                    label.upcast()
-                }
+                None => match paragraph.content.as_slice() {
+                    [Inline { content: Content::Image(image), .. }] => self.picture(image),
+                    content => self.words(content, |pango| {
+                        let label = text(pango);
+                        label.add_css_class("detail-paragraph");
+                        label
+                    }),
+                },
             },
             Block::Heading { level, content, .. } => {
                 let level = usize::from(*level).saturating_sub(1).min(HEADINGS.len() - 1);
                 let percent = (HEADINGS[level] * 100.0).round();
-                let pango = markup::to_pango(content);
-                let label =
-                    text(&format!("<span weight=\"bold\" size=\"{percent}%\">{pango}</span>"));
-                label.add_css_class("detail-subheading");
-                label.set_accessible_role(gtk::AccessibleRole::Heading);
-                label.upcast()
+                self.words(content, |pango| {
+                    let label =
+                        text(&format!("<span weight=\"bold\" size=\"{percent}%\">{pango}</span>"));
+                    label.add_css_class("detail-subheading");
+                    label.set_accessible_role(gtk::AccessibleRole::Heading);
+                    label
+                })
             }
             Block::List(list) => self.list(list).upcast(),
             Block::Quote { blocks, .. } => {
@@ -139,7 +185,7 @@ impl Renderer {
                 label.upcast()
             }
             Block::Table(table) => self.table(table),
-            Block::Image(image) => picture(image),
+            Block::Image(image) => self.picture(image),
             Block::Divider => gtk::Separator::new(gtk::Orientation::Horizontal).upcast(),
             Block::Opaque(opaque) if opaque.text().trim().is_empty() => return None,
             Block::Opaque(opaque) => {
@@ -165,11 +211,13 @@ impl Renderer {
             None => tick.set_sensitive(false),
         }
         line.append(&tick);
-        let label = text(&markup::to_pango(content));
-        if check.checked {
-            label.add_css_class("dimmed");
-        }
-        line.append(&label);
+        line.append(&self.words(content, |pango| {
+            let label = text(pango);
+            if check.checked {
+                label.add_css_class("dimmed");
+            }
+            label
+        }));
         line.upcast()
     }
 
@@ -227,6 +275,11 @@ impl Renderer {
             gtk::Grid::builder().css_classes(["detail-table"]).valign(gtk::Align::Start).build();
         let columns = table.rows.iter().map(|row| row.cells.len()).max().unwrap_or_default();
         let fits = columns <= FITTING_COLUMNS;
+        let around = self.used.get();
+        if let Use::Edit(widest) = around {
+            let columns = i32::try_from(columns.max(1)).unwrap_or(i32::MAX);
+            self.used.set(Use::Edit((widest / columns).max(48)));
+        }
         for (y, row) in (0..).zip(&table.rows) {
             for (x, cell) in (0..).zip(&row.cells) {
                 let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -242,6 +295,7 @@ impl Renderer {
                 grid.attach(&content, x, y, 1, 1);
             }
         }
+        self.used.set(around);
         if fits {
             return grid.upcast();
         }

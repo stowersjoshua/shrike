@@ -6,6 +6,7 @@
 mod ahead;
 mod pace;
 mod pasted;
+mod pictures;
 mod shelf;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ use shelf::Shelf;
 pub(crate) use ahead::LOOKED;
 pub(crate) use ahead::{Keeper, fetch_ahead};
 pub(crate) use pasted::Kept;
+pub(crate) use pictures::Pictures;
 
 fn storage(error: impl std::fmt::Display) -> BackendError {
     BackendError::Storage(error.to_string())

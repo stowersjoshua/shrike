@@ -730,7 +730,7 @@ window 0,0 1180x1700
           presentation "list-add-symbolic" 1055,262 22x14
       button #detail-empty-fields 817,286 151x28
         label "Show 14 empty fields" 825,289 135x22
-      generic #detail-description 825,328 335x892
+      generic #detail-description 825,328 335x1084
         heading "Description" 825,339 74x26
         label 905,339 255x26
         heading "Goal" 825,375 335x20
@@ -792,50 +792,50 @@ window 0,0 1180x1700
           listitem 848,934 312x32
             label "River mouth, weather permitting\nSkip it above 4 Bft." 848,934 312x32
         heading "Overview" 825,974 335x18
-        img "image-x-generic-symbolic" 834,1001 16x16
-        label "Survey areas" 856,1001 81x16
-        label "Sound speed: 1449.2 + 4.6 * t" 825,1024 335x17
-        label "Leave the site as you found it." 838,1051 322x16
-        separator 825,1071 335x1
-        label "Contacts\nHarbor office, channel 12" 825,1072 335x32
-        label "ملاحظة: المدخل الشمالي مغلق حتى إشعار آخر." 825,1104 335x25
-        label "Some parts have a format that this application does not know. They are kept as they are, so this text is edited in Wrike." 835,1149 192x63
-        button #detail-description-in-wrike 1035,1163 115x34
-          label "Edit in Wrike" 1052,1168 81x24
-      generic #detail-subtasks 825,1234 335x73
-        heading "Subtasks" 825,1245 60x26
-        label 891,1245 237x26
-        button "New subtask with details" #detail-new-subtask 1134,1245 26x26
-          presentation "document-new-symbolic" 1134,1251 26x14
-        textbox "Add a subtask" #detail-add-subtask 825,1277 335x30
-          none "Add a subtask" 835,1278 315x28
-            label "Add a subtask" 835,1278 315x28
-      generic #detail-links 825,1321 335x55
-        heading "Dependencies" 825,1332 92x26
-        label 923,1332 205x26
-        button "Link to another task" #detail-add-link 1134,1332 26x26
-          presentation "list-add-symbolic" 1134,1338 26x14
-        label "Not linked to other tasks" 825,1360 335x16
-      generic #detail-attachments 825,1390 335x91
-        heading "Attachments" 825,1401 83x26
-        label "1" 914,1401 214x26
-        button "Attach files" #detail-attach 1134,1401 26x26
-          presentation "list-add-symbolic" 1134,1407 26x14
-        img 825,1434 52x42
-        button "overview.png" 883,1431 235x24
-          label "overview.png" 889,1432 223x22
-        label "512 kB · Ines Sato · 19 days ago" 883,1455 235x16
-        button "Save overview.png as…" 1124,1438 36x34
-          presentation "document-save-symbolic" 1134,1447 16x16
-      generic #detail-comments 825,1495 335x91
-        heading "Comments" 825,1506 70x26
-        label 901,1506 259x26
-        label "No comments yet" 825,1534 335x16
-        textbox "Write a comment…" #detail-comment 826,1557 333x28
-        label "Write a comment…" 826,1557 333x28
-      label "Created 50 days ago by Ravi Venn\nUpdated 22 h ago\nFollowed by Ravi Venn" 825,1604 335x58
-      button 817,1662 103x28
-        label "Open in Wrike" 825,1665 87x22
+        button "Open Survey areas" #detail-picture 825,1000 335x210
+          img 825,1000 335x210
+        label "Sound speed: 1449.2 + 4.6 * t" 825,1216 335x17
+        label "Leave the site as you found it." 838,1243 322x16
+        separator 825,1263 335x1
+        label "Contacts\nHarbor office, channel 12" 825,1264 335x32
+        label "ملاحظة: المدخل الشمالي مغلق حتى إشعار آخر." 825,1296 335x25
+        label "Some parts have a format that this application does not know. They are kept as they are, so this text is edited in Wrike." 835,1341 192x63
+        button #detail-description-in-wrike 1035,1355 115x34
+          label "Edit in Wrike" 1052,1360 81x24
+      generic #detail-subtasks 825,1426 335x73
+        heading "Subtasks" 825,1437 60x26
+        label 891,1437 237x26
+        button "New subtask with details" #detail-new-subtask 1134,1437 26x26
+          presentation "document-new-symbolic" 1134,1443 26x14
+        textbox "Add a subtask" #detail-add-subtask 825,1469 335x30
+          none "Add a subtask" 835,1470 315x28
+            label "Add a subtask" 835,1470 315x28
+      generic #detail-links 825,1513 335x55
+        heading "Dependencies" 825,1524 92x26
+        label 923,1524 205x26
+        button "Link to another task" #detail-add-link 1134,1524 26x26
+          presentation "list-add-symbolic" 1134,1530 26x14
+        label "Not linked to other tasks" 825,1552 335x16
+      generic #detail-attachments 825,1582 335x91
+        heading "Attachments" 825,1593 83x26
+        label "1" 914,1593 214x26
+        button "Attach files" #detail-attach 1134,1593 26x26
+          presentation "list-add-symbolic" 1134,1599 26x14
+        img 825,1626 52x42
+        button "overview.png" 883,1623 235x24
+          label "overview.png" 889,1624 223x22
+        label "512 kB · Ines Sato · 19 days ago" 883,1647 235x16
+        button "Save overview.png as…" 1124,1630 36x34
+          presentation "document-save-symbolic" 1134,1639 16x16
+      generic #detail-comments 825,1687 335x91
+        heading "Comments" 825,1698 70x26
+        label 901,1698 259x26
+        label "No comments yet" 825,1726 335x16
+        textbox "Write a comment…" #detail-comment 826,1749 333x28
+        label "Write a comment…" 826,1749 333x28
+      label "Created 50 days ago by Ravi Venn\nUpdated 22 h ago\nFollowed by Ravi Venn" 825,1796 335x58
+      button 817,1854 103x28
+        label "Open in Wrike" 825,1857 87x22
       scrollbar 1156,46 24x1654
     label "Estuary Mapper / Survey planning" 820,0 210x46
     button "Open in Wrike" [focused] 1051,8 36x30

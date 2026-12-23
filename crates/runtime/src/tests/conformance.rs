@@ -70,6 +70,7 @@ pass_on! {
     fn attachment_file(attachment: AttachmentId) -> Reply<std::path::PathBuf>;
     fn attachment_preview(attachment: AttachmentId) -> Reply<std::path::PathBuf>;
     fn attachment_progress(attachment: AttachmentId) -> Receiver<DownloadProgress>;
+    fn pictures(task: TaskId, addresses: Vec<String>) -> Reply<Vec<Result<AttachmentId, model::BackendError>>>;
     fn file_use() -> Reply<FileUse>;
     fn set_file_limit(bytes: u64) -> Reply<FileUse>;
     fn forget_files() -> Reply<FileUse>;

@@ -9,15 +9,15 @@ use adw::prelude::*;
 use gtk::{gio, glib, pango};
 use model::{Attachment, DownloadProgress, SyncState, TaskId};
 use ui_kit::{
-    Command, FileKind, FilesToShow, LiveData, Signal, Subscription, Toasts, ask_where_to_save,
-    describe, download, file_kind, file_trouble, format, icon_button, is_shown_inside,
-    open_outside, patiently, save_copy,
+    Command, FileKind, FilesToShow, LiveData, Picture, Signal, Subscription, Toasts,
+    ask_where_to_save, describe, download, file_kind, file_trouble, format, icon_button,
+    is_shown_inside, open_outside, patiently, save_copy,
 };
 
 use self::keys::shortcuts;
 use crate::canvas::{Canvas, percent};
 use crate::pages::{self, Page, Progress};
-use crate::read::{self, NotShown, Picture};
+use crate::read::{self, NotShown};
 
 /// Lines are not longer than this, in units that grow with the text size, because the eye loses
 /// its place in longer ones. Tables and logs still have space for about 120 characters.
@@ -403,7 +403,7 @@ impl Inner {
                 this.put(Some(&pages::reading()), this.place.upcast_ref(), Stage::Waiting);
             };
             // A decoder that gives up in the middle is no reason to end the application.
-            let content = patiently(work, slow).await.unwrap_or(Err(NotShown::Damaged));
+            let content = patiently(work, slow).await.unwrap_or(Err(read::DAMAGED));
             this.progress.take();
             match content {
                 Ok(Content::Picture(picture)) => this.put_picture(&file, picture),
