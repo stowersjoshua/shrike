@@ -277,6 +277,12 @@ pub struct Intent {
     pub names: Vec<Entity>,
     /// The task that a new one was put next to, also if Wrike does not have that one yet.
     pub beside: Option<TaskId>,
+    /// A link that comes back with a task whose deletion was undone. Unlike a link that the user
+    /// makes, it needs a look first: it can be there already, and it must not move any task. Not
+    /// set any more once the user has decided about it.
+    pub comes_back: bool,
+    /// It comes back, but somebody else may have removed it. So the user has to decide.
+    pub is_in_doubt: bool,
 }
 
 /// One outbox row.
@@ -301,6 +307,29 @@ pub(crate) struct Entry {
     pub next_at: Option<Timestamp>,
     pub created: Timestamp,
     pub problem: Option<StoredProblem>,
+    pub returns: Returns,
+}
+
+/// Whether an edit makes a link again that went with a deleted task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Returns {
+    No,
+    Yes,
+    /// The user was asked about it and wants it.
+    Decided,
+    /// Like `Yes`, but it is not certain that the deletion has cut it.
+    InDoubt,
+}
+
+impl Returns {
+    pub fn code(self) -> i64 {
+        match self {
+            Self::No => 0,
+            Self::Yes => 1,
+            Self::Decided => 2,
+            Self::InDoubt => 3,
+        }
+    }
 }
 
 impl Entry {
@@ -448,7 +477,8 @@ pub(crate) fn fold(into: &mut Edit, later: &Edit) {
 }
 
 const ENTRY_COLUMNS: &str = "o.seq, o.entity_kind, o.entity, o.edit, o.seen, o.expected, o.rank, \
-    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status, o.batch";
+    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status, o.batch, \
+    o.returns";
 
 fn read_entry(row: &Row<'_>) -> Result<Entry> {
     fn json<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> Result<T> {
@@ -476,6 +506,12 @@ fn read_entry(row: &Row<'_>) -> Result<Entry> {
         problem: problem.map(|text| serde_json::from_str(&text)).transpose()?,
         status: row.get::<_, Option<i64>>(14)?.map(StatusId),
         batch: row.get(15)?,
+        returns: match row.get(16)? {
+            0 => Returns::No,
+            1 => Returns::Yes,
+            2 => Returns::Decided,
+            _ => Returns::InDoubt,
+        },
     })
 }
 

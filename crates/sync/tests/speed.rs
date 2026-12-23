@@ -102,6 +102,33 @@ fn many_tasks() {
     }
 }
 
+/// Before a task is deleted, the store looks for its subtasks and their links. That must not take
+/// longer the more tasks there are. In a release build, sending 100 deletions takes about 0.2 s and
+/// putting one of 500 back in line less than a millisecond. When the store went through all tasks, that
+/// was 46 s and 4.9 s.
+#[test]
+#[ignore = "a measurement"]
+fn many_deletions() {
+    let mut run = loaded(19_600);
+    let ids = tasks(&run);
+    println!("{} tasks in all spaces", ids.len());
+    for (from, count) in [(0, 100), (1000, 500)] {
+        let edits = ids.iter().skip(from).take(count).map(|id| Edit::DeleteTask(*id)).collect();
+        let (now, before) = (run.now(), Instant::now());
+        run.store().submit(&EditBatch { label: "Delete".into(), edits }, now).unwrap();
+        println!("the store took {:?} to accept {count}", before.elapsed());
+        if count == 500 {
+            let first = run.view().unsettled().unwrap()[0].id;
+            run.store().write(|tx| tx.mark_sending(&[first])).unwrap();
+            let before = Instant::now();
+            run.store().write(|tx| tx.requeue(&[first], None, true)).unwrap();
+            println!("the store took {:?} to put one of {count} back in line", before.elapsed());
+        }
+        run.pass_until(2 * 3600, |run| run.pending() == 0);
+        say(&mut run, &format!("sending {count} deletions"));
+    }
+}
+
 /// Restart with everything on disk.
 #[test]
 #[ignore = "a measurement"]

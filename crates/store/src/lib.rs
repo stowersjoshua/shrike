@@ -14,6 +14,7 @@
 //! it, and refuses steps that would lose an edit. Design: `docs/research/sync-engine.md`.
 
 mod apply;
+mod apply_links;
 mod approvals;
 mod catalog;
 mod compare;

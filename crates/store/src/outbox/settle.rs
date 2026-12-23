@@ -20,7 +20,8 @@ impl Tx<'_> {
     pub fn mark_sending(&mut self, edits: &[EditId]) -> Result<()> {
         self.step(|tx| {
             for id in edits {
-                tx.expect(*id, &[IntentState::Queued], IntentState::Sending)?;
+                let entry = tx.expect(*id, &[IntentState::Queued], IntentState::Sending)?;
+                tx.note_links_that_go(&entry, true)?;
                 run(
                     tx.conn,
                     "UPDATE outbox SET state = 1, attempts = attempts + 1, next_at = NULL,
@@ -57,6 +58,7 @@ impl Tx<'_> {
                 let from = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                 let entry = tx.expect(*id, &from, IntentState::Queued)?;
                 if entry.state != IntentState::Queued {
+                    tx.has_cut_nothing(&entry)?;
                     tx.requeue_entry(&entry)?;
                 }
                 run(
@@ -247,6 +249,7 @@ impl Tx<'_> {
                     "UPDATE outbox SET problem = ?2 WHERE seq = ?1",
                     params![id.0, serde_json::to_string(&problem)?],
                 )?;
+                tx.has_cut_nothing(&entry)?;
                 tx.move_to(&entry, to)?;
                 tx.undo_to_server(&entry)?;
                 if !matches!(trouble, Trouble::Conflict) {
@@ -309,6 +312,15 @@ impl Tx<'_> {
                 // The user can have deleted the folder meanwhile, because it was empty.
                 tx.check_places(&halves)?;
             }
+            for entry in &halves {
+                let tasks = match (&entry.edit, how) {
+                    // The task stays, and links to one that came back meanwhile have waited for it.
+                    (Edit::DeleteTask(task), Resolution::Discard) => vec![*task],
+                    (_, Resolution::Discard) => Vec::new(),
+                    (_, Resolution::UseMine) => tx.coming_back(entry)?,
+                };
+                tx.bring_links_back(&tasks, entry.batch, entry.created)?;
+            }
             Ok(())
         })
     }
@@ -323,16 +335,8 @@ impl Tx<'_> {
                 if let Entity::Folder(folder) = entry.entity {
                     self.empty_for_discard(entry, folder)?;
                 }
-                // Giving up a move can bring back an earlier one.
-                loop {
-                    let others = self.dependents(entry.entity, None)?;
-                    if others.is_empty() {
-                        return Ok(());
-                    }
-                    for other in others {
-                        self.discard(&other)?;
-                    }
-                }
+                self.forget_cut(entry.entity)?;
+                self.discard_new(entry.entity)
             }
             Resolution::Discard => self.discard(entry),
             Resolution::UseMine => {
@@ -343,7 +347,8 @@ impl Tx<'_> {
                     self.check_folder(&entry.edit)?;
                 }
                 self.insist(entry.id)?;
-                let sql = "UPDATE outbox SET attempts = 0 WHERE seq = ?1";
+                let sql = "UPDATE outbox SET attempts = 0, returns = iif(returns, 2, 0)
+                           WHERE seq = ?1";
                 run(self.conn, sql, [entry.id.0])?;
                 if matches!(
                     entry.problem,
@@ -365,6 +370,20 @@ impl Tx<'_> {
                 }
                 self.note_seen(entry)?;
                 self.requeue_entry(entry)
+            }
+        }
+    }
+
+    /// Gives up something new, with everything that was done to it.
+    pub(super) fn discard_new(&mut self, entity: Entity) -> Result<()> {
+        // Giving up a move can bring back an earlier one.
+        loop {
+            let others = self.dependents(entity, None)?;
+            if others.is_empty() {
+                return Ok(());
+            }
+            for other in others {
+                self.discard(&other)?;
             }
         }
     }

@@ -15,7 +15,7 @@ use rusqlite::types::FromSql;
 use rusqlite::{Connection, ToSql};
 
 use crate::error::{Result, StoreError};
-use crate::intent::{Entity, Entry, Intent, Value, entries, entry, folded, target};
+use crate::intent::{Entity, Entry, Intent, Returns, Value, entries, entry, folded, target};
 use crate::outbox::place::drop_unknown_place;
 use crate::record::{
     self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, exists, group_code, read_link, read_task,
@@ -459,6 +459,8 @@ impl View<'_> {
                 Edit::CreateTask(new) => new.place.map(|(anchor, _)| anchor),
                 _ => None,
             },
+            comes_back: matches!(entry.returns, Returns::Yes | Returns::InDoubt),
+            is_in_doubt: entry.returns == Returns::InDoubt,
             id: entry.id,
             action: entry.batch,
             entity: entry.entity,

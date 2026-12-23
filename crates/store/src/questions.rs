@@ -125,7 +125,7 @@ impl View<'_> {
         let sql = "SELECT seq FROM outbox
                    WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
                      AND state IN (5, 7) AND max(batch, ifnull(insisted, 0)) >= ?2
-                   ORDER BY max(batch, ifnull(insisted, 0)), ifnull(insisted, 0), seq";
+                   ORDER BY max(batch, ifnull(insisted, 0)), insisted_no, seq";
         let mut dates = Vec::new();
         for id in column::<i64>(self.conn, sql, [task.0, since])? {
             let entry = entry(self.conn, EditId(id))?;
@@ -152,7 +152,7 @@ impl View<'_> {
                    WHERE entity_kind = 0 AND entity = ?1 AND slot = 'schedule'
                      AND state IN (5, 7, 9)
                    ORDER BY max(batch, ifnull(insisted, 0)) DESC,
-                     ifnull(insisted, 0) DESC, -- An answer comes after the edits of that action.
+                     insisted_no DESC, -- An answer comes after the edits of that action.
                      seq DESC
                    LIMIT 1";
         Ok(value::<i64>(self.conn, sql, [task.0])?.map(EditId))

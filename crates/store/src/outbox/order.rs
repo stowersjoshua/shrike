@@ -155,8 +155,9 @@ impl Tx<'_> {
                 match tx.push(&old.edit, old.batch, now, None, None) {
                     Ok(_) => {
                         let new = newest(tx.conn)?;
-                        let sql = "UPDATE outbox SET insisted =
-                                     (SELECT insisted FROM outbox WHERE seq = ?2) WHERE seq = ?1";
+                        let sql = "UPDATE outbox SET (insisted, insisted_no) =
+                                     (SELECT insisted, insisted_no FROM outbox WHERE seq = ?2)
+                                   WHERE seq = ?1";
                         run(tx.conn, sql, [new.0, old.id.0])?;
                         made.push(new);
                     }
