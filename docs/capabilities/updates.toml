@@ -1,0 +1,21 @@
+id = "updates"
+priority = "P2"
+outcome = "People hear about new versions without having to look for them"
+
+[[criteria]]
+id = "notice"
+given = "a newer version that can be installed"
+when = "the application starts, or has been open for half a day"
+then = "a bar in the window names it and leads to what is new and how to install it"
+
+[[criteria]]
+id = "quiet"
+given = "a version that the user does not want, no connection, or an answer that makes no sense"
+when = "the application starts"
+then = "there is no bar and no error"
+
+[[criteria]]
+id = "off"
+given = "the preferences"
+when = "the user switches this off"
+then = "nothing is asked any more"
