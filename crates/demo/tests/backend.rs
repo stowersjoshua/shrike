@@ -9,9 +9,9 @@ use std::time::Duration;
 use demo::known::{fields, folders, people, statuses, tasks};
 use demo::{Clock, DataSet, DemoBackend, Options, Script, Sending};
 use model::{
-    Backend, BackendError, Edit, EditBatch, Event, FieldValue, Importance, LinkKind, NewTask,
-    NewsKind, Problem, Resolution, Schedule, Scope, SearchQuery, SearchTarget, Side, SyncPhase,
-    SyncState, Task, TaskId, TaskSet,
+    Backend, BackendError, Edit, EditBatch, Event, FieldValue, FileUse, Importance, LinkKind,
+    NewTask, NewsKind, Problem, Resolution, Schedule, Scope, SearchQuery, SearchTarget, Side,
+    SyncPhase, SyncState, Task, TaskId, TaskSet,
 };
 use support::{drain, wait};
 
@@ -630,4 +630,54 @@ fn the_interactive_plan_surrounds_today() {
     let id = tasks::WATER_INGRESS_TEST;
     wait(backend.submit(one(Edit::SetImportance(id, Importance::High)))).unwrap();
     assert_eq!(task(&backend, id).sync, SyncState::Pending, "confirmed a moment later");
+}
+
+#[test]
+fn files_take_space_until_they_are_forgotten() {
+    let backend = DemoBackend::new();
+    let files = wait(backend.detail(tasks::MANY_ATTACHMENTS)).unwrap().attachments;
+    assert_eq!(wait(backend.file_use()).unwrap().bytes, 0);
+    let limit = wait(backend.file_use()).unwrap().limit;
+    let paths: Vec<_> =
+        files[..2].iter().map(|file| wait(backend.attachment_file(file.id)).unwrap()).collect();
+    let used = FileUse { files: 2, bytes: 18_204 + 17_950, limit };
+    assert_eq!(wait(backend.file_use()), Ok(used));
+    assert_eq!(wait(backend.set_file_limit(50_000)), Ok(FileUse { limit: 50_000, ..used }));
+    let nothing = FileUse { files: 0, bytes: 0, limit: 50_000 };
+    assert_eq!(wait(backend.forget_files()), Ok(nothing));
+    assert!(paths.iter().all(|path| !path.exists()));
+    assert_eq!(wait(backend.attachment_file(files[0].id)).as_ref(), Ok(&paths[0]), "it comes back");
+}
+
+#[test]
+fn a_large_download_tells_how_far_it_is_and_can_be_given_up() {
+    let backend = DemoBackend::interactive_with(Duration::from_millis(1));
+    let files = wait(backend.detail(tasks::MANY_ATTACHMENTS)).unwrap().attachments;
+    let find = |name: &str| files.iter().find(|file| file.name == name).unwrap();
+    let small = find("notes.txt");
+    let reply = backend.attachment_file(small.id);
+    assert!(
+        backend.attachment_progress(small.id).recv_blocking().is_err(),
+        "there is nothing to see"
+    );
+    assert!(wait(reply).unwrap().is_file());
+
+    let photo = find("winch.jpg");
+    let reply = backend.attachment_file(photo.id);
+    let progress = backend.attachment_progress(photo.id);
+    let mut seen = Vec::new();
+    while let Ok(now) = progress.recv_blocking() {
+        assert_eq!(now.total, photo.size);
+        seen.push(now.done);
+    }
+    assert!(seen.len() > 2 && seen.is_sorted(), "{seen:?}");
+    assert!(wait(reply).unwrap().is_file());
+
+    let raw = find("raw-casts.tar.zst");
+    let reply = backend.attachment_file(raw.id);
+    let progress = backend.attachment_progress(raw.id);
+    assert!(progress.recv_blocking().is_ok());
+    drop(reply);
+    while progress.recv_blocking().is_ok() {}
+    assert_eq!(wait(backend.file_use()).unwrap().files, 2, "it did not arrive");
 }

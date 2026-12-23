@@ -11,6 +11,7 @@ mod clock;
 mod data;
 mod dataset;
 mod describe;
+mod downloads;
 mod files;
 mod generate;
 pub mod known;

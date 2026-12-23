@@ -10,14 +10,15 @@ use std::time::Duration;
 use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId, Edit,
-    EditBatch, EditId, Event, FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope,
-    SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
-    UndoToken,
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId,
+    DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, News,
+    Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail,
+    TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use crate::clock::Clock;
 use crate::dataset::DataSet;
+use crate::downloads::Downloads;
 use crate::files::Files;
 use crate::script::{Script, Step};
 use crate::search;
@@ -59,8 +60,9 @@ struct Inner {
     clock: Clock,
     options: Options,
     state: Mutex<Shared>,
-    timer: Timer,
+    timer: Arc<Timer>,
     files: Files,
+    downloads: Arc<Downloads>,
 }
 
 struct Shared {
@@ -122,7 +124,8 @@ impl DemoBackend {
             clock,
             options,
             state,
-            timer: Timer::default(),
+            timer: Arc::default(),
+            downloads: Arc::default(),
             files: Files::default(),
         }))
     }
@@ -223,11 +226,15 @@ impl DemoBackend {
                 let _ = sender.try_send(work(&inner));
             }
         });
-        Box::pin(async move {
-            let closed = |_| Err(BackendError::Storage("the application is closing".to_owned()));
-            receiver.recv().await.unwrap_or_else(closed)
-        })
+        answer(receiver)
     }
+}
+
+fn answer<T: Send + 'static>(receiver: Receiver<Result<T, BackendError>>) -> Reply<T> {
+    Box::pin(async move {
+        let closed = |_| Err(BackendError::Storage("the application is closing".to_owned()));
+        receiver.recv().await.unwrap_or_else(closed)
+    })
 }
 
 impl Inner {
@@ -410,13 +417,50 @@ impl Backend for DemoBackend {
     }
 
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {
-        self.reply(move |inner| {
+        let get = move |inner: &Arc<Inner>| {
             let state = inner.lock();
             let found = state.world.attachment(attachment).ok_or(BackendError::NotFound)?;
             let added = state.world.added_file(attachment);
             let connected = state.connected();
             inner.files.get(found, added, connected)
-        })
+        };
+        let size = {
+            let state = self.0.lock();
+            let is_far = state.connected()
+                && !self.0.options.latency.is_zero()
+                && state.world.added_file(attachment).is_none()
+                && !self.0.files.has(attachment);
+            state.world.attachment(attachment).filter(|_| is_far).and_then(|file| file.size)
+        };
+        let (sender, receiver) = async_channel::bounded(1);
+        let (waiting, inner) = (sender.clone(), Arc::downgrade(&self.0));
+        let is_wanted = move || !waiting.is_closed();
+        let arrived = move || {
+            if let Some(inner) = inner.upgrade().filter(|_| !sender.is_closed()) {
+                let _ = sender.try_send(get(&inner));
+            }
+        };
+        let downloads = &self.0.downloads;
+        if downloads.begin(&self.0.timer, attachment, size.unwrap_or(0), is_wanted, arrived) {
+            return answer(receiver);
+        }
+        self.reply(get)
+    }
+
+    fn attachment_progress(&self, attachment: AttachmentId) -> Receiver<DownloadProgress> {
+        self.0.downloads.follow(attachment)
+    }
+
+    fn file_use(&self) -> Reply<FileUse> {
+        self.reply(|inner| Ok(inner.files.usage()))
+    }
+
+    fn set_file_limit(&self, bytes: u64) -> Reply<FileUse> {
+        self.reply(move |inner| Ok(inner.files.set_limit(bytes)))
+    }
+
+    fn forget_files(&self) -> Reply<FileUse> {
+        self.reply(|inner| Ok(inner.files.forget()))
     }
 
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
