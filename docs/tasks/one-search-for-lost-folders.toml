@@ -1,0 +1,7 @@
+goal = "Several new folders whose answers were lost are looked for with one reading of the folder list"
+capabilities = ["folders"]
+owns = ["crates/sync/**"]
+needs = []
+out_of_scope = ["The store", "Tasks, which have their own way to be found"]
+context = ["docs/adr/2026-12-22-folders-reach-wrike-once.md"]
+review = true
