@@ -171,8 +171,14 @@ impl Notifier {
         }
     }
 
-    /// Waits until the desktop has heard of it, before the program ends.
-    pub async fn flush(&self) {
+    /// Takes everything back before the program ends, and waits until the desktop has heard of it.
+    pub async fn end(&self) {
+        // GLib can only take back what has a number, and that comes with the desktop's answer. The
+        // answer to a later question comes after it.
+        if !self.0.shown.borrow().is_empty() {
+            let _answered = self.ask(SERVICE, SERVICE_PATH, "GetCapabilities", None).await;
+        }
+        self.stop();
         if let Some(bus) = self.0.app.dbus_connection()
             && let Err(error) = bus.flush_future().await
         {
@@ -254,24 +260,28 @@ impl Notifier {
     /// service, which takes plain text, or else to the one of all other desktops, which says what
     /// it does.
     async fn body_is_markup(&self) -> bool {
-        let Some(bus) = self.0.app.dbus_connection() else { return false };
-        let bus = &bus;
-        let ask = async |name: &str, path: &str, method: &str, about: Option<&glib::Variant>| {
-            let flags = gio::DBusCallFlags::NONE;
-            let call =
-                bus.call_future(Some(name), path, name, method, about, None, flags, PATIENCE_MS);
-            call.await.ok()
-        };
         let gnome = ("org.gtk.Notifications",).to_variant();
-        let owned =
-            ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "NameHasOwner", Some(&gnome))
-                .await;
+        let (name, path) = ("org.freedesktop.DBus", "/org/freedesktop/DBus");
+        let owned = self.ask(name, path, "NameHasOwner", Some(&gnome)).await;
         if owned.and_then(|answer| answer.get::<(bool,)>()) == Some((true,)) {
             return false;
         }
-        let abilities = ask(SERVICE, SERVICE_PATH, "GetCapabilities", None).await;
+        let abilities = self.ask(SERVICE, SERVICE_PATH, "GetCapabilities", None).await;
         let abilities = abilities.and_then(|answer| answer.get::<(Vec<String>,)>());
         abilities.is_some_and(|(all,)| all.iter().any(|ability| ability == "body-markup"))
+    }
+
+    /// Calls a method of a service on the session bus. `None` if there is no answer.
+    async fn ask(
+        &self,
+        name: &str,
+        path: &str,
+        method: &str,
+        about: Option<&glib::Variant>,
+    ) -> Option<glib::Variant> {
+        let bus = self.0.app.dbus_connection()?;
+        let flags = gio::DBusCallFlags::NONE;
+        bus.call_future(Some(name), path, name, method, about, None, flags, PATIENCE_MS).await.ok()
     }
 
     /// Wayland lets a window come to the front only with a token, which the service sends just

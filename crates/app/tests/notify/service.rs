@@ -165,6 +165,15 @@ type Given = (String, u32, String, String, String, Vec<String>, Parts, i32);
 
 impl Notifications {
     pub fn start(bus: &Bus, abilities: &'static [&'static str]) -> Result<Self, Failure> {
+        Self::start_slow(bus, abilities, Duration::ZERO)
+    }
+
+    /// It needs this long to answer that a notification is there.
+    pub fn start_slow(
+        bus: &Bus,
+        abilities: &'static [&'static str],
+        pause: Duration,
+    ) -> Result<Self, Failure> {
         let (sender, asked) = channel();
         let mut last = 0_u32;
         let service = (NAME, PATH, INTERFACE);
@@ -178,6 +187,7 @@ impl Notifications {
                 let shown =
                     Shown { number: last, replaces, program, icon, desktop_file, title, body };
                 let _heard = sender.send(Asked::Show(shown));
+                std::thread::park_timeout(pause);
                 Some((last,).to_variant())
             }
             _ => {

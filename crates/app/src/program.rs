@@ -489,8 +489,7 @@ impl Program {
                 return;
             }
             this.close_account(account).await;
-            this.0.notifier.stop();
-            this.0.notifier.flush().await;
+            this.0.notifier.end().await;
             tracing::info!(ms = asked.elapsed().as_millis(), "everything is saved");
             if let Some(window) = window {
                 window.window().destroy();
