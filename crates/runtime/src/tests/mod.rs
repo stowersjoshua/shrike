@@ -58,8 +58,17 @@ fn eventually(what: &str, is_true: impl Fn() -> bool) {
 /// Waits until something is true. Looks at once, and then after every event.
 #[track_caller]
 fn until(backend: &LocalBackend, what: &str, is_true: impl Fn() -> bool) {
+    until_within(PATIENCE, backend, what, is_true);
+}
+
+fn until_within(
+    patience: Duration,
+    backend: &LocalBackend,
+    what: &str,
+    is_true: impl Fn() -> bool,
+) {
     let events = backend.subscribe();
-    let end = Instant::now() + PATIENCE;
+    let end = Instant::now() + patience;
     while !is_true() {
         assert!(Instant::now() < end, "still not: {what}; {:?}", backend.sync_status());
         let event = async { tokio::time::timeout(Duration::from_millis(20), events.recv()).await };

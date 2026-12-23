@@ -4,12 +4,14 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use model::{Backend, BackendError, Edit, EditBatch, Scope, SyncPhase};
 
 use super::accounts::{Office, TOKEN};
 use super::{
-    Bench, engine, eventually, find, folder, is_failed, new_task, pause, ready, submit, until, wait,
+    Bench, engine, eventually, find, folder, is_failed, new_task, pause, ready, submit, until,
+    until_within, wait,
 };
 use crate::account::start_with;
 use crate::{AccountError, LocalBackend, Settings, Start};
@@ -71,8 +73,9 @@ fn what_was_answered_survives_when_the_process_is_killed() {
     for title in &saved {
         assert!(set.tasks.iter().any(|task| &task.title == title), "{title} is lost");
     }
-    // Then Wrike gets each of them once.
-    until(&backend, "all sent", || backend.unsent() == 0);
+    // Then Wrike gets each of them once. One that was on its way when the process was killed is not
+    // sent again for a minute, because it may still arrive.
+    until_within(Duration::from_secs(90), &backend, "all sent", || backend.unsent() == 0);
     let sim = bench.sim();
     let there: Vec<_> = sim.world().tasks().into_iter().filter_map(|task| task.title).collect();
     for title in &saved {
