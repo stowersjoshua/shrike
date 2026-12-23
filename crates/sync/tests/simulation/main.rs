@@ -166,6 +166,47 @@ fn regression_moves_within_one_second_are_told_apart() {
     simulate_all(linked, &[7114, 7119]);
 }
 
+/// A colleague moved a task in the middle of a chain in the second in which a move of the user took
+/// effect, and what Wrike moved along with it counted as the user's doing.
+#[test]
+fn regression_what_moves_along_with_a_task_of_a_colleague_is_theirs() {
+    simulate_all(linked, &[4224]);
+}
+
+/// The user insisted on dates after a question and then went back to older ones of their own; Wrike
+/// moved a task late, twice, and then because of a colleague, before anything could show that.
+#[test]
+fn regression_nobody_is_asked_twice_or_about_what_was_never_shown() {
+    simulate_all(linked_with_folders, &[200_500, 301_194, 301_319]);
+}
+
+/// An edit waited to be tried again when a later one took its place. The clock was set back by more
+/// than a day, and an undo brought the first edit back.
+#[test]
+fn regression_an_edit_that_an_undo_brings_back_does_not_wait_for_the_clock() {
+    simulate_all(linked_with_folders, &[500_656]);
+}
+
+/// Wrike moved a task after the user had given it dates, while nobody could look, and then a
+/// colleague changed something else about it.
+#[test]
+fn regression_the_user_learns_that_wrike_moved_a_task_late() {
+    simulate_all(linked_with_folders, &[210_032]);
+}
+
+/// Wrike took fifteen seconds to move a task along, and the user gave it dates in that time.
+#[test]
+fn regression_dates_given_soon_after_a_move_stay_or_the_user_is_told() {
+    simulate_all(linked, &[302_369]);
+    simulate_all(linked_with_folders, &[302_369]);
+}
+
+/// Tasks came back from the recycle bin, and a list that lagged behind did not name their links.
+#[test]
+fn regression_a_late_list_does_not_take_a_link_away() {
+    simulate_all(linked_with_folders, &[301_551]);
+}
+
 /// Tasks in a folder below one that is to be deleted; one of the two questions before a deletion
 /// that fails for long; a new folder that Wrike does not find yet while the clock is wrong; a new
 /// task that is given up after two moves; a question about a new folder that is deleted by then.

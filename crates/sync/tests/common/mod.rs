@@ -263,7 +263,11 @@ impl Run {
 
     /// Lets this many seconds pass.
     pub fn pass(&mut self, seconds: i64) {
-        let end = self.sim.now().checked_add(SignedDuration::from_secs(seconds)).unwrap();
+        self.pass_for(SignedDuration::from_secs(seconds));
+    }
+
+    pub fn pass_for(&mut self, time: SignedDuration) {
+        let end = self.sim.now().checked_add(time).unwrap();
         loop {
             let next = self.on_their_way.iter().enumerate().min_by_key(|(_, d)| (d.at, d.no));
             let answer = next.map(|(place, delivery)| (delivery.at, place));

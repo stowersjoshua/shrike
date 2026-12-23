@@ -4,7 +4,7 @@
 //! one value, as other edits are. Of a folder, the title is all that the user sees. What is in it
 //! is looked at separately.
 
-use model::{Edit, EditId};
+use model::{Edit, EditId, TaskId};
 use rusqlite::params;
 
 use crate::error::Result;
@@ -160,10 +160,25 @@ impl Tx<'_> {
 }
 
 impl View<'_> {
-    /// What is different in Wrike, as far as we know, from what the user saw when deleting a task or folder:
-    /// the slot, its value then and its value now. `None` if nobody noted what the user saw.
+    /// What is different in Wrike, as far as we know, from what the user saw when deleting a task
+    /// or folder: the slot, its value then and its value now. `None` if nobody noted what the user
+    /// saw.
     pub fn changes_since_seen(&self, edit: EditId) -> Result<Option<Vec<(Slot, Value, Value)>>> {
         let mut cache = self.lookups()?;
         Tx::new(self.conn, &mut cache, 0).changes_since_seen(edit)
+    }
+
+    /// A number for everything about a task in Wrike that the user can see, except its dates. It
+    /// stays the same as long as nobody changes any of that. `None` if Wrike has no such task.
+    pub fn all_but_dates(&self, task: TaskId) -> Result<Option<u64>> {
+        let mut cache = self.lookups()?;
+        let Some((base, _)) = Tx::new(self.conn, &mut cache, 0).base_record(task.0)? else {
+            return Ok(None);
+        };
+        let mut seen = everything(&base);
+        seen.retain(|(slot, _)| *slot != Slot::Schedule);
+        // FNV-1a. The number is kept on disk, so it must not depend on the version of a library.
+        let hash = |hash: u64, byte: &u8| (hash ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3);
+        Ok(Some(serde_json::to_vec(&seen)?.iter().fold(0xcbf2_9ce4_8422_2325, hash)))
     }
 }

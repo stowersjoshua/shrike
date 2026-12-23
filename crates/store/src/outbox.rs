@@ -404,11 +404,13 @@ impl Tx<'_> {
         self.touch(entry)
     }
 
-    /// Puts an edit back in line, combined with what was queued after it.
+    /// Puts an edit back in line, combined with what was queued after it. It need not wait: if it
+    /// did before it was taken out, that is over, and the clock can have been set since.
     fn requeue_entry(&mut self, entry: &Entry) -> Result<()> {
         run(
             self.conn,
-            "UPDATE outbox SET state = 0, replaced_by = NULL, problem = NULL WHERE seq = ?1",
+            "UPDATE outbox SET state = 0, replaced_by = NULL, problem = NULL, next_at = NULL
+             WHERE seq = ?1",
             [entry.id.0],
         )?;
         self.touch(entry)?;

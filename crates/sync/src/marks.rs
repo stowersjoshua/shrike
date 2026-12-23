@@ -11,7 +11,7 @@ use store::{StoreError, Tx, View};
 
 use crate::Engine;
 use crate::job::What;
-use crate::watch::Watched;
+use crate::watch::{Rest, Watched};
 
 const MARKS: &str = "sync";
 const NOTES: &str = "sync-edits";
@@ -87,6 +87,11 @@ pub(crate) struct Notes {
     pub given: BTreeMap<EditId, Schedule>,
     /// Tasks that edits can have moved, until it is clear that they are where the user put them.
     pub watched: BTreeMap<TaskId, Watched>,
+    /// All tasks of the chains that the watched ones are in.
+    pub rests: BTreeMap<TaskId, Rest>,
+    /// Tasks after a moved one that are still where they were, and when that move arrived. Wrike may
+    /// be slow, so if the user gives one of them dates soon, it is watched as well.
+    pub unmoved: BTreeMap<TaskId, Option<Timestamp>>,
 }
 
 /// An edit that can make Wrike move other tasks.

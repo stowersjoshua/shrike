@@ -70,6 +70,8 @@ pub(crate) struct Push {
     pub settled_at: BTreeMap<EditId, Ms>,
     /// How long to watch a task that can have moved. A look from after that is the last word.
     pub watch_until: BTreeMap<TaskId, Ms>,
+    /// The same for tasks that Wrike has not moved yet.
+    pub unmoved_until: BTreeMap<TaskId, Ms>,
     /// Watched tasks whose dates were sent again already, and how often.
     pub sent_again: BTreeMap<TaskId, u32>,
     /// When all was last known that came of a move.

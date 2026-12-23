@@ -56,15 +56,15 @@ impl Tx<'_> {
             for id in edits {
                 let from = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                 let entry = tx.expect(*id, &from, IntentState::Queued)?;
+                if entry.state != IntentState::Queued {
+                    tx.requeue_entry(&entry)?;
+                }
                 run(
                     tx.conn,
                     "UPDATE outbox SET next_at = ?2, attempts = max(attempts - ?3, 0)
                      WHERE seq = ?1",
                     params![id.0, next_at.map(|t| t.as_second()), i64::from(!counted)],
                 )?;
-                if entry.state != IntentState::Queued {
-                    tx.requeue_entry(&entry)?;
-                }
             }
             Ok(())
         })
@@ -343,7 +343,7 @@ impl Tx<'_> {
                     self.check_folder(&entry.edit)?;
                 }
                 self.insist(entry.id)?;
-                let sql = "UPDATE outbox SET attempts = 0, next_at = NULL WHERE seq = ?1";
+                let sql = "UPDATE outbox SET attempts = 0 WHERE seq = ?1";
                 run(self.conn, sql, [entry.id.0])?;
                 if matches!(
                     entry.problem,
