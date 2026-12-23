@@ -117,6 +117,9 @@ async fn play(
     let demo = stage::demo(scene.outside.as_deref())?;
     let clock = Clock::fixed(demo.clock().now());
     stage::prepare(&demo, scene.first_sync.as_ref());
+    if let Some(version) = &scene.new_version {
+        demo.publish(version.clone());
+    }
     let backend: Arc<dyn Backend> = Arc::new(Staged {
         demo: demo.clone(),
         first_sync: scene.first_sync.clone(),

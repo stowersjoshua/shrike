@@ -11,9 +11,9 @@ use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId,
-    DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, News,
-    Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail,
-    TaskId, TaskPatch, TaskSet, UndoToken,
+    DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, NewVersion,
+    News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use crate::clock::Clock;
@@ -75,6 +75,9 @@ struct Shared {
     subscribers: Vec<Sender<Event>>,
     viewing: (Option<Scope>, Option<TaskId>),
     local: HashMap<String, String>,
+    /// The latest version, and who waits for one other than the one they name.
+    latest: Option<NewVersion>,
+    waiting: Vec<(String, Sender<Result<NewVersion, BackendError>>)>,
 }
 
 impl Default for DemoBackend {
@@ -119,6 +122,8 @@ impl DemoBackend {
             subscribers: Vec::new(),
             viewing: (None, None),
             local: HashMap::new(),
+            latest: None,
+            waiting: Vec::new(),
         });
         Self(Arc::new(Inner {
             clock,
@@ -132,6 +137,25 @@ impl DemoBackend {
 
     pub fn clock(&self) -> &Clock {
         &self.0.clock
+    }
+
+    /// From now on, this version can be installed.
+    pub fn publish(&self, version: NewVersion) {
+        let mut state = self.0.lock();
+        let waiting = std::mem::take(&mut state.waiting);
+        let (told, others) = waiting.into_iter().partition(|(than, _)| *than != version.number);
+        let told: Vec<(String, Sender<_>)> = told;
+        state.waiting = others;
+        state.latest = Some(version.clone());
+        drop(state);
+        for (_, waiting) in told {
+            let _ = waiting.try_send(Ok(version.clone()));
+        }
+    }
+
+    /// Whether somebody waits for a new version.
+    pub fn is_asked_for_versions(&self) -> bool {
+        self.0.lock().waiting.iter().any(|(_, waiting)| !waiting.is_closed())
     }
 
     /// The last value given to [`Backend::set_viewing`].
@@ -465,6 +489,18 @@ impl Backend for DemoBackend {
 
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
         self.reply(move |inner| inner.files.keep(&name, &bytes))
+    }
+
+    fn newer_version(&self, than: String) -> Reply<NewVersion> {
+        let (sender, receiver) = async_channel::bounded(1);
+        let mut state = self.0.lock();
+        match state.latest.clone().filter(|latest| latest.number != than) {
+            Some(latest) => {
+                let _ = sender.try_send(Ok(latest));
+            }
+            None => state.waiting.push((than, sender)),
+        }
+        answer(receiver)
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

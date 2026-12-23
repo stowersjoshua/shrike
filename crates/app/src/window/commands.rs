@@ -103,6 +103,14 @@ impl Shell {
                 }),
             )
             .keys(&["F10"]),
+            Command::new(
+                "new-version",
+                "Show what is new in the next version",
+                General,
+                self.call(|s| s.updates.show(&s.window)),
+            )
+            .when(has_page(|s| s.updates.has_new()))
+            .also("update upgrade install release"),
             Command::new("about", "About Shrike", General, self.call(|s| s.show_about())),
             Command::new("quit", "Quit", General, self.call(|s| s.window.close()))
                 .keys(&[QUIT, "<Control>w"]),
@@ -317,6 +325,7 @@ impl Shell {
             &self.toasts,
             self.theme.as_ref(),
             self.account.as_ref(),
+            &self.updates,
         );
         if let Some(tab) = tab {
             dialog.set_visible_page_name(tab.id());

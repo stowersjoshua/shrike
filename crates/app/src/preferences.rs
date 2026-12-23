@@ -14,6 +14,7 @@ use ui_kit::{Density, LiveData, Prefs, Saving, Style, ThemeFile, Toasts};
 use crate::account::{Account, Person};
 use crate::notify::Switches;
 use crate::sign_out::Kept;
+use crate::updates::Updates;
 
 /// A page of the dialog to open first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +40,7 @@ pub fn dialog(
     toasts: &Toasts,
     theme: Option<&ThemeFile>,
     signed_in: Option<&Rc<dyn Account>>,
+    updates: &Rc<Updates>,
 ) -> adw::PreferencesDialog {
     // Without a height of its own, a narrow window shows a low sheet that hides "Sign out…". In less
     // than this width, five pages have their switcher at the bottom.
@@ -49,7 +51,7 @@ pub fn dialog(
         .build();
     dialog.set_widget_name("preferences");
     dialog.add(&appearance(prefs, theme));
-    dialog.add(&notifications(data, toasts));
+    dialog.add(&notifications(data, toasts, updates));
     dialog.add(&spaces(data, toasts));
     dialog.add(&files::page(data, toasts));
     if let Some(signed_in) = signed_in
@@ -116,7 +118,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
 }
 
 /// What to hear about on the desktop.
-fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
+fn notifications(data: &LiveData, toasts: &Toasts, updates: &Rc<Updates>) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title("Notifications")
         .name("notifications")
@@ -134,6 +136,7 @@ fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
     group.add(&assignments);
     group.add(&mentions);
     page.add(&group);
+    page.add(&new_versions(updates));
 
     let (backend, toasts) = (data.backend().clone(), toasts.clone());
     glib::spawn_future_local(async move {
@@ -165,6 +168,24 @@ fn notifications(data: &LiveData, toasts: &Toasts) -> adw::PreferencesPage {
         mentions.connect_active_notify(move |_| save());
     });
     page
+}
+
+/// This applies at once and is not a notification of the desktop.
+fn new_versions(updates: &Rc<Updates>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder().description("Shown in the window.").build();
+    let row = adw::SwitchRow::builder()
+        .title("New versions")
+        .subtitle(
+            "Asks GitHub at the start and every 12 hours whether there is one. Nothing about you \
+             or your tasks is sent.",
+        )
+        .active(updates.is_on().unwrap_or(true))
+        .build();
+    row.set_widget_name("new-versions");
+    let updates = updates.clone();
+    row.connect_active_notify(move |row| updates.set_on(row.is_active()));
+    group.add(&row);
+    group
 }
 
 /// "~/.config/…" instead of the whole path.

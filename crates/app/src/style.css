@@ -34,6 +34,14 @@ button.search label { font-weight: normal; }
 button.new-folder { margin: 6px; padding: 0 8px; min-height: 28px; font-weight: normal; }
 button.new-folder image { -gtk-icon-size: 14px; }
 
+/* The command that installs a new version */
+.command {
+  font-family: var(--monospace-font-family);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hover-color);
+}
+
 /* Naming a folder */
 .folder-dialog { padding: 6px 18px 18px; }
 
