@@ -1,0 +1,14 @@
+# Every window needs a file watch, and Linux allows each user only about a hundred, most of which a
+# desktop has. More windows at once would wait for each other, and some would give up.
+[test-groups]
+windows = { max-threads = 6 }
+
+[[profile.default.overrides]]
+filter = "package(app)"
+test-group = "windows"
+priority = 50
+
+# The longest ones first, so that the rest fills the gaps and nothing is waited for at the end.
+[[profile.default.overrides]]
+filter = "binary(simulation) + binary(quick_moves) + test(properties::) + package(xtask)"
+priority = 100

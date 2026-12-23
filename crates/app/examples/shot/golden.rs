@@ -45,7 +45,8 @@ pub fn run(arguments: &[String]) -> Result<ExitCode> {
 
 /// Draws all scenes, several at a time, and returns them in order.
 fn draw_all(names: &[String]) -> Vec<Result<Job>> {
-    let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 6));
+    let workers =
+        std::thread::available_parallelism().map_or(2, |n| (n.get() * 3 / 5).clamp(1, 12));
     let next = AtomicUsize::new(0);
     let done = Mutex::new(Vec::new());
     std::thread::scope(|scope| {

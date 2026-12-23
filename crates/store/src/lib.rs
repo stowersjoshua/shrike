@@ -245,7 +245,8 @@ impl Store {
         self.cache.forget();
         let transaction = self.conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let before = schema::dump_derived(&transaction)?;
-        rebuild(&transaction, &mut self.cache)?;
+        schema::clear_derived(&transaction)?;
+        derive(&transaction, &mut self.cache)?;
         let after = schema::dump_derived(&transaction)?;
         transaction.rollback()?;
         self.cache.forget();
@@ -269,6 +270,11 @@ impl Store {
 /// Fills the derived tables anew.
 fn rebuild(conn: &Connection, cache: &mut Cache) -> Result<()> {
     schema::recreate_derived(conn)?;
+    derive(conn, cache)
+}
+
+/// Fills the derived tables, which are empty.
+fn derive(conn: &Connection, cache: &mut Cache) -> Result<()> {
     let mut tx = Tx::new(conn, cache, 0);
     tx.work.tree = true;
     for (table, work) in [
