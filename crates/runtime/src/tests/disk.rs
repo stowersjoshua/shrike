@@ -135,8 +135,16 @@ fn the_process_with_a_full_disk() {
 
     // Full from the beginning.
     let mut ballast = fs::File::create(dir.join("ballast")).unwrap();
-    for size in [4096, 1] {
-        while ballast.write_all(&vec![1; size]).is_ok() {}
+    // The database removed a file when it closed, and the system gives its space back a bit later.
+    let mut tries_without_space = 0;
+    while tries_without_space < 10 {
+        tries_without_space += 1;
+        for size in [4096, 1] {
+            while ballast.write_all(&vec![1; size]).is_ok() {
+                tries_without_space = 0;
+            }
+        }
+        pause(10);
     }
     let error = wait(start_with(settings(), engine)).unwrap_err();
     assert!(matches!(error, AccountError::DiskFull(_)), "{error:?}");
