@@ -211,13 +211,23 @@ impl LocalBackend {
         self.0.queue.add(Lane::Rest, command);
     }
 
+    /// For keeping one of them busy.
+    #[cfg(test)]
+    pub(crate) fn readers(&self) -> &Readers {
+        &self.0.readers
+    }
+
     /// Finishes what the user asked for, gives up on downloads and stops all threads. Later calls
     /// get an error. Waits, and afterward nothing touches the directories of the account any more.
     pub(crate) fn close(&self) {
         self.0.stop();
-        self.0.queue.close();
-        let threads = std::mem::take(&mut *lock(&self.0.threads));
+        let mut threads = std::mem::take(&mut *lock(&self.0.threads));
+        // It is the last one. Only the writer can put everything into one file when it closes the
+        // database, and only if nobody else has it open.
+        let writer = threads.pop();
         readers::join(threads);
+        self.0.queue.close();
+        readers::join(writer.into_iter().collect());
         self.0.tokio.block_on(self.0.working.ended());
     }
 
