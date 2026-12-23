@@ -10,7 +10,7 @@ use store::{Entity, Intent, IntentState, Store, StoreError, View};
 
 use crate::decide::{FRESH, Judge, Outcome, Verdict};
 use crate::job::{Job, Subject};
-use crate::line::Turn;
+use crate::line::{Line, Turn, holds};
 use crate::moves::{Chains, Earlier};
 use crate::translate::{moves_task, shares_request};
 use crate::{Engine, Ms, Result};
@@ -214,20 +214,20 @@ impl Engine {
             match verdict {
                 Verdict::Wait => {}
                 Verdict::Unsure => is_unsure = true,
-                Verdict::Look(subject, since) => judged.needs.push((subject, since)),
+                Verdict::Look(subject, since) => {
+                    judged.needs.push((subject, since));
+                    if let (Edit::DeleteFolder(_), Subject::Folder(folder)) =
+                        (&intent.edit, subject)
+                    {
+                        judged.needs.extend(judge.asked_with(folder, since)?);
+                    }
+                }
                 Verdict::Later(at) => {
                     judged.plan.wake = Some(judged.plan.wake.map_or(at, |wake| wake.min(at)));
                 }
                 Verdict::Send if looking.contains(&intent.entity) => {}
                 Verdict::Send => {
-                    // A task must not lose its last place before it gets the new one.
-                    let mut moves = line.naming(intent.entity).filter(|other| {
-                        other.entity == intent.entity
-                            && other.state.is_live()
-                            && moves_task(&other.edit)
-                    });
-                    if !moves_task(&intent.edit) || moves.all(|other| is_ready.contains(&other.id))
-                    {
+                    if !loses_its_place(line, intent, &is_ready) {
                         ready.push(intent);
                     }
                 }
@@ -313,13 +313,29 @@ impl Engine {
             push: &self.push,
             reads: &self.reads,
             troubles: &self.troubles,
+            refusals: &self.folders.refusals,
             me,
             until: Cell::new(Ms::MAX),
         })
     }
 
+    /// Whether a folder is being changed. An edit that a list has already confirmed can still be on
+    /// its way, and then nobody knows any more what it was.
+    fn is_changing_folders(&self) -> bool {
+        let is_folder = |id: &EditId| {
+            let edit = self.push.line.get(*id);
+            edit.is_none_or(|edit| matches!(edit.entity, Entity::Folder(_)))
+        };
+        self.flights.values().any(|flight| match &flight.job {
+            Job::Write(edits) => edits.iter().any(is_folder),
+            _ => false,
+        })
+    }
+
     /// Puts edits of one task into one request, and lets only one request at a time name a task.
+    /// Wrike wants changes of folders one after the other.
     fn groups(&self, ready: &[&Arc<Intent>], free: usize) -> Vec<Vec<EditId>> {
+        let mut is_changing_folders = self.is_changing_folders();
         let mut taken: BTreeSet<Entity> = BTreeSet::new();
         let mut grouped = BTreeSet::new();
         let mut groups = Vec::new();
@@ -341,9 +357,11 @@ impl Engine {
             };
             let group: Vec<_> = ready.iter().filter(fits).collect();
             let entities: BTreeSet<Entity> =
-                group.iter().flat_map(|intent| &intent.names).copied().collect();
+                group.iter().flat_map(|intent| holds(intent)).collect();
             grouped.extend(group.iter().map(|intent| intent.id));
-            if entities.is_disjoint(&taken) {
+            let is_folder = matches!(first.entity, Entity::Folder(_));
+            if entities.is_disjoint(&taken) && !(is_folder && is_changing_folders) {
+                is_changing_folders |= is_folder;
                 groups.push(group.iter().map(|intent| intent.id).collect());
             }
             // Also if the group has to wait: then what comes after it waits as well.
@@ -351,4 +369,27 @@ impl Engine {
         }
         groups
     }
+}
+
+/// Whether a task could be in no folder for a while if this edit left now. `is_ready` has the edits
+/// that can leave with it.
+fn loses_its_place(line: &Line, intent: &Intent, is_ready: &BTreeSet<EditId>) -> bool {
+    if !moves_task(&intent.edit) {
+        return false;
+    }
+    let adds = |edit: &Edit| matches!(edit, Edit::AddFolder(..) | Edit::AddParent(..));
+    let moves = || {
+        line.naming(intent.entity)
+            .filter(|other| other.entity == intent.entity && moves_task(&other.edit))
+    };
+    let is_same = |other: &Intent| other.action == intent.action;
+    let gets_one =
+        moves().any(|other| is_same(other) && adds(&other.edit) && is_ready.contains(&other.id));
+    moves().filter(|other| !is_ready.contains(&other.id)).any(|other| {
+        if adds(&other.edit) && (is_same(other) || !adds(&intent.edit) && !gets_one) {
+            // Also if the user has to decide about it first.
+            return true;
+        }
+        other.state.is_live() && (is_same(other) || !line.is_stuck(other))
+    })
 }

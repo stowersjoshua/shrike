@@ -29,7 +29,7 @@ pub(crate) struct Line {
     naming: BTreeMap<Entity, BTreeSet<EditId>>,
     /// The edit that makes a thing which Wrike does not have yet.
     makers: BTreeMap<Entity, EditId>,
-    /// Edits that bring back a task and are still going to.
+    /// Edits that bring back a task or a folder and are still going to.
     restores: BTreeSet<EditId>,
     live: usize,
     /// When the engine first knew that an edit wants to go to Wrike, or that the user wants it
@@ -47,6 +47,18 @@ pub(crate) enum Turn {
     Blocked,
     /// Not before this time.
     NotBefore(Timestamp),
+}
+
+/// Whether an edit brings something back.
+fn restores(edit: &Edit) -> bool {
+    matches!(edit, Edit::RestoreTask(_) | Edit::RestoreFolder(_))
+}
+
+/// What an edit keeps other edits from. Many tasks can go into one folder at the same time, so not
+/// from a folder that it only names.
+pub(crate) fn holds(intent: &Intent) -> impl Iterator<Item = Entity> {
+    let is_place = |name: &Entity| matches!(name, Entity::Folder(_));
+    intent.names.iter().copied().filter(move |name| *name == intent.entity || !is_place(name))
 }
 
 fn is_open(state: IntentState) -> bool {
@@ -113,7 +125,7 @@ impl Line {
         if state.is_live() && state != IntentState::Queued {
             self.away.insert(id);
         }
-        if state == IntentState::Queued && matches!(intent.edit, Edit::RestoreTask(_)) {
+        if state == IntentState::Queued && restores(&intent.edit) {
             self.restores.insert(id);
         }
         if creates(&intent.edit) {
@@ -158,6 +170,10 @@ impl Line {
         self.edits.contains_key(&id)
     }
 
+    pub fn get(&self, id: EditId) -> Option<&Arc<Intent>> {
+        self.edits.get(&id)
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Arc<Intent>> {
         self.edits.values()
     }
@@ -179,7 +195,8 @@ impl Line {
     /// Whether a task is about to come back from the recycle bin.
     pub fn is_restoring(&self) -> bool {
         let restores = |intent: &Arc<Intent>| matches!(intent.edit, Edit::RestoreTask(_));
-        !self.restores.is_empty() || self.away().any(restores)
+        let waiting = self.restores.iter().filter_map(|id| self.edits.get(id));
+        waiting.chain(self.away()).any(restores)
     }
 
     /// Whether an edit waits for something that could not be created. Only the user can go on
@@ -208,7 +225,7 @@ impl Line {
     pub fn walk(&self, now: Timestamp) -> Walk<'_> {
         let mut busy = HashSet::new();
         for intent in self.away() {
-            busy.extend(intent.names.iter().copied());
+            busy.extend(holds(intent));
         }
         let restored = self.restores.iter().filter_map(|id| self.edits.get(id));
         Walk {
@@ -219,6 +236,7 @@ impl Line {
             restored: restored.map(|intent| intent.entity).collect(),
             stuck: HashSet::new(),
             coming: HashSet::new(),
+            in_use: HashSet::new(),
             used: HashSet::new(),
         }
     }
@@ -265,12 +283,14 @@ pub(crate) struct Walk<'a> {
     last: Option<EditId>,
     /// Things that an edit is on its way for, or that an earlier edit waits for.
     busy: HashSet<Entity>,
-    /// Tasks that are to be brought back first.
+    /// Tasks and folders that are to be brought back first.
     restored: HashSet<Entity>,
     /// New things that only go on after a decision of the user.
     stuck: HashSet<Entity>,
     /// New tasks that will soon have an id.
     coming: HashSet<TaskId>,
+    /// Folders that earlier edits have to do with.
+    in_use: HashSet<Entity>,
     used: HashSet<Entity>,
 }
 
@@ -296,6 +316,11 @@ impl<'a> Walk<'a> {
                 self.coming.insert(task);
             }
         }
+        let is_early = matches!(intent.edit, Edit::DeleteFolder(_)) && self.in_use.contains(&own);
+        if intent.state.is_live() {
+            let is_folder = |name: &&Entity| matches!(name, Entity::Folder(_));
+            self.in_use.extend(intent.names.iter().filter(is_folder));
+        }
         if intent.state != IntentState::Queued {
             if intent.state.needs_attention() && makes {
                 self.stuck.insert(own);
@@ -303,13 +328,16 @@ impl<'a> Walk<'a> {
             return Ok(None);
         }
         let any = |of: &HashSet<Entity>| intent.names.iter().any(|name| of.contains(name));
-        if !matches!(intent.edit, Edit::RestoreTask(_)) && any(&self.restored) {
+        let brings_back = restores(&intent.edit);
+        let mut others = intent.names.iter().filter(|name| !(brings_back && **name == own));
+        if others.any(|name| self.restored.contains(name)) {
             return Ok(Some(Turn::Blocked));
         }
         let later = intent.next_at.filter(|at| *at > self.now);
-        let too_early = matches!(intent.edit, Edit::DeleteTask(_)) && self.used.contains(&own);
+        let too_early =
+            is_early || matches!(intent.edit, Edit::DeleteTask(_)) && self.used.contains(&own);
         if later.is_some() || unplaced || too_early || any(&self.busy) {
-            self.busy.extend(intent.names.iter().copied());
+            self.busy.extend(holds(intent));
             return Ok(Some(later.map_or(Turn::Blocked, Turn::NotBefore)));
         }
         let mut is_nameless = false;

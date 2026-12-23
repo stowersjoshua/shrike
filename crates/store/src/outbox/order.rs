@@ -209,23 +209,23 @@ impl Tx<'_> {
         Ok(found)
     }
 
-    /// A task that does not get its new place after all keeps the old one.
-    pub(super) fn keep_old_place(&mut self, dropped: &Entry) -> Result<()> {
-        if !matches!(dropped.edit, Edit::AddFolder(..) | Edit::AddParent(..)) {
-            return Ok(());
+    /// The unsent edits that take a task out of its old folder because it goes into the one that
+    /// `entry` names. With `by` also those that this edit took over.
+    pub(super) fn leaving_for(&self, entry: &Entry, by: Option<EditId>) -> Result<Vec<Entry>> {
+        if !matches!(entry.edit, Edit::AddFolder(..)) {
+            return Ok(Vec::new());
         }
-        let (kind, lid) = dropped.entity.code();
-        let queued = IntentState::Queued.code();
-        let waiting = entries(
+        let (kind, lid) = entry.entity.code();
+        let mut found = entries(
             self.conn,
-            "WHERE o.batch = ?1 AND o.entity_kind = ?2 AND o.entity = ?3 AND o.state = ?4",
-            [dropped.batch, kind, lid, queued],
+            "WHERE o.batch = ?1 AND o.entity_kind = ?2 AND o.entity = ?3",
+            [entry.batch, kind, lid],
         )?;
-        for other in waiting {
-            if matches!(other.edit, Edit::RemoveFolder(..) | Edit::RemoveParent(..)) {
-                self.discard(&other)?;
-            }
-        }
-        Ok(())
+        found.retain(|other| {
+            let taken = by.is_some() && other.replaced_by == by;
+            matches!(other.edit, Edit::RemoveFolder(..) | Edit::RemoveParent(..))
+                && (taken || other.state.is_unsent())
+        });
+        Ok(found)
     }
 }

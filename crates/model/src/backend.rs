@@ -207,12 +207,6 @@ pub enum BackendError {
     Storage(String),
 }
 
-/// What a backend that cannot change folders yet answers to such edits, as
-/// [`BackendError::Invalid`]. The checks in `model::conformance` skip folders for such a backend.
-/// Once the store can do it, delete this: the compiler then names everything that goes with it.
-pub const NO_FOLDER_EDITS_YET: &str =
-    "Folders cannot be changed here yet. Create, rename or delete them in Wrike.";
-
 /// What is left of a name when it can only be a file in the folder it is put in. For
 /// [`Backend::keep_file`], and for files that others have named.
 pub fn safe_file_name(name: &str) -> String {

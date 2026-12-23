@@ -283,6 +283,7 @@ impl Engine {
             Job::RecentComments => self.walks.comments = None,
             Job::Folders => self.folders.restart(false),
             Job::AllFolders => self.folders.restart(true),
+            Job::CreatedFolder(edit) => self.folders.forget_search(*edit),
             _ => {}
         }
     }
@@ -393,12 +394,12 @@ pub(crate) fn recent_comments(created_date: Option<InstantRange>) -> Request {
 /// Folders changed since then, in pages. With a date long ago this is every folder, also the
 /// deleted ones.
 pub(crate) fn folder_query(since: Timestamp, token: Option<String>, size: u32) -> FolderQuery {
-    use api::request::FolderListField::{CustomColumnIds, CustomItemTypeId, Space};
+    use api::request::FolderListField::{CustomColumnIds, CustomItemTypeId, Metadata, Space};
     FolderQuery {
         updated_date: Some(InstantRange::since(since)),
         page_size: Some(size),
         next_page_token: token,
-        fields: vec![CustomColumnIds, CustomItemTypeId, Space],
+        fields: vec![CustomColumnIds, CustomItemTypeId, Space, Metadata],
         ..Default::default()
     }
 }

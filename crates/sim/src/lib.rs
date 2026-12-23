@@ -27,7 +27,7 @@
 //! The same seed and the same calls give the same answers. Everything in a world is invented.
 //!
 //! What it does not do: move the dates of linked projects, forget old items in the recycle bin,
-//! or delay anything but tasks in lists.
+//! or delay anything but tasks and folders.
 
 mod build;
 mod calendar;

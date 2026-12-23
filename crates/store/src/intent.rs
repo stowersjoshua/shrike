@@ -18,6 +18,7 @@ pub enum Entity {
     Link(LinkId),
     Comment(CommentId),
     Attachment(AttachmentId),
+    Folder(FolderId),
 }
 
 impl Entity {
@@ -27,6 +28,7 @@ impl Entity {
             Self::Link(id) => (1, id.0),
             Self::Comment(id) => (2, id.0),
             Self::Attachment(id) => (3, id.0),
+            Self::Folder(id) => (4, id.0),
         }
     }
 
@@ -36,6 +38,7 @@ impl Entity {
             1 => Self::Link(LinkId(id)),
             2 => Self::Comment(CommentId(id)),
             3 => Self::Attachment(AttachmentId(id)),
+            4 => Self::Folder(FolderId(id)),
             other => return Err(damaged("entity kind", other)),
         })
     }
@@ -47,6 +50,7 @@ impl Entity {
             Self::Link(_) => "link_base",
             Self::Comment(_) => "comment_base",
             Self::Attachment(_) => "attachment_base",
+            Self::Folder(_) => "folder",
         }
     }
 }
@@ -218,6 +222,7 @@ impl IntentState {
 pub(crate) enum StoredProblem {
     Conflict,
     TaskGone,
+    FolderGone,
     Rejected(String),
     MaybeSent,
 }
@@ -226,15 +231,17 @@ impl StoredProblem {
     /// The state of an edit that has this problem.
     pub fn state(&self) -> IntentState {
         match self {
-            Self::Conflict | Self::TaskGone => IntentState::Parked,
+            Self::Conflict | Self::TaskGone | Self::FolderGone => IntentState::Parked,
             Self::Rejected(_) | Self::MaybeSent => IntentState::Failed,
         }
     }
 
-    pub fn show(self, mine: String, theirs: String) -> Problem {
+    /// `folder` is the title of the folder that the edit names.
+    pub fn show(self, mine: String, theirs: String, folder: String) -> Problem {
         match self {
             Self::Conflict => Problem::Conflict { mine, theirs },
             Self::TaskGone => Problem::TaskGone,
+            Self::FolderGone => Problem::FolderGone { title: folder },
             Self::Rejected(message) => Problem::Rejected { message },
             Self::MaybeSent => Problem::MaybeSent,
         }
@@ -262,7 +269,9 @@ pub struct Intent {
     /// Do not send it before this time.
     pub next_at: Option<Timestamp>,
     pub created: Timestamp,
-    /// Unique text to put on a created task, so that it can be recognized if the answer is lost.
+    /// The action that it belongs to. Edits that the user made at once have the same number.
+    pub action: i64,
+    /// Unique text to put on a created task or folder, so that it can be recognized if the answer is lost.
     pub mark: String,
     /// Everything that must exist in Wrike before it can be sent, and the thing it changes.
     pub names: Vec<Entity>,
@@ -318,6 +327,7 @@ pub(crate) fn creates(edit: &Edit) -> bool {
             | Edit::AddLink { .. }
             | Edit::AddComment { .. }
             | Edit::AddAttachment { .. }
+            | Edit::CreateFolder(_)
     )
 }
 
@@ -368,6 +378,11 @@ pub(crate) fn inverse(entry: &Entry) -> Result<Edit> {
     Ok(match (&entry.edit, &entry.seen, entry.entity) {
         (Edit::CreateTask(_) | Edit::RestoreTask(_), _, Entity::Task(id)) => Edit::DeleteTask(id),
         (Edit::DeleteTask(id), ..) => Edit::RestoreTask(*id),
+        (Edit::CreateFolder(_) | Edit::RestoreFolder(_), _, Entity::Folder(id)) => {
+            Edit::DeleteFolder(id)
+        }
+        (Edit::DeleteFolder(id), ..) => Edit::RestoreFolder(*id),
+        (Edit::RenameFolder(id, _), Value::Text(old), _) => Edit::RenameFolder(*id, old.clone()),
         (Edit::SetTitle(id, _), Value::Text(old), _) => Edit::SetTitle(*id, old.clone()),
         (Edit::SetStatus(id, _), Value::Status(old), _) => Edit::SetStatus(*id, *old),
         (Edit::SetImportance(id, _), Value::Importance(old), _) => Edit::SetImportance(*id, *old),
@@ -421,6 +436,7 @@ pub(crate) fn fold(into: &mut Edit, later: &Edit) {
             Edit::RemoveAssignee(_, who) => new.assignees.retain(|other| other != who),
             _ => {}
         },
+        (Edit::CreateFolder(new), Edit::RenameFolder(_, title)) => new.title.clone_from(title),
         (Edit::AddLink { kind, lag, .. }, Edit::ChangeLink { kind: k, lag: l, .. }) => {
             (*kind, *lag) = (*k, *l);
         }

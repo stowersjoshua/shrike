@@ -118,6 +118,34 @@ fn operations() -> Vec<Operation> {
             vec![("fields", r#"["customItemTypeId"]"#)],
         ),
         (
+            Request::CreateFolder {
+                parent: "F1".into(),
+                folder: NewFolder {
+                    title: "Paint & brushes".into(),
+                    metadata: vec![MetadataChange { key: "mid".into(), value: Some("7".into()) }],
+                },
+            },
+            "POST /folders/F1/folders",
+            vec![("title", "Paint & brushes"), ("metadata", r#"[{"key":"mid","value":"7"}]"#)],
+        ),
+        (
+            Request::UpdateFolder {
+                id: "F1".into(),
+                change: FolderChange { title: Some("Paint".into()), ..Default::default() },
+            },
+            "PUT /folders/F1",
+            vec![("title", "Paint")],
+        ),
+        (
+            Request::UpdateFolder {
+                id: "F1".into(),
+                change: FolderChange { restore: Some(true), ..Default::default() },
+            },
+            "PUT /folders/F1",
+            vec![("restore", "true")],
+        ),
+        (Request::DeleteFolder { id: "F1".into() }, "DELETE /folders/F1", vec![]),
+        (
             Request::ListTasks {
                 scope: TaskScope::Account,
                 query: TaskQuery {
@@ -881,6 +909,12 @@ fn request() -> impl Strategy<Value = Request> {
                     plain_text: None,
                 },
             }
+        }),
+        (id(), any::<String>(), metadata()).prop_map(|(parent, title, metadata)| {
+            Request::CreateFolder { parent, folder: NewFolder { title, metadata } }
+        }),
+        (id(), any::<(Option<String>, Option<bool>)>()).prop_map(|(id, (title, restore))| {
+            Request::UpdateFolder { id, change: FolderChange { title, restore } }
         }),
         (id(), "\\PC{1,20}").prop_map(|(id, file_name)| Request::UploadAttachment {
             to: UploadTarget::Task(id),

@@ -702,7 +702,7 @@ impl World {
         for field in fields {
             match field {
                 F::SuperParentIds => folder.super_parent_ids = Some(vec![]),
-                F::Metadata => folder.metadata = Some(row.metadata.clone()),
+                F::Metadata => folder.metadata = quirks.listed_metadata(row),
                 F::CustomItemTypeId => folder.custom_item_type_id = row.item_type.clone(),
                 F::CustomFields => folder.custom_fields = Some(row.custom_fields.clone()),
                 F::CustomColumnIds => folder.custom_column_ids = Some(row.columns.clone()),

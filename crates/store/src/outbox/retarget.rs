@@ -49,6 +49,13 @@ pub(crate) fn retarget(edit: &mut Edit, from: Entity, to: Entity) {
                 | Edit::RestoreFolder(_) => {}
             }
         }
+        (Entity::Folder(from), Entity::Folder(to)) => {
+            if let Some(folder) = edit.named_folder_mut()
+                && *folder == from
+            {
+                *folder = to;
+            }
+        }
         (Entity::Link(from), Entity::Link(to)) => {
             if let Edit::ChangeLink { link, .. } | Edit::RemoveLink(link) = edit
                 && *link == from

@@ -100,6 +100,7 @@ impl World {
     pub fn new_in(place: impl AsRef<std::path::Path>) -> Self {
         let dir = tempfile::tempdir_in(place).unwrap();
         let mut store = Store::open(&dir.path().join("account")).unwrap();
+        let asked = store.next_request();
         store
             .write(|tx| {
                 tx.apply_account(&from(json!({"id": "ACC", "rootFolderId": "ROOT"})))?;
@@ -128,7 +129,7 @@ impl World {
                         "defaultTaskWorkflowId": "FLOW"})),
                     from(json!({"id": "AWAY", "title": "Away"})),
                 ])?;
-                tx.apply_folders(&folders(), true)
+                tx.apply_folders(&folders(), true, asked)
             })
             .unwrap();
         Self { dir, store, now: at(1000) }

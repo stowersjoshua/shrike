@@ -7,38 +7,96 @@ use jiff::Timestamp;
 
 use crate::read::{Reader, check_id_list};
 use crate::table::{Row, Table};
-use crate::world::{Kind, TaskRow, gone};
+use crate::world::{FolderRow, Kind, TaskRow, gone};
 
-/// Older versions of tasks that some answers still show.
-pub(crate) type Hidden = BTreeMap<Id, Vec<Version>>;
+/// Older versions that some answers still show.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Hidden {
+    tasks: Older<TaskRow>,
+    folders: Older<FolderRow>,
+}
+
+type Older<T> = BTreeMap<Id, Vec<Version<T>>>;
 
 #[derive(Clone, Debug)]
-pub(crate) struct Version {
+struct Version<T> {
     /// Lists show it until then.
-    pub in_lists: Timestamp,
+    in_lists: Timestamp,
     /// Reads by id show it until then.
-    pub by_id: Timestamp,
+    by_id: Timestamp,
     /// `None` stands for "did not exist yet".
-    pub row: Option<TaskRow>,
+    row: Option<T>,
+}
+
+impl Hidden {
+    /// Remembers how things were before a change.
+    pub fn keep(
+        &mut self,
+        tasks: Vec<(Id, Option<TaskRow>)>,
+        folders: Vec<(Id, Option<FolderRow>)>,
+        in_lists: Timestamp,
+        by_id: Timestamp,
+    ) {
+        for (id, row) in tasks {
+            self.tasks.entry(id).or_default().push(Version { in_lists, by_id, row });
+        }
+        for (id, row) in folders {
+            self.folders.entry(id).or_default().push(Version { in_lists, by_id, row });
+        }
+    }
+
+    pub fn forget(&mut self, now: Timestamp) {
+        forget(&mut self.tasks, now);
+        forget(&mut self.folders, now);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tasks.is_empty() && self.folders.is_empty()
+    }
+}
+
+fn forget<T>(older: &mut Older<T>, now: Timestamp) {
+    older.retain(|_, versions| {
+        versions.retain(|version| version.in_lists.max(version.by_id) > now);
+        !versions.is_empty()
+    });
+}
+
+/// The row that lists show, which can be older than the truth.
+fn listed<'r, T: Row>(row: &'r T, older: &'r Older<T>, now: Timestamp) -> Option<&'r T> {
+    let old = older.get(row.id()).into_iter().flatten().find(|version| version.in_lists > now);
+    old.map_or(Some(row), |version| version.row.as_ref())
 }
 
 impl<'a> Reader<'a> {
     /// Tasks as reads by id show them, which can be older than the truth too.
     pub fn tasks_by_id(&mut self, ids: &[Id]) -> Result<Vec<&'a TaskRow>, NetError> {
-        let (world, hidden, now) = (self.world, self.hidden, self.now);
-        let old = |id: &Id| hidden.get(id).into_iter().flatten().find(|v| v.by_id > now);
+        self.older_by_id(Kind::Task, ids, &self.world.tasks, &self.hidden.tasks)
+    }
+
+    pub fn folders_by_id(&mut self, ids: &[Id]) -> Result<Vec<&'a FolderRow>, NetError> {
+        self.older_by_id(Kind::Folder, ids, &self.world.folders, &self.hidden.folders)
+    }
+
+    fn older_by_id<T: Row>(
+        &mut self,
+        kind: Kind,
+        ids: &[Id],
+        table: &'a Table<T>,
+        older: &'a Older<T>,
+    ) -> Result<Vec<&'a T>, NetError> {
+        let now = self.now;
+        let old = |id: &Id| older.get(id).into_iter().flatten().find(|v| v.by_id > now);
         if ids.iter().all(|id| old(id).is_none()) {
-            return self.by_id(Kind::Task, ids, &world.tasks);
+            return self.by_id(kind, ids, table);
         }
         check_id_list(ids)?;
         let mut rows = Vec::new();
         for id in ids.iter().collect::<BTreeSet<_>>() {
             match old(id) {
                 Some(Version { row: Some(row), .. }) => rows.push(row),
-                Some(_) => return Err(gone(Kind::Task, self.quirks)),
-                None => {
-                    rows.extend(self.by_id(Kind::Task, std::slice::from_ref(id), &world.tasks)?)
-                }
+                Some(_) => return Err(gone(kind, self.quirks)),
+                None => rows.extend(self.by_id(kind, std::slice::from_ref(id), table)?),
             }
         }
         self.rng.shuffle(&mut rows);
@@ -47,14 +105,17 @@ impl<'a> Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// The row that lists show, which can be older than the truth.
+    /// The task that lists show, see [`listed`].
     pub fn listed_row(&self, place: usize) -> Option<&TaskRow> {
         let row = self.world.tasks.at(place)?;
-        if self.hidden.is_empty() {
+        if self.hidden.tasks.is_empty() {
             return Some(row);
         }
-        let old = self.hidden.get(&row.id).into_iter().flatten().find(|v| v.in_lists > self.now);
-        old.map_or(Some(row), |version| version.row.as_ref())
+        listed(row, &self.hidden.tasks, self.now)
+    }
+
+    pub fn listed_folder<'r>(&'r self, row: &'r FolderRow) -> Option<&'r FolderRow> {
+        listed(row, &self.hidden.folders, self.now)
     }
 
     pub fn by_id<'r, T: Row>(

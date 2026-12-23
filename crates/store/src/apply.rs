@@ -39,7 +39,9 @@ pub enum Confirmed<'a> {
     Link(&'a wire::Dependency),
     Comment(&'a wire::Comment),
     Attachment(&'a wire::Attachment),
-    /// A link or a comment was deleted, or was already gone.
+    /// The answer to creating, changing, deleting or restoring a folder.
+    Folder(&'a wire::Folder),
+    /// A link, a comment or a folder was deleted, or was already gone.
     Removed,
     /// A later answer that was already applied shows the effect.
     Seen,
@@ -79,23 +81,10 @@ impl Tx<'_> {
     /// The local id of a task from an answer. Recognizes a task that we created ourselves but
     /// whose answer was lost, by the mark it carries, and returns the edit that created it.
     fn find_task(&mut self, task: &wire::Task) -> Result<(i64, Option<Entry>)> {
-        let mark = task
-            .metadata
-            .iter()
-            .flatten()
-            .find(|m| m.key == convert::MARK_KEY)
-            .and_then(|m| m.value.as_deref());
-        if let Some(seq) = mark.and_then(|m| view::seq_of_mark(self.conn, m).transpose()) {
-            let created = entries(
-                self.conn,
-                "WHERE o.seq = ?1 AND o.entity_kind = 0 AND o.state <= 4",
-                [seq?],
-            )?;
-            if let Some(entry) = created.into_iter().find(Entry::creates) {
-                self.bind(entry.entity, &task.id)?;
-                self.created_by_us(entry.entity)?;
-                return Ok((entry.entity.code().1, Some(entry)));
-            }
+        if let Some(entry) = marked(self.conn, Entity::Task(TaskId(0)), &task.metadata)? {
+            self.bind(entry.entity, &task.id)?;
+            self.created_by_us(entry.entity)?;
+            return Ok((entry.entity.code().1, Some(entry)));
         }
         Ok((self.lid(Known::Task, &task.id)?, None))
     }
@@ -237,6 +226,7 @@ impl Tx<'_> {
                 }
                 return Ok(applied);
             }
+            Confirmed::Folder(folder) => return self.confirm_folder(entry, folder, asked),
             Confirmed::Link(link) => {
                 self.bind(entity, &link.id)?;
                 let Entity::Link(lid) = entity else { return Err(mismatch(entry)) };
@@ -296,7 +286,7 @@ impl Tx<'_> {
     }
 
     /// Gives one of our own creations the id that Wrike chose.
-    fn bind(&mut self, entity: Entity, remote: &Id) -> Result<()> {
+    pub(crate) fn bind(&mut self, entity: Entity, remote: &Id) -> Result<()> {
         let (table, lid) = (entity.table(), entity.code().1);
         let find = format!("SELECT lid FROM {table} WHERE remote_id = ?1");
         let other: Option<i64> = value(self.conn, &find, [remote.as_str()])?;
@@ -360,6 +350,7 @@ impl Tx<'_> {
                     work.extend(column::<i64>(conn, &sql, [to])?);
                 }
             }
+            Entity::Folder(_) => self.absorb_folder(from, to)?,
             Entity::Link(_) => {
                 run(conn, "UPDATE link_base SET state = 3 WHERE lid = ?1", [from])?;
                 self.work.links.extend([from, to]);
@@ -565,6 +556,10 @@ impl Tx<'_> {
         run(self.conn, &sql, [lid, asked.number()])?;
         match entity {
             Entity::Task(id) => _ = self.work.tasks.insert(id.0),
+            Entity::Folder(_) => {
+                self.work.tree = true;
+                self.catalog_changed()?;
+            }
             Entity::Link(id) => _ = self.work.links.insert(id.0),
             Entity::Attachment(id) => _ = self.work.attachments.insert(id.0),
             Entity::Comment(CommentId(id)) => {
@@ -792,96 +787,22 @@ impl Tx<'_> {
         self.work.attachments.insert(lid);
         Ok(())
     }
-
-    /// Takes in the complete list of a task's approvals.
-    pub fn apply_task_approvals(
-        &mut self,
-        task: TaskId,
-        approvals: &[wire::Approval],
-    ) -> Result<()> {
-        self.step(|tx| {
-            for approval in approvals {
-                let sql = "SELECT task FROM approval WHERE remote_id = ?1 AND task != ?2";
-                let elsewhere: Option<i64> =
-                    value(tx.conn, sql, params![approval.id.as_str(), task.0])?;
-                if let Some(other) = elsewhere {
-                    tx.with_other_state(TaskId(other), |tx| {
-                        run(
-                            tx.conn,
-                            "UPDATE approval SET json = NULL WHERE remote_id = ?1",
-                            [approval.id.as_str()],
-                        )?;
-                        Ok(())
-                    })?;
-                }
-            }
-            tx.with_other_state(task, |tx| {
-                for approval in approvals {
-                    run(
-                        tx.conn,
-                        "INSERT INTO approval(remote_id, task, json) VALUES (?1, ?2, ?3)
-                         ON CONFLICT(remote_id) DO UPDATE SET task = ?2, json = ?3",
-                        params![
-                            approval.id.as_str(),
-                            task.0,
-                            convert::merge_other(None, approval)?
-                        ],
-                    )?;
-                }
-                let have = collect(
-                    tx.conn,
-                    "SELECT lid, remote_id FROM approval WHERE task = ?1 AND json IS NOT NULL",
-                    [task.0],
-                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
-                )?;
-                for (lid, remote) in have {
-                    if !approvals.iter().any(|a| a.id.as_str() == remote) {
-                        // The row stays, so that the id keeps its meaning if it comes back.
-                        run(tx.conn, "UPDATE approval SET json = NULL WHERE lid = ?1", [lid])?;
-                    }
-                }
-                Ok(())
-            })?;
-            tx.mark_loaded(task, 4)
-        })
-    }
-
-    fn mark_loaded(&mut self, task: TaskId, bit: i64) -> Result<()> {
-        self.with_other_state(task, |tx| {
-            run(
-                tx.conn,
-                "UPDATE task_base SET loaded = loaded | ?2 WHERE lid = ?1",
-                [task.0, bit],
-            )?;
-            Ok(())
-        })
-    }
-
-    /// Notes the state of approvals and completeness before and after a step.
-    fn with_other_state(
-        &mut self,
-        task: TaskId,
-        f: impl FnOnce(&mut Self) -> Result<()>,
-    ) -> Result<()> {
-        let before = other_state(self.conn, task)?;
-        f(self)?;
-        let after = other_state(self.conn, task)?;
-        self.work.other_pairs.entry(task.0).or_insert((before, String::new())).1 = after;
-        Ok(())
-    }
 }
 
-/// Approvals and completeness of a task as comparable text.
-fn other_state(conn: &Connection, task: TaskId) -> Result<String> {
-    let complete = view::is_complete(conn, task)?;
-    let approvals = column::<String>(
-        conn,
-        "SELECT json FROM approval WHERE task = ?1 AND json IS NOT NULL ORDER BY lid",
-        [task.0],
-    )?;
-    Ok(format!("{complete} {}", approvals.join(" ")))
+/// The edit that created this thing, if it carries the mark of one that waits for its answer.
+/// `kind` is any thing of the same kind.
+pub(crate) fn marked(
+    conn: &Connection,
+    kind: Entity,
+    metadata: &Option<Vec<wire::Metadata>>,
+) -> Result<Option<Entry>> {
+    let mark = metadata.iter().flatten().find(|m| m.key == convert::MARK_KEY);
+    let Some(mark) = mark.and_then(|mark| mark.value.as_deref()) else { return Ok(None) };
+    let Some(seq) = view::seq_of_mark(conn, mark)? else { return Ok(None) };
+    let sql = "WHERE o.seq = ?1 AND o.entity_kind = ?2 AND o.state <= 4";
+    Ok(entries(conn, sql, [seq, kind.code().0])?.into_iter().find(Entry::creates))
 }
 
-fn mismatch(entry: &Entry) -> StoreError {
+pub(crate) fn mismatch(entry: &Entry) -> StoreError {
     StoreError::Damaged(format!("the answer does not fit edit {}", entry.id.0))
 }

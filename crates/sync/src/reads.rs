@@ -423,8 +423,15 @@ impl Engine {
             Subject::Task(task) => Entity::Task(task),
             Subject::Link(link) => Entity::Link(link),
             _ => {
-                if let Some(job) = self.push.job_for(subject, 0) {
-                    self.troubles.remove(&job);
+                // To delete a folder, both have to be known.
+                let inside = match subject {
+                    Subject::Folder(folder) => Some(Subject::Inside(folder)),
+                    _ => None,
+                };
+                for subject in std::iter::once(subject).chain(inside) {
+                    if let Some(job) = self.push.job_for(subject, 0) {
+                        self.troubles.remove(&job);
+                    }
                 }
                 return Ok(());
             }

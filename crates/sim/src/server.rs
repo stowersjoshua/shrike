@@ -7,7 +7,7 @@ use api::{ErrorCode, Id, NetError, Reply, Request};
 use jiff::Timestamp;
 
 use crate::cascade::Cascade;
-use crate::lag::{Hidden, Version};
+use crate::lag::Hidden;
 use crate::log::{Call, Entry};
 use crate::read::Reader;
 use crate::write::Writer;
@@ -99,7 +99,7 @@ impl Sim {
             recent: VecDeque::new(),
             late: Vec::new(),
             follows: VecDeque::new(),
-            hidden: Hidden::new(),
+            hidden: Hidden::default(),
         }
     }
 
@@ -298,9 +298,7 @@ impl Sim {
         let in_lists = later(hide.max(self.quirks.list_delay));
         let by_id = later(self.quirks.read_delay);
         if in_lists.max(by_id) > self.now {
-            for (id, row) in done.old_tasks {
-                self.hidden.entry(id).or_default().push(Version { in_lists, by_id, row });
-            }
+            self.hidden.keep(done.old_tasks, done.old_folders, in_lists, by_id);
         }
         result
     }
@@ -368,11 +366,7 @@ impl Sim {
         }
         self.follow_until(then);
         self.now = self.now.max(then);
-        let now = self.now;
-        self.hidden.retain(|_, versions| {
-            versions.retain(|version| version.in_lists.max(version.by_id) > now);
-            !versions.is_empty()
-        });
+        self.hidden.forget(self.now);
     }
 
     /// Moves the tasks after those that have moved.
@@ -406,6 +400,9 @@ pub(crate) fn is_write(request: &Request) -> bool {
             | Request::UpdateTask { .. }
             | Request::UpdateTasks { .. }
             | Request::DeleteTask { .. }
+            | Request::CreateFolder { .. }
+            | Request::UpdateFolder { .. }
+            | Request::DeleteFolder { .. }
             | Request::CreateDependency { .. }
             | Request::UpdateDependency { .. }
             | Request::DeleteDependency { .. }

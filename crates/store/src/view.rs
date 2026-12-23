@@ -15,7 +15,7 @@ use rusqlite::types::FromSql;
 use rusqlite::{Connection, ToSql};
 
 use crate::error::{Result, StoreError};
-use crate::intent::{Entity, Entry, Intent, IntentState, Value, entries, entry, folded, target};
+use crate::intent::{Entity, Entry, Intent, Value, entries, entry, folded, target};
 use crate::outbox::place::drop_unknown_place;
 use crate::record::{
     self, LINK_COLUMNS, Record, TASK_COLUMNS, collect, exists, group_code, read_link, read_task,
@@ -124,6 +124,10 @@ impl View<'_> {
     pub fn tasks(&self, scope: Scope) -> Result<TaskSet> {
         let tasks = match scope {
             Scope::Folder(folder) => {
+                let mut cache = self.lookups()?;
+                if Tx::new(self.conn, &mut cache, 0).is_folder_deleted(folder)? {
+                    return Err(StoreError::NotFound);
+                }
                 let sql = format!(
                     "SELECT {TASK_COLUMNS} FROM task t WHERE t.lid IN
                        (SELECT h.task FROM folder_closure c JOIN task_home h
@@ -290,9 +294,14 @@ impl View<'_> {
         let mut items = Vec::new();
         for waiting in entries(self.conn, "WHERE o.state IN (3, 4) AND o.state <= 4", [])? {
             let task = self.task_of(&waiting)?;
-            let title = match task {
-                Some(task) => self.title(task)?,
-                None => None,
+            let title = match (task, waiting.entity) {
+                (Some(task), _) => self.title(task)?,
+                (None, Entity::Folder(folder)) => Some(self.folder_title(folder)?),
+                (None, _) => None,
+            };
+            let folder = match waiting.edit.clone().named_folder_mut() {
+                Some(folder) => self.folder_title(*folder)?,
+                None => String::new(),
             };
             let show = |value: &Value| {
                 crate::display::value(waiting.slot, value, &catalog, |id| {
@@ -316,7 +325,7 @@ impl View<'_> {
                 task,
                 task_title: title.unwrap_or_default(),
                 edit,
-                problem: problem.show(mine, theirs),
+                problem: problem.show(mine, theirs, folder),
             });
         }
         Ok(items)
@@ -328,6 +337,11 @@ impl View<'_> {
         }
         let sql = "SELECT lid FROM outbox_target WHERE seq = ?1 AND kind = 0 AND own = 1";
         Ok(value(self.conn, sql, [entry.id.0])?.map(TaskId))
+    }
+
+    fn folder_title(&self, folder: FolderId) -> Result<String> {
+        let mut cache = self.lookups()?;
+        Tx::new(self.conn, &mut cache, 0).folder_title(folder)
     }
 
     /// The title of a task, also of one that is no longer shown.
@@ -418,84 +432,7 @@ impl View<'_> {
         self.show_intent(entry(self.conn, id)?)
     }
 
-    /// Edits that can be sent now, oldest first. Several edits of one task can share a request.
-    ///
-    /// An edit is held back while something it names has no id in Wrike yet or is still to be
-    /// restored, while another edit of the same thing is on its way, while an earlier one waits,
-    /// or while its time has not come. Deleting a task comes after everything that was done to it.
-    /// A new task also waits for an earlier one that it was put next to, but only while that one
-    /// is on its way: a place is not worth holding back what was typed.
-    pub fn sendable(&self, now: Timestamp) -> Result<Vec<Intent>> {
-        let mut waiting: Vec<(Entry, Vec<(i64, i64)>)> = Vec::new();
-        for entry in entries(self.conn, "WHERE o.state <= 4", [])? {
-            let named = self.names(&entry)?.into_iter().map(Entity::code).collect();
-            waiting.push((entry, named));
-        }
-        // An older edit can wait behind a newer one that is on its way, if the user decided to
-        // send it after all.
-        let mut busy: HashSet<(i64, i64)> = HashSet::new();
-        let mut restored: HashSet<(i64, i64)> = HashSet::new();
-        for (entry, named) in &waiting {
-            if entry.state.is_live() && entry.state != IntentState::Queued {
-                busy.extend(named);
-            } else if entry.state.is_live() && matches!(entry.edit, Edit::RestoreTask(_)) {
-                restored.insert(entry.entity.code());
-            }
-        }
-        // Creates that only go on after a decision of the user.
-        let mut stuck: HashSet<(i64, i64)> = HashSet::new();
-        // New tasks that will soon have an id.
-        let mut coming: HashSet<TaskId> = HashSet::new();
-        let mut ready = Vec::new();
-        let mut used: HashSet<(i64, i64)> = HashSet::new();
-        for (entry, named) in waiting {
-            let own = entry.entity.code();
-            let mut unplaced = false;
-            if let Edit::CreateTask(new) = &entry.edit {
-                unplaced = new.place.is_some_and(|(anchor, _)| coming.contains(&anchor));
-                if let (Entity::Task(task), true) = (entry.entity, entry.state.is_live()) {
-                    coming.insert(task);
-                }
-            }
-            if entry.state != IntentState::Queued {
-                if entry.state.needs_attention() && entry.creates() {
-                    stuck.insert(own);
-                }
-                continue;
-            }
-            let restores = matches!(entry.edit, Edit::RestoreTask(_));
-            if !restores && named.iter().any(|item| restored.contains(item)) {
-                continue;
-            }
-            let not_yet = unplaced || entry.next_at.is_some_and(|at| at > now);
-            let too_early = matches!(entry.edit, Edit::DeleteTask(_)) && used.contains(&own);
-            if not_yet || too_early || named.iter().any(|item| busy.contains(item)) {
-                busy.extend(named);
-                continue;
-            }
-            let mut nameless = false;
-            for item in named.iter().filter(|item| !(entry.creates() && **item == own)) {
-                let entity = Entity::from_code(item.0, item.1)?;
-                nameless |= self.remote_id(entity)?.is_none();
-            }
-            if nameless {
-                // It waits for a create. Other edits of the tasks it names need not wait for it,
-                // and if that create needs the user, neither do later ones of the same task.
-                if !named.iter().any(|item| stuck.contains(item)) {
-                    busy.insert(own);
-                } else if entry.creates() {
-                    stuck.insert(own);
-                    coming.retain(|task| Entity::Task(*task) != entry.entity);
-                }
-                continue;
-            }
-            used.extend(named);
-            ready.push(entry);
-        }
-        self.intents(ready)
-    }
-
-    fn names(&self, entry: &Entry) -> Result<Vec<Entity>> {
+    pub(crate) fn names(&self, entry: &Entry) -> Result<Vec<Entity>> {
         let sql = "SELECT kind, lid FROM outbox_target WHERE seq = ?1";
         let mut names = collect(self.conn, sql, [entry.id.0], |row| {
             Entity::from_code(row.get(0)?, row.get(1)?)
@@ -506,7 +443,7 @@ impl View<'_> {
         Ok(names)
     }
 
-    fn intents(&self, entries: Vec<Entry>) -> Result<Vec<Intent>> {
+    pub(crate) fn intents(&self, entries: Vec<Entry>) -> Result<Vec<Intent>> {
         entries.into_iter().map(|entry| self.show_intent(entry)).collect()
     }
 
@@ -523,6 +460,7 @@ impl View<'_> {
                 _ => None,
             },
             id: entry.id,
+            action: entry.batch,
             entity: entry.entity,
             slot: entry.slot,
             edit,
