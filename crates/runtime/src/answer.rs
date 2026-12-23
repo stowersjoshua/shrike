@@ -20,6 +20,11 @@ impl<T, E> Answer<T, E> {
     pub(crate) fn give(self, result: Result<T, E>) {
         let _ = self.0.try_send(result);
     }
+
+    /// Waits until the caller has lost interest.
+    pub(crate) async fn is_unwanted(&self) {
+        self.0.closed().await;
+    }
 }
 
 pub(crate) fn gone() -> BackendError {

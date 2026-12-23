@@ -15,6 +15,7 @@ mod log;
 mod news;
 mod speed;
 mod stress;
+mod updates;
 
 use std::path::PathBuf;
 use std::sync::Arc;

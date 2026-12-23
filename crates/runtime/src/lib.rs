@@ -65,6 +65,7 @@ mod gather;
 mod logging;
 mod queue;
 mod readers;
+mod releases;
 mod rescue;
 mod secrets;
 mod settings;

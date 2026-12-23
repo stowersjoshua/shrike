@@ -12,6 +12,7 @@
 //! With the cargo feature `http`, `Client` sends requests for real.
 //!
 //! Background: `docs/research/wrike-api.md`. Only documented endpoints are used.
+//! `Releases` is apart from all that: it asks GitHub for new versions of the application.
 
 #[macro_use]
 mod macros;
@@ -22,6 +23,8 @@ mod error;
 pub mod http;
 mod id;
 mod params;
+#[cfg(feature = "http")]
+mod releases;
 mod reply;
 pub mod request;
 mod response;
@@ -32,6 +35,8 @@ pub mod wire;
 pub use client::{Client, Host, Progress, SetupError, Timeouts, Token};
 pub use error::{ErrorCode, NetError};
 pub use id::Id;
+#[cfg(feature = "http")]
+pub use releases::{Release, Releases};
 pub use reply::{Page, Reply};
 pub use request::Request;
 pub use response::HttpResponse;

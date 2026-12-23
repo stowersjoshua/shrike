@@ -23,6 +23,7 @@ mod sign_out;
 mod sync_button;
 mod task_edits;
 mod trouble;
+mod updates;
 mod views;
 mod window;
 

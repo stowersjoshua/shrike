@@ -1,0 +1,229 @@
+window 0,0 360x640
+  group #new-version 0,46 360x46
+    label "Shrike 9.8.7 is available" 12,61 152x16
+    button 244,52 110x34
+      label "What's new" 261,57 76x24
+  generic #filter-bar 0,92 486x39
+    button "Filter by title" 10,99 24x24
+      presentation "system-search-symbolic" 10,104 24x14
+    generic #add-filter 40,99 65x24
+      button "Filter" 41,100 63x22
+        img "list-add-symbolic" 50,100 11x22
+        label "Filter" 66,100 29x22
+    button "Status is not completed" 112,100 150x22
+      label "Status" 121,100 36x22
+      label "is not completed" 162,100 97x22
+    button "Remove Status is not completed" 262,100 22x22
+      presentation "window-close-symbolic" 264,105 14x12
+    generic #group-by 291,99 108x24
+      button "Group by none" 292,100 106x22
+        label "Group by" 301,100 53x22
+        label "none" 359,100 30x22
+    button #columns 405,99 71x24
+      label "Columns" 415,100 51x22
+  generic #table 0,131 360x463
+    treegrid "Table" #table 0,131 360x463
+      row "Airframe" 0,161 360x28
+        box "Airframe" 0,161 30x28
+        arrow "Airframe" [open] 30,161 16x28
+        title "Airframe" 30,161 260x28
+        status "Airframe" [In Progress] 290,161 130x28
+        assignee "Airframe" 420,161 150x28
+        start "Airframe" [Jan 4] 570,161 104x28
+        due "Airframe" [Feb 5] 674,161 104x28
+        days "Airframe" [25] 778,161 70x28
+        importance "Airframe" [Normal] 848,161 100x28
+        field "Airframe / Subsystem" [Hull] 948,161 110x28
+      row "Machine prototype frame" 0,189 360x28
+        box "Machine prototype frame" 0,189 30x28
+        title "Machine prototype frame" 30,189 260x28
+        status "Machine prototype frame" [In Progress] 290,189 130x28
+        assignee "Machine prototype frame" [Theo Brandt] 420,189 150x28
+        start "Machine prototype frame" [Jan 11] 570,189 104x28
+        due "Machine prototype frame" [Jan 21] 674,189 104x28
+        days "Machine prototype frame" [9] 778,189 70x28
+        importance "Machine prototype frame" [High] 848,189 100x28
+        field "Machine prototype frame / Subsystem" [Hull] 948,189 110x28
+      row "Water-ingress test" 0,217 360x28
+        box "Water-ingress test" 0,217 30x28
+        title "Water-ingress test" 30,217 260x28
+        status "Water-ingress test" [Ready] 290,217 130x28
+        assignee "Water-ingress test" [Theo Brandt] 420,217 150x28
+        start "Water-ingress test" [Jan 25] 570,217 104x28
+        due "Water-ingress test" [Jan 28] 674,217 104x28
+        days "Water-ingress test" [4] 778,217 70x28
+        importance "Water-ingress test" [Normal] 848,217 100x28
+        field "Water-ingress test / Subsystem" [Hull] 948,217 110x28
+      row "Seal supplier selected" 0,245 360x28
+        box "Seal supplier selected" 0,245 30x28
+        title "Seal supplier selected" 30,245 260x28
+        status "Seal supplier selected" [Ready] 290,245 130x28
+        assignee "Seal supplier selected" [Mara Okafor] 420,245 150x28
+        start "Seal supplier selected" 570,245 104x28
+        due "Seal supplier selected" [Jan 29] 674,245 104x28
+        days "Seal supplier selected" [Milestone] 778,245 70x28
+        importance "Seal supplier selected" [Normal] 848,245 100x28
+        field "Seal supplier selected / Subsystem" [Hull] 948,245 110x28
+      row "Navigation" 0,273 360x28
+        box "Navigation" 0,273 30x28
+        arrow "Navigation" [open] 30,273 16x28
+        title "Navigation" 30,273 260x28
+        status "Navigation" [In Progress] 290,273 130x28
+        assignee "Navigation" 420,273 150x28
+        start "Navigation" [Jan 7] 570,273 104x28
+        due "Navigation" [Feb 18] 674,273 104x28
+        days "Navigation" [31] 778,273 70x28
+        importance "Navigation" [Normal] 848,273 100x28
+        field "Navigation / Subsystem" [Sensors] 948,273 110x28
+      row "Sonar driver port" 0,301 360x28
+        box "Sonar driver port" 0,301 30x28
+        arrow "Sonar driver port" [open] 46,301 16x28
+        title "Sonar driver port" 30,301 260x28
+        status "Sonar driver port" [In Progress] 290,301 130x28
+        assignee "Sonar driver port" [Ines Sato] 420,301 150x28
+        start "Sonar driver port" [Jan 7] 570,301 104x28
+        due "Sonar driver port" [Jan 20] 674,301 104x28
+        days "Sonar driver port" [10] 778,301 70x28
+        importance "Sonar driver port" [Normal] 848,301 100x28
+        field "Sonar driver port / Subsystem" [Sensors] 948,301 110x28
+      row "Depth filter tuning" 0,329 360x28
+        box "Depth filter tuning" 0,329 30x28
+        title "Depth filter tuning" 30,329 260x28
+        status "Depth filter tuning" [In Progress] 290,329 130x28
+        assignee "Depth filter tuning" [Ines Sato] 420,329 150x28
+        start "Depth filter tuning" [Jan 13] 570,329 104x28
+        due "Depth filter tuning" [Jan 20] 674,329 104x28
+        days "Depth filter tuning" [6] 778,329 70x28
+        importance "Depth filter tuning" [High] 848,329 100x28
+        field "Depth filter tuning / Subsystem" [Sensors] 948,329 110x28
+      row "Shoreline drift model" 0,357 360x28
+        box "Shoreline drift model" 0,357 30x28
+        title "Shoreline drift model" 30,357 260x28
+        status "Shoreline drift model" [In Review] 290,357 130x28
+        assignee "Shoreline drift model" [Ravi Venn] 420,357 150x28
+        start "Shoreline drift model" [Jan 14] 570,357 104x28
+        due "Shoreline drift model" [Jan 28] 674,357 104x28
+        days "Shoreline drift model" [11] 778,357 70x28
+        importance "Shoreline drift model" [Normal] 848,357 100x28
+        field "Shoreline drift model / Subsystem" [Sensors] 948,357 110x28
+      row "Replay harness for logs" 0,385 360x28
+        box "Replay harness for logs" 0,385 30x28
+        title "Replay harness for logs" 30,385 260x28
+        status "Replay harness for logs" [Ready] 290,385 130x28
+        assignee "Replay harness for logs" [Ravi Venn] 420,385 150x28
+        start "Replay harness for logs" [Feb 1] 570,385 104x28
+        due "Replay harness for logs" [Feb 9] 674,385 104x28
+        days "Replay harness for logs" [7] 778,385 70x28
+        importance "Replay harness for logs" [Normal] 848,385 100x28
+        field "Replay harness for logs / Subsystem" [Sensors] 948,385 110x28
+      row "Harbor trial dry run" 0,413 360x28
+        box "Harbor trial dry run" 0,413 30x28
+        title "Harbor trial dry run" 30,413 260x28
+        status "Harbor trial dry run" [Backlog] 290,413 130x28
+        assignee "Harbor trial dry run" [Ines Sato] 420,413 150x28
+        start "Harbor trial dry run" [Feb 11] 570,413 104x28
+        due "Harbor trial dry run" [Feb 18] 674,413 104x28
+        days "Harbor trial dry run" [6] 778,413 70x28
+        importance "Harbor trial dry run" [Normal] 848,413 100x28
+        field "Harbor trial dry run / Subsystem" [Sensors] 948,413 110x28
+      row "Operator console" 0,441 360x28
+        box "Operator console" 0,441 30x28
+        arrow "Operator console" [open] 30,441 16x28
+        title "Operator console" 30,441 260x28
+        status "Operator console" [In Progress] 290,441 130x28
+        assignee "Operator console" 420,441 150x28
+        start "Operator console" [Jan 11] 570,441 104x28
+        due "Operator console" [Feb 17] 674,441 104x28
+        days "Operator console" [28] 778,441 70x28
+        importance "Operator console" [Normal] 848,441 100x28
+        field "Operator console / Subsystem" [Console] 948,441 110x28
+      row "Live track overlay" 0,469 360x28
+        box "Live track overlay" 0,469 30x28
+        title "Live track overlay" 30,469 260x28
+        status "Live track overlay" [In Progress] 290,469 130x28
+        assignee "Live track overlay" [Mara Okafor] 420,469 150x28
+        start "Live track overlay" [Jan 11] 570,469 104x28
+        due "Live track overlay" [Jan 22] 674,469 104x28
+        days "Live track overlay" [10] 778,469 70x28
+        importance "Live track overlay" [High] 848,469 100x28
+        field "Live track overlay / Subsystem" [Console] 948,469 110x28
+      row "Offline chart packs" 0,497 360x28
+        box "Offline chart packs" 0,497 30x28
+        title "Offline chart packs" [pending] 30,497 260x28
+        status "Offline chart packs" [Blocked] 290,497 130x28
+        assignee "Offline chart packs" [Ravi Venn] 420,497 150x28
+        start "Offline chart packs" [Jan 18] 570,497 104x28
+        due "Offline chart packs" [Jan 30] 674,497 104x28
+        days "Offline chart packs" [10] 778,497 70x28
+        importance "Offline chart packs" [Normal] 848,497 100x28
+        field "Offline chart packs / Subsystem" [Console] 948,497 110x28
+      row "Alarm acknowledgement flow" 0,525 360x28
+        box "Alarm acknowledgement flow" 0,525 30x28
+        title "Alarm acknowledgement flow" 30,525 260x28
+        status "Alarm acknowledgement flow" [Ready] 290,525 130x28
+        assignee "Alarm acknowledgement flow" [Mara Okafor] 420,525 150x28
+        start "Alarm acknowledgement flow" [Feb 1] 570,525 104x28
+        due "Alarm acknowledgement flow" [Feb 7] 674,525 104x28
+        days "Alarm acknowledgement flow" [5] 778,525 70x28
+        importance "Alarm acknowledgement flow" [Normal] 848,525 100x28
+        field "Alarm acknowledgement flow / Subsystem" [Console] 948,525 110x28
+      row "Accessibility pass" 0,553 360x28
+        box "Accessibility pass" 0,553 30x28
+        title "Accessibility pass" 30,553 260x28
+        status "Accessibility pass" [Backlog] 290,553 130x28
+        assignee "Accessibility pass" [Mara Okafor] 420,553 150x28
+        start "Accessibility pass" [Feb 9] 570,553 104x28
+        due "Accessibility pass" [Feb 14] 674,553 104x28
+        days "Accessibility pass" [4] 778,553 70x28
+        importance "Accessibility pass" [Normal] 848,553 100x28
+        field "Accessibility pass / Subsystem" [Console] 948,553 110x28
+      row "Columns" #table-header 0,131 360x30
+        column "Title" 30,131 260x30
+        column "Status" 290,131 130x30
+        column "Assignee" 420,131 150x30
+        column "Start" 570,131 104x30
+        column "Due" 674,131 104x30
+        column "Days" 778,131 70x30
+        column "Importance" 848,131 100x30
+        column "Subsystem" 948,131 110x30
+    scrollbar 0,583 360x11
+    scrollbar 349,131 11x463
+  button "Show the sidebar" #toggle-sidebar 11,8 36x30
+    presentation "sidebar-show-symbolic" 21,15 16x16
+  button "Back" #back 53,10 28x26
+    presentation "go-previous-symbolic" 55,15 24x16
+  button "Forward" #forward [disabled] 81,10 28x26
+    presentation "go-next-symbolic" 83,15 24x16
+  label "Harbor Drone" #page-title 123,0 87x46
+  button "4 edits need you" #problems 233,10 28x26
+    img "dialog-warning-symbolic" 239,10 16x26
+  button "New task" #new-task 267,8 36x30
+    img "list-add-symbolic" 277,10 16x26
+  button 315,0 34x46
+    presentation "window-close-symbolic" 320,11 24x24
+  tablist 16,597 328x40
+    tab [checked] 16,597 80x40
+      presentation "view-table-symbolic" 48,601 16x16
+      label "Table" 38,617 36x20
+    tab 99,597 80x40
+      presentation "view-board-symbolic" 131,601 16x16
+      label "Board" 120,617 38x20
+    tab 182,597 80x40
+      presentation "view-gantt-symbolic" 214,601 16x16
+      label "Gantt" 204,617 36x20
+    tab 265,597 79x40
+      presentation "view-calendar-symbolic" 296,601 16x16
+      label "Calendar" 277,617 55x20
+  alertdialog #new-version-dialog 0,0 360x640
+    label "Shrike 9.8.7 is available" 54,115 252x22
+    label "The calendar shows weeks, and tasks can be dragged from one day to another." 30,147 300x37
+    label "You have 0.2.0. This command in a terminal installs the new version. Then close Shrike and start it again." 54,202 252x48
+    label "sudo dnf upgrade --refresh shrike" 54,262 252x49
+    link 94,323 172x34
+      label "All changes on GitHub" 111,328 138x24
+    button 54,490 252x44
+      label "Skip this version" 74,500 212x24
+    button [focused] 54,434 252x44
+      label "Later" 74,444 212x24
+    button 54,378 252x44
+      label "Copy command" 74,388 212x24

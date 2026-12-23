@@ -17,6 +17,8 @@ const SIMULATOR_TOKEN: &str = "SHRIKE_SIM_TOKEN";
 /// How many bytes of files to keep until the user chooses. As much as one person's files of four
 /// years take.
 const CACHE_LIMIT: u64 = 500_000_000;
+/// Where the latest version is that can be installed.
+const RELEASES: &str = "https://api.github.com/repos/stowersjoshua/shrike/releases/latest";
 const GLANCE: Duration = Duration::from_secs(3600);
 
 /// Where a message bus is.
@@ -67,6 +69,8 @@ pub struct Settings {
     pub(crate) cache_limit: u64,
     /// How often to see whether a day has passed since old files were deleted.
     pub(crate) glance: Duration,
+    /// Whom to ask for the latest version. The simulator and tests ask nobody.
+    pub(crate) releases: Option<String>,
     pub(crate) timeouts: Timeouts,
 }
 
@@ -105,10 +109,12 @@ impl Settings {
             keyring: Patience::default(),
             cache_limit: CACHE_LIMIT,
             glance: GLANCE,
+            releases: Some(RELEASES.to_owned()),
             timeouts: Timeouts::default(),
         };
         match simulator {
             Some(address) => {
+                let settings = Self { releases: None, ..settings };
                 let token = env::var(SIMULATOR_TOKEN).unwrap_or_else(|_| "sim-token".to_owned());
                 settings.with_simulator(&address, &token)
             }
@@ -129,6 +135,7 @@ impl Settings {
             keyring: Patience::default(),
             cache_limit: CACHE_LIMIT,
             glance: GLANCE,
+            releases: None,
             timeouts: Timeouts::default(),
         }
     }
@@ -173,6 +180,13 @@ impl Settings {
     #[cfg(test)]
     pub(crate) fn with_glance(mut self, glance: Duration) -> Self {
         self.glance = glance;
+        self
+    }
+
+    /// For testing with a server that knows versions.
+    #[cfg(test)]
+    pub(crate) fn with_releases(mut self, address: &str) -> Self {
+        self.releases = Some(address.to_owned());
         self
     }
 

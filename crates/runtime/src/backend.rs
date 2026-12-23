@@ -9,8 +9,8 @@ use std::time::Duration;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, DownloadProgress, EditBatch,
-    EditId, Event, FileUse, FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope,
-    SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply, Resolution,
+    Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use store::{ChangeSet, Store, StoreError};
 use tokio::runtime::Handle;
@@ -23,6 +23,7 @@ use crate::engine::{Input, Maker, SPACES_CHOSEN};
 use crate::files::{Downloads, Form, Keeper, Kept, fetch_ahead};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
+use crate::releases::Releases;
 use crate::secrets::Prompt;
 use crate::settings::Settings;
 use crate::shared::Shared;
@@ -74,6 +75,8 @@ struct Inner {
     kept: Kept,
     /// What uses the directories of the account outside of the threads.
     working: Arc<Working>,
+    /// `None` if nobody is to be asked for new versions.
+    releases: Option<Releases>,
     tokio: Handle,
     threads: Mutex<Vec<JoinHandle<()>>>,
     /// What goes on until the end: listening to the system, and asking the keyring.
@@ -157,6 +160,7 @@ impl LocalBackend {
             downloads,
             kept,
             working,
+            releases: Releases::new(settings),
             tokio,
             threads: Mutex::new(threads),
             tasks: Mutex::new([listening, ahead, keeping].map(|task| task.abort_handle()).into()),
@@ -428,6 +432,27 @@ impl Backend for LocalBackend {
                 let kept = inner.kept.keep(&name, &bytes);
                 answer.give(kept.map_err(|error| BackendError::Storage(error.to_string())));
                 drop(shift);
+            });
+        }
+        reply
+    }
+
+    fn newer_version(&self, than: String) -> Reply<NewVersion> {
+        let Some(releases) = self.0.releases.clone() else {
+            return Box::pin(std::future::pending());
+        };
+        let (answer, reply) = answer::reply();
+        if let Some(shift) = self.0.working.begin() {
+            self.0.tokio.spawn(async move {
+                let found = shift.until_over(async {
+                    tokio::select! {
+                        found = releases.newer(&than) => Some(found),
+                        () = answer.is_unwanted() => None,
+                    }
+                });
+                if let Some(found) = found.await.flatten() {
+                    answer.give(found);
+                }
             });
         }
         reply

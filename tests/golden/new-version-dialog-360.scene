@@ -1,0 +1,5 @@
+size 360x640
+new-version 9.8.7 "The calendar shows weeks, and tasks can be dragged from one day to another."
+open "Harbor Drone" table
+click "What's new"
+expect "Copy command"

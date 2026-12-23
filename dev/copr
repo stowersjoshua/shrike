@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Builds a published release in COPR, so that `dnf upgrade` brings it to everybody who enabled the
-# repository there.
+# repository there. Then marks it as the latest release on GitHub, which running Shrikes announce.
 #   dev/copr v0.1.0    the release on GitHub with this tag
-# COPR gets the same .src.rpm that is attached to the release. The host needs gh, podman or docker,
-# and ~/.config/copr with a token from https://copr.fedorainfracloud.org/api/, valid for 180 days.
+# It waits for COPR, which can take an hour. COPR gets the same .src.rpm that is attached to the
+# release. The host needs gh, podman or docker, and ~/.config/copr with a token from
+# https://copr.fedorainfracloud.org/api/, valid for 180 days.
 set -euo pipefail
 project="${COPR_PROJECT:-elevate-systems/shrike}"
 engine="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
-[[ "${1:-}" =~ ^v[0-9] ]] || { sed -n '2,6s/^# //p' "$0" >&2; exit 2; }
+[[ "${1:-}" =~ ^v[0-9] ]] || { sed -n '2,8s/^# //p' "$0" >&2; exit 2; }
 tag="$1"
 if [[ ! -r ~/.config/copr ]]; then
   echo "what: there is no token for COPR in ~/.config/copr" >&2
@@ -26,6 +27,27 @@ source="$(gh release view "$tag" --json assets --jq '.assets[].url | select(test
 [[ -n "$source" ]] || { echo "what: $tag has no .src.rpm for Fedora 45" >&2; exit 1; }
 printf 'FROM registry.fedoraproject.org/fedora:45\nRUN dnf -qy install copr-cli\n' |
   "$engine" build -q -t shrike-copr - >/dev/null
-"$engine" run --rm --security-opt label=disable -v ~/.config/copr:/root/.config/copr:ro shrike-copr \
-  copr-cli build --nowait "$project" "$source"
-echo "see https://copr.fedorainfracloud.org/coprs/$project/builds/"
+copr() {
+  "$engine" run --rm --security-opt label=disable -v ~/.config/copr:/root/.config/copr:ro shrike-copr \
+    copr-cli "$@"
+}
+builds="https://copr.fedorainfracloud.org/coprs/$project/builds/"
+# The draft was made as a prerelease, and GitHub never takes one of those for the latest release.
+latest="gh release edit $tag --prerelease=false --latest"
+build="$(copr build --nowait "$project" "$source" | sed -n 's/^Created builds: \([0-9]*\)$/\1/p')"
+[[ -n "$build" ]] || { echo "what: COPR did not start a build; see $builds" >&2; exit 1; }
+echo "build $build: ${builds%builds/}build/$build/"
+echo "If this stops before the end, wait until the build has succeeded, then run: $latest"
+trap 'exit 130' INT
+# Not with `copr-cli watch-build`, which reports success when it is interrupted.
+while state="$(copr status "$build" 2>/dev/null || echo unknown)"; [[ "$state" != succeeded ]]; do
+  if [[ "$state" =~ ^(failed|canceled|skipped)$ ]]; then
+    echo "what: the build of $tag in COPR ended as \"$state\", so it is not announced" >&2
+    echo "why:  dnf must find a version before Shrike tells people to install it" >&2
+    echo "fix:  look at the build; if dnf does find this version, run: $latest" >&2
+    exit 1
+  fi
+  sleep 30
+done
+$latest
+echo "$tag can be installed and is announced"

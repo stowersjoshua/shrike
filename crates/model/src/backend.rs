@@ -150,6 +150,15 @@ pub trait Backend: Send + Sync {
         Box::pin(std::future::ready(Err(BackendError::Invalid(refusal.to_owned()))))
     }
 
+    /// Waits until a version of the application can be installed that is newer than `than`. That
+    /// may be never, and what goes wrong is tried again without a word. Dropping the answer
+    /// ends the asking. The rules are in
+    /// `docs/adr/2026-12-22-new-versions-are-announced-by-github.md`.
+    fn newer_version(&self, than: String) -> Reply<NewVersion> {
+        let _ = than;
+        Box::pin(std::future::pending())
+    }
+
     /// Small local state that never leaves this computer: stars, recent items, saved views.
     /// Values are JSON owned by the caller; use keys like `view/12` or `stars`.
     fn load_local(&self, key: String) -> Reply<Option<String>>;
@@ -179,6 +188,15 @@ pub struct FileUse {
     pub bytes: u64,
     /// In bytes.
     pub limit: u64,
+}
+
+/// See [`Backend::newer_version`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewVersion {
+    /// Such as "0.4.0".
+    pub number: String,
+    /// What is new, as one paragraph of plain text. Can be empty.
+    pub summary: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]

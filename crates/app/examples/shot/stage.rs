@@ -12,9 +12,9 @@ use demo::{Clock, DataSet, DemoBackend};
 use gtk::{gdk, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, DownloadProgress, Edit, EditBatch, EditId,
-    Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, Problem, Receipt,
-    Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail,
-    TaskId, TaskPatch, TaskSet, UndoToken,
+    Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, NewVersion, Problem,
+    Receipt, Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use runtime::{AccountError, Later};
 
@@ -198,6 +198,10 @@ impl Backend for Staged {
 
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
         self.demo.keep_file(name, bytes)
+    }
+
+    fn newer_version(&self, than: String) -> Reply<NewVersion> {
+        self.demo.newer_version(than)
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

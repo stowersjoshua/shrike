@@ -34,6 +34,7 @@ use crate::palette::{CommandPalette, Mode};
 use crate::pending::PendingPage;
 use crate::saved_views::SavedViews;
 use crate::sidebar::{Action, Sidebar, Target};
+use crate::updates::Updates;
 use crate::{sync_button, views};
 
 /// Below these widths, in units that grow with the text size, panes start to overlap.
@@ -75,6 +76,7 @@ struct Shell {
     /// Over everything else but the palette while a file is shown.
     viewer: Viewer,
     notice: Notice,
+    updates: Rc<Updates>,
     recent: RecentPage,
     pending: PendingPage,
     pages: gtk::Stack,
@@ -162,6 +164,7 @@ impl Window {
             palette: CommandPalette::new(&data, &local, &registry),
             viewer: Viewer::new(&data),
             notice: Notice::new(),
+            updates: Updates::new(data.backend().clone(), toasts.clone()),
             recent: RecentPage::new(&local, &data),
             pending: PendingPage::new(&data),
             pages: gtk::Stack::builder().vexpand(true).build(),
@@ -212,12 +215,17 @@ impl Window {
             &["toggle-sidebar", "preferences", "shortcuts", "about"],
         ])));
         shell.connect();
+        shell.updates.start();
         shell.apply_preferences();
         shell.outer.set_show_sidebar(!session.sidebar_hidden);
         shell.sidebar.expand(&session.expanded);
         // The window owns the shell; everything else refers to it weakly.
         let owner = RefCell::new(Some(shell.clone()));
-        shell.window.connect_destroy(move |_| drop(owner.take()));
+        shell.window.connect_destroy(move |_| {
+            if let Some(shell) = owner.take() {
+                shell.updates.end();
+            }
+        });
         Self { shell }
     }
 
@@ -322,6 +330,7 @@ impl Shell {
         self.pages.add_named(self.recent.widget(), Some("recent"));
         self.pages.add_named(self.pending.widget(), Some("pending"));
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        body.append(self.updates.widget());
         body.append(self.notice.widget());
         body.append(self.filter_bar.widget());
         body.append(&self.pages);
@@ -437,6 +446,7 @@ impl Shell {
         self.local.on_change(self.call(|s| s.update_sidebar())).tie(window);
         self.context.selection.on_change(self.call(|s| s.selection_changed())).tie(window);
         self.context.edits.on_change(self.call(|s| s.registry.refresh())).tie(window);
+        self.updates.on_change(self.call(|s| s.registry.refresh())).tie(window);
         self.context.options.on_change(self.call(|s| s.options_changed())).tie(window);
         data.on_catalog(self.call(|s| s.catalog_changed())).tie(window);
         data.on_sync(self.call(|s| s.sync_changed())).tie(window);
@@ -769,19 +779,6 @@ impl Shell {
         let views = all.flat_map(|kind| self.view(kind).commands());
         let more = views.chain(self.viewer.commands()).collect();
         self.registry.shortcuts(more).present(Some(&self.window));
-    }
-
-    fn show_about(&self) {
-        let about = adw::AboutDialog::builder()
-            .application_name("Shrike")
-            .application_icon(crate::APP_ID)
-            .version(env!("CARGO_PKG_VERSION"))
-            .developer_name("Joshua Stowers")
-            .website("https://github.com/stowersjoshua/shrike")
-            .issue_url("https://github.com/stowersjoshua/shrike/issues")
-            .comments("An unofficial client. It is not made or supported by Wrike.")
-            .build();
-        about.present(Some(&self.window));
     }
 
     /// Ctrl+Z in a text field undoes typing, everywhere else it undoes the last edit.

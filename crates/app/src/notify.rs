@@ -16,8 +16,9 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, DownloadProgress, EditBatch,
-    EditId, Event, FileUse, FolderCounts, FolderId, News, NewsKind, Receipt, Reply, Resolution,
-    Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, NewsKind, Receipt, Reply,
+    Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
+    UndoToken,
 };
 use serde::{Deserialize, Serialize};
 use ui_kit::format::count;
@@ -452,6 +453,7 @@ pass_on! {
     fn set_file_limit(bytes: u64) -> Reply<FileUse>;
     fn forget_files() -> Reply<FileUse>;
     fn keep_file(name: String, bytes: Vec<u8>) -> Reply<PathBuf>;
+    fn newer_version(than: String) -> Reply<NewVersion>;
     fn load_local(key: String) -> Reply<Option<String>>;
     fn save_local(key: String, value: String) -> Reply<()>;
     fn sync_status() -> SyncStatus;

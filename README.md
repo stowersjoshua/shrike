@@ -26,7 +26,9 @@ sudo dnf copr enable elevate-systems/shrike
 sudo dnf install shrike
 ```
 
-New versions then come with `dnf upgrade`. If you installed a package by hand before, enable the
+New versions then come with `dnf upgrade`, and a bar in the window tells when there is one. For that,
+Shrike asks GitHub at the start and every 12 hours, without sending anything about you; the
+preferences can switch it off. If you installed a package by hand before, enable the
 repository and run `sudo dnf upgrade shrike` instead of `install`, which would keep the old version;
 your data stays. The packages are also on the
 [releases page](https://github.com/stowersjoshua/shrike/releases), for installing one by hand.
@@ -40,7 +42,9 @@ sudo dnf install ./target/packaging/45/shrike-0*.x86_64.rpm
 
 This builds in a clean container without a network, then installs and starts the package in a fresh
 one. For a version tag, the workflow `release` does the same on GitHub and attaches the packages to a
-draft release. The owner publishes it, and `dev/copr` then hands that version to COPR.
+draft release. The owner publishes it with `gh release edit <tag> --draft=false --prerelease=false --latest=false`.
+`dev/copr <tag>` then hands that version to COPR and marks it as the latest release when it can be
+installed, which is what Shrike announces. The first paragraph of the release notes is shown there.
 
 ## First start
 

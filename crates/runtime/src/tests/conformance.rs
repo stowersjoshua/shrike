@@ -5,8 +5,8 @@ use std::sync::Arc;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, DownloadProgress, EditBatch, EditId, Event,
-    FileUse, FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope, SearchHit,
-    SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply, Resolution, Scope,
+    SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use super::{Bench, wait};
@@ -74,6 +74,7 @@ pass_on! {
     fn set_file_limit(bytes: u64) -> Reply<FileUse>;
     fn forget_files() -> Reply<FileUse>;
     fn keep_file(name: String, bytes: Vec<u8>) -> Reply<std::path::PathBuf>;
+    fn newer_version(than: String) -> Reply<NewVersion>;
     fn load_local(key: String) -> Reply<Option<String>>;
     fn save_local(key: String, value: String) -> Reply<()>;
     fn sync_status() -> SyncStatus;

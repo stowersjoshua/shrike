@@ -14,6 +14,7 @@
 //! outside "Operations"          # this space is a folder at the top of the account, in no space
 //! first-sync my-work Harbor  # has not finished: only these have tasks; nothing: no spaces yet
 //! download 40000 98000       # so many bytes of a file that is opened are here; it never goes on
+//! new-version 9.8.7 "Text"   # can be installed, and this is new in it
 //! uncertain                  # nobody knows whether a new task was created
 //! window sign-in             # instead of the main window: also running, slow, or a problem
 //! kept 2                     # so many copies of old data that could not be opened
@@ -50,7 +51,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use model::{DownloadProgress, SyncPhase};
+use model::{DownloadProgress, NewVersion, SyncPhase};
 
 use crate::stage::{FirstSync, Page};
 
@@ -72,6 +73,7 @@ pub struct Scene {
     pub outside: Option<String>,
     pub is_uncertain: bool,
     pub download: Option<DownloadProgress>,
+    pub new_version: Option<NewVersion>,
     pub page: Option<Page>,
     pub steps: Vec<Step>,
 }
@@ -167,6 +169,7 @@ impl Scene {
             outside: None,
             is_uncertain: false,
             download: None,
+            new_version: None,
             page: None,
             steps: Vec::new(),
         };
@@ -242,6 +245,11 @@ impl Scene {
                 let total = rest.get(1).context("how large is the file?")?.parse()?;
                 self.download =
                     Some(DownloadProgress { done: first()?.parse()?, total: Some(total) });
+                return Ok(());
+            }
+            "new-version" => {
+                let summary = rest.get(1).context("what is new in it?")?.clone();
+                self.new_version = Some(NewVersion { number: first()?.to_owned(), summary });
                 return Ok(());
             }
             "uncertain" => {

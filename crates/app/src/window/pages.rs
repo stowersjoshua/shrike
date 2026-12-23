@@ -237,4 +237,17 @@ impl Shell {
             self.local.save_settings(scope, &options);
         }
     }
+
+    pub(super) fn show_about(&self) {
+        let about = adw::AboutDialog::builder()
+            .application_name("Shrike")
+            .application_icon(crate::APP_ID)
+            .version(env!("CARGO_PKG_VERSION"))
+            .developer_name("Joshua Stowers")
+            .website("https://github.com/stowersjoshua/shrike")
+            .issue_url("https://github.com/stowersjoshua/shrike/issues")
+            .comments("An unofficial client. It is not made or supported by Wrike.")
+            .build();
+        about.present(Some(&self.window));
+    }
 }

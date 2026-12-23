@@ -345,6 +345,14 @@ window 0,0 1280x900
         switch [checked] 861,340 46x26
           none "switch-on-symbolic" 866,345 16x16
           none "switch-off-symbolic" 886,345 16x16
+    label "Shown in the window." 358,404 563x19
+    list 358,435 563x62
+      listitem #new-versions 358,435 563x62
+        label "New versions" 372,443 483x16
+        label "Asks GitHub at the start and every 12 hours whether there is one. Nothing about you or your tasks is sent." 372,462 483x27
+        switch [checked] 861,453 46x26
+          none "switch-on-symbolic" 866,458 16x16
+          none "switch-off-symbolic" 886,458 16x16
     tablist 377,176 525x34
       tab [focused] 377,176 129x34
         presentation "applications-graphics-symbolic" 391,185 16x16
