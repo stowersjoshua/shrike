@@ -14,6 +14,7 @@
 //! it, and refuses steps that would lose an edit. Design: `docs/research/sync-engine.md`.
 
 mod apply;
+mod apply_links;
 mod approvals;
 mod catalog;
 mod compare;
@@ -57,6 +58,7 @@ pub use apply::{Applied, Confirmed, RequestNo};
 pub use error::StoreError;
 pub use intent::{Entity, Intent, IntentState, Slot, Value};
 pub use outbox::Trouble;
+pub use outbox::links::Comeback;
 pub use tx::{ChangeSet, Tx};
 pub use view::View;
 pub use wire::MARK_KEY;
@@ -257,6 +259,7 @@ impl Store {
         if kept != counted {
             wrong.push(format!("the numbers are {counted:?}, not {kept:?}"));
         }
+        wrong.extend(Tx::new(&self.conn, &mut self.cache, self.requests).check_links_back()?);
         Ok(wrong)
     }
 

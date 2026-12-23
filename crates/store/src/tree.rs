@@ -2,13 +2,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use model::{Catalog, Edit, replay};
+use model::{Catalog, Edit, TaskId, replay};
 use rusqlite::Connection;
 
 use crate::error::Result;
 use crate::intent::{Entry, entries, folded};
 use crate::project::PRESENT;
-use crate::record::{collect, column, value};
+use crate::record::{collect, column, exists, value};
+use crate::view::root_folder;
 
 /// The edits of folders that are not settled and that views show, oldest first.
 fn waiting(conn: &Connection) -> Result<Vec<Entry>> {
@@ -90,4 +91,49 @@ pub(crate) fn closure(conn: &Connection) -> Result<HashSet<(i64, i64)>> {
         }
     }
     Ok(out)
+}
+
+/// Whether a task has been deleted before, so that it holds no subtask any more.
+const IS_AWAY: &str = "SELECT 1 FROM task_base t WHERE t.remote_id = ?1 AND (t.state IN (2, 3) OR (
+    SELECT o.edit ->> '$.DeleteTask' FROM outbox o
+    WHERE o.entity_kind = 0 AND o.entity = t.lid AND o.slot = 'exists' AND o.state IN (1, 2)
+    ORDER BY o.seq DESC LIMIT 1) IS NOT NULL)";
+
+/// A task, and all that Wrike deletes along with it: the subtasks that are in no folder and below no
+/// task that stays, and what is below those in the same way.
+pub(crate) fn goes_along(conn: &Connection, task: TaskId) -> Result<Vec<TaskId>> {
+    let ids = |text: Option<String>| -> Result<Vec<String>> {
+        Ok(text.map(|text| serde_json::from_str(&text)).transpose()?.unwrap_or_default())
+    };
+    let mut found = vec![task];
+    let remote = "SELECT remote_id FROM task_base WHERE lid = ?1 AND remote_id IS NOT NULL";
+    let mut names = column::<String>(conn, remote, [task.0])?;
+    let mut root = None;
+    let mut next = 0;
+    while let Some(parent) = names.get(next) {
+        let sql = "SELECT t.lid, t.remote_id, t.json ->> '$.parentIds', t.json ->> '$.superTaskIds'
+                   FROM subtask s JOIN task_base t ON t.lid = s.child
+                   WHERE s.parent = ?1 AND t.json IS NOT NULL AND t.remote_id IS NOT NULL";
+        let below = collect(conn, sql, [parent], |row| {
+            Ok((TaskId(row.get(0)?), row.get::<_, String>(1)?, row.get(2)?, row.get(3)?))
+        })?;
+        for (task, name, folders, parents) in below {
+            if root.is_none() {
+                root = Some(root_folder(conn)?);
+            }
+            // The root of the account is no place of its own.
+            let is_root =
+                |folder: &String| root.as_ref().is_some_and(|r| r.as_ref() == Some(folder));
+            let mut stays = !ids(folders)?.iter().all(is_root);
+            for parent in ids(parents)?.iter().filter(|parent| !names.contains(parent)) {
+                stays = stays || !exists(conn, IS_AWAY, [parent])?;
+            }
+            if !stays && !found.contains(&task) {
+                found.push(task);
+                names.push(name);
+            }
+        }
+        next += 1;
+    }
+    Ok(found)
 }

@@ -325,6 +325,7 @@ impl Engine {
         };
         Ok(Judge {
             now: self.now,
+            wall: self.wall,
             view,
             push: &self.push,
             reads: &self.reads,

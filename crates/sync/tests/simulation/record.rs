@@ -11,7 +11,7 @@ use api::wire::{DatesType, TaskDates};
 use api::{Id, Request};
 use jiff::Timestamp;
 use markup::Document;
-use model::{AttentionItem, Edit, EditId, Problem, Schedule, Task, TaskId};
+use model::{AttentionItem, Edit, EditId, Problem, Resolution, Schedule, Task, TaskId};
 use sim::{Call, Effect, Entity, What};
 use store::{Intent, IntentState};
 
@@ -38,10 +38,18 @@ type Action = usize;
 #[derive(Default)]
 pub struct Record {
     actions: Action,
+    /// When each action was, by Wrike's clock.
+    times: Vec<Timestamp>,
+    /// Links that are made again with their task, unlike those that the user draws.
+    returning: BTreeSet<EditId>,
+    /// Those that the user wants after a question, and whether it said that a task moves.
+    agreed: BTreeMap<EditId, bool>,
     /// Edits by the action that made them. Those that the engine made are missing.
     made: BTreeMap<EditId, Action>,
     /// When the user answered a question about an edit, knowing what Wrike has instead.
     decided: BTreeMap<EditId, Action>,
+    /// Dates that a question about deleting the task has shown.
+    told: BTreeSet<(TaskId, String)>,
     /// When the user answered a question about an older edit that this one has replaced, or brought
     /// this one back with an undo. They know what they have seen until then, but that makes this
     /// edit no newer.
@@ -50,6 +58,18 @@ pub struct Record {
     replaced: BTreeSet<EditId>,
     /// What was on the screen, and at which action for the first time.
     seen: BTreeMap<(TaskId, Field, String), Action>,
+}
+
+/// What the user has said about a link that is made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    Drawn,
+    /// It comes back, and there was a question about it.
+    Agreed {
+        moves: bool,
+    },
+    /// It comes back, and nobody was asked.
+    Silent,
 }
 
 impl Field {
@@ -149,8 +169,10 @@ impl Record {
     /// Call it before an action of the user.
     pub fn look(&mut self, run: &Run) {
         self.actions += 1;
-        let edits = run.edits().into_iter();
-        let replaced = edits.filter(|edit| edit.state == IntentState::Replaced);
+        self.times.push(run.sim.now());
+        let edits = run.edits();
+        self.returning.extend(edits.iter().filter(|edit| edit.comes_back).map(|edit| edit.id));
+        let replaced = edits.iter().filter(|edit| edit.state == IntentState::Replaced);
         self.replaced = replaced.map(|edit| edit.id).collect();
         let view = run.view();
         for shown in every_task(run) {
@@ -184,8 +206,11 @@ impl Record {
     }
 
     /// The user has read what Wrike has, and wants the edit anyway or not.
-    pub fn decide(&mut self, edit: &AttentionItem, run: &Run) {
+    pub fn decide(&mut self, edit: &AttentionItem, how: Resolution, run: &Run) {
         self.decided.insert(edit.id, self.actions);
+        if let (Problem::Rejected { message }, Resolution::UseMine) = (&edit.problem, how) {
+            *self.agreed.entry(edit.id).or_default() |= message.contains("would move");
+        }
         let Some(task) = edit.task else { return };
         let view = run.view();
         let id = view.remote_id(store::Entity::Task(task)).unwrap();
@@ -216,9 +241,37 @@ impl Record {
                 let there = schedule(&serde_json::from_value(told.clone()).unwrap_or_default());
                 if reads_like(&there, theirs) {
                     self.seen.entry((task, Field::Dates, days(&there))).or_insert(self.actions);
+                    if matches!(edit.edit, Edit::DeleteTask(_)) {
+                        self.told.insert((task, days(&there)));
+                    }
                 }
             }
         }
+    }
+
+    /// When the user last answered a question about an edit.
+    pub fn asked_at(&self, edit: EditId) -> Option<Timestamp> {
+        self.decided.get(&edit).map(|action| self.times[action - 1])
+    }
+
+    /// What the user has said about a link that an edit makes.
+    pub fn wish(&self, edit: EditId) -> Wish {
+        match self.agreed.get(&edit) {
+            _ if !self.returning.contains(&edit) => Wish::Drawn,
+            Some(moves) => Wish::Agreed { moves: *moves },
+            None => Wish::Silent,
+        }
+    }
+
+    /// When the user made an edit, unless the engine did.
+    pub fn made_at(&self, edit: EditId) -> Option<Timestamp> {
+        self.made.get(&edit).map(|action| self.times[action - 1])
+    }
+
+    /// Whether a task was on the screen when the user made an edit, or before.
+    pub fn had_seen(&self, task: TaskId, edit: EditId) -> bool {
+        let made = self.made.get(&edit).copied().unwrap_or(0);
+        self.seen.iter().any(|((seen, ..), at)| *seen == task && *at <= made)
     }
 
     /// Call it after the answer. If a later edit takes the place of the one that the user wants, the
@@ -282,7 +335,7 @@ impl Scenario {
     }
 
     /// What a request of the client asked for.
-    fn request(&self, no: u64) -> Option<&Request> {
+    pub fn request(&self, no: u64) -> Option<&Request> {
         self.run.sim.log().entries().iter().find_map(|entry| match &entry.call {
             Call::Client(request) if entry.no == no => Some(request),
             _ => None,
@@ -290,7 +343,7 @@ impl Scenario {
     }
 
     /// When a request of the client left.
-    fn left(&self, no: u64) -> Option<Timestamp> {
+    pub fn left(&self, no: u64) -> Option<Timestamp> {
         let log = self.run.sim.log().entries();
         let mut own = log.iter().filter(|entry| matches!(entry.call, Call::Client(_)));
         own.find(|entry| entry.no == no).map(|entry| entry.at)
@@ -430,6 +483,12 @@ impl Scenario {
             return;
         }
         if self.is_never_shown(next, turns) {
+            return;
+        }
+        // The user wanted to delete the task, was asked because of the new dates, and wants it back.
+        let since = arrived.map_or(0, |at| at + 1);
+        let told = |turn: &Turn<'_>| self.known().told.contains(&(task, turn.to.clone()));
+        if field == Field::Dates && turns[since..].iter().any(told) {
             return;
         }
         let since = self.known().action_of(last, edits);

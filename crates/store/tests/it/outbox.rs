@@ -5,7 +5,7 @@ use model::{
     Edit, EditBatch, EditId, FieldValue, Importance, LinkKind, NewTask, Problem, Resolution,
     Schedule, Side, SyncState, TaskId,
 };
-use store::{Confirmed, Entity, IntentState, StoreError, Trouble, Value};
+use store::{Confirmed, Entity, Intent, IntentState, StoreError, Trouble, Value};
 
 fn new_task(world: &World, title: &str) -> NewTask {
     NewTask {
@@ -1733,7 +1733,47 @@ fn an_answer_to_a_write_does_not_replace_a_newer_one_from_the_same_second() {
     let mut mine = task("T1", 20);
     mine.title = Some("Oak".into());
     let confirmed = Confirmed::Task(&mine);
-    w.store.write(|tx| tx.acknowledge(&[id], &confirmed, Some(write))).unwrap();
+    w.store.write(|tx| tx.acknowledge(&[id], &confirmed, Some((write, w.now)))).unwrap();
     assert_eq!(w.title("T1"), "Elm");
     assert_eq!(w.store.view().to_refetch().unwrap().len(), 1, "one more look tells for certain");
+}
+
+/// Two questions about the dates of a task are answered without any new action in between.
+#[test]
+fn the_last_of_two_answers_counts() {
+    let mut world = World::with_tasks(2);
+    let id = world.id("T1");
+    let mut asked = Vec::new();
+    for first in [9, 16] {
+        let dates = planned(day(3, first), day(3, first + 1));
+        let schedule = Schedule::Planned {
+            start: dates.start.unwrap(),
+            due: dates.due.unwrap(),
+            duration: 960,
+            work_on_weekends: false,
+        };
+        // Whoever moves several tasks at once has not answered an older question about one of them.
+        let edits = [id, world.id("T2")].map(|task| Edit::SetSchedule(task, schedule)).to_vec();
+        let batch = EditBatch { label: "Move".into(), edits };
+        world.store.submit(&batch, world.now).unwrap();
+        let is_first = |edit: &Intent| edit.entity == Entity::Task(id);
+        let edit = world.sendable().into_iter().find(is_first).unwrap().id;
+        world.send(edit);
+        let trouble = Trouble::Rejected("no".into());
+        world.store.write(|tx| tx.set_aside(&[edit], &trouble)).unwrap();
+        asked.push((edit, dates));
+    }
+    asked.reverse();
+    for (edit, dates) in &asked {
+        world.store.write(|tx| tx.resolve(*edit, Resolution::UseMine)).unwrap();
+        world.send(*edit);
+        world.now += jiff::SignedDuration::from_secs(1);
+        let mut told = task("T1", world.now.as_second() - at(0).as_second());
+        told.dates = Some(dates.clone());
+        world.store.next_request();
+        world.confirm(*edit, Confirmed::Task(&told));
+    }
+    let own = world.store.view().own_dates(id, asked[1].0).unwrap();
+    assert_eq!(own.last().unwrap().0, asked[1].0, "the user wanted the older ones in the end");
+    assert_eq!(world.store.view().last_dates(id).unwrap(), Some(asked[1].0));
 }

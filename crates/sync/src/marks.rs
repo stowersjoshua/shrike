@@ -94,9 +94,6 @@ pub(crate) struct Notes {
     pub unmoved: BTreeMap<TaskId, Option<Timestamp>>,
     /// How far the user's moves can take the tasks of `watched` and `unmoved`.
     pub pulls: BTreeMap<TaskId, Pull>,
-    /// The edit whose dates Wrike got last, for the few tasks where the store takes another one for
-    /// the later one: it cannot tell the order of two answers without a new action in between.
-    pub latest: BTreeMap<TaskId, EditId>,
 }
 
 /// An edit that can make Wrike move other tasks.

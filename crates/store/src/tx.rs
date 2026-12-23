@@ -81,6 +81,8 @@ type Pair<T> = (Option<T>, Option<T>);
 pub(crate) struct Work {
     pub tasks: BTreeSet<i64>,
     pub links: BTreeSet<i64>,
+    /// Links that the user wants back since this write.
+    pub links_back: BTreeSet<i64>,
     pub comments: BTreeSet<i64>,
     pub attachments: BTreeSet<i64>,
     /// Tasks whose folders may have changed, for themselves and for their subtasks.
@@ -293,7 +295,7 @@ impl<'a> Tx<'a> {
         if self.poisoned {
             return Err(StoreError::Poisoned);
         }
-        self.settle()?;
+        self.settle_links_back()?;
         self.keep_news()?;
         let after = ledger.counts(self.conn)?;
         let tasks = self.changed_tasks()?;

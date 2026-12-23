@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::Id;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use model::Edit;
 use sim::{Entity, What};
-use store::IntentState;
+use store::{Intent, IntentState};
 
 use crate::scenario::Scenario;
 
@@ -18,6 +18,20 @@ impl Scenario {
         self.check_confirmed();
         self.check_overwritten();
         self.check_folders();
+    }
+
+    /// By then the actions of the user can no longer be undone, and what belongs to them goes.
+    pub fn check_a_month_later(&mut self) {
+        let edits = self.run.edits();
+        // The clock of the computer can have been more than a day ahead when they were made.
+        let later = self.run.sim.now().checked_add(SignedDuration::from_hours(33 * 24)).unwrap();
+        self.run.sim.advance_to(later);
+        self.run.crash();
+        self.run.pass(2 * 3600);
+        self.run.check();
+        let view = self.run.view();
+        let is_forgotten = |edit: &Intent| view.intent(edit.id).is_err();
+        assert!(edits.iter().any(is_forgotten), "all of {} edits are still there", edits.len());
     }
 
     /// Whether the user saw a title before typing another one, perhaps with some in between.

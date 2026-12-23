@@ -9,6 +9,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use api::request::{Item, OtherEnd};
 use api::wire::{self, DatesType};
 use api::{Id, NetError, Reply, Request};
 use jiff::{SignedDuration, Timestamp};
@@ -18,7 +19,7 @@ use model::{
     Resolution, Schedule, Scope, SyncStatus, Task, TaskId, UndoToken,
 };
 use sim::Sim;
-use store::{Entity, RequestNo, Store, View};
+use store::{Entity, Intent, IntentState, RequestNo, Store, View};
 use sync::{Activity, Engine, Input, Moment, Options, Priority, Start};
 use tempfile::TempDir;
 
@@ -43,6 +44,8 @@ pub struct Sent {
     pub priority: Priority,
     /// Counts the starts of the engine.
     pub life: usize,
+    /// The edit that it makes a link for.
+    pub link: Option<EditId>,
 }
 
 struct Delivery {
@@ -244,7 +247,8 @@ impl Run {
             let is_alone = self.on_their_way.iter().all(|other| !other.changes_folder);
             assert!(is_alone, "Wrike wants changes of folders one at a time");
         }
-        self.sent.push(Sent { at, request: request.clone(), priority, life: self.life });
+        let link = self.link_of(&request);
+        self.sent.push(Sent { at, request: request.clone(), priority, life: self.life, link });
         let (result, took) = if self.offline {
             (Err(NetError::NotSent { reason: "no network".into() }), Duration::from_millis(5))
         } else {
@@ -259,6 +263,25 @@ impl Run {
         };
         let at = at.checked_add(took).unwrap();
         self.on_their_way.push(Delivery { at, no, result, changes_folder });
+    }
+
+    fn link_of(&self, request: &Request) -> Option<EditId> {
+        let Request::CreateDependency { of: Item::Task(of), dependency } = request else {
+            return None;
+        };
+        let (first, second) = match &dependency.other {
+            OtherEnd::Predecessor(other) => (other, of),
+            OtherEnd::Successor(other) => (of, other),
+        };
+        let view = self.view();
+        let task = |id| view.task_by_remote(id).unwrap();
+        let ends = (task(first), task(second));
+        let on_their_way = self.edits().into_iter().filter(|e| e.state == IntentState::Sending);
+        let is_it = |edit: &Intent| {
+            matches!(edit.edit,
+            Edit::AddLink { predecessor, successor, .. } if ends == (Some(predecessor), Some(successor)))
+        };
+        on_their_way.filter(is_it).map(|edit| edit.id).next()
     }
 
     /// Lets this many seconds pass.
