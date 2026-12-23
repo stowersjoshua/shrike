@@ -1,0 +1,12 @@
+size 1180x1100
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-edit-description
+wait 100
+key ctrl+Home
+type "Move teh bouys first. "
+wait 500
+right-click misspelled:teh
+wait 100
+expect "Add to dictionary"
+expect "tech"

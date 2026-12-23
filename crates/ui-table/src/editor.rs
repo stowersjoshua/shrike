@@ -1,7 +1,7 @@
 //! The entry that opens on top of a cell.
 
 use gtk::prelude::*;
-use ui_kit::{Preedit, describe};
+use ui_kit::{Preedit, SpellChecker, Spelling, describe};
 
 /// What a key in the entry asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +96,11 @@ impl Editor {
 
     pub fn set_text(&self, text: &str) {
         self.text.set_text(text);
+    }
+
+    /// For titles. Other values are no prose.
+    pub fn check_spelling(&self, spelling: &Spelling) {
+        SpellChecker::watch_entry(&self.text, spelling);
     }
 
     pub fn on_change(&self, f: impl Fn(&str) + 'static) {

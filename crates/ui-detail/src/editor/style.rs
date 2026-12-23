@@ -180,6 +180,7 @@ impl Inner {
                 self.buffer().apply_tag(&tag, &from, &to);
             }
         }
+        self.view.check_again(from, to);
     }
 
     pub(super) fn link_range(

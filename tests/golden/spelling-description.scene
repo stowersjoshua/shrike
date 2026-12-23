@@ -1,0 +1,19 @@
+# Marked are words that are wrong, but not mentions, addresses or code, nor the word at the cursor.
+style dark
+size 1180x1100
+open "Harbor Drone" table
+task "Shoreline drift model"
+click detail-edit-description
+wait 100
+key ctrl+Home
+type "Definately mark teh bouys, see bouy.example.org. "
+key ctrl+b
+type "Recieve "
+key ctrl+b
+type "and bouy"
+wait 500
+expect misspelled:Definately
+expect misspelled:teh
+expect misspelled:bouys
+expect misspelled:Recieve
+expect-not misspelled:bouy

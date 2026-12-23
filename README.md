@@ -64,6 +64,12 @@ cat /usr/share/shrike/matugen/config.toml >> ~/.config/matugen/config.toml
 Open windows change at once. Any other CSS file with libadwaita's color variables works too, as
 `~/.config/shrike/theme.css`; without it you get the system's colors again.
 
+## Spelling
+
+Titles, descriptions and comments are checked with the dictionaries of the system, for the languages
+of the desktop. Nothing is sent for it. If the one for your language is missing, the preferences say
+which package has it. Words you add are kept in `~/.config/enchant`, which GNOME programs share.
+
 ## Shortcuts
 
 | Keys | |
@@ -78,6 +84,7 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 | Alt+Left, Alt+Right, Alt+Up | Back, forward, the folder above |
 | F9, Shift+F9, F6 | Detail pane, sidebar, next pane |
 | Ctrl+F9, Shift+Alt+←/→ | Fill the window with the task, move the border of its pane |
+| Menu, Shift+F10 | Corrections for the marked word at the cursor |
 | Left, Right, Escape | In a file: previous file, next file, close it |
 | +, -, 0 | In a picture: larger, smaller, all of it or its real size |
 | Ctrl+O, Ctrl+S | In a file: open with another application, save as |

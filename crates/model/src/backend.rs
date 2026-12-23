@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -173,6 +174,36 @@ pub trait Backend: Send + Sync {
         Box::pin(std::future::pending())
     }
 
+    /// Where the words are that are spelled wrong, as bytes of `text` and in its order. What is no
+    /// ordinary word, such as an address or a name of a person in the catalog, is never wrong, and
+    /// neither is a word that touches [`NO_TEXT`]. Without a dictionary nothing is wrong.
+    ///
+    /// Everything stays on this computer. The rules are in
+    /// `docs/adr/2026-12-23-spelling-uses-the-dictionaries-of-the-system.md`.
+    fn misspelled(&self, text: String) -> Reply<Vec<Range<usize>>> {
+        let _ = text;
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
+
+    /// What may have been meant by a word that is wrong, the best first. A handful at most.
+    fn corrections(&self, word: String) -> Reply<Vec<String>> {
+        let _ = word;
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
+
+    /// From now on this word is right, also after a restart and in other programs that use the
+    /// same list.
+    fn learn_word(&self, word: String) -> Reply<()> {
+        let _ = word;
+        let refusal = "There is no dictionary to add it to.";
+        Box::pin(std::future::ready(Err(BackendError::Invalid(refusal.to_owned()))))
+    }
+
+    /// Which dictionaries there are. Looks again for those that were missing before.
+    fn dictionaries(&self) -> Reply<Dictionaries> {
+        Box::pin(std::future::ready(Ok(Dictionaries::default())))
+    }
+
     /// Small local state that never leaves this computer: stars, recent items, saved views.
     /// Values are JSON owned by the caller; use keys like `view/12` or `stars`.
     fn load_local(&self, key: String) -> Reply<Option<String>>;
@@ -202,6 +233,29 @@ pub struct FileUse {
     pub bytes: u64,
     /// In bytes.
     pub limit: u64,
+}
+
+/// Stands for something in a text that is not to be read, such as a picture, a mention or code.
+/// See [`Backend::misspelled`].
+pub const NO_TEXT: char = '\u{fffc}';
+
+/// See [`Backend::dictionaries`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Dictionaries {
+    /// Those in use, such as "en_US". A word is right if one of them has it.
+    pub in_use: Vec<String>,
+    /// Languages of the desktop without one.
+    pub missing: Vec<NoDictionary>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoDictionary {
+    /// Such as "en_US".
+    pub language: String,
+    /// The package of Fedora that has it, if there is one.
+    pub package: Option<String>,
+    /// Why the one that is there cannot be used.
+    pub problem: Option<String>,
 }
 
 /// See [`Backend::newer_version`].

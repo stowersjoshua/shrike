@@ -10,8 +10,8 @@ use model::{
     StatusId, TaskId, replay,
 };
 use ui_kit::{
-    Draft, Edits, KeyHint, LiveData, Pick, describe, folder_picker, icon_button, person_picker,
-    places, pop_at, status_picker,
+    Draft, Edits, KeyHint, LiveData, Pick, SpellChecker, describe, folder_picker, icon_button,
+    person_picker, places, pop_at, status_picker,
 };
 
 use crate::dates::DatesForm;
@@ -117,6 +117,7 @@ impl Form {
             .build();
         title.set_widget_name("new-task-title");
         describe::set_label(&title, "Title");
+        SpellChecker::watch_entry(&title, data.spelling());
         let create =
             gtk::Button::builder().label("Create").css_classes(["suggested-action"]).build();
         create.set_widget_name("new-task-create");

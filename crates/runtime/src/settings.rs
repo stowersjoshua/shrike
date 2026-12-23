@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use api::{Host, Timeouts};
+use spelling::Places;
 
 use crate::AccountError;
 use crate::secrets::TokenText;
@@ -71,6 +72,8 @@ pub struct Settings {
     pub(crate) glance: Duration,
     /// Whom to ask for the latest version. The simulator and tests ask nobody.
     pub(crate) releases: Option<String>,
+    /// Dictionaries, and the languages to check.
+    pub(crate) spelling: Places,
     pub(crate) timeouts: Timeouts,
 }
 
@@ -99,6 +102,7 @@ impl Settings {
             given.or_else(|| Some(home.as_ref()?.join(default))).map(|path| path.join(name))
         };
         let settings = Self {
+            spelling: spelling_places(home.as_deref()).ok_or(AccountError::NoHome)?,
             data: place("XDG_DATA_HOME", ".local/share").ok_or(AccountError::NoHome)?,
             cache: place("XDG_CACHE_HOME", ".cache").ok_or(AccountError::NoHome)?,
             state: place("XDG_STATE_HOME", ".local/state").ok_or(AccountError::NoHome)?,
@@ -136,6 +140,11 @@ impl Settings {
             cache_limit: CACHE_LIMIT,
             glance: GLANCE,
             releases: None,
+            spelling: Places {
+                dictionaries: vec![dir.join("hunspell")],
+                learned: dir.join("enchant"),
+                languages: vec!["en_US".to_owned()],
+            },
             timeouts: Timeouts::default(),
         }
     }
@@ -201,4 +210,22 @@ impl Settings {
         self.timeouts = timeouts;
         self
     }
+}
+
+/// Those of the user come before those of the system, as in other programs.
+fn spelling_places(home: Option<&Path>) -> Option<Places> {
+    let absolute = |path: &PathBuf| path.is_absolute();
+    let user = |variable: &str, default: &str| {
+        let given = env::var_os(variable).map(PathBuf::from).filter(absolute);
+        given.or_else(|| Some(home?.join(default)))
+    };
+    let system = env::var_os("XDG_DATA_DIRS").filter(|value| !value.is_empty());
+    let system = system.unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    let folders = user("XDG_DATA_HOME", ".local/share").into_iter();
+    let folders = folders.chain(env::split_paths(&system).filter(absolute));
+    Some(Places {
+        dictionaries: folders.map(|folder| folder.join("hunspell")).collect(),
+        learned: user("XDG_CONFIG_HOME", ".config")?.join("enchant"),
+        languages: spelling::languages(|name| env::var(name).ok()),
+    })
 }

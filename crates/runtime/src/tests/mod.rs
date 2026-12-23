@@ -14,6 +14,7 @@ mod load;
 mod log;
 mod news;
 mod speed;
+mod spelling;
 mod stress;
 mod updates;
 

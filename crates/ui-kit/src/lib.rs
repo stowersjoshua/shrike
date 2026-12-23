@@ -18,6 +18,7 @@
 //! | "Moved. Undo" | [`Edits::submit`] shows it; [`Toasts`] for anything else |
 //! | Nothing to show, or a lasting state | [`empty_state`], [`nothing_to_show`], [`Notice`] |
 //! | Save something the user typed | [`Saving`], so that quitting waits for it |
+//! | Check what is written in a field | [`SpellChecker`], with [`LiveData::spelling`] |
 //! | Say something to a screen reader | [`announce`], never GTK's own |
 //! | Names for screen readers and test scripts | [`describe`] |
 //! | How much is open in a folder | [`OpenCounts`] |
@@ -61,6 +62,7 @@ mod search_list;
 mod selection;
 mod sideways;
 mod signal;
+mod spelling;
 mod states;
 mod task_menu;
 mod theme;
@@ -91,6 +93,7 @@ pub use search_list::*;
 pub use selection::*;
 pub use sideways::*;
 pub use signal::*;
+pub use spelling::{SpellChecker, SpelledView, Spelling};
 pub use states::*;
 pub use task_menu::*;
 pub use theme::{ThemeFile, add_style, theme_path};

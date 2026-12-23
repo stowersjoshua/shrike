@@ -10,7 +10,7 @@ use std::time::Duration;
 use gtk::glib;
 use model::{Backend, Catalog, Event, Scope, SyncPhase, SyncStatus, Task, TaskId, TaskSet};
 
-use crate::{Clock, Signal, Subscription};
+use crate::{Clock, Signal, Spelling, Subscription};
 
 /// How long the start may take to find the token before that is worth a word.
 const CONNECTING: Duration = Duration::from_secs(4);
@@ -26,6 +26,7 @@ pub struct LiveData {
 struct Inner {
     backend: Arc<dyn Backend>,
     clock: Clock,
+    spelling: Spelling,
     catalog: RefCell<Arc<Catalog>>,
     scope: Cell<Option<Scope>>,
     tasks: RefCell<Rc<TaskSet>>,
@@ -74,6 +75,7 @@ impl LiveData {
         let sync = backend.sync_status();
         let problems = backend.attention();
         let inner = Rc::new(Inner {
+            spelling: Spelling::new(backend.clone()),
             backend,
             clock,
             catalog: RefCell::new(catalog),
@@ -121,6 +123,11 @@ impl LiveData {
 
     pub fn clock(&self) -> &Clock {
         &self.inner.clock
+    }
+
+    /// Shared by all fields that show this data.
+    pub fn spelling(&self) -> &Spelling {
+        &self.inner.spelling
     }
 
     pub fn catalog(&self) -> Arc<Catalog> {

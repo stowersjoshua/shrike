@@ -41,6 +41,7 @@ weakening a test is not.
 | `runtime` | The real `Backend`: threads, timers, secrets, wiring | no |
 | `timeline` | Gantt geometry, hit testing, dragging, critical path | no |
 | `markup` | Wrike's HTML dialect to a document tree and back | no |
+| `spelling` | Finds wrong words with the system's dictionaries, suggests others, learns new ones | no |
 | `ui-*` | One crate per view, plus `ui-kit` for shared widgets and styles | yes |
 | `app` | The binary: window, navigation, actions, preferences | yes |
 

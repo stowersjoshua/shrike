@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use model::{Edit, Task, TaskId};
-use ui_kit::{Preedit, describe};
+use ui_kit::{Preedit, SpellChecker, SpelledView, describe};
 
 use crate::cx::Cx;
 use crate::parts::{all_text, note};
@@ -38,6 +38,8 @@ impl Title {
         view.set_bottom_margin(2);
         view.set_widget_name("detail-title");
         describe::set_label(&view, "Title");
+        let spelling = cx.view.data.spelling();
+        view.set_spelling(SpellChecker::for_view(&view, spelling, SpelledView::default()));
         let note = note("");
         note.set_visible(false);
         let problems = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -154,10 +156,12 @@ impl Inner {
     fn fill(&self) {
         let buffer = self.view.buffer();
         // Ctrl+Z must not bring back the title of another task.
-        buffer.begin_irreversible_action();
-        buffer.set_text(&self.known.borrow());
-        buffer.end_irreversible_action();
-        buffer.place_cursor(&buffer.start_iter());
+        self.view.replace_all(|| {
+            buffer.begin_irreversible_action();
+            buffer.set_text(&self.known.borrow());
+            buffer.end_irreversible_action();
+            buffer.place_cursor(&buffer.start_iter());
+        });
     }
 
     fn say(&self, text: Option<&str>) {

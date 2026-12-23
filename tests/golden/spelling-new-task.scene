@@ -1,0 +1,8 @@
+size 1180x900
+open "Harbor Drone" table
+key ctrl+n
+type "Recieve teh spare bouys now"
+key Tab
+wait 500
+expect misspelled:Recieve
+expect misspelled:bouys

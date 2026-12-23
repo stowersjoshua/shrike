@@ -28,6 +28,7 @@ mod history;
 mod input;
 mod mention;
 mod shape;
+mod spelling;
 mod style;
 
 /// The place of something that is not text.
@@ -129,6 +130,8 @@ impl Editor {
                 this.step(redo);
             }
         });
+        // First, so that it sees each change before something here changes more.
+        this.0.connect_spelling();
         this.0.connect_buffer();
         this.0.connect_input();
         this.0.connect_clipboard();

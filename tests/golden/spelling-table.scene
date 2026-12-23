@@ -1,0 +1,10 @@
+style dark
+size 1180x900
+open "Harbor Drone" table
+click title:"Depth filter tuning"
+key F2
+key End
+type " for teh bouys today"
+wait 500
+expect misspelled:teh
+expect misspelled:bouys

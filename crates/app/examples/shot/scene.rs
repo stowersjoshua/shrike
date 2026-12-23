@@ -16,6 +16,7 @@
 //! download 40000 98000       # so many bytes of a file that is opened are here; it never goes on
 //! new-version 9.8.7 "Text"   # can be installed, and this is new in it
 //! uncertain                  # nobody knows whether a new task was created
+//! no-dictionary              # for the language of the desktop
 //! window sign-in             # instead of the main window: also running, slow, or a problem
 //! kept 2                     # so many copies of old data that could not be opened
 //!
@@ -74,6 +75,7 @@ pub struct Scene {
     pub is_uncertain: bool,
     pub download: Option<DownloadProgress>,
     pub new_version: Option<NewVersion>,
+    pub has_no_dictionary: bool,
     pub page: Option<Page>,
     pub steps: Vec<Step>,
 }
@@ -170,6 +172,7 @@ impl Scene {
             is_uncertain: false,
             download: None,
             new_version: None,
+            has_no_dictionary: false,
             page: None,
             steps: Vec::new(),
         };
@@ -254,6 +257,10 @@ impl Scene {
             }
             "uncertain" => {
                 self.is_uncertain = true;
+                return Ok(());
+            }
+            "no-dictionary" => {
+                self.has_no_dictionary = true;
                 return Ok(());
             }
             "window" => {

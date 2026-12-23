@@ -10,7 +10,7 @@ use model::{
     Catalog, Contact, Edit, EditBatch, Importance, NewTask, Schedule, StatusGroup, Task,
     TaskDetail, TaskId,
 };
-use ui_kit::{Avatars, Draft, describe, format};
+use ui_kit::{Avatars, Draft, SpellChecker, describe, format};
 
 use crate::cx::{Cx, toggled_status};
 use crate::parts::{Section, Shown, arrange, link_button};
@@ -52,6 +52,7 @@ impl Subtasks {
             .build();
         entry.set_widget_name("detail-add-subtask");
         describe::set_label(&entry, "Add a subtask");
+        SpellChecker::watch_entry(&entry, cx.view.data.spelling());
         section.body().append(&list);
         section.body().append(&entry);
         let this = Rc::new(Inner {

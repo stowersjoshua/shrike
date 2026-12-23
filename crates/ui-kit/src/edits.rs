@@ -62,6 +62,11 @@ impl Edits {
         }
     }
 
+    /// Where it says what happened.
+    pub fn toasts(&self) -> &Toasts {
+        &self.inner.toasts
+    }
+
     /// Submits edits and shows `done` with an Undo button, for example "Moved to In Review".
     /// The tasks on screen change through [`crate::LiveData`]; do not change them yourself.
     pub fn submit(&self, done: impl Into<String>, batch: EditBatch) {
