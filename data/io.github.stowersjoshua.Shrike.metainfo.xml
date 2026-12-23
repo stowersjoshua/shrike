@@ -38,6 +38,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2026-12-22">
+      <url type="details">https://github.com/stowersjoshua/shrike/releases/tag/v0.3.0</url>
+      <description>
+        <p>See pictures and text files of a task without leaving the window, at once and offline.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-22">
       <url type="details">https://github.com/stowersjoshua/shrike/releases/tag/v0.2.0</url>
       <description>
