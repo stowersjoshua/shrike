@@ -708,6 +708,51 @@ fn cap_folders__empty_only_as_the_user_saw_it() {
     }
 }
 
+/// Wrike puts spaces in place of commas in the names of folders. That is no change by a colleague,
+/// whatever becomes of the answers.
+#[test]
+fn a_comma_in_the_name_of_a_folder_raises_no_question() {
+    for loses_answers in [false, true] {
+        let (mut run, ids) = at_rest();
+        let boatyard = lid(&run, &ids.boatyard);
+        let left = std::cell::Cell::new(if loses_answers { 2 } else { 0 });
+        run.disturb = Some(Box::new(move |request| {
+            let is_lost = changes_folder(request) && left.get() > 0;
+            is_lost.then(|| left.set(left.get() - 1))?;
+            Some(Fault::AnswerLost)
+        }));
+        let (folder, _) = make(&mut run, boatyard, "Rigging, sails");
+        run.pass(90);
+        assert_eq!(title_here(&run, folder).as_deref(), Some("Rigging  sails"));
+        run.submit(Edit::RenameFolder(folder, "Masts, booms".into()));
+        run.submit(Edit::DeleteFolder(folder));
+        run.pass(200);
+        let [made] = folders_with(&run, "Masts  booms").try_into().unwrap();
+        assert!(!is_live(&made));
+        assert_eq!(count(&run, is_new_folder), 1);
+        done(&mut run);
+    }
+}
+
+/// Wrike brings a task back with its folder, also if the user had deleted it before the folder.
+#[test]
+fn a_task_that_comes_back_with_its_folder_is_shown_and_keeps_the_folder() {
+    let (mut run, ids) = at_rest();
+    let boatyard = lid(&run, &ids.boatyard);
+    let (folder, _) = make(&mut run, boatyard, "Rigging");
+    let task = run.submit(new_task_in(folder, "Sew the jib")).created[0];
+    run.pass(60);
+    run.submit(Edit::DeleteTask(task));
+    let deletion = run.submit(Edit::DeleteFolder(folder));
+    run.pass(60);
+    run.undo(deletion.undo);
+    run.pass(60);
+    let shown = run.view().tasks(model::Scope::Folder(folder)).unwrap().tasks;
+    assert_eq!(shown.iter().map(|task| task.id).collect::<Vec<_>>(), [task]);
+    assert!(run.try_submit(Edit::DeleteFolder(folder)).is_err());
+    done(&mut run);
+}
+
 /// What the user did to a folder before deleting it is no change by somebody else.
 #[test]
 fn a_folder_that_the_user_made_and_renamed_is_deleted_without_a_question() {

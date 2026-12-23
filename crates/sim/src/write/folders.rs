@@ -103,7 +103,7 @@ impl Writer<'_> {
     pub fn create_folder(&mut self, parent: &Id, title: &str, is_project: bool) -> Outcome<Id> {
         self.check_folder(parent, true)?;
         let now = self.now;
-        let mut row = self.world.new_folder(title, std::slice::from_ref(parent), now);
+        let mut row = self.world.new_folder(&plain(title), std::slice::from_ref(parent), now);
         if is_project {
             row.project = Some(wire::Project {
                 author_id: Some(self.actor.clone()),
@@ -122,9 +122,10 @@ impl Writer<'_> {
 
     pub fn rename_folder(&mut self, id: &Id, title: &str) -> Outcome {
         self.check_folder(id, false)?;
-        self.edit_folder(id, true, |row| row.title = title.into());
+        let title = plain(title);
+        self.edit_folder(id, true, |row| row.title.clone_from(&title));
         if let Some(space) = self.world.spaces.get_mut(id) {
-            space.title = Some(title.into());
+            space.title = Some(title);
         }
         Ok(())
     }
@@ -262,8 +263,11 @@ impl Writer<'_> {
                 row.old_parents.clear();
             });
         }
-        let inside =
-            |row: &&TaskRow| row.bin.is_some() && row.parents.iter().any(|id| folders.contains(id));
+        // Also tasks that were deleted on their own, before the folder. Those are in the bin itself.
+        let inside = |row: &&TaskRow| {
+            let Some(old) = &row.bin else { return false };
+            row.parents.iter().chain(&old.parents).any(|id| folders.contains(id))
+        };
         let tasks: Vec<Id> =
             self.world.tasks.iter().filter(inside).map(|row| row.id.clone()).collect();
         let mut links = Vec::new();
@@ -278,4 +282,9 @@ impl Writer<'_> {
         self.bring_back_links(&links);
         Ok(())
     }
+}
+
+/// The name of a folder as Wrike keeps it.
+fn plain(title: &str) -> String {
+    title.replace([',', '/', '\\', '"'], " ")
 }
