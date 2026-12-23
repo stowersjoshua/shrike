@@ -517,8 +517,8 @@ impl Tx<'_> {
         run(
             self.conn,
             "UPDATE link_base SET state = 1, refetch = 0, predecessor = ?2, successor = ?3,
-               kind = ?4, lag = ?5, fetched_no = ?6, acked_no = iif(?7, ?6, acked_no)
-             WHERE lid = ?1",
+               kind = ?4, lag = ?5, fetched_no = ?6, acked_no = iif(?7, ?6, acked_no),
+               cut = iif(?7, NULL, cut) WHERE lid = ?1",
             params![
                 lid,
                 from,

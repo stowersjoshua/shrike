@@ -1,6 +1,7 @@
 //! Accepting, combining and settling the user's edits.
 
 mod chain;
+mod links;
 mod order;
 pub(crate) mod place;
 pub(crate) mod retarget;
@@ -24,6 +25,7 @@ use crate::intent::{
 };
 use crate::record::{self, Record, column, exists, run, value};
 use crate::tx::Tx;
+use subject::Subject;
 
 /// Why an edit has to wait for the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,8 +112,19 @@ impl Tx<'_> {
         let edit = tidy(edit);
         replay::check(&edit)?;
         let subject = self.subject(&edit, entity)?;
-        let (rank, status) = self.provisional(&edit)?;
-        let slot = target(&edit, None).0;
+        self.write_entry(&edit, &subject, batch, now, expected)
+    }
+
+    fn write_entry(
+        &mut self,
+        edit: &Edit,
+        subject: &Subject,
+        batch: i64,
+        now: Timestamp,
+        expected: Option<Value>,
+    ) -> Result<Entry> {
+        let (rank, status) = self.provisional(edit)?;
+        let slot = target(edit, None).0;
         let seen = self.shown_value(subject.entity, slot)?;
         let (kind, lid) = subject.entity.code();
         run(
@@ -124,7 +137,7 @@ impl Tx<'_> {
                 kind,
                 lid,
                 slot.key(),
-                serde_json::to_string(&edit)?,
+                serde_json::to_string(edit)?,
                 serde_json::to_string(&seen)?,
                 serde_json::to_string(expected.as_ref().unwrap_or(&seen))?,
                 rank,

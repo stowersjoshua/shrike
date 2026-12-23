@@ -337,6 +337,8 @@ impl Tx<'_> {
 
     pub(crate) fn project_link(&mut self, id: i64) -> Result<()> {
         let mut links: Vec<Link> = self.base_link(id)?.into_iter().collect();
+        let is_new = links.is_empty();
+        self.links_like(id)?;
         for entry in unsettled_of(self.conn, Entity::Link(LinkId(id)))? {
             if entry.shows() {
                 let edit = folded(self.conn, &entry)?;
@@ -347,7 +349,7 @@ impl Tx<'_> {
         if let Some(link) = new {
             let both = "SELECT count(*) = 2 FROM task WHERE lid IN (?1, ?2)";
             let ends = [link.predecessor.0, link.successor.0];
-            if value(self.conn, both, ends)? != Some(true) {
+            if value(self.conn, both, ends)? != Some(true) || is_new && self.has_other(&link)? {
                 new = None;
             }
         }

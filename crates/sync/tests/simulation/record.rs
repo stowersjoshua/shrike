@@ -42,6 +42,8 @@ pub struct Record {
     made: BTreeMap<EditId, Action>,
     /// When the user answered a question about an edit, knowing what Wrike has instead.
     decided: BTreeMap<EditId, Action>,
+    /// Dates that a question about deleting the task has shown.
+    told: BTreeSet<(TaskId, String)>,
     /// When the user answered a question about an older edit that this one has replaced, or brought
     /// this one back with an undo. They know what they have seen until then, but that makes this
     /// edit no newer.
@@ -216,9 +218,23 @@ impl Record {
                 let there = schedule(&serde_json::from_value(told.clone()).unwrap_or_default());
                 if reads_like(&there, theirs) {
                     self.seen.entry((task, Field::Dates, days(&there))).or_insert(self.actions);
+                    if matches!(edit.edit, Edit::DeleteTask(_)) {
+                        self.told.insert((task, days(&there)));
+                    }
                 }
             }
         }
+    }
+
+    /// Whether the user has answered a question about an edit.
+    pub fn was_asked(&self, edit: EditId) -> bool {
+        self.decided.contains_key(&edit)
+    }
+
+    /// Whether a task was on the screen when the user made an edit, or before.
+    pub fn had_seen(&self, task: TaskId, edit: EditId) -> bool {
+        let made = self.made.get(&edit).copied().unwrap_or(0);
+        self.seen.iter().any(|((seen, ..), at)| *seen == task && *at <= made)
     }
 
     /// Call it after the answer. If a later edit takes the place of the one that the user wants, the
@@ -282,7 +298,7 @@ impl Scenario {
     }
 
     /// What a request of the client asked for.
-    fn request(&self, no: u64) -> Option<&Request> {
+    pub fn request(&self, no: u64) -> Option<&Request> {
         self.run.sim.log().entries().iter().find_map(|entry| match &entry.call {
             Call::Client(request) if entry.no == no => Some(request),
             _ => None,
@@ -290,7 +306,7 @@ impl Scenario {
     }
 
     /// When a request of the client left.
-    fn left(&self, no: u64) -> Option<Timestamp> {
+    pub fn left(&self, no: u64) -> Option<Timestamp> {
         let log = self.run.sim.log().entries();
         let mut own = log.iter().filter(|entry| matches!(entry.call, Call::Client(_)));
         own.find(|entry| entry.no == no).map(|entry| entry.at)
@@ -430,6 +446,12 @@ impl Scenario {
             return;
         }
         if self.is_never_shown(next, turns) {
+            return;
+        }
+        // The user wanted to delete the task, was asked because of the new dates, and wants it back.
+        let since = arrived.map_or(0, |at| at + 1);
+        let told = |turn: &Turn<'_>| self.known().told.contains(&(task, turn.to.clone()));
+        if field == Field::Dates && turns[since..].iter().any(told) {
             return;
         }
         let since = self.known().action_of(last, edits);
