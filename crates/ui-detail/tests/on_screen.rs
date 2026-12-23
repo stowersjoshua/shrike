@@ -29,9 +29,12 @@ use gtk::{gdk, gio, glib};
 use markup::{Document, RichText, StyledRange};
 use model::{Backend, Edit, FieldValue, Problem, Scope, TaskDetail, TaskId};
 use ui_kit::{
-    DetailView, Draft, Edits, LiveData, Load, NoNavigation, Prefs, Selection, Toasts, ViewContext,
-    ViewOptions,
+    DetailView, Draft, Edits, LiveData, Load, Navigate, NoNavigation, Prefs, Selection, Toasts,
+    ViewContext, ViewOptions,
 };
+
+#[path = "on_screen/pictures.rs"]
+mod pictures;
 
 const INSIDE: &str = "UI_DETAIL_TEST_INSIDE";
 
@@ -111,6 +114,10 @@ struct Stage {
 
 impl Stage {
     fn new(backend: DemoBackend) -> Self {
+        Self::with(backend, Rc::new(NoNavigation))
+    }
+
+    fn with(backend: DemoBackend, navigate: Rc<dyn Navigate>) -> Self {
         let shared: Arc<dyn Backend> = Arc::new(backend.clone());
         let overlay = adw::ToastOverlay::new();
         let data = LiveData::new(shared.clone(), ui_kit::Clock::fixed(backend.clock().now()));
@@ -120,7 +127,7 @@ impl Stage {
             edits: Edits::new(shared, Toasts::new(&overlay)),
             options: ViewOptions::default(),
             prefs: Prefs::new(ui_kit::Preferences::default()),
-            navigate: Rc::new(NoNavigation),
+            navigate,
         };
         let pane = ui_detail::new(context.clone());
         overlay.set_child(Some(&pane.widget()));

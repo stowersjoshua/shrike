@@ -70,6 +70,7 @@ impl Request {
             | Self::GetAttachments { .. }
             | Self::UploadAttachment { .. } => list(body).map(Reply::Attachments),
             Self::GetAttachmentUrl { .. } => list(body).map(Reply::AttachmentUrls),
+            Self::ConvertAttachmentNumbers { .. } => list(body).map(Reply::Ids),
             Self::DownloadAttachment { .. } | Self::DownloadPreview { .. } => {
                 Ok(Reply::Saved { size: body.len() as u64 })
             }

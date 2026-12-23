@@ -39,6 +39,7 @@ pub enum Reply {
     Comments(Vec<wire::Comment>),
     Attachments(Vec<wire::Attachment>),
     AttachmentUrls(Vec<wire::AttachmentUrl>),
+    Ids(Vec<wire::ConvertedId>),
     /// The bytes were written to the path named in the request.
     Saved {
         size: u64,

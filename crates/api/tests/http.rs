@@ -388,6 +388,11 @@ fn operations() -> Vec<Operation> {
         ),
         (Request::GetAttachmentUrl { id: "A1".into() }, "GET /attachments/A1/url", vec![]),
         (
+            Request::ConvertAttachmentNumbers { numbers: vec![1001, 1002] },
+            "GET /ids",
+            vec![("type", "ApiV2Attachment"), ("ids", "[1001,1002]")],
+        ),
+        (
             Request::DownloadAttachment { id: "A1".into(), save_to: "/invented/plan.pdf".into() },
             "GET /attachments/A1/download",
             vec![],

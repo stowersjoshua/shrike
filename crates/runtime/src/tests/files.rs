@@ -2,6 +2,7 @@
 #![expect(non_snake_case, reason = "capability tests are named cap_<capability>__<criterion>")]
 
 mod keeping;
+mod pictures;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

@@ -99,9 +99,10 @@ impl Inner {
                     _ => None,
                 };
                 let anchor = buffer.create_child_anchor(at);
+                let pictures = self.pictures.borrow().clone();
                 let widget = match (block, objects.next()) {
-                    (Some(block), _) => render::block(block),
-                    (None, Some(object)) => render::object(&object.content),
+                    (Some(block), _) => render::block(block, pictures.as_ref()),
+                    (None, Some(object)) => render::object(&object.content, pictures.as_ref()),
                     (None, None) => gtk::Label::new(None).upcast(),
                 };
                 self.view.add_child_at_anchor(&widget, &anchor);

@@ -9,9 +9,7 @@ use gtk::graphene::Rect;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, gsk};
-use ui_kit::{Signal, Subscription, describe};
-
-use crate::read::Picture;
+use ui_kit::{Picture, Signal, Subscription, describe};
 
 /// Steps of the plus and minus keys. Real size is one of them.
 const STEPS: [f64; 18] = [

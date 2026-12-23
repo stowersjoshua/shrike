@@ -24,14 +24,14 @@ const MOST_FOR_ONE_TASK: u64 = 20_000_000;
 /// When the last look for files was whose time is over.
 pub(crate) const LOOKED: &str = "runtime/files-looked";
 
-struct Listed {
-    file: Attachment,
-    remote: Id,
+pub(super) struct Listed {
+    pub(super) file: Attachment,
+    pub(super) remote: Id,
 }
 
 impl Downloads {
     /// The files of a task that Wrike knows.
-    async fn listed(&self, task: TaskId) -> Result<Vec<Listed>, BackendError> {
+    pub(super) async fn listed(&self, task: TaskId) -> Result<Vec<Listed>, BackendError> {
         let listed = self.readers.ask(move |reader| {
             reader.read(|view| {
                 let files = view.detail(task)?.map(|detail| detail.attachments);

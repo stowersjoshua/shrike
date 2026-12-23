@@ -5,6 +5,12 @@ use api::{ErrorCode, Id, NetError, Reply, wire};
 use super::{Answered, Reader, check_id_list};
 use crate::world::{AttachmentRow, Kind, gone, refuse};
 
+/// The old number of an attachment, which the web app has in its addresses.
+pub fn attachment_number(id: &Id) -> Option<u32> {
+    let digits = id.as_str().len().checked_sub(6)?;
+    id.as_str().get(digits..)?.parse().ok()
+}
+
 impl Reader<'_> {
     pub(super) fn attachment(&self, id: &Id) -> Result<&AttachmentRow, NetError> {
         check_id_list(std::slice::from_ref(id))?;
@@ -28,6 +34,30 @@ impl Reader<'_> {
         }
         let bytes = row.bytes.clone();
         Ok((Reply::Saved { size: bytes.len() as u64 }, Some(bytes)))
+    }
+
+    pub(super) fn attachment_url(&self, id: &Id) -> Result<Reply, NetError> {
+        self.attachment(id)?;
+        let url = format!("https://storage.wrike.example/attachments/{id}");
+        Ok(Reply::AttachmentUrls(vec![wire::AttachmentUrl { url, playlist_url: None }]))
+    }
+
+    /// The ids of the files with these numbers. Wrike says nothing about the others.
+    pub(super) fn converted(&self, numbers: &[u32]) -> Result<Reply, NetError> {
+        if numbers.iter().any(|number| i32::try_from(*number).is_err()) {
+            return Err(refuse(
+                400,
+                ErrorCode::InvalidParameter,
+                "Parameter 'ids' value is invalid",
+            ));
+        }
+        let with_number = self.world.attachments.iter().filter_map(|row| {
+            let number = attachment_number(&row.wire.id)?;
+            let id = row.wire.id.clone();
+            let is_wanted = numbers.contains(&number);
+            is_wanted.then(|| wire::ConvertedId { id, api_v2_id: Some(number.to_string()) })
+        });
+        Ok(Reply::Ids(with_number.collect()))
     }
 
     pub(super) fn readable_attachment(&self, row: &wire::Attachment) -> Result<(), NetError> {

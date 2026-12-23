@@ -1,6 +1,8 @@
 mod files;
 mod folders;
 
+pub use files::attachment_number;
+
 use std::time::Duration;
 
 use api::request::{
@@ -213,13 +215,8 @@ impl Reader<'_> {
                 }
                 Reply::Attachments(files)
             }
-            Request::GetAttachmentUrl { id } => {
-                self.attachment(id)?;
-                Reply::AttachmentUrls(vec![wire::AttachmentUrl {
-                    url: format!("https://storage.wrike.example/attachments/{id}"),
-                    playlist_url: None,
-                }])
-            }
+            Request::GetAttachmentUrl { id } => self.attachment_url(id)?,
+            Request::ConvertAttachmentNumbers { numbers } => self.converted(numbers)?,
             Request::ListRecentApprovals(query) => {
                 let decided = |row: &wire::Approval, id: &Id, pending: bool| {
                     row.decisions.iter().flatten().any(|decision| {

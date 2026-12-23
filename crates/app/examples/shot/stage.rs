@@ -196,6 +196,14 @@ impl Backend for Staged {
         self.demo.attachment_preview(attachment)
     }
 
+    fn pictures(
+        &self,
+        task: TaskId,
+        addresses: Vec<String>,
+    ) -> Reply<Vec<Result<AttachmentId, model::BackendError>>> {
+        self.demo.pictures(task, addresses)
+    }
+
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {
         self.demo.keep_file(name, bytes)
     }

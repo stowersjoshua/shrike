@@ -18,8 +18,10 @@ use serde::{Deserialize, Serialize};
 use crate::wire::{ApprovalStatus, CommentType, DatesType, Importance, RelationType, StatusGroup};
 use crate::{DateOrTime, DateRange, Id, InstantRange, LocalRange};
 
+mod files;
 mod folders;
 
+pub use files::PreviewSize;
 pub use folders::{
     FolderChange, FolderField, FolderListField, FolderQuery, FolderScope, NewFolder,
 };
@@ -131,6 +133,9 @@ pub enum Request {
     GetAttachments { ids: Vec<Id>, versions: bool },
     /// `GET /attachments/{id}/url` → `AttachmentUrls`
     GetAttachmentUrl { id: Id },
+    /// `GET /ids` → `Ids`, for the old numbers of attachments, as in addresses of the web app. The
+    /// answer leaves out numbers that no attachment has.
+    ConvertAttachmentNumbers { numbers: Vec<u32> },
     /// `GET /attachments/{id}/download` → `Saved`. The file appears at `save_to` only when it is
     /// complete, and replaces what was there.
     DownloadAttachment { id: Id, save_to: PathBuf },
@@ -677,17 +682,5 @@ closed_enum! {
         BillingType = "billingType",
         /// Not in the account-wide list.
         Finance = "finance",
-    }
-}
-
-closed_enum! {
-    /// Width (`W`) or height (`H`) in pixels.
-    pub enum PreviewSize {
-        W44 = "w44",
-        W100 = "w100",
-        W200 = "w200",
-        W300 = "w300",
-        W400 = "w400",
-        H400 = "h400",
     }
 }

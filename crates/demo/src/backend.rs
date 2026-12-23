@@ -471,6 +471,24 @@ impl Backend for DemoBackend {
         self.reply(get)
     }
 
+    /// The addresses of the demo end with the names of files.
+    fn pictures(
+        &self,
+        task: TaskId,
+        addresses: Vec<String>,
+    ) -> Reply<Vec<Result<AttachmentId, BackendError>>> {
+        self.reply(move |inner| {
+            let state = inner.lock();
+            let detail = state.world.detail(task)?;
+            let file = |address: &String| {
+                let name = address.strip_prefix("https://example.com/attachments/");
+                let file = detail.attachments.iter().find(|file| Some(file.name.as_str()) == name);
+                file.map(|file| file.id).ok_or(BackendError::NotFound)
+            };
+            Ok(addresses.iter().map(file).collect())
+        })
+    }
+
     fn attachment_progress(&self, attachment: AttachmentId) -> Receiver<DownloadProgress> {
         self.0.downloads.follow(attachment)
     }

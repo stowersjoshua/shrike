@@ -21,6 +21,7 @@ pub(super) fn encode(request: &Request, reply: Reply) -> Option<serde_json::Resu
         Reply::Comments(rows) => whole("comments", rows),
         Reply::Attachments(rows) => whole("attachments", rows),
         Reply::AttachmentUrls(rows) => whole("url", rows),
+        Reply::Ids(rows) => whole("ids", rows),
         Reply::Approvals(rows) => page("approvals", rows),
         Reply::Timelogs(rows) => page("timelogs", rows),
         Reply::TimelogCategories(rows) => whole("timelogCategories", rows),
