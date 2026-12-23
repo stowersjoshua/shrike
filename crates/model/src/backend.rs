@@ -87,8 +87,47 @@ pub trait Backend: Send + Sync {
     /// Chooses which spaces are kept in sync.
     fn set_synced(&self, spaces: Vec<FolderId>) -> Reply<()>;
 
-    /// Path of a local copy, downloading it first if needed. Waits for the network.
+    /// Path of a local copy, downloading it first if needed. Waits for the network. From now on the
+    /// file counts as opened, so it stays longer than one that was only fetched ahead.
+    ///
+    /// Dropping the answer before it is there gives the download up, unless somebody else waits
+    /// for the same file.
+    ///
+    /// Small files of the task that [`Self::set_viewing`] names are fetched ahead, without a word
+    /// if that fails, and files that nobody uses are deleted again. The rules are in
+    /// `docs/adr/2026-12-22-files-stay-while-they-are-used.md`.
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf>;
+
+    /// How far the download of a file is, for whoever waits for it: the latest state at once if
+    /// there is one, then each new one. States that nobody read in time are left out. The channel
+    /// closes with the end of the download, whatever became of it, and at once if there is none.
+    /// So ask for the file first.
+    fn attachment_progress(
+        &self,
+        attachment: AttachmentId,
+    ) -> async_channel::Receiver<DownloadProgress> {
+        let _ = attachment;
+        async_channel::bounded(1).1
+    }
+
+    /// What the local copies of files take. Files that Wrike does not have yet are not counted.
+    fn file_use(&self) -> Reply<FileUse> {
+        Box::pin(std::future::ready(Ok(FileUse::default())))
+    }
+
+    /// Changes how much they may take, and deletes at once what is too much. The limit stays after
+    /// a restart. The answer is what they take then.
+    fn set_file_limit(&self, bytes: u64) -> Reply<FileUse> {
+        let _ = bytes;
+        self.file_use()
+    }
+
+    /// Deletes all local copies, except those that a program may be about to open. In Wrike the
+    /// files stay, and they are downloaded again when somebody opens them. The answer is what is
+    /// left.
+    fn forget_files(&self) -> Reply<FileUse> {
+        self.file_use()
+    }
 
     /// Path of a small picture of it, at most 400 pixels wide, for showing it in a list. Waits
     /// for the network. [`BackendError::NotFound`] if Wrike has none, as for most documents.
@@ -122,6 +161,24 @@ pub trait Backend: Send + Sync {
 
     /// Every subscriber gets every event. Dropping the receiver unsubscribes.
     fn subscribe(&self) -> async_channel::Receiver<Event>;
+}
+
+/// See [`Backend::attachment_progress`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadProgress {
+    /// Bytes that are here.
+    pub done: u64,
+    /// `None` if Wrike did not say.
+    pub total: Option<u64>,
+}
+
+/// See [`Backend::file_use`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileUse {
+    pub files: usize,
+    pub bytes: u64,
+    /// In bytes.
+    pub limit: u64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
