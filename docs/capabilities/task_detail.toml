@@ -25,3 +25,9 @@ id = "pictures"
 given = "a description with pictures that are files of the task"
 when = "it is shown or edited"
 then = "the pictures are seen in their places, also offline once they were seen, and nothing is asked for at any other address"
+
+[[criteria]]
+id = "width"
+given = "a long description"
+when = "the border of the pane is dragged or moved with the keyboard, or the pane is made to fill the window"
+then = "the text gets the room, the view beside it stays usable, and the width is the same after a restart"

@@ -1,0 +1,27 @@
+id = "spelling"
+priority = "P1"
+outcome = "Typos are seen before others read them"
+
+[[criteria]]
+id = "marked"
+given = "a dictionary for the user's language"
+when = "a title, description or comment is written"
+then = "unknown words are underlined once the cursor has left them, but not addresses, mentions, codes or names of colleagues, and nothing about it is saved or sent"
+
+[[criteria]]
+id = "corrected"
+given = "an underlined word"
+when = "its menu is opened with the mouse or the keyboard"
+then = "it offers corrections, and choosing one is one step to undo and is saved like typing"
+
+[[criteria]]
+id = "learned"
+given = "a word that is right but unknown"
+when = "it is added to the dictionary"
+then = "it is not underlined anywhere again, also after a restart and in other programs that use the same list"
+
+[[criteria]]
+id = "quiet"
+given = "no dictionary, or the check switched off"
+when = "text is written"
+then = "nothing is underlined, nothing fails, and the preferences say why"
