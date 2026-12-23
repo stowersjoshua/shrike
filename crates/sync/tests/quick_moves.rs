@@ -457,3 +457,51 @@ fn changes_of_links_and_comments_leave_on_a_slow_connection() {
     }
     assert_eq!(stuck, [], "(seconds, edits that wait, requests in 15 minutes)");
 }
+
+/// The user moves two linked tasks, and both answers arrive. Wrike moves the second task along four
+/// seconds later, when the network has just gone, and a colleague renames it before the user is
+/// back. The only time that Wrike has is then the one of the new title, which says nothing about the
+/// dates. So the user has to be asked, however long they were away.
+#[test]
+fn a_new_title_does_not_hide_that_wrike_moved_the_task_late() {
+    for away in [30, 2280] {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        run.sim.quirks().cascade_delay = Duration::from_secs(4);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        let moves = [(first, planned(9)), (second, planned(12))];
+        run.try_submit_all(moves.map(|(task, to)| Edit::SetSchedule(task, to)).to_vec()).unwrap();
+        run.pass_until(30, |run| run.pending() == 0);
+        run.offline = true;
+        run.step(Input::Network(false));
+        run.pass(away / 2);
+        run.sim.outside().set_title(&chain[1], "Another title").unwrap();
+        run.pass(away / 2);
+        go_online(&mut run);
+        run.pass(900);
+        assert_ne!(start_of(&run, &chain[1]), date(2026, 3, 12), "Wrike has moved it");
+        assert!(asks_about(&run, &chain[1]), "away for {away} seconds, and nobody was told");
+    }
+}
+
+/// The user moves only the first of two linked tasks, and gives the second one dates a few seconds
+/// later. Wrike takes its time and moves the second one only then, away from where the user has just
+/// put it.
+#[test]
+fn dates_that_the_user_gives_soon_after_a_move_are_looked_after_as_well() {
+    let mut unnoticed = Vec::new();
+    for gap in [1, 4, 6, 9, 12] {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        run.sim.quirks().cascade_delay = Duration::from_secs(15);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        run.submit(Edit::SetSchedule(first, planned(9)));
+        run.pass(gap);
+        run.submit(Edit::SetSchedule(second, planned(24)));
+        run.pass(900);
+        if start_of(&run, &chain[1]) != date(2026, 3, 24) && !asks_about(&run, &chain[1]) {
+            unnoticed.push(gap);
+        }
+    }
+    assert!(unnoticed.is_empty(), "moved away, and nobody was told: {unnoticed:?} seconds later");
+}

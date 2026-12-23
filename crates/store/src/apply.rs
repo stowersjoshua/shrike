@@ -445,8 +445,8 @@ impl Tx<'_> {
         }
         for (remote, link) in &known {
             if link.state == PRESENT && !link.fresh && !named.contains(remote.as_str()) {
-                // Right after our own write, a list can still show what was before. So ask again.
-                let sql = "UPDATE link_base SET state = 3, refetch = acked_no > 0 WHERE lid = ?1";
+                // Right after a write, a list can show what was before. Until asked, the link counts.
+                let sql = "UPDATE link_base SET state = 3, refetch = 1 WHERE lid = ?1";
                 run(self.conn, sql, [link.lid])?;
                 self.work.links.insert(link.lid);
             }

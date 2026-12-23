@@ -52,6 +52,24 @@ fn an_edit_leaves_although_the_clock_was_ahead_before_the_restart() {
     assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "Mine");
 }
 
+/// It waited to be tried again when a later edit took its place, and the clock was set meanwhile.
+#[test]
+fn an_edit_that_an_undo_brings_back_leaves_although_the_clock_was_set_back() {
+    let (mut run, ids) = Run::small();
+    let sand = run.id(&ids.sand);
+    for _ in 0..6 {
+        run.sim.faults().next_write(Fault::RequestLost);
+    }
+    run.submit(Edit::SetTitle(sand, "First".into()));
+    run.pass_until(1200, |run| run.edits()[0].next_at.is_some());
+    let second = run.submit(Edit::SetTitle(sand, "Second".into()));
+    run.set_clock(SignedDuration::from_hours(-33));
+    assert!(run.undo(second.undo));
+    run.pass(3600);
+    assert_eq!(run.sim.world().task(&ids.sand).unwrap().title.unwrap(), "First");
+    assert_eq!(run.pending(), 0);
+}
+
 #[test]
 fn cap_offline_edits__no_duplicates_although_the_clock_jumped() {
     let (mut run, ids) = Run::small();

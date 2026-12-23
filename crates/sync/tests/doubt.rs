@@ -343,6 +343,38 @@ fn a_link_that_a_colleague_made_meanwhile_is_known_before_a_move() {
     assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12), "where the user wants it");
 }
 
+/// Lists of tasks can lag behind, for example after tasks came back from the recycle bin. While the
+/// application looks at the tasks before it moves them, such a list does not name their link. Wrike
+/// moves the second task all the same, four seconds after the first one.
+#[test]
+fn a_link_that_a_late_list_does_not_name_still_counts_for_a_move() {
+    for after in 0..12 {
+        let (mut run, ids) = at_rest();
+        let (sand, paint) = (run.id(&ids.sand), run.id(&ids.paint));
+        run.sim.quirks().cascade_delay = Duration::from_secs(4);
+        run.rewrite = Some(Box::new(|request, reply| match reply {
+            Reply::Tasks(mut page) if matches!(request, Request::ListTasks { .. }) => {
+                for task in &mut page.items {
+                    task.dependency_ids = task.dependency_ids.take().map(|_| Vec::new());
+                }
+                Reply::Tasks(page)
+            }
+            reply => reply,
+        }));
+        submit_all(
+            &mut run,
+            vec![Edit::SetSchedule(sand, planned(9)), Edit::SetSchedule(paint, planned(12))],
+        );
+        run.pass_for(SignedDuration::from_millis(after * 100));
+        run.view_folder(&ids.dinghy);
+        run.pass(300);
+        assert_eq!(run.attention(), [], "nobody else did anything");
+        let (first, second) = (start_of(&run, &ids.sand), start_of(&run, &ids.paint));
+        let wanted = (date(2026, 3, 9), date(2026, 3, 12));
+        assert_eq!((first, second), wanted, "with a list {after} tenths of a second later");
+    }
+}
+
 /// A colleague gives the second task other dates in the very second in which the first one moves.
 /// Wrike's times do not tell the two apart, but Wrike never makes a task longer.
 #[test]
@@ -390,6 +422,130 @@ fn what_moves_along_with_a_move_of_a_colleague_is_theirs() {
     let items = run.attention();
     let is_asked = |item: &&model::AttentionItem| item.task == Some(run.id(&ids.paint));
     assert!(items.iter().any(|item| is_asked(&item)), "{items:?}");
+}
+
+/// A third task after the two linked ones, planned for March 9 and 10.
+fn with_a_third_task() -> (Run, sim::SmallWorld, Id) {
+    let (mut run, ids) = at_rest();
+    let third = run.sim.outside().create_task(&ids.dinghy, "Sew the sail").unwrap();
+    run.sim.outside().set_dates(&third, days(9)).unwrap();
+    run.sim.outside().link(&ids.paint, &third).unwrap();
+    run.pass(300);
+    run.sent.clear();
+    (run, ids, third)
+}
+
+/// The user moves three linked tasks, and the answer to the first move is lost. In the second in
+/// which that move takes effect, a colleague gives the second task longer dates, and Wrike takes the
+/// third one along with it. By its time and its length that could come from the user's move, but
+/// somebody else has certainly changed the task before it.
+#[test]
+fn what_moves_along_with_a_later_task_of_a_colleague_is_theirs() {
+    let (mut run, ids, third) = with_a_third_task();
+    let (is_first, sand) = (Cell::new(true), ids.sand.clone());
+    run.disturb = Some(Box::new(move |request| {
+        let is_it = changes(request, &sand) && is_first.replace(false);
+        is_it.then_some(Fault::AppliedLate(Duration::from_secs(4)))
+    }));
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(3)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(5)),
+        Edit::SetSchedule(run.id(&third), planned(10)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass_until(60, |run| start_of(run, &ids.sand) == date(2026, 3, 3));
+    let longer = Dates::span(date(2026, 3, 16), date(2026, 3, 20));
+    run.sim.outside().set_dates(&ids.paint, longer).unwrap();
+    let theirs = start_of(&run, &third);
+    assert!(theirs > date(2026, 3, 20), "Wrike moves it along: {theirs}");
+    run.pass(1200);
+    assert_eq!(start_of(&run, &third), theirs, "nobody has decided yet");
+    let asked: Vec<_> = run.attention().iter().filter_map(|item| item.task).collect();
+    assert!(asked.contains(&run.id(&third)), "the user is asked");
+}
+
+/// The same on a normal connection, at any time around the move, also after the look that follows
+/// it, and also if the user gave the second task no dates.
+#[test]
+fn a_change_in_the_middle_of_a_chain_is_noticed_whenever_it_comes() {
+    let mut lost = Vec::new();
+    for has_second in [true, false] {
+        for tenths in (0..60).step_by(3) {
+            let (mut run, ids, third) = with_a_third_task();
+            let mut edits = vec![
+                Edit::SetSchedule(run.id(&ids.sand), planned(3)),
+                Edit::SetSchedule(run.id(&third), planned(10)),
+            ];
+            if has_second {
+                edits.push(Edit::SetSchedule(run.id(&ids.paint), planned(5)));
+            }
+            submit_all(&mut run, edits);
+            run.pass_for(SignedDuration::from_millis(tenths * 100));
+            let longer = Dates::span(date(2026, 3, 16), date(2026, 3, 20));
+            run.sim.outside().set_dates(&ids.paint, longer).unwrap();
+            let theirs = run.sim.now();
+            run.pass(900);
+            let is_replaced =
+                run.sent.iter().any(|sent| sent.at > theirs && changes(&sent.request, &third));
+            let is_asked = run.attention().iter().any(|item| item.task == Some(run.id(&third)));
+            if is_replaced && !is_asked {
+                lost.push((has_second, tenths));
+            }
+        }
+    }
+    assert_eq!(lost, [], "(second task moved, tenths of a second) replaced without a question");
+}
+
+/// Two seconds after the first move, a colleague moves the same task, and Wrike takes the others
+/// along. The user gave dates to the last one only, and nothing else tells who has moved that.
+#[test]
+fn what_moves_along_when_a_colleague_moves_the_first_task_again_is_theirs() {
+    let (mut run, ids, third) = with_a_third_task();
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(3)),
+        Edit::SetSchedule(run.id(&third), planned(10)),
+    ];
+    submit_all(&mut run, edits);
+    run.pass(2);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 3));
+    run.sim.outside().set_dates(&ids.sand, days(16)).unwrap();
+    let theirs = start_of(&run, &third);
+    assert!(theirs > date(2026, 3, 16), "Wrike moves it along: {theirs}");
+    run.pass(900);
+    assert_eq!(start_of(&run, &third), theirs, "nobody has decided yet");
+    let asked: Vec<_> = run.attention().iter().filter_map(|item| item.task).collect();
+    assert!(asked.contains(&run.id(&third)), "the user is asked");
+}
+
+/// The user moves a task twice, and a colleague moves it as well. The user is asked, insists, and
+/// takes the second move back before it has left, so the first one counts again. They have seen the
+/// dates of the colleague by then and need no other question, unless the colleague has changed them
+/// again since.
+#[test]
+fn dates_that_an_undo_brings_back_replace_only_what_the_user_has_seen() {
+    for changes_again in [false, true] {
+        let (mut run, ids) = at_rest();
+        let sand = run.id(&ids.sand);
+        run.offline = true;
+        run.submit(Edit::SetSchedule(sand, planned(9)));
+        let second = run.submit(Edit::SetSchedule(sand, planned(11)));
+        run.sim.outside().set_dates(&ids.sand, days(24)).unwrap();
+        go_online(&mut run);
+        run.pass(60);
+        let [item] = run.attention().try_into().unwrap();
+        assert!(matches!(&item.problem, Problem::Conflict { theirs, .. } if theirs.contains("24")));
+        run.offline = true;
+        run.resolve(item.id, Resolution::UseMine);
+        assert!(run.undo(second.undo));
+        if changes_again {
+            run.sim.outside().set_dates(&ids.sand, days(26)).unwrap();
+        }
+        go_online(&mut run);
+        run.pass(600);
+        let there = if changes_again { 26 } else { 9 };
+        assert_eq!(start_of(&run, &ids.sand), date(2026, 3, there));
+        assert_eq!(run.attention().len(), usize::from(changes_again));
+    }
 }
 
 /// A link that Wrike does not tell anything about must not hold up a move forever.
