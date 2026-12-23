@@ -1035,6 +1035,47 @@ fn undo_still_works_where_it_once_failed() {
     }
 }
 
+/// After every step the rows, and what the store says has changed, are right.
+fn rows_and_changes_are_right(steps: Vec<Step>) -> Result<(), TestCaseError> {
+    let mut run = Run::new();
+    let mut before = look(&run.reader);
+    for (index, step) in steps.into_iter().enumerate() {
+        let changes = run.step(step);
+        run.check_changes(&before, changes.as_ref())?;
+        run.check_replay()?;
+        before = look(&run.reader);
+        if index % 8 == 7 {
+            prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+        }
+    }
+    prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+
+    // The same data after a restart, except that sending edits are now uncertain.
+    let dir = run.world.dir.path().join("account");
+    let shown = look(&run.reader);
+    run.world.store = Store::open(&dir).unwrap();
+    prop_assert_eq!(&look(&run.reader), &shown);
+
+    drain(&mut run)?;
+    prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+    Ok(())
+}
+
+/// Found by it: a new task, deleted in Wrike and brought back, was shown again without a word.
+#[test]
+fn a_new_task_that_comes_back_is_named() {
+    let steps = [
+        (96, 0, 33, 1),
+        (103, 0, 2, 0),
+        (39, 0, 1, 0),
+        (21, 166, 223, 0),
+        (80, 13, 168, 95),
+        (167, 0, 2, 0),
+        (39, 0, 1, 0),
+    ];
+    rows_and_changes_are_right(steps.to_vec()).unwrap();
+}
+
 /// `PROPTEST_CASES=5000 ./dev/run cargo nextest run -p store --release` searches longer.
 /// Otherwise each property runs for a few seconds.
 fn config(cases: u32) -> ProptestConfig {
@@ -1054,27 +1095,7 @@ proptest! {
     fn effective_rows_and_change_sets_are_always_right(
         steps in prop::collection::vec(any::<Step>(), 1..60)
     ) {
-        let mut run = Run::new();
-        let mut before = look(&run.reader);
-        for (index, step) in steps.into_iter().enumerate() {
-            let changes = run.step(step);
-            run.check_changes(&before, changes.as_ref())?;
-            run.check_replay()?;
-            before = look(&run.reader);
-            if index % 8 == 7 {
-                prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
-            }
-        }
-        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
-
-        // The same data after a restart, except that sending edits are now uncertain.
-        let dir = run.world.dir.path().join("account");
-        let shown = look(&run.reader);
-        run.world.store = Store::open(&dir).unwrap();
-        prop_assert_eq!(&look(&run.reader), &shown);
-
-        drain(&mut run)?;
-        prop_assert_eq!(run.world.store.verify().unwrap(), Vec::<String>::new());
+        rows_and_changes_are_right(steps)?;
     }
 
 }

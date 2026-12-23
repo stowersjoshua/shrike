@@ -75,6 +75,14 @@ impl Tx<'_> {
         })
     }
 
+    /// While a task was away, its comments could not be read, and new ones were not told.
+    pub(crate) fn mark_returned(&mut self, task: TaskId) -> Result<()> {
+        self.with_other_state(task, |tx| {
+            run(tx.conn, "UPDATE task_base SET loaded = loaded & ~1 WHERE lid = ?1", [task.0])?;
+            Ok(())
+        })
+    }
+
     /// Notes the state of approvals and completeness before and after a step.
     fn with_other_state(
         &mut self,
