@@ -313,6 +313,7 @@ impl Engine {
             push: &self.push,
             reads: &self.reads,
             troubles: &self.troubles,
+            refusals: &self.folders.refusals,
             me,
             until: Cell::new(Ms::MAX),
         })

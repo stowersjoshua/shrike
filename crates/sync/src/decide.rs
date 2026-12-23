@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use api::{Id, wire};
-use model::{CommentId, Edit, LinkId, TaskId};
+use model::{CommentId, Edit, FolderId, LinkId, TaskId};
 use store::{Entity, Intent, Slot, Trouble, Value, View};
 
 use crate::job::{Found, Job, Subject};
@@ -87,6 +87,8 @@ pub(crate) struct Judge<'a> {
     pub push: &'a Push,
     pub reads: &'a Reads,
     pub troubles: &'a BTreeMap<Job, Setback>,
+    /// How often in a row Wrike did not say which tasks are in a folder.
+    pub refusals: &'a BTreeMap<FolderId, u32>,
     /// The user's own id.
     pub me: Option<Id>,
     /// Until when the verdicts so far hold if nothing happens. After that a read is too old.
@@ -236,7 +238,7 @@ impl Judge<'_> {
     }
 
     /// A deletion takes away everything, so all of it has to be as the user saw it.
-    fn deletion(&self, intent: &Intent) -> Result<Verdict> {
+    pub(crate) fn deletion(&self, intent: &Intent) -> Result<Verdict> {
         let changes = self.view.changes_since_seen(intent.id)?;
         let moved = self.moved_to(intent);
         let is_known = |(slot, then, now): &(Slot, Value, Value)| {

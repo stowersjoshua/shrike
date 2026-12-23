@@ -12,11 +12,15 @@
   taken out of its old folder with the same request that puts it into the new one, or after it. While the
   user has to decide about the new place, the task stays in the old one, in Wrike and on the screen.
 - **A deletion looks first.** Wrike deletes everything in a folder with it. So two questions leave at once:
-  what the folder says about its own folders, and which tasks are in it or below it. Both answers must be at
-  most 5 seconds old when the deletion leaves. What they say is compared with what the store has, and
+  what the folder says about its own folders, and which tasks are in it or below it. Both answers must have come
+  at most 5 seconds before the deletion leaves. On a slow connection, what they say is older than that by
+  the time that they took. What they say is compared with what the store has, and
   whatever does not fit is read by its id. A folder that Wrike names but does not show counts as one. If in
   doubt, the folder is not empty, and the user gets the edit back. The deletion waits for every edit that
   takes something out of the folder, also one that the user made after deleting it.
+- **A deletion is for the folder that the user saw.** If a colleague has renamed it since, the user is
+  asked. If Wrike keeps refusing to say which tasks are in it, the user gets the edit back as well.
+- **One "not found" is not enough.** A folder counts as gone when Wrike says so again a minute later.
 - **"Not found" can mean "not yet".** For two minutes after a folder was changed, an answer that lacks it
   does not count, whatever the clock of the computer shows.
 - **Rows carry the number of their request.** A list that left before our own write takes nothing back.

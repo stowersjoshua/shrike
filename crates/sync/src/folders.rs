@@ -28,6 +28,10 @@ pub(crate) struct Folders {
     pub searches: Searches,
     /// When Wrike last confirmed an edit of a folder. The clock on the wall has no say in this.
     pub written: BTreeMap<FolderId, Ms>,
+    /// Folders that Wrike did not show when asked for them, and when that was first.
+    pub missing: BTreeMap<FolderId, Ms>,
+    /// How often in a row Wrike did not say which tasks are in a folder.
+    pub refusals: BTreeMap<FolderId, u32>,
 }
 
 /// What a list of folders has shown.

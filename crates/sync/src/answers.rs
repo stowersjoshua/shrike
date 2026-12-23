@@ -298,7 +298,10 @@ impl Engine {
         match &flight.job {
             Job::Reference(item) => self.reference_done(item),
             Job::OneFolder(folder) => self.folder_missing(store, *folder, flight, no, message)?,
-            Job::Inside(folder) => self.saw(Subject::Inside(*folder), flight.at, Found::Gone),
+            Job::Inside(folder) => {
+                *self.folders.refusals.entry(*folder).or_default() += 1;
+                self.saw(Subject::Inside(*folder), flight.at, Found::Gone);
+            }
             Job::CreatedFolder(edit) if self.folders.skip_unreadable(*edit) => {}
             Job::Scan(folder) => self.scan_refused(&store.view(), folder)?,
             Job::Created(edit, true) => self.not_created(*edit, true, flight.at),

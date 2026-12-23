@@ -16,6 +16,10 @@ use crate::job::{Found, Subject};
 use crate::{Ms, Result, SECOND};
 
 const ERASED: &str = "The folder was erased in Wrike and cannot be brought back.";
+const NOT_TOLD: &str = "Wrike would not say which tasks are in this folder, so it was not deleted. \
+    Look at the folder in Wrike, then try again or discard the change.";
+/// If the list of tasks in a folder was refused this many times in a row, it stays that way.
+const MOST_REFUSALS: u32 = 10;
 const FOLDER_GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::FolderGone));
 
 /// Whether something is in a folder.
@@ -99,7 +103,10 @@ impl Judge<'_> {
             (Edit::DeleteFolder(_), true) | (Edit::RestoreFolder(_), false) => {
                 Ok(Verdict::Do(Outcome::Seen))
             }
-            (Edit::DeleteFolder(_), false) => self.folder_deletion(folder, found, since),
+            (Edit::DeleteFolder(_), false) => match self.folder_deletion(folder, found, since)? {
+                Verdict::Send => self.deletion(intent),
+                verdict => Ok(verdict),
+            },
             (Edit::RestoreFolder(_), true) if matches!(found, Found::Gone) => Ok(aside(ERASED)),
             (Edit::RestoreFolder(_), true) => Ok(Verdict::Send),
             (_, true) => Ok(FOLDER_GONE),
@@ -152,6 +159,9 @@ impl Judge<'_> {
         let tasks = match self.just_read(subject, since) {
             None => return Ok(Verdict::Look(subject, since)),
             Some(Found::Tasks(tasks)) => tasks,
+            Some(_) if self.refusals.get(&folder).is_some_and(|many| *many >= MOST_REFUSALS) => {
+                return Ok(aside(NOT_TOLD));
+            }
             // It was there a moment ago, so somebody else is at work.
             Some(_) => return Ok(self.look_later(subject)),
         };

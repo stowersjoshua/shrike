@@ -21,6 +21,12 @@ use crate::{Engine, MINUTE, Ms, Result, SECOND};
 /// For this long after a change, an answer can still be from before it.
 const LAG: SignedDuration = SignedDuration::from_secs(120);
 
+/// A folder that Wrike does not show may only seem to be gone. It counts after a second look, not
+/// earlier than this after the first one.
+const SECOND_LOOK: Ms = MINUTE;
+/// After this long, the look counts as a first one again.
+const FORGOTTEN: Ms = 30 * MINUTE;
+
 /// The search for a folder that may have been created.
 #[derive(Debug, Default)]
 pub(crate) struct Search {
@@ -156,6 +162,7 @@ impl Engine {
         folders: Vec<wire::Folder>,
         (asked, no): (Ms, RequestNo),
     ) -> Result<()> {
+        self.folders.missing.remove(&id);
         let rows: Vec<_> = folders.iter().map(|folder| (folder, no)).collect();
         let too_old = self.take_folders(store, &rows, None)?.too_old;
         let remote = store.view().remote_folder(id)?;
@@ -168,7 +175,7 @@ impl Engine {
     }
 
     /// Wrike does not show a folder. If it was changed just now, that can be an answer from before
-    /// it was made, so it is asked for again.
+    /// it was made. And a single answer can be wrong. So it is asked for again.
     pub(crate) fn folder_missing(
         &mut self,
         store: &mut Store,
@@ -177,10 +184,18 @@ impl Engine {
         no: RequestNo,
         message: String,
     ) -> Result<()> {
-        if store.view().is_folder_here(folder)? && self.is_new_change(store, folder)? {
-            self.set_back(&flight.job, Some(message));
-            return Ok(());
+        if store.view().is_folder_here(folder)? {
+            let first = self.folders.missing.entry(folder).or_insert(flight.at);
+            if flight.at - *first > FORGOTTEN {
+                *first = flight.at;
+            }
+            let is_first = flight.at - *first < SECOND_LOOK;
+            if is_first || self.is_new_change(store, folder)? {
+                self.set_back(&flight.job, Some(message));
+                return Ok(());
+            }
         }
+        self.folders.missing.remove(&folder);
         self.write(store, |_, tx| tx.folder_gone(folder, no))?;
         self.saw(Subject::Folder(folder), flight.at, Found::Gone);
         Ok(())
@@ -205,6 +220,7 @@ impl Engine {
         tasks: Vec<wire::Task>,
         asked: Ms,
     ) -> Result<()> {
+        self.folders.refusals.remove(&folder);
         let view = store.view();
         for row in &tasks {
             let known = view.task_by_remote(&row.id)?;

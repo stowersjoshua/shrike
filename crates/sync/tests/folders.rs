@@ -632,6 +632,100 @@ fn a_deletion_waits_quietly_while_wrike_cannot_tell_what_is_in_the_folder() {
     }
 }
 
+/// The same if Wrike does answer, but always says no. Then the user has to know.
+#[test]
+fn a_deletion_does_not_wait_forever_if_wrike_never_tells_what_is_in_the_folder() {
+    let (mut run, ids) = at_rest();
+    let empty = run.sim.outside().create_folder(&ids.boatyard, "Rigging").unwrap();
+    run.step(Input::SyncNow);
+    run.pass(150);
+    run.sent.clear();
+    run.disturb = Some(Box::new(|request| {
+        let is_about_tasks = matches!(request, Request::ListTasks { scope: TaskScope::Folder { .. }, query }
+            if query.updated_date.is_none());
+        is_about_tasks.then_some(Fault::ServerError { code: 403, applied: false })
+    }));
+    run.submit(Edit::DeleteFolder(lid(&run, &empty)));
+    run.pass(300);
+    let refused = refusal(&run);
+    assert!(refused.contains("would not say which tasks are in this folder"), "{refused}");
+    assert_eq!(count(&run, is_deletion), 0);
+    let [item] = run.attention().try_into().unwrap();
+    run.disturb = None;
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(60);
+    assert!(!is_live(&there(&run, &empty)));
+    done(&mut run);
+}
+
+/// Wrike says once that it does not know a folder that is there.
+#[test]
+fn one_wrong_answer_does_not_hide_a_folder() {
+    for code in [403, 404] {
+        let (mut run, ids) = at_rest();
+        let dinghy = lid(&run, &ids.dinghy);
+        let (id, is_first) = (ids.dinghy.clone(), std::cell::Cell::new(true));
+        run.disturb = Some(Box::new(move |request| {
+            let is_it = matches!(request, Request::GetFolders { ids, .. } if ids.contains(&id));
+            (is_it && is_first.replace(false))
+                .then_some(Fault::ServerError { code, applied: false })
+        }));
+        run.submit(Edit::RenameFolder(dinghy, "Skiff".into()));
+        for _ in 0..60 {
+            run.pass(1);
+            assert_eq!(title_here(&run, dinghy).as_deref(), Some("Skiff"));
+            assert_eq!(run.attention(), []);
+        }
+        assert_eq!(there(&run, &ids.dinghy).title.as_deref(), Some("Skiff"));
+        done(&mut run);
+    }
+}
+
+/// The user deletes an empty folder. Meanwhile a colleague gives it another purpose.
+#[test]
+fn cap_folders__empty_only_as_the_user_saw_it() {
+    for how in [Resolution::UseMine, Resolution::Discard] {
+        let (mut run, ids) = at_rest();
+        let target = run.sim.outside().create_folder(&ids.boatyard, "Old stuff").unwrap();
+        run.step(Input::SyncNow);
+        run.pass(200);
+        run.offline = true;
+        let folder = lid(&run, &target);
+        run.submit(Edit::DeleteFolder(folder));
+        run.sim.outside().rename_folder(&target, "Contracts").unwrap();
+        go_online(&mut run);
+        run.pass(120);
+        assert!(is_live(&there(&run, &target)));
+        let [item] = run.attention().try_into().unwrap();
+        let Problem::Conflict { theirs, .. } = &item.problem else { panic!("{item:?}") };
+        assert!(theirs.contains("Contracts"), "{theirs}");
+        run.resolve(item.id, how);
+        run.pass(120);
+        assert_eq!(is_live(&there(&run, &target)), how == Resolution::Discard);
+        let here = (how == Resolution::Discard).then_some("Contracts");
+        assert_eq!(title_here(&run, folder).as_deref(), here);
+        done(&mut run);
+    }
+}
+
+/// What the user did to a folder before deleting it is no change by somebody else.
+#[test]
+fn a_folder_that_the_user_made_and_renamed_is_deleted_without_a_question() {
+    for pause in [0, 1, 60] {
+        let (mut run, ids) = at_rest();
+        let boatyard = lid(&run, &ids.boatyard);
+        let (folder, _) = make(&mut run, boatyard, " Rigging ");
+        run.pass(pause);
+        run.submit(Edit::RenameFolder(folder, "Sails".into()));
+        run.pass(pause);
+        run.submit(Edit::DeleteFolder(folder));
+        run.pass(400);
+        assert!(folders_with(&run, "Sails").iter().all(|folder| !is_live(folder)));
+        assert!(folders_with(&run, "Rigging").iter().all(|folder| !is_live(folder)));
+        done(&mut run);
+    }
+}
+
 /// A colleague deletes the folder that something is to go into.
 #[test]
 fn what_goes_into_a_deleted_folder_waits_for_the_user() {
