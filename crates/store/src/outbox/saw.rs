@@ -1,9 +1,10 @@
-//! What the user saw of a task when deleting it.
+//! What the user saw of a task or folder when deleting it.
 //!
-//! A deletion replaces the whole task, so it has to be compared with everything about it and not
-//! with one value, as other edits are.
+//! A deletion takes away everything, so it has to be compared with everything about it and not with
+//! one value, as other edits are. Of a folder, the title is all that the user sees. What is in it
+//! is looked at separately.
 
-use model::{Edit, EditId, TaskId};
+use model::{Edit, EditId};
 use rusqlite::params;
 
 use crate::error::Result;
@@ -41,8 +42,15 @@ fn nothing(slot: Slot) -> Option<Value> {
 impl Tx<'_> {
     /// Notes what the user sees now, for a deletion that is made or confirmed now.
     pub(super) fn note_seen(&mut self, entry: &Entry) -> Result<()> {
-        let (Edit::DeleteTask(_), Entity::Task(task)) = (&entry.edit, entry.entity) else {
-            return Ok(());
+        let task = match (&entry.edit, entry.entity) {
+            (Edit::DeleteTask(_), Entity::Task(task)) => task,
+            (Edit::DeleteFolder(_), Entity::Folder(folder)) => {
+                // The folder does not show any more, so this is the title in Wrike. If the user is
+                // changing that as well, `now_seen` tells what comes of it.
+                let title = self.folder_title(folder)?;
+                return self.set_saw(entry.id, &[(Slot::Title, Value::Text(title))]);
+            }
+            _ => return Ok(()),
         };
         self.settle()?;
         let Some(record) = record::record(self.conn, task.0)? else { return Ok(()) };
@@ -62,10 +70,9 @@ impl Tx<'_> {
     }
 
     /// The user's own edit gave a slot this value, or the user knows about it. For later deletions
-    /// of the task this is no change by somebody else.
+    /// of the same thing this is no change by somebody else.
     pub(super) fn now_seen(&self, settled: &Entry, value: &Value) -> Result<()> {
-        let Entity::Task(task) = settled.entity else { return Ok(()) };
-        for (id, mut seen) in self.deletions_after(task, settled.id)? {
+        for (id, mut seen) in self.deletions_after(settled)? {
             let slot = settled.slot;
             seen.retain(|(other, _)| *other != slot);
             seen.push((slot, value.clone()));
@@ -74,26 +81,39 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// The same for the whole task. What Wrike fills in when it makes a task, or brings one back,
-    /// is no change by somebody else either.
+    /// The same for the whole task or folder. What Wrike fills in when it makes one, or brings one
+    /// back, is no change by somebody else either.
     pub(super) fn now_seen_whole(&mut self, settled: &Entry) -> Result<()> {
-        let Entity::Task(task) = settled.entity else { return Ok(()) };
-        let later = self.deletions_after(task, settled.id)?;
+        let later = self.deletions_after(settled)?;
         if later.is_empty() {
             return Ok(());
         }
-        let Some((base, _)) = self.base_record(task.0)? else { return Ok(()) };
+        let Some(now) = self.everything_there(settled.entity)? else { return Ok(()) };
         for (id, _) in later {
-            self.set_saw(id, &everything(&base))?;
+            self.set_saw(id, &now)?;
         }
         Ok(())
     }
 
-    fn deletions_after(&self, task: TaskId, edit: EditId) -> Result<Vec<(EditId, Seen)>> {
+    /// What Wrike has, as far as we know. `None` if it does not have it.
+    fn everything_there(&mut self, entity: Entity) -> Result<Option<Seen>> {
+        Ok(match entity {
+            Entity::Task(task) => self.base_record(task.0)?.map(|(base, _)| everything(&base)),
+            Entity::Folder(folder) => {
+                let sql = "SELECT json ->> 'title' FROM folder WHERE lid = ?1";
+                let title = value::<Option<String>>(self.conn, sql, [folder.0])?.flatten();
+                title.map(|title| vec![(Slot::Title, Value::Text(title))])
+            }
+            _ => None,
+        })
+    }
+
+    fn deletions_after(&self, settled: &Entry) -> Result<Vec<(EditId, Seen)>> {
+        let (kind, lid) = settled.entity.code();
         let sql = "SELECT seq, saw FROM outbox
-                   WHERE entity_kind = 0 AND entity = ?1 AND slot = 'exists' AND seq > ?2
+                   WHERE entity_kind = ?1 AND entity = ?2 AND slot = 'exists' AND seq > ?3
                      AND saw IS NOT NULL AND state != 5";
-        collect(self.conn, sql, [task.0, edit.0], |row| {
+        collect(self.conn, sql, [kind, lid, settled.id.0], |row| {
             let seen: String = row.get(1)?;
             Ok((EditId(row.get(0)?), serde_json::from_str(&seen)?))
         })
@@ -103,14 +123,13 @@ impl Tx<'_> {
         &mut self,
         edit: EditId,
     ) -> Result<Option<Vec<(Slot, Value, Value)>>> {
-        let Entity::Task(task) = entry(self.conn, edit)?.entity else { return Ok(None) };
+        let entity = entry(self.conn, edit)?.entity;
         let sql = "SELECT saw FROM outbox WHERE seq = ?1";
         let seen = value::<Option<String>>(self.conn, sql, [edit.0])?.flatten();
-        let (Some(seen), Some((base, _))) = (seen, self.base_record(task.0)?) else {
+        let (Some(seen), Some(now)) = (seen, self.everything_there(entity)?) else {
             return Ok(None);
         };
         let seen: Seen = serde_json::from_str(&seen)?;
-        let now = everything(&base);
         let find = |list: &[(Slot, Value)], slot: Slot| {
             let found = list.iter().find(|(other, _)| *other == slot);
             found.map(|(_, value)| value.clone()).or(nothing(slot))
@@ -141,7 +160,7 @@ impl Tx<'_> {
 }
 
 impl View<'_> {
-    /// What is different in Wrike, as far as we know, from what the user saw when deleting a task:
+    /// What is different in Wrike, as far as we know, from what the user saw when deleting a task or folder:
     /// the slot, its value then and its value now. `None` if nobody noted what the user saw.
     pub fn changes_since_seen(&self, edit: EditId) -> Result<Option<Vec<(Slot, Value, Value)>>> {
         let mut cache = self.lookups()?;

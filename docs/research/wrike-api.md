@@ -910,7 +910,7 @@ Sources: `getfoldersempty`, `getfolderssinglefolders`, `getaccountempty`, `putta
 - `updatedDate` works as a filter on both, which allows an incremental deletion feed. That deletion moves `updatedDate` is shown in the archived examples [2019]; for the descendants of a deleted folder it is UNVERIFIED (P19).
 - Items have scope `RbTask`, `RbFolder`; the virtual root has `RbRoot`.
 - By-id reads of binned items succeed and show the `Rb*` scope. UNVERIFIED (observed).
-- Restore: `PUT /tasks/{id}` or `PUT /folders/{id}` with `restore=true`. A task returns to its folder without its dependencies (section 22). For subtasks and folders it is UNVERIFIED (P19).
+- Restore: `PUT /tasks/{id}` or `PUT /folders/{id}` with `restore=true`. A task returns to its folder without its dependencies (section 22). A folder returns to its parent, with tasks that were deleted before it (section 24). For subtasks it is UNVERIFIED (P19).
 - No endpoint erases an item for good, and the retention time is not in the API docs.
 
 ### Approvals
@@ -1213,3 +1213,23 @@ One run of the real engine with six throwaway tasks in an empty space that only 
 | P27 file names | Spaces and accents, percent-encoded, come back right |
 | `metadata` on a new task | Finds the task again after a lost answer |
 | Folder with `superTasks` | A new task with both is in the folder and below its parent |
+
+## 24. Probed live with folders (writes, 2026-12-22)
+
+One run of the real engine with a folder, a subfolder and two tasks in an empty space that only the owner
+sees. The answer to the creation of the subfolder was thrown away on purpose.
+
+| Question | Result |
+|---|---|
+| `metadata` on a new folder | Comes back in `GET /folders?updatedDate=…&fields=["metadata"]` and in `GET /folders/{id}`. Every folder has the field there, also those without any entry. The folder was found again after the lost answer |
+| Answers to `POST`, `PUT` and `DELETE` | The folder in full, with `scope`, `parentIds`, `childIds`, `metadata` and `updatedDate`. After `DELETE`, the scope is `RbFolder` and the parent is the recycle bin |
+| How soon a change shows | At once, in the list, by id and in the `childIds` of the parent |
+| What moves `updatedDate` | Rename, delete and restore. **Not** a new task or folder in it, nor a task that leaves |
+| `/folders/{id}/tasks` on an empty folder | An empty list |
+| P13 `withInvitations` | Not needed, neither for `title` nor for `restore` |
+| P19 restored folder | Returns to its parent. **A task that was in it comes back as well, also if it was deleted on its own before the folder** |
+| Commas in the name of a folder | Wrike keeps a space in place of each. No folder of the account had a slash, a backslash or a double quote in its name either, while many tasks did |
+| Time per write | 350 to 600 ms |
+
+Not tried: two folder writes at once, a parent that is gone, folders that are hidden from the user, and
+deleting what is deleted already.

@@ -18,6 +18,12 @@ use serde::{Deserialize, Serialize};
 use crate::wire::{ApprovalStatus, CommentType, DatesType, Importance, RelationType, StatusGroup};
 use crate::{DateOrTime, DateRange, Id, InstantRange, LocalRange};
 
+mod folders;
+
+pub use folders::{
+    FolderChange, FolderField, FolderListField, FolderQuery, FolderScope, NewFolder,
+};
+
 /// The most ids one by-id read may name. Wrike allows 1000, but its servers refuse such a long
 /// address; 500 were seen to work.
 pub const MAX_IDS_PER_READ: usize = 400;
@@ -61,6 +67,16 @@ pub enum Request {
     ListFolders { scope: FolderScope, query: FolderQuery },
     /// `GET /folders/{ids}` → `Folders`
     GetFolders { ids: Vec<Id>, fields: Vec<FolderField> },
+    /// `POST /folders/{id}/folders` → `Folders`. Creates a folder below this one, or at the top
+    /// level if it is the account's root folder.
+    ///
+    /// Wrike allows only one change of a folder at a time. That goes for the next two as well.
+    CreateFolder { parent: Id, folder: NewFolder },
+    /// `PUT /folders/{id}` → `Folders`
+    UpdateFolder { id: Id, change: FolderChange },
+    /// `DELETE /folders/{id}` → `Folders`. Moves the folder to the recycle bin **with every folder
+    /// and task in it** that is nowhere else.
+    DeleteFolder { id: Id },
 
     /// `GET /tasks`, `GET /spaces/{id}/tasks` or `GET /folders/{id}/tasks` → `Tasks`.
     /// Deleted tasks are listed under the account's recycle bin folder.
@@ -163,15 +179,6 @@ pub enum Item {
     Folder(Id),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum FolderScope {
-    /// Everything the user can see.
-    Account,
-    Space(Id),
-    /// Folders below this one.
-    Folder(Id),
-}
-
 /// `descendants` also returns tasks in folders below. It must always be chosen, because Wrike does
 /// not document what happens without it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -214,16 +221,6 @@ pub enum TimelogScope {
     Contact(Id),
 }
 
-/// Declares parameters that are all optional.
-macro_rules! parameters {
-    ($($(#[$meta:meta])* pub struct $name:ident { $($body:tt)* })*) => {$(
-        $(#[$meta])*
-        #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-        #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-        pub struct $name { $($body)* }
-    )*};
-}
-
 parameters! {
     pub struct ContactQuery {
         /// Only the token's own user.
@@ -238,27 +235,6 @@ parameters! {
         pub with_archived: Option<bool>,
         pub user_is_member: Option<bool>,
         pub fields: Vec<SpaceField>,
-    }
-
-    /// Any filter switches the answer from the short tree form to full folders, which is also the
-    /// only form with pages. To list all folders in full, deleted ones included, filter by an
-    /// `updated_date` since the year 2000.
-    pub struct FolderQuery {
-        pub permalink: Option<String>,
-        /// Contains this text.
-        pub title: Option<String>,
-        /// `false` returns direct children only. Wrike's default is `true`.
-        pub descendants: Option<bool>,
-        /// `true` for projects only, `false` for folders only.
-        pub project: Option<bool>,
-        /// Look in the recycle bin. Not a filter in the sense above, and not allowed below a
-        /// folder.
-        pub deleted: Option<bool>,
-        pub updated_date: Option<InstantRange>,
-        pub page_size: Option<u32>,
-        /// Expires after one hour.
-        pub next_page_token: Option<String>,
-        pub fields: Vec<FolderListField>,
     }
 
     /// Repeat every parameter, not only the token, when asking for the next page.
@@ -436,17 +412,6 @@ parameters! {
     pub struct UserExclusionQuery {
         pub date_range: Option<DateRange>,
         pub user_ids: Vec<Id>,
-    }
-}
-
-impl FolderQuery {
-    /// Whether Wrike answers with the short tree form, which has no pages.
-    pub fn is_tree(&self) -> bool {
-        self.permalink.is_none()
-            && self.title.is_none()
-            && self.descendants != Some(false)
-            && self.project.is_none()
-            && self.updated_date.is_none()
     }
 }
 
@@ -637,38 +602,6 @@ closed_enum! {
     pub enum SpaceField {
         Members = "members",
         WorkScheduleId = "workScheduleId",
-    }
-}
-
-closed_enum! {
-    /// Extra fields for [`Request::ListFolders`]. Wrike ignores them in the tree form.
-    pub enum FolderListField {
-        SuperParentIds = "superParentIds",
-        Metadata = "metadata",
-        CustomItemTypeId = "customItemTypeId",
-        CustomFields = "customFields",
-        CustomColumnIds = "customColumnIds",
-        ContractType = "contractType",
-        Description = "description",
-        AttachmentCount = "attachmentCount",
-        HasAttachments = "hasAttachments",
-        BriefDescription = "briefDescription",
-        Space = "space",
-        /// Only below a folder.
-        Finance = "finance",
-    }
-}
-
-closed_enum! {
-    /// Extra fields for [`Request::GetFolders`]. The description, metadata and custom fields are
-    /// always returned.
-    pub enum FolderField {
-        CustomItemTypeId = "customItemTypeId",
-        CustomColumnIds = "customColumnIds",
-        ContractType = "contractType",
-        AttachmentCount = "attachmentCount",
-        BriefDescription = "briefDescription",
-        Finance = "finance",
     }
 }
 

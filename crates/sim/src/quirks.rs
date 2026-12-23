@@ -1,6 +1,9 @@
 use std::time::Duration;
 
+use api::wire;
+
 use crate::Rng;
+use crate::world::FolderRow;
 
 macro_rules! quirks {
     (
@@ -134,11 +137,14 @@ quirks! {
         /// More ids than this in one read make the address too long, and a proxy answers with an
         /// HTML page. 500 worked and 1000 did not. Default: 500.
         most_ids_per_read: usize = 500,
+        /// Lists of folders tell the metadata if it is asked for. Documented; for tasks it was seen.
+        /// Default: yes.
+        folder_lists_tell_metadata: bool = true,
         /// P35. How long after a write lists still show the old state. Default: no delay, as
         /// observed.
         list_delay: Duration = Duration::ZERO,
-        /// P35. How long after a write reads of tasks by id still show the old state, or do not know
-        /// a new task yet. The answer to the write itself is always right. Default: no delay, as
+        /// P35. How long after a write reads by id still show the old state, or do not know a
+        /// new task or folder yet. The answer to the write itself is always right. Default: no delay, as
         /// observed.
         read_delay: Duration = Duration::ZERO,
         /// P22. How long after a move Wrike moves the tasks that depend on it. Default: no delay.
@@ -192,6 +198,12 @@ impl Quirks {
             [LastParent::ToRoot, LastParent::Refused, LastParent::ToBin][rng.below(3)];
         quirks.list_delay = Duration::from_secs([0, 0, 2, 10][rng.below(4)]);
         quirks.read_delay = Duration::from_secs([0, 0, 2, 10][rng.below(4)]);
+        // New ones are drawn last, so that a seed keeps its meaning for the others.
+        quirks.folder_lists_tell_metadata = rng.chance(0.75);
         quirks
+    }
+
+    pub(crate) fn listed_metadata(&self, row: &FolderRow) -> Option<Vec<wire::Metadata>> {
+        self.folder_lists_tell_metadata.then(|| row.metadata.clone())
     }
 }

@@ -1,3 +1,5 @@
+mod folders;
+
 use std::collections::HashSet;
 
 use api::request::{
@@ -17,7 +19,7 @@ use crate::log::{self, Effect, Entity, What};
 use crate::quirks::LastParent;
 use crate::read::{check_id_list, subtasks_of};
 use crate::world::{
-    Access, AttachmentRow, Binned, Kind, TaskRow, World, add, forbidden, gone, invalid,
+    Access, AttachmentRow, Binned, FolderRow, Kind, TaskRow, World, add, forbidden, gone, invalid,
     not_allowed, refuse,
 };
 use crate::{Quirks, text};
@@ -40,14 +42,16 @@ pub(crate) struct Writer<'a> {
     seen: HashSet<(Entity, Id)>,
     pub rescheduled: HashSet<Id>,
     old_tasks: Vec<(Id, Option<TaskRow>)>,
+    old_folders: Vec<(Id, Option<FolderRow>)>,
     pub cascades: Vec<Cascade>,
 }
 
 /// What a [`Writer`] did.
 pub(crate) struct Done {
     pub effects: Vec<Effect>,
-    /// The touched tasks as they were before.
+    /// The touched tasks and folders as they were before.
     pub old_tasks: Vec<(Id, Option<TaskRow>)>,
+    pub old_folders: Vec<(Id, Option<FolderRow>)>,
     /// What Wrike does about it later.
     pub cascades: Vec<Cascade>,
 }
@@ -75,6 +79,7 @@ impl<'a> Writer<'a> {
             seen: HashSet::new(),
             rescheduled: HashSet::new(),
             old_tasks: Vec::new(),
+            old_folders: Vec::new(),
             cascades: Vec::new(),
         }
     }
@@ -106,7 +111,12 @@ impl<'a> Writer<'a> {
             }
             effects.push(Effect { no, by_client, at: self.now, entity, id, what, changes });
         }
-        Done { effects, old_tasks: self.old_tasks, cascades: self.cascades }
+        Done {
+            effects,
+            old_tasks: self.old_tasks,
+            old_folders: self.old_folders,
+            cascades: self.cascades,
+        }
     }
 
     /// `body` is the content of the file for an upload.
@@ -125,6 +135,9 @@ impl<'a> Writer<'a> {
             Request::UpdateTask { id, change } => self.update_task(id, change),
             Request::UpdateTasks { ids, change } => self.update_tasks(ids, change),
             Request::DeleteTask { id } => self.delete_task(id),
+            Request::CreateFolder { parent, folder } => self.create_folder_for(parent, folder),
+            Request::UpdateFolder { id, change } => self.update_folder(id, change),
+            Request::DeleteFolder { id } => self.delete_folder_for(id),
             Request::CreateDependency { of, dependency } => self.create_dependency(of, dependency),
             Request::UpdateDependency { id, change } => self.update_dependency(id, change),
             Request::DeleteDependency { id } => self.delete_dependency(id),
@@ -146,8 +159,14 @@ impl<'a> Writer<'a> {
     pub fn touch(&mut self, entity: Entity, id: &Id) {
         if self.seen.insert((entity, id.clone())) {
             self.touched.push((entity, id.clone(), self.world.snapshot(entity, id)));
-            if entity == Entity::Task {
-                self.old_tasks.push((id.clone(), self.world.tasks.get(id).cloned()));
+            match entity {
+                Entity::Task => {
+                    self.old_tasks.push((id.clone(), self.world.tasks.get(id).cloned()));
+                }
+                Entity::Folder => {
+                    self.old_folders.push((id.clone(), self.world.folders.get(id).cloned()));
+                }
+                _ => {}
             }
         }
     }
@@ -873,203 +892,8 @@ impl Writer<'_> {
     }
 }
 
-/// Folders. Requests cannot change them yet, but other users can.
+/// What only other users can do.
 impl Writer<'_> {
-    pub fn edit_folder(
-        &mut self,
-        id: &Id,
-        bump: bool,
-        change: impl FnOnce(&mut crate::world::FolderRow),
-    ) {
-        self.touch(Entity::Folder, id);
-        let now = self.now;
-        if let Some(row) = self.world.folders.get_mut(id) {
-            change(row);
-            if bump {
-                row.updated = now;
-            }
-        }
-    }
-
-    pub fn create_folder(&mut self, parent: &Id, title: &str, is_project: bool) -> Outcome<Id> {
-        self.check_folder(parent, true)?;
-        let now = self.now;
-        let mut row = self.world.new_folder(title, std::slice::from_ref(parent), now);
-        if is_project {
-            row.project = Some(wire::Project {
-                author_id: Some(self.actor.clone()),
-                owner_ids: Some(vec![self.actor.clone()]),
-                status: Some(wire::ProjectStatus::Green),
-                created_date: Some(now),
-                ..Default::default()
-            });
-        }
-        let id = row.id.clone();
-        self.touch(Entity::Folder, &id);
-        self.touch(Entity::Folder, parent);
-        self.world.add_folder(row);
-        Ok(id)
-    }
-
-    pub fn rename_folder(&mut self, id: &Id, title: &str) -> Outcome {
-        self.check_folder(id, false)?;
-        self.edit_folder(id, true, |row| row.title = title.into());
-        if let Some(space) = self.world.spaces.get_mut(id) {
-            space.title = Some(title.into());
-        }
-        Ok(())
-    }
-
-    pub fn move_folder(&mut self, id: &Id, to: &Id) -> Outcome {
-        self.check_folder(id, false)?;
-        self.check_folder(to, true)?;
-        if self.folders_below(id).contains(to) {
-            return Err(invalid("A folder cannot be in itself"));
-        }
-        self.set_parents(id, vec![to.clone()]);
-        self.edit_folder(id, true, |_| {});
-        if self.quirks.folder_move_bumps_tasks {
-            let folders = self.folders_below(id);
-            let inside = |row: &&TaskRow| row.parents.iter().any(|id| folders.contains(id));
-            let tasks: Vec<Id> =
-                self.world.tasks.iter().filter(inside).map(|row| row.id.clone()).collect();
-            for task in &tasks {
-                self.edit(task, true, |_| {});
-            }
-        }
-        Ok(())
-    }
-
-    /// The folder and everything below it.
-    fn folders_below(&self, id: &Id) -> Vec<Id> {
-        let mut found = vec![id.clone()];
-        let mut next = 0;
-        while let Some(row) = found.get(next).map(|id| self.world.folders.get(id)) {
-            next += 1;
-            for child in row.into_iter().flat_map(|row| &row.children) {
-                add(&mut found, child);
-            }
-        }
-        found
-    }
-
-    fn set_parents(&mut self, id: &Id, parents: Vec<Id>) {
-        let old = self.world.folders.get(id).map(|row| row.parents.clone()).unwrap_or_default();
-        for parent in old.iter().filter(|id| !parents.contains(id)) {
-            self.edit_folder(parent, false, |row| row.children.retain(|child| child != id));
-        }
-        for parent in parents.iter().filter(|id| !old.contains(id)) {
-            self.edit_folder(parent, false, |row| add(&mut row.children, id));
-        }
-        self.edit_folder(id, false, |row| row.parents = parents);
-    }
-
-    /// Moves a folder to the recycle bin with everything in it that has no other parent.
-    pub fn delete_folder(&mut self, top: &Id) -> Outcome {
-        self.check_folder(top, false)?;
-        let mut folders = vec![top.clone()];
-        let mut next = 0;
-        while let Some(id) = folders.get(next).cloned() {
-            next += 1;
-            let children = self.world.folders.get(&id).map(|row| row.children.clone());
-            for child in children.unwrap_or_default() {
-                let row = self.world.folders.get(&child);
-                if row.is_some_and(|row| row.parents.iter().all(|id| folders.contains(id))) {
-                    add(&mut folders, &child);
-                }
-            }
-        }
-        let inside: HashSet<&Id> = folders.iter().collect();
-        let mut going: Vec<Id> = Vec::new();
-        let mut set: HashSet<Id> = HashSet::new();
-        loop {
-            // Another round, because a parent task can come after its subtask.
-            let before = going.len();
-            for row in self.world.tasks.iter().filter(|row| row.bin.is_none()) {
-                // The root folder is no home for a subtask, even if it is listed there.
-                let is_home = |id: &Id| {
-                    !inside.contains(id) && (row.supers.is_empty() || *id != self.world.root)
-                };
-                let has_home = row.parents.iter().any(is_home)
-                    || row.supers.iter().any(|id| !set.contains(id));
-                if !has_home && set.insert(row.id.clone()) {
-                    going.push(row.id.clone());
-                }
-            }
-            if going.len() == before {
-                break;
-            }
-        }
-        let staying: Vec<Id> = self
-            .world
-            .tasks
-            .iter()
-            .filter(|row| row.bin.is_none() && !set.contains(&row.id))
-            .filter(|row| row.parents.iter().any(|id| inside.contains(id)))
-            .map(|row| row.id.clone())
-            .collect();
-        for id in &staying {
-            self.edit(id, false, |row| row.parents.retain(|id| !inside.contains(id)));
-        }
-        self.bin_these(&going, |_| false);
-        for id in &folders {
-            let children = self.world.folders.get(id).map(|row| row.children.clone());
-            for child in children.unwrap_or_default() {
-                if !inside.contains(&child) {
-                    let row = self.world.folders.get(&child);
-                    let parents = row.map(|row| row.parents.clone()).unwrap_or_default();
-                    self.set_parents(&child, parents.into_iter().filter(|p| p != id).collect());
-                }
-            }
-            let bump = id == top || self.quirks.delete_bumps_descendants;
-            self.edit_folder(id, bump, |row| {
-                row.scope = ItemScope::RbFolder;
-                row.old_parents.clone_from(&row.parents);
-            });
-        }
-        self.set_parents(top, vec![self.world.bin.clone()]);
-        Ok(())
-    }
-
-    /// Brings back a folder that was deleted itself, not with its parent, and what went with it.
-    pub fn restore_folder(&mut self, top: &Id) -> Outcome {
-        self.check(Kind::Folder, top)?;
-        let bin = self.world.bin.clone();
-        let row = self.world.folders.get(top);
-        let Some(row) = row.filter(|row| row.parents.contains(&bin)) else {
-            return Err(invalid("The folder is not in the Recycle Bin"));
-        };
-        let mut parents = row.old_parents.clone();
-        parents.retain(|id| self.is_live_folder(id));
-        if parents.is_empty() {
-            parents.push(self.world.root.clone());
-        }
-        self.set_parents(top, parents);
-        let folders = self.folders_below(top);
-        for id in &folders {
-            let bump = id == top || self.quirks.delete_bumps_descendants;
-            self.edit_folder(id, bump, |row| {
-                row.scope = ItemScope::WsFolder;
-                row.old_parents.clear();
-            });
-        }
-        let inside =
-            |row: &&TaskRow| row.bin.is_some() && row.parents.iter().any(|id| folders.contains(id));
-        let tasks: Vec<Id> =
-            self.world.tasks.iter().filter(inside).map(|row| row.id.clone()).collect();
-        let mut links = Vec::new();
-        for id in &tasks {
-            let old = self.world.tasks.get(id).and_then(|row| row.bin.clone());
-            links.extend(old.into_iter().flat_map(|old| old.dependencies));
-            self.bring_back(id);
-        }
-        for id in &tasks {
-            self.bring_back_subtasks(id);
-        }
-        self.bring_back_links(&links);
-        Ok(())
-    }
-
     /// Removes a task and its own subtasks for good, as when the recycle bin is emptied.
     pub fn erase_task(&mut self, id: &Id) -> Outcome {
         self.check(Kind::Task, id)?;

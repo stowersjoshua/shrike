@@ -360,6 +360,7 @@ fn moving_folders_is_no_news() {
     all[0] = folder("HOME", &["ROOT"], &["ATTIC"]);
     all[1] = folder("YARD", &["AWAY"], &["SHED"]);
     all[4] = folder("AWAY", &["ROOT"], &["YARD"]);
-    world.store.write(|tx| tx.apply_folders(&all, true)).unwrap();
+    let asked = world.store.next_request();
+    world.store.write(|tx| tx.apply_folders(&all, true, asked)).unwrap();
     world.tells(&[]);
 }

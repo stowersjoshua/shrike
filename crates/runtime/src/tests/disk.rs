@@ -4,12 +4,14 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use model::{Backend, BackendError, Edit, EditBatch, Scope, SyncPhase};
 
 use super::accounts::{Office, TOKEN};
 use super::{
-    Bench, engine, eventually, find, folder, is_failed, new_task, pause, ready, submit, until, wait,
+    Bench, engine, eventually, find, folder, is_failed, new_task, pause, ready, submit, until,
+    until_within, wait,
 };
 use crate::account::start_with;
 use crate::{AccountError, LocalBackend, Settings, Start};
@@ -71,8 +73,9 @@ fn what_was_answered_survives_when_the_process_is_killed() {
     for title in &saved {
         assert!(set.tasks.iter().any(|task| &task.title == title), "{title} is lost");
     }
-    // Then Wrike gets each of them once.
-    until(&backend, "all sent", || backend.unsent() == 0);
+    // Then Wrike gets each of them once. One that was on its way when the process was killed is not
+    // sent again for a minute, because it may still arrive.
+    until_within(Duration::from_secs(90), &backend, "all sent", || backend.unsent() == 0);
     let sim = bench.sim();
     let there: Vec<_> = sim.world().tasks().into_iter().filter_map(|task| task.title).collect();
     for title in &saved {
@@ -132,8 +135,16 @@ fn the_process_with_a_full_disk() {
 
     // Full from the beginning.
     let mut ballast = fs::File::create(dir.join("ballast")).unwrap();
-    for size in [4096, 1] {
-        while ballast.write_all(&vec![1; size]).is_ok() {}
+    // The database removed a file when it closed, and the system gives its space back a bit later.
+    let mut tries_without_space = 0;
+    while tries_without_space < 10 {
+        tries_without_space += 1;
+        for size in [4096, 1] {
+            while ballast.write_all(&vec![1; size]).is_ok() {
+                tries_without_space = 0;
+            }
+        }
+        pause(10);
     }
     let error = wait(start_with(settings(), engine)).unwrap_err();
     assert!(matches!(error, AccountError::DiskFull(_)), "{error:?}");

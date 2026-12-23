@@ -531,7 +531,8 @@ impl Run {
             }
         }
         let all = self.folders.clone();
-        Some(self.world.store.write(|tx| tx.apply_folders(&all, true)).unwrap().1)
+        let asked = self.world.store.next_request();
+        Some(self.world.store.write(|tx| tx.apply_folders(&all, true, asked)).unwrap().1)
     }
 
     /// Adds or removes a link in Wrike, then scans and loads what the scan found.

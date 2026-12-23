@@ -12,6 +12,7 @@ use store::{Slot, Value};
 pub(crate) fn same_value(slot: Slot, a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Text(a), Value::Text(b)) if slot == Slot::Description => same_markup(a, b),
+        (Value::Text(a), Value::Text(b)) if slot == Slot::Title => same_title(a, b),
         (Value::Text(a), Value::Text(b)) => a.trim() == b.trim(),
         (Value::Comment(Some(a)), Value::Comment(Some(b))) => same_markup(a, b),
         (Value::Schedule(a), Value::Schedule(b)) => same_schedule(a, b),
@@ -21,6 +22,19 @@ pub(crate) fn same_value(slot: Slot, a: &Value, b: &Value) -> bool {
         _ => a == b,
     }
 }
+
+pub(crate) fn same_title(a: &str, b: &str) -> bool {
+    a.trim() == b.trim() || is_plain_title(a, b) || is_plain_title(b, a)
+}
+
+/// Whether one title is what Wrike makes of the other one in the name of a folder: it puts a space in
+/// place of each comma. No folder of a real account had a slash or a double quote in its name either,
+/// while many tasks did, so those are taken to go the same way.
+fn is_plain_title(plain: &str, typed: &str) -> bool {
+    typed.contains(NOT_IN_FOLDERS) && plain.trim() == typed.replace(NOT_IN_FOLDERS, " ").trim()
+}
+
+const NOT_IN_FOLDERS: [char; 4] = [',', '/', '\\', '"'];
 
 pub(crate) fn same_markup(a: &str, b: &str) -> bool {
     a.trim() == b.trim() || Document::parse(a) == Document::parse(b)
@@ -92,7 +106,7 @@ pub(crate) fn kept_the_old(slot: Slot, old: &Value, wanted: &Value, shown: Optio
             | Value::Comment(_) => return None,
         })
     }
-    if slot == Slot::Description {
+    if slot == Slot::Description || same_value(slot, old, wanted) {
         return false;
     }
     let (Some(old), Some(wanted)) = (certain(old), certain(wanted)) else { return false };
@@ -155,6 +169,19 @@ mod tests {
         ] {
             assert!(same_markup(sent, returned), "{sent} and {returned}");
         }
+    }
+
+    #[test]
+    fn a_folder_name_without_its_commas_is_the_same() {
+        let same = |a: &str, b: &str| {
+            same_value(Slot::Title, &Value::Text(a.into()), &Value::Text(b.into()))
+        };
+        assert!(
+            same("Rigging, sails", "Rigging  sails") && same("Rigging  sails", "Rigging, sails")
+        );
+        assert!(same("Hull/keel,", "Hull keel"));
+        assert!(!same("Rigging, sails", "Rigging sails"), "somebody took the second space away");
+        assert!(!same("Rigging, sails", "Rigging; sails"));
     }
 
     #[test]

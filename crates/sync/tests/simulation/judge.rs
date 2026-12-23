@@ -17,6 +17,7 @@ impl Scenario {
         self.check_created();
         self.check_confirmed();
         self.check_overwritten();
+        self.check_folders();
     }
 
     /// Whether the user saw a title before typing another one, perhaps with some in between.
@@ -47,10 +48,10 @@ impl Scenario {
                 continue;
             }
             let field = match effect.entity {
-                Entity::Task => "title",
+                Entity::Task | Entity::Folder => "title",
                 Entity::Comment => "text",
                 Entity::Attachment => "name",
-                Entity::Dependency | Entity::Folder | Entity::Timelog => continue,
+                Entity::Dependency | Entity::Timelog => continue,
             };
             let value = effect.changes.iter().find(|change| change.field == field);
             let text = value.unwrap().to.as_str().unwrap().to_owned();

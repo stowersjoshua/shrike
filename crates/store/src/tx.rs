@@ -10,6 +10,7 @@ use rusqlite::{Connection, params};
 use crate::error::{Result, StoreError};
 use crate::ledger::Ledger;
 use crate::record::{Record, column, exists, group_code, run, value};
+use crate::tree::{closure, stored_closure};
 use crate::view::{CatalogCache, View};
 
 /// What a write changed. Publish it after the write returned.
@@ -239,6 +240,12 @@ impl<'a> Tx<'a> {
         // Before the tasks, which count them.
         while let Some(id) = self.work.comments.pop_first() {
             self.project_comment(id)?;
+        }
+        if self.work.tree {
+            // Whether a task can move into a folder depends on whether that is there.
+            let sql = "SELECT entity FROM outbox
+                       WHERE entity_kind = 0 AND state <= 4 AND edit ->> '$.AddFolder' IS NOT NULL";
+            self.work.tasks.extend(column::<i64>(self.conn, sql, [])?);
         }
         while let Some(id) = self.work.tasks.pop_first() {
             self.project_task(id)?;
@@ -482,37 +489,6 @@ pub(crate) fn descendants(
         open.extend(children.into_iter().filter(|id| found.insert(*id)));
     }
     Ok(found)
-}
-
-fn stored_closure(conn: &Connection) -> Result<HashSet<(i64, i64)>> {
-    let pairs = crate::record::collect(
-        conn,
-        "SELECT ancestor, descendant FROM folder_closure",
-        [],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )?;
-    Ok(pairs.into_iter().collect())
-}
-
-/// Every pair of a folder and one below it, the folder itself included.
-pub(crate) fn closure(conn: &Connection) -> Result<HashSet<(i64, i64)>> {
-    let mut parents: HashMap<i64, Vec<i64>> = HashMap::new();
-    let edges = crate::record::collect(conn, "SELECT child, parent FROM folder_edge", [], |row| {
-        Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
-    })?;
-    for (child, parent) in edges {
-        parents.entry(child).or_default().push(parent);
-    }
-    let mut out = HashSet::new();
-    for folder in column::<i64>(conn, "SELECT lid FROM folder", [])? {
-        let mut open = vec![folder];
-        out.insert((folder, folder));
-        while let Some(id) = open.pop() {
-            let above = parents.get(&id).into_iter().flatten().copied();
-            open.extend(above.filter(|parent| out.insert((*parent, folder))));
-        }
-    }
-    Ok(out)
 }
 
 pub(crate) fn task_differs(old: Option<&Task>, new: Option<&Task>) -> bool {

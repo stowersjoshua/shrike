@@ -78,8 +78,6 @@ macro_rules! conformance_tests {
             local_values_are_kept,
             synced_spaces_can_be_chosen,
             what_the_user_does_is_no_news,
-        }
-        $crate::conformance_tests! { @folders $make;
             new_folders_can_be_used_at_once,
             a_batch_can_use_the_folders_it_makes,
             folder_edits_show_in_the_catalog_at_once,
@@ -87,17 +85,6 @@ macro_rules! conformance_tests {
             undoing_a_new_folder_needs_it_to_be_empty,
             senseless_folder_edits_are_refused,
         }
-    };
-    (@folders $make:expr; $($check:ident,)*) => {
-        $(
-            #[test]
-            fn $check() {
-                let backend = ($make)();
-                // Delete this line, and with it `refuses_folders`, once the store can do it.
-                if $crate::conformance::refuses_folders(&*backend) { return }
-                $crate::conformance::$check(backend);
-            }
-        )*
     };
     (@each $make:expr; $($check:ident,)*) => {
         $(
