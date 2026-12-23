@@ -82,6 +82,9 @@ pub(crate) struct Push {
     pub slow_at: Option<Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
+    /// Tasks that came back and name links that were not read since. Those can have come back with
+    /// them, and until they are read, nobody knows which tasks move them.
+    pub restored: BTreeSet<TaskId>,
     /// How far Wrike's clock is ahead of ours, as the last quick answer to an edit showed.
     ahead: Option<SignedDuration>,
     /// Creates that were not found among the living tasks, and when that was asked.
@@ -221,6 +224,7 @@ impl Engine {
             }
             if matches!(intent.edit, Edit::RestoreTask(_)) {
                 self.push.restored_at = Some(self.now);
+                self.push.restored.insert(task);
             }
         }
         self.folders_settled(store, intent)?;
@@ -247,6 +251,8 @@ impl Engine {
         push.not_alive.retain(|id, _| line.contains(*id));
         self.folders.forget_settled(line);
         push.chains.tidy(line);
+        let unknown = &push.unknown_links;
+        push.restored.retain(|task| unknown.get(task).is_some_and(|links| !links.is_empty()));
         if push.notes.before.is_empty() {
             push.notes.ours.clear();
         }

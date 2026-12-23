@@ -484,6 +484,38 @@ fn a_new_title_does_not_hide_that_wrike_moved_the_task_late() {
     }
 }
 
+/// The same, but a colleague changes something and puts it back, so only the time of the task is
+/// different. If the task went exactly as far as the one before it, that was probably Wrike, and the
+/// user is asked. If it is somewhere else, a colleague put it there long after the move.
+#[test]
+fn a_change_that_cannot_be_seen_does_not_hide_that_wrike_moved_the_task_late() {
+    for by_colleague in [false, true] {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        let title = run.sim.world().task(&chain[1]).unwrap().title.unwrap();
+        run.sim.quirks().cascade_delay = Duration::from_secs(4);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        let moves = [(first, span(9, 9)), (second, span(12, 12))];
+        run.try_submit_all(moves.map(|(task, to)| Edit::SetSchedule(task, to)).to_vec()).unwrap();
+        run.pass_until(30, |run| run.pending() == 0);
+        run.offline = true;
+        run.step(Input::Network(false));
+        run.pass(1200);
+        assert_ne!(start_of(&run, &chain[1]), date(2026, 3, 12), "Wrike has moved it");
+        if by_colleague {
+            let day = date(2026, 3, 17);
+            run.sim.outside().set_dates(&chain[1], Dates::span(day, day)).unwrap();
+        } else {
+            run.sim.outside().set_title(&chain[1], "Another title").unwrap();
+            run.sim.outside().set_title(&chain[1], &title).unwrap();
+        }
+        run.pass(1200);
+        go_online(&mut run);
+        run.pass(900);
+        assert_eq!(asks_about(&run, &chain[1]), !by_colleague, "a colleague moved: {by_colleague}");
+    }
+}
+
 /// The user moves only the first of two linked tasks, and gives the second one dates a few seconds
 /// later. Wrike takes its time and moves the second one only then, away from where the user has just
 /// put it.

@@ -194,9 +194,13 @@ impl Line {
 
     /// Whether a task is about to come back from the recycle bin.
     pub fn is_restoring(&self) -> bool {
-        let restores = |intent: &Arc<Intent>| matches!(intent.edit, Edit::RestoreTask(_));
+        self.restoring().next().is_some()
+    }
+
+    /// The edits that bring tasks back, as long as they wait or are on their way.
+    pub fn restoring(&self) -> impl Iterator<Item = &Arc<Intent>> {
         let waiting = self.restores.iter().filter_map(|id| self.edits.get(id));
-        waiting.chain(self.away()).any(restores)
+        waiting.chain(self.away()).filter(|intent| matches!(intent.edit, Edit::RestoreTask(_)))
     }
 
     /// Whether an edit waits for something that could not be created. Only the user can go on

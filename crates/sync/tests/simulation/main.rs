@@ -207,6 +207,15 @@ fn regression_a_late_list_does_not_take_a_link_away() {
     simulate_all(linked_with_folders, &[301_551]);
 }
 
+/// Wrike moved a task late, and a colleague moved its folder before anybody looked; dates that the
+/// user had taken back were the ones that a colleague gave the task later; two linked tasks came back
+/// from the recycle bin one after the other, and the link with the second one; the user insisted on
+/// two dates of one task, last on the older ones.
+#[test]
+fn regression_dates_of_linked_tasks_are_those_of_the_user_or_there_is_a_question() {
+    simulate_all(linked_with_folders, &[700_699, 700_800, 700_819, 710_135]);
+}
+
 /// Tasks in a folder below one that is to be deleted; one of the two questions before a deletion
 /// that fails for long; a new folder that Wrike does not find yet while the clock is wrong; a new
 /// task that is given up after two moves; a question about a new folder that is deleted by then.
