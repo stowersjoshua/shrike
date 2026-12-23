@@ -341,6 +341,25 @@ fn an_account_that_nobody_can_read_is_set_aside_and_its_token_removed() {
 }
 
 #[test]
+fn closing_leaves_one_complete_file_even_if_a_view_is_still_asking() {
+    let bench = Bench::new();
+    let (accounts, backend) = bench.synced();
+    let (begun, begins) = std::sync::mpsc::channel();
+    let (_never, nothing) = std::sync::mpsc::channel::<()>();
+    let _answer = backend.readers().ask(move |_| {
+        begun.send(()).unwrap();
+        let _ = nothing.recv_timeout(Duration::from_millis(200));
+        Ok(())
+    });
+    begins.recv().unwrap();
+    wait(accounts.close()).unwrap();
+    let database = bench.data().join("wrike.sqlite");
+    assert!(database.exists());
+    // Otherwise the last edits would be missing in a copy of it.
+    assert!(!database.with_file_name("wrike.sqlite-wal").exists());
+}
+
+#[test]
 fn data_that_is_cut_off_or_newer_can_be_set_aside() {
     let bench = Bench::new();
     let (accounts, backend) = bench.synced();
