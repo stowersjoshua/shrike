@@ -151,6 +151,15 @@ impl Default for Timeouts {
     }
 }
 
+/// How much of a download is here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    /// Bytes.
+    pub done: u64,
+    /// `None` if the server did not say.
+    pub total: Option<u64>,
+}
+
 /// Sends requests to one account. Cheap to clone; clones share connections.
 ///
 /// It sends each request once: no retries, no rate limit. The engine decides those. It logs the
@@ -193,10 +202,20 @@ impl Client {
 
     /// Sends one request and waits for the answer.
     pub async fn send(&self, request: &Request) -> Result<Reply, NetError> {
+        self.send_and_tell(request, &|_| {}).await
+    }
+
+    /// Like [`Self::send`]. For a download, `tell` hears when the content begins and then after
+    /// each part of it that was written, so it should be quick. For anything else it hears nothing.
+    pub async fn send_and_tell(
+        &self,
+        request: &Request,
+        tell: &(dyn Fn(Progress) + Send + Sync),
+    ) -> Result<Reply, NetError> {
         let http = request.to_http()?;
         let started = Instant::now();
         let result = match &http.save_to {
-            Some(save_to) => self.download(request, &http, save_to).await,
+            Some(save_to) => self.download(request, &http, save_to, tell).await,
             None => self.exchange(request, &http).await,
         };
         let (method, endpoint) = (http.method.as_str(), http.endpoint());
@@ -259,6 +278,7 @@ impl Client {
         request: &Request,
         http: &HttpRequest,
         save_to: &Path,
+        tell: &(dyn Fn(Progress) + Send + Sync),
     ) -> Result<Reply, NetError> {
         let stall = self.timeouts.stall;
         let mut url = self.host.url(http)?;
@@ -269,7 +289,7 @@ impl Client {
                 if !response.status().is_success() {
                     return within_all(stall, read(request, response)).await;
                 }
-                return self.save(response, save_to).await;
+                return self.save(response, save_to, tell).await;
             }
             let target = header(response.headers(), &LOCATION).and_then(|to| url.join(to).ok());
             url = match target {
@@ -283,12 +303,17 @@ impl Client {
     }
 
     /// Writes next to the target first, so that a broken download never looks complete.
-    async fn save(&self, response: Response, save_to: &Path) -> Result<Reply, NetError> {
+    async fn save(
+        &self,
+        response: Response,
+        save_to: &Path,
+        tell: &(dyn Fn(Progress) + Send + Sync),
+    ) -> Result<Reply, NetError> {
         let mut part = OsString::from(save_to);
         part.push(".part");
         let part = PathBuf::from(part);
         let result = async {
-            let size = self.write(response, &part).await?;
+            let size = self.write(response, &part, tell).await?;
             fs::rename(&part, save_to).await.map_err(not_saved)?;
             Ok(Reply::Saved { size })
         }
@@ -300,16 +325,23 @@ impl Client {
         result
     }
 
-    async fn write(&self, mut response: Response, part: &Path) -> Result<u64, NetError> {
+    async fn write(
+        &self,
+        mut response: Response,
+        part: &Path,
+        tell: &(dyn Fn(Progress) + Send + Sync),
+    ) -> Result<u64, NetError> {
         let mut options = File::options();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         options.mode(0o600);
         let mut file = options.open(part).await.map_err(not_saved)?;
-        let mut size = 0;
+        let (mut size, total) = (0, response.content_length());
+        tell(Progress { done: 0, total });
         while let Some(chunk) = within(self.timeouts.stall, response.chunk()).await? {
             file.write_all(&chunk).await.map_err(not_saved)?;
             size += chunk.len() as u64;
+            tell(Progress { done: size, total });
         }
         file.sync_all().await.map_err(not_saved)?;
         Ok(size)

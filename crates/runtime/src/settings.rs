@@ -14,6 +14,11 @@ const SIMULATOR: &str = "SHRIKE_SIM";
 /// The token of the simulator, if it is not the usual one.
 const SIMULATOR_TOKEN: &str = "SHRIKE_SIM_TOKEN";
 
+/// How many bytes of files to keep until the user chooses. As much as one person's files of four
+/// years take.
+const CACHE_LIMIT: u64 = 500_000_000;
+const GLANCE: Duration = Duration::from_secs(3600);
+
 /// Where a message bus is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Bus {
@@ -60,6 +65,8 @@ pub struct Settings {
     pub(crate) system_bus: Bus,
     pub(crate) keyring: Patience,
     pub(crate) cache_limit: u64,
+    /// How often to see whether a day has passed since old files were deleted.
+    pub(crate) glance: Duration,
     pub(crate) timeouts: Timeouts,
 }
 
@@ -96,7 +103,8 @@ impl Settings {
             session_bus: Bus::Usual,
             system_bus: Bus::Usual,
             keyring: Patience::default(),
-            cache_limit: 1 << 30,
+            cache_limit: CACHE_LIMIT,
+            glance: GLANCE,
             timeouts: Timeouts::default(),
         };
         match simulator {
@@ -119,7 +127,8 @@ impl Settings {
             session_bus: Bus::None,
             system_bus: Bus::None,
             keyring: Patience::default(),
-            cache_limit: 1 << 30,
+            cache_limit: CACHE_LIMIT,
+            glance: GLANCE,
             timeouts: Timeouts::default(),
         }
     }
@@ -160,7 +169,14 @@ impl Settings {
         self
     }
 
-    /// How many bytes of downloaded files to keep. 1 GiB if not set.
+    /// For testing what happens once a day.
+    #[cfg(test)]
+    pub(crate) fn with_glance(mut self, glance: Duration) -> Self {
+        self.glance = glance;
+        self
+    }
+
+    /// How many bytes of files to keep until the user chooses something else. 500 MB if not set.
     pub fn with_cache_limit(mut self, bytes: u64) -> Self {
         self.cache_limit = bytes;
         self

@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Edit, EditBatch, EditId, Event,
-    FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery,
-    SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, DownloadProgress, EditBatch,
+    EditId, Event, FileUse, FolderCounts, FolderId, News, Receipt, Reply, Resolution, Scope,
+    SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
-use store::{ChangeSet, Entity, Store, StoreError};
+use store::{ChangeSet, Store, StoreError};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::task::AbortHandle;
@@ -20,14 +20,14 @@ use tokio::task::AbortHandle;
 use crate::carrier::Carrier;
 use crate::disk::Lock;
 use crate::engine::{Input, Maker, SPACES_CHOSEN};
-use crate::files::{Downloads, Form, Kept};
+use crate::files::{Downloads, Form, Keeper, Kept, fetch_ahead};
 use crate::queue::{Lane, Queue};
 use crate::readers::{self, Readers};
 use crate::secrets::Prompt;
 use crate::settings::Settings;
 use crate::shared::Shared;
 use crate::working::Working;
-use crate::writer::{Command, Done, Writer, write};
+use crate::writer::{Command, Done, Notes, Writer, write};
 use crate::{AccountError, answer, clock, disk, signals};
 
 /// The longest pause, as a multiple of the first one, before asking a keyring again that is there
@@ -47,6 +47,9 @@ fn pause_after(why: &AccountError, silent: u32, first: Duration) -> Option<Durat
         _ => None,
     }
 }
+
+/// How many bytes files may take, if the user has chosen that.
+const FILE_LIMIT: &str = "runtime/file-limit";
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -127,15 +130,26 @@ impl LocalBackend {
 
         let to_engine = queue.clone();
         let is_local = place.is_local;
-        let listening = tokio.spawn(signals::listen(settings.system_bus.clone(), move |input| {
+        let tell = move |input| {
             if !(is_local && matches!(input, Input::Network(_))) {
                 to_engine.add(Lane::Rest, Command::Tell(input));
             }
-        }));
+        };
+        let told = shared.clone();
+        let tell_metered = move |is_metered| told.set_metered(is_metered);
+        let bus = settings.system_bus.clone();
+        let listening = tokio.spawn(signals::listen(bus, tell, tell_metered));
+
         let working = Arc::new(Working::default());
-        let downloads = Downloads::new(place.cache, settings.cache_limit, working.clone());
+        let notes = Notes(queue.clone());
+        let chosen = notes.load(FILE_LIMIT).await.ok().flatten().and_then(|text| text.parse().ok());
+        let limit = chosen.unwrap_or(settings.cache_limit);
+        let (to_ask, to_know) = (readers.clone(), shared.clone());
+        let downloads = Downloads::new(place.cache, limit, to_ask, to_know, working.clone());
         let downloads = Arc::new(downloads);
-        downloads.trim_later();
+        let ahead = tokio.spawn(fetch_ahead(downloads.clone()));
+        let keeper = Keeper { downloads: downloads.clone(), glance: settings.glance, notes };
+        let keeping = tokio.spawn(keeper.run());
         Ok(Self(Arc::new(Inner {
             shared,
             queue,
@@ -145,7 +159,7 @@ impl LocalBackend {
             working,
             tokio,
             threads: Mutex::new(threads),
-            tasks: Mutex::new(vec![listening.abort_handle()]),
+            tasks: Mutex::new([listening, ahead, keeping].map(|task| task.abort_handle()).into()),
             token_wanted: Arc::default(),
             keyring_pause: settings.keyring.pause,
         })))
@@ -249,33 +263,6 @@ impl LocalBackend {
         reply
     }
 
-    fn file(&self, id: AttachmentId, form: Form) -> Reply<PathBuf> {
-        let inner = self.0.clone();
-        let place = inner.readers.ask(move |reader| {
-            reader.read(|view| {
-                if let Some(remote) = view.remote_id(Entity::Attachment(id))? {
-                    return Ok(Source::Remote(remote));
-                }
-                let here = view.uploads()?.into_iter().find_map(|intent| match intent.edit {
-                    Edit::AddAttachment { path, .. } if intent.entity == Entity::Attachment(id) => {
-                        Some(path)
-                    }
-                    _ => None,
-                });
-                // Not in Wrike yet, so the file it is made from is the only one.
-                here.filter(|path| path.exists()).map(Source::Here).ok_or(StoreError::NotFound)
-            })
-        });
-        self.spawn(async move {
-            match place.await? {
-                Source::Here(path) => Ok(path),
-                Source::Remote(remote) => {
-                    inner.downloads.get(inner.shared.client(), id, remote, form).await
-                }
-            }
-        })
-    }
-
     /// Runs it on the runtime, so that it goes on even if nobody waits for the answer, but not
     /// after closing.
     fn spawn<T: Send + 'static>(
@@ -292,12 +279,6 @@ impl LocalBackend {
         }
         reply
     }
-}
-
-/// Where the content of an attachment is.
-enum Source {
-    Here(PathBuf),
-    Remote(api::Id),
 }
 
 impl Inner {
@@ -376,6 +357,10 @@ impl Backend for LocalBackend {
     }
 
     fn set_viewing(&self, scope: Option<Scope>, task: Option<TaskId>) {
+        if *self.0.shared.viewing().borrow() != task {
+            // At once. The files of the new one are fetched when the engine has heard of it.
+            self.0.shared.set_viewing(None);
+        }
         self.command(Command::Tell(Input::Viewing(scope, task)));
     }
 
@@ -396,11 +381,42 @@ impl Backend for LocalBackend {
     }
 
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {
-        self.file(attachment, Form::Whole)
+        self.0.downloads.get(attachment, Form::Whole)
+    }
+
+    fn attachment_progress(&self, attachment: AttachmentId) -> Receiver<DownloadProgress> {
+        self.0.downloads.follow(attachment)
     }
 
     fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {
-        self.file(attachment, Form::Preview)
+        self.0.downloads.get(attachment, Form::Preview)
+    }
+
+    fn file_use(&self) -> Reply<FileUse> {
+        let downloads = self.0.downloads.clone();
+        self.spawn(async move { downloads.usage().await })
+    }
+
+    fn set_file_limit(&self, bytes: u64) -> Reply<FileUse> {
+        let downloads = self.0.downloads.clone();
+        // Both at once, so that the last of several calls counts, now and after a restart.
+        downloads.set_limit(bytes);
+        let saved = self.save_local(FILE_LIMIT.to_owned(), bytes.to_string());
+        self.spawn(async move {
+            saved.await?;
+            downloads.trim().await?;
+            downloads.usage().await
+        })
+    }
+
+    fn forget_files(&self) -> Reply<FileUse> {
+        let downloads = self.0.downloads.clone();
+        // Otherwise the rest of what is being fetched ahead would come after it.
+        self.0.shared.set_viewing(None);
+        self.spawn(async move {
+            downloads.clear().await?;
+            downloads.usage().await
+        })
     }
 
     fn keep_file(&self, name: String, bytes: Vec<u8>) -> Reply<PathBuf> {

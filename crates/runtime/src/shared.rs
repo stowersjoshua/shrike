@@ -1,13 +1,16 @@
 //! What the threads of a backend know together: the last status, the catalog, who listens.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use api::Client;
+use api::wire::{Attachment, AttachmentType};
+use api::{Client, Id};
 use async_channel::{Receiver, Sender, WeakReceiver};
 use jiff::Timestamp;
-use model::{Catalog, Changes, Event, SyncPhase, SyncStatus};
+use model::{Catalog, Changes, Event, SyncPhase, SyncStatus, TaskId};
+use tokio::sync::watch;
 
 /// More events than a view that is only slow leaves waiting.
 const TOO_MANY: usize = 1000;
@@ -21,6 +24,14 @@ pub(crate) struct Shared {
     /// `None` until there is a token.
     client: Mutex<Option<Client>>,
     closed: AtomicBool,
+    /// The open task. The engine heard of it first.
+    viewing: watch::Sender<Option<TaskId>>,
+    /// Whether the engine waits for an answer that matters now.
+    syncing: watch::Sender<bool>,
+    /// Whether the connection costs money. `None` until somebody could have told.
+    metered: watch::Sender<Option<bool>>,
+    /// Attachments that another service keeps, as far as Wrike has listed them since the start.
+    elsewhere: Mutex<HashSet<Id>>,
 }
 
 impl fmt::Debug for Shared {
@@ -93,6 +104,14 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn set<T: PartialEq>(place: &watch::Sender<T>, new: T) {
+    place.send_if_modified(|now| {
+        let is_new = *now != new;
+        *now = new;
+        is_new
+    });
+}
+
 impl Shared {
     pub(crate) fn new() -> Self {
         Self {
@@ -108,6 +127,10 @@ impl Shared {
             listeners: Mutex::default(),
             client: Mutex::default(),
             closed: AtomicBool::new(false),
+            viewing: watch::Sender::default(),
+            syncing: watch::Sender::default(),
+            metered: watch::Sender::default(),
+            elsewhere: Mutex::default(),
         }
     }
 
@@ -176,6 +199,43 @@ impl Shared {
     pub(crate) fn set_client(&self, client: Option<Client>) {
         let mut current = lock(&self.client);
         *current = client.filter(|_| !self.is_closed());
+    }
+
+    pub(crate) fn viewing(&self) -> watch::Receiver<Option<TaskId>> {
+        self.viewing.subscribe()
+    }
+
+    pub(crate) fn set_viewing(&self, task: Option<TaskId>) {
+        set(&self.viewing, task);
+    }
+
+    pub(crate) fn syncing(&self) -> watch::Receiver<bool> {
+        self.syncing.subscribe()
+    }
+
+    pub(crate) fn set_syncing(&self, is_syncing: bool) {
+        set(&self.syncing, is_syncing);
+    }
+
+    pub(crate) fn metered(&self) -> watch::Receiver<Option<bool>> {
+        self.metered.subscribe()
+    }
+
+    pub(crate) fn set_metered(&self, is_metered: bool) {
+        set(&self.metered, Some(is_metered));
+    }
+
+    /// Whether the content is not in Wrike, so that it cannot be downloaded.
+    pub(crate) fn is_elsewhere(&self, attachment: &Id) -> bool {
+        lock(&self.elsewhere).contains(attachment)
+    }
+
+    /// The database keeps no kinds, but Wrike lists the files whenever their task is opened.
+    pub(crate) fn note_kinds(&self, files: &[Attachment]) {
+        let is_elsewhere = |file: &&Attachment| {
+            file.kind.as_ref().is_some_and(|kind| *kind != AttachmentType::Wrike)
+        };
+        lock(&self.elsewhere).extend(files.iter().filter(is_elsewhere).map(|file| file.id.clone()));
     }
 
     pub(crate) fn close(&self) {

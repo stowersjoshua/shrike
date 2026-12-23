@@ -139,7 +139,7 @@ impl Sim {
     pub fn exchange(&mut self, request: &Request, files: &mut dyn Files) -> Answer {
         self.requests += 1;
         let no = self.requests;
-        let fault = self.faults.pick(no, is_write(request));
+        let fault = self.faults.pick(no, request);
         let result = self.answer(no, request, fault, files);
         self.log.push(Entry {
             no,

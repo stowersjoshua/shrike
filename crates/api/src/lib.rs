@@ -29,7 +29,7 @@ mod time;
 pub mod wire;
 
 #[cfg(feature = "http")]
-pub use client::{Client, Host, SetupError, Timeouts, Token};
+pub use client::{Client, Host, Progress, SetupError, Timeouts, Token};
 pub use error::{ErrorCode, NetError};
 pub use id::Id;
 pub use reply::{Page, Reply};

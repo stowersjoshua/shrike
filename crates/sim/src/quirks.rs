@@ -154,6 +154,9 @@ quirks! {
         rate_limit: Option<RateLimit> = Some(RateLimit { requests: 400, per: Duration::from_secs(60) }),
         /// The normal value of [`Answer::took`](crate::Answer::took). Default: 0.35 s, as observed.
         answer_time: Duration = Duration::from_millis(350),
+        /// Over HTTP, a download pauses for this long after every 64 KiB, like a slow line.
+        /// Default: it does not. Not part of [`Quirks::random`].
+        download_pause: Duration = Duration::ZERO,
     }
 }
 

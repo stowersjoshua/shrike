@@ -1,56 +1,177 @@
 //! Files of attachments: downloaded ones, which can go at any time, and pasted ones, which stay
 //! until Wrike has them.
+//!
+//! The rules are in `docs/adr/2026-12-22-files-stay-while-they-are-used.md`.
 
-use std::collections::{HashMap, HashSet};
-use std::fs::{self, File, FileTimes, Permissions};
+mod ahead;
+mod pace;
+mod pasted;
+mod shelf;
+
+use std::collections::HashMap;
 use std::io;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::Instant;
 
 use api::request::PreviewSize;
 use api::{Client, Id, NetError, Reply, Request};
-use model::{Attachment, AttachmentId, BackendError, safe_file_name};
+use async_channel::{Receiver, Sender};
+use model::{Attachment, AttachmentId, BackendError, DownloadProgress, Edit, FileUse};
+use store::{Entity, StoreError};
+use tokio::runtime::Handle;
+use tokio::sync::{Notify, watch};
+use tokio::task::AbortHandle;
 
-use crate::disk;
+use crate::readers::Readers;
+use crate::shared::Shared;
 use crate::working::Working;
+use crate::{answer, disk};
+use pace::Pace;
+use shelf::Shelf;
 
-/// A pasted file that no edit names is deleted after this time. Until then, undoing and redoing
-/// can still bring its edit back, so this is longer than [`sync::HISTORY`].
-const FORGOTTEN: Duration = Duration::from_secs(31 * 24 * 3600);
-/// Somebody who got the path of a file opens it within this time.
-const HANDED_OUT: Duration = Duration::from_secs(5 * 60);
+#[cfg(test)]
+pub(crate) use ahead::LOOKED;
+pub(crate) use ahead::{Keeper, fetch_ahead};
+pub(crate) use pasted::Kept;
 
 fn storage(error: impl std::fmt::Display) -> BackendError {
     BackendError::Storage(error.to_string())
 }
 
-#[derive(Clone, Copy, Debug)]
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Form {
     Whole,
     Preview,
 }
 
-/// Copies of what Wrike has. Each is in a directory named after its id in Wrike, because names
-/// repeat, and ids on this computer start again when the database is lost.
+/// Where the content of an attachment is.
+enum Source {
+    Here(PathBuf),
+    Remote(Id),
+}
+
+type Outcome = Result<PathBuf, BackendError>;
+
+/// Copies of what Wrike has.
 ///
-/// A download is made in a directory of its own and moved when it is complete.
-#[derive(Debug)]
+/// Whoever wants a file that is on its way waits for it instead of asking again. When nobody waits
+/// any more, the download is given up. It is made in a directory of its own and moved when it is
+/// complete.
 pub(crate) struct Downloads {
-    dir: PathBuf,
+    shelf: Shelf,
     /// In bytes.
-    limit: u64,
-    /// Names from the details that views asked for.
-    names: Mutex<HashMap<AttachmentId, String>>,
-    /// Whoever wants a file that is being downloaded waits for it instead of asking again.
-    running: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
-    /// Held while a file is chosen, to be handed out or to be deleted.
-    choice: Mutex<()>,
+    limit: AtomicU64,
+    /// Names and sizes from the details that views asked for.
+    known: Mutex<HashMap<AttachmentId, (String, Option<u64>)>>,
+    running: Mutex<HashMap<(AttachmentId, Form), Running>>,
+    /// Something that the user asked for may be done.
+    ended: Notify,
+    pace: Mutex<Pace>,
     /// Counts the downloads.
     next: AtomicU64,
+    readers: Readers,
+    shared: Arc<Shared>,
     working: Arc<Working>,
+    tokio: Handle,
+}
+
+struct Running {
+    waiting: Weak<Waiting>,
+    state: Arc<State>,
+}
+
+impl Running {
+    fn is_wanted(&self) -> bool {
+        self.waiting.strong_count() > 0 && self.state.is_wanted()
+    }
+}
+
+/// Everybody who waits for a file has a clone. The last one that is dropped gives it up.
+pub(crate) struct Waiting {
+    outcome: watch::Receiver<Option<Outcome>>,
+    work: AbortHandle,
+    state: Arc<State>,
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.work.abort();
+    }
+}
+
+impl Waiting {
+    async fn outcome(&self) -> Outcome {
+        let mut outcome = self.outcome.clone();
+        let given = outcome.wait_for(Option::is_some).await.ok().and_then(|given| given.clone());
+        given.unwrap_or_else(|| Err(answer::gone()))
+    }
+}
+
+/// What others see of a download.
+#[derive(Default)]
+struct State {
+    /// Whether the user asked for it. Changes only while [`Downloads::running`] is locked.
+    wanted: AtomicBool,
+    told: Mutex<Told>,
+}
+
+#[derive(Default)]
+struct Told {
+    now: Option<DownloadProgress>,
+    listeners: Vec<Sender<DownloadProgress>>,
+    is_over: bool,
+}
+
+impl State {
+    fn is_wanted(&self) -> bool {
+        self.wanted.load(Ordering::Relaxed)
+    }
+
+    fn tell(&self, now: DownloadProgress) {
+        let mut told = lock(&self.told);
+        if told.now != Some(now) {
+            told.now = Some(now);
+            told.listeners.retain(|listener| listener.force_send(now).is_ok());
+        }
+    }
+
+    fn follow(&self) -> Receiver<DownloadProgress> {
+        let (sender, receiver) = async_channel::bounded(1);
+        let mut told = lock(&self.told);
+        if !told.is_over {
+            if let Some(now) = told.now {
+                let _ = sender.try_send(now);
+            }
+            told.listeners.push(sender);
+        }
+        receiver
+    }
+}
+
+/// Tidies up after a download, however it ended.
+struct Ending {
+    downloads: Arc<Downloads>,
+    state: Arc<State>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let is_other = |running: &Running| !Arc::ptr_eq(&running.state, &self.state);
+        lock(&self.downloads.running).retain(|_, running| is_other(running));
+        let listeners = {
+            let mut told = lock(&self.state.told);
+            told.is_over = true;
+            std::mem::take(&mut told.listeners)
+        };
+        drop(listeners);
+        self.downloads.ended.notify_one();
+    }
 }
 
 /// The directory of a download that is not complete. Goes with everything in it, also when the
@@ -67,178 +188,245 @@ impl Drop for Unfinished {
 
 impl Downloads {
     /// Waits for the disk, to delete what a crash left of downloads.
-    pub(crate) fn new(dir: PathBuf, limit: u64, working: Arc<Working>) -> Self {
-        let this = Self {
-            dir,
-            limit,
-            names: Mutex::default(),
+    pub(crate) fn new(
+        dir: PathBuf,
+        limit: u64,
+        readers: Readers,
+        shared: Arc<Shared>,
+        working: Arc<Working>,
+    ) -> Self {
+        let shelf = Shelf::new(dir);
+        drop(Unfinished(shelf.unfinished()));
+        Self {
+            shelf,
+            limit: AtomicU64::new(limit),
+            known: Mutex::default(),
             running: Mutex::default(),
-            choice: Mutex::default(),
+            ended: Notify::new(),
+            pace: Mutex::new(Pace::new(Instant::now())),
             next: AtomicU64::new(0),
+            readers,
+            shared,
             working,
-        };
-        drop(Unfinished(this.unfinished()));
-        this
-    }
-
-    fn unfinished(&self) -> PathBuf {
-        self.dir.join("partial")
+            tokio: Handle::current(),
+        }
     }
 
     pub(crate) fn remember(&self, attachments: &[Attachment]) {
-        let mut names = lock(&self.names);
-        names.extend(attachments.iter().map(|file| (file.id, file.name.clone())));
+        let mut known = lock(&self.known);
+        known.extend(attachments.iter().map(|file| (file.id, (file.name.clone(), file.size))));
     }
 
-    pub(crate) async fn get(
+    /// The path of the file for somebody who opens it. The work begins now.
+    pub(crate) fn get(self: &Arc<Self>, id: AttachmentId, form: Form) -> model::Reply<PathBuf> {
+        let waiting = self.want(id, form, true);
+        Box::pin(async move {
+            match waiting {
+                Some(waiting) => waiting.outcome().await,
+                None => Err(answer::gone()),
+            }
+        })
+    }
+
+    /// How far it is, for whoever waits for the whole file.
+    pub(crate) fn follow(&self, id: AttachmentId) -> Receiver<DownloadProgress> {
+        match lock(&self.running).get(&(id, Form::Whole)) {
+            Some(running) if running.waiting.strong_count() > 0 => running.state.follow(),
+            _ => async_channel::bounded(1).1,
+        }
+    }
+
+    /// Joins those who wait for the file, or begins to look for it. `None` after closing.
+    fn want(
         self: &Arc<Self>,
-        client: Option<Client>,
         id: AttachmentId,
-        remote: Id,
         form: Form,
-    ) -> Result<PathBuf, BackendError> {
-        let kind = match form {
-            Form::Whole => "files",
-            Form::Preview => "previews",
-        };
-        let place = self.dir.join(kind).join(safe_file_name(remote.as_str()));
-        let turn = lock(&self.running).entry(place.clone()).or_default().clone();
-        let result = {
-            let _turn = turn.lock().await;
-            self.find_or_load(client, id, remote, form, &place).await
-        };
-        drop(turn);
-        lock(&self.running).retain(|_, turn| Arc::strong_count(turn) > 1);
-        result
+        is_wanted: bool,
+    ) -> Option<Arc<Waiting>> {
+        let mut running = lock(&self.running);
+        if let Some(waiting) = running.get(&(id, form)).and_then(|one| one.waiting.upgrade()) {
+            waiting.state.wanted.fetch_or(is_wanted, Ordering::Relaxed);
+            return Some(waiting);
+        }
+        let shift = self.working.begin()?;
+        let state = Arc::new(State { wanted: AtomicBool::new(is_wanted), ..State::default() });
+        let ending = Ending { downloads: self.clone(), state: state.clone() };
+        let (outcome, given) = watch::channel(None);
+        let source = self.source(id);
+        let work = self.tokio.spawn(async move {
+            let ending = ending;
+            let (this, state) = (&ending.downloads, &ending.state);
+            let found = shift.until_over(this.find_or_load(id, form, source, state)).await;
+            if let Some(found) = found {
+                outcome.send_replace(Some(found));
+            }
+        });
+        let work = work.abort_handle();
+        let waiting = Arc::new(Waiting { outcome: given, work, state: state.clone() });
+        // Still under the lock, which the work needs to end.
+        running.insert((id, form), Running { waiting: Arc::downgrade(&waiting), state });
+        Some(waiting)
+    }
+
+    fn source(&self, id: AttachmentId) -> model::Reply<Source> {
+        self.readers.ask(move |reader| {
+            reader.read(|view| {
+                if let Some(remote) = view.remote_id(Entity::Attachment(id))? {
+                    return Ok(Source::Remote(remote));
+                }
+                let here = view.uploads()?.into_iter().find_map(|intent| match intent.edit {
+                    Edit::AddAttachment { path, .. } if intent.entity == Entity::Attachment(id) => {
+                        Some(path)
+                    }
+                    _ => None,
+                });
+                // Not in Wrike yet, so the file it is made from is the only one.
+                here.filter(|path| path.exists()).map(Source::Here).ok_or(StoreError::NotFound)
+            })
+        })
     }
 
     async fn find_or_load(
         self: &Arc<Self>,
-        client: Option<Client>,
         id: AttachmentId,
-        remote: Id,
         form: Form,
-        place: &Path,
-    ) -> Result<PathBuf, BackendError> {
-        if let Some(path) = self.hand_out(place) {
-            return Ok(path);
-        }
-        let client = client.ok_or(BackendError::Offline)?;
-        let known = lock(&self.names).get(&id).cloned();
-        let name = match (form, known) {
-            (Form::Preview, _) => "preview".to_owned(),
-            (Form::Whole, Some(name)) => name,
-            (Form::Whole, None) => ask_name(&client, &remote).await?,
+        source: model::Reply<Source>,
+        state: &Arc<State>,
+    ) -> Outcome {
+        let remote = match source.await? {
+            Source::Here(path) => return Ok(path),
+            Source::Remote(remote) => remote,
         };
-        let number = self.next.fetch_add(1, Ordering::Relaxed);
-        let unfinished = Unfinished(self.unfinished().join(number.to_string()));
-        disk::private_dir(&unfinished.0).map_err(storage)?;
-        let name = safe_file_name(&name);
-        let made = unfinished.0.join(&name);
-        let save_to = made.clone();
-        let request = match form {
-            Form::Whole => Request::DownloadAttachment { id: remote, save_to },
-            Form::Preview => {
-                Request::DownloadPreview { id: remote, size: PreviewSize::W400, save_to }
+        let mut is_new = false;
+        loop {
+            let is_wanted = state.is_wanted();
+            let Some(path) = self.shelf.hand_out(&remote, form, is_wanted) else {
+                self.load(id, form, &remote, state).await?;
+                is_new = true;
+                continue;
+            };
+            // If somebody opened it meanwhile, it has to be handed out to them as well.
+            if self.is_done((id, form), state, is_wanted) {
+                if is_new {
+                    self.trim_later();
+                }
+                return Ok(path);
+            }
+        }
+    }
+
+    /// Lets nobody join any more, unless the user has done so since `was_wanted` was read.
+    fn is_done(&self, what: (AttachmentId, Form), state: &State, was_wanted: bool) -> bool {
+        let mut running = lock(&self.running);
+        let is_done = state.is_wanted() == was_wanted;
+        if is_done {
+            running.remove(&what);
+        }
+        is_done
+    }
+
+    async fn load(
+        &self,
+        id: AttachmentId,
+        form: Form,
+        remote: &Id,
+        state: &State,
+    ) -> Result<(), BackendError> {
+        let client = self.shared.client().ok_or(BackendError::Offline)?;
+        let known = lock(&self.known).get(&id).cloned();
+        let (name, size) = match (form, known) {
+            (Form::Preview, _) => ("preview".to_owned(), None),
+            (Form::Whole, Some(known)) => known,
+            (Form::Whole, None) => {
+                lock(&self.pace).spend(Instant::now());
+                ask_name(&client, remote).await?
             }
         };
-        client.send(&request).await.map_err(|error| explain(&error))?;
-        // Changes to the copy would be lost, so programs should offer to save elsewhere.
-        fs::set_permissions(&made, Permissions::from_mode(0o400)).map_err(storage)?;
-        let path = place.join(name);
-        {
-            let _choice = lock(&self.choice);
-            disk::private_dir(place).and_then(|()| fs::rename(&made, &path)).map_err(storage)?;
+        state.tell(DownloadProgress { done: 0, total: size });
+        let number = self.next.fetch_add(1, Ordering::Relaxed);
+        let unfinished = Unfinished(self.shelf.unfinished().join(number.to_string()));
+        disk::private_dir(&unfinished.0).map_err(storage)?;
+        let made = unfinished.0.join(model::safe_file_name(&name));
+        let (id, save_to) = (remote.clone(), made.clone());
+        let request = match form {
+            Form::Whole => Request::DownloadAttachment { id, save_to },
+            Form::Preview => Request::DownloadPreview { id, size: PreviewSize::W400, save_to },
+        };
+        let tell = |now: api::Progress| {
+            state.tell(DownloadProgress { done: now.done, total: now.total.or(size) });
+        };
+        lock(&self.pace).spend(Instant::now());
+        if let Err(error) = client.send_and_tell(&request, &tell).await {
+            if let NetError::Status { code: 429, retry_after, .. } = &error {
+                lock(&self.pace).pause(Instant::now(), *retry_after);
+            }
+            return Err(explain(&error));
         }
-        self.trim_later();
-        Ok(path)
+        self.shelf.keep(&made, remote, form).map_err(storage)
     }
 
-    /// The file, if it is here. From now on it counts as used.
-    fn hand_out(&self, place: &Path) -> Option<PathBuf> {
-        let _choice = lock(&self.choice);
-        let path = entries(place).ok()?.pop()?;
-        touch(&path);
-        Some(path)
+    /// Whether something is on its way that the user asked for.
+    fn is_wanted(&self) -> bool {
+        lock(&self.running).values().any(Running::is_wanted)
     }
 
-    /// Deletes what was not used for longest, if there is too much.
-    pub(crate) fn trim_later(self: &Arc<Self>) {
-        let (this, shift) = (self.clone(), self.working.begin());
-        tokio::task::spawn_blocking(move || {
-            // Until this is done, nobody removes the directory.
-            let Some(_shift) = shift else { return };
-            if let Err(error) = this.trim() {
-                tracing::warn!(kind = ?error.kind(), "the cache of files could not be trimmed");
+    fn limit(&self) -> u64 {
+        self.limit.load(Ordering::Relaxed)
+    }
+
+    /// Counts at once. [`Self::trim`] deletes what is too much then.
+    pub(crate) fn set_limit(&self, bytes: u64) {
+        self.limit.store(bytes, Ordering::Relaxed);
+    }
+
+    pub(crate) async fn usage(self: &Arc<Self>) -> Result<FileUse, BackendError> {
+        let (files, bytes) = self.on_disk(|this| this.shelf.usage()).await?;
+        Ok(FileUse { files, bytes, limit: self.limit() })
+    }
+
+    /// Deletes what is too much.
+    pub(crate) async fn trim(self: &Arc<Self>) -> Result<(), BackendError> {
+        self.on_disk(|this| this.shelf.trim(this.limit())).await
+    }
+
+    pub(crate) async fn clear(self: &Arc<Self>) -> Result<(), BackendError> {
+        self.on_disk(|this| this.shelf.clear()).await
+    }
+
+    fn trim_later(self: &Arc<Self>) {
+        let this = self.clone();
+        self.tokio.spawn(async move {
+            if this.trim().await.is_err() {
+                tracing::warn!("the cache of files could not be trimmed");
             }
         });
     }
 
-    fn trim(&self) -> io::Result<()> {
-        let mut files = Vec::new();
-        for kind in ["files", "previews"] {
-            for place in entries(&self.dir.join(kind))? {
-                for path in entries(&place)? {
-                    // It may be gone by now.
-                    let Ok(about) = fs::metadata(&path) else { continue };
-                    files.push((about.modified()?, about.len(), path));
-                }
-            }
-        }
-        let mut total: u64 = files.iter().map(|(_, size, _)| size).sum();
-        files.sort_unstable();
-        // The newest one stays even if it is too large, because somebody is about to open it.
-        files.pop();
-        for (_, size, path) in files {
-            if total <= self.limit {
-                break;
-            }
-            let _choice = lock(&self.choice);
-            // Somebody may have asked for it since the list was made.
-            if was_just_handed_out(&path) {
-                continue;
-            }
-            disk::remove_file(&path)?;
-            let _ = path.parent().map(fs::remove_dir);
-            total -= size;
-        }
-        Ok(())
+    /// Runs it where waiting for the disk holds up nobody. Until it is done, nobody removes the
+    /// directory.
+    async fn on_disk<T: Send + 'static>(
+        self: &Arc<Self>,
+        work: impl FnOnce(&Self) -> io::Result<T> + Send + 'static,
+    ) -> Result<T, BackendError> {
+        let (this, shift) = (self.clone(), self.working.begin().ok_or_else(answer::gone)?);
+        let work = self.tokio.spawn_blocking(move || {
+            let result = work(&this);
+            drop(shift);
+            result
+        });
+        work.await.map_err(storage)?.map_err(storage)
     }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn entries(dir: &Path) -> io::Result<Vec<PathBuf>> {
-    match fs::read_dir(dir) {
-        Ok(found) => found.map(|entry| entry.map(|entry| entry.path())).collect(),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error),
-    }
-}
-
-/// Notes that the file was used. If that fails, it is only deleted sooner.
-fn touch(path: &Path) {
-    #[expect(clippy::disallowed_methods, reason = "file times are the system's own time")]
-    let now = FileTimes::new().set_modified(SystemTime::now());
-    let _ = File::open(path).and_then(|file| file.set_times(now));
-}
-
-/// Whether a program may be about to open it. A time in the future says nothing about that.
-#[expect(clippy::disallowed_methods, reason = "file times are the system's own time")]
-fn was_just_handed_out(path: &Path) -> bool {
-    let used = fs::metadata(path).and_then(|about| about.modified());
-    used.is_ok_and(|used| SystemTime::now().duration_since(used).is_ok_and(|ago| ago < HANDED_OUT))
 }
 
 /// For a file whose task was not opened since the start.
-async fn ask_name(client: &Client, remote: &Id) -> Result<String, BackendError> {
+async fn ask_name(client: &Client, remote: &Id) -> Result<(String, Option<u64>), BackendError> {
     let request = Request::GetAttachments { ids: vec![remote.clone()], versions: true };
     match client.send(&request).await {
         Ok(Reply::Attachments(files)) => {
-            let name = files.into_iter().next().and_then(|file| file.name);
-            Ok(name.unwrap_or_else(|| "Attachment".to_owned()))
+            let file = files.into_iter().next();
+            let size = file.as_ref().and_then(|file| u64::try_from(file.size?).ok());
+            let name = file.and_then(|file| file.name);
+            Ok((name.unwrap_or_else(|| "Attachment".to_owned()), size))
         }
         Ok(_) => Err(BackendError::NotFound),
         Err(error) => Err(explain(&error)),
@@ -262,159 +450,5 @@ fn explain(error: &NetError) -> BackendError {
         NetError::Status { .. } | NetError::Invalid { .. } => {
             invalid("Wrike does not hand out this file. Open the task in Wrike to see it.")
         }
-    }
-}
-
-/// Pasted content on its way to Wrike. This is the only copy, so it is kept with the database and
-/// not in the cache.
-#[derive(Clone, Debug)]
-pub(crate) struct Kept {
-    dir: PathBuf,
-    /// The directories of files from this session. The edit that names one may be on its way, and
-    /// their age says nothing if the clock was set.
-    fresh: Arc<Mutex<HashSet<PathBuf>>>,
-}
-
-impl Kept {
-    pub(crate) fn new(dir: PathBuf) -> Self {
-        Self { dir, fresh: Arc::default() }
-    }
-
-    /// Each file gets a directory of its own, because Wrike shows its name.
-    pub(crate) fn keep(&self, name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
-        disk::private_dir(&self.dir)?;
-        for number in entries(&self.dir)?.len().. {
-            let place = self.dir.join(number.to_string());
-            match fs::create_dir(&place) {
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                other => other?,
-            }
-            lock(&self.fresh).insert(place.clone());
-            let path = place.join(safe_file_name(name));
-            let written = disk::private_dir(&place)
-                .and_then(|()| disk::write_new(&path, bytes))
-                .and_then(|()| disk::sync_dir(Some(&self.dir)));
-            if let Err(error) = written {
-                // Half a file is of no use, and the disk may be full.
-                lock(&self.fresh).remove(&place);
-                let _ = disk::remove_dir(&place);
-                return Err(error);
-            }
-            return Ok(path);
-        }
-        Err(io::ErrorKind::StorageFull.into())
-    }
-
-    pub(crate) fn has(&self, path: &Path) -> bool {
-        path.starts_with(&self.dir)
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        entries(&self.dir).is_ok_and(|places| places.is_empty())
-    }
-
-    /// Wrike has it.
-    pub(crate) fn release(&self, path: &Path) -> io::Result<()> {
-        if !self.has(path) {
-            return Ok(());
-        }
-        disk::remove_file(path)?;
-        let Some(place) = path.parent() else { return Ok(()) };
-        lock(&self.fresh).remove(place);
-        fs::remove_dir(place)
-    }
-
-    /// Deletes old files that no edit names, as after a crash between upload and deletion.
-    #[expect(clippy::disallowed_methods, reason = "file times are the system's own time")]
-    pub(crate) fn sweep(&self, needed: &HashSet<PathBuf>) -> io::Result<()> {
-        for place in entries(&self.dir)? {
-            if lock(&self.fresh).contains(&place) {
-                continue;
-            }
-            let files = entries(&place)?;
-            let is_old = || -> io::Result<bool> {
-                let age = SystemTime::now().duration_since(fs::metadata(&place)?.modified()?);
-                Ok(age.is_ok_and(|age| age > FORGOTTEN))
-            };
-            if !files.iter().any(|path| needed.contains(path)) && is_old()? {
-                disk::remove_dir(&place)?;
-            }
-        }
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn put(dir: &Path, id: &str, size: usize, age: u64) -> PathBuf {
-        let path = dir.join("files").join(id).join("a.bin");
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, vec![0; size]).unwrap();
-        let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000 - age);
-        File::open(&path).unwrap().set_times(FileTimes::new().set_modified(time)).unwrap();
-        path
-    }
-
-    fn cache(dir: &Path, limit: u64) -> Downloads {
-        Downloads::new(dir.to_owned(), limit, Arc::default())
-    }
-
-    #[test]
-    fn the_cache_forgets_what_was_not_used_for_longest() {
-        let dir = tempfile::tempdir().unwrap();
-        let old = put(dir.path(), "1", 40, 300);
-        let used = put(dir.path(), "2", 40, 200);
-        let new = put(dir.path(), "3", 40, 100);
-        touch(&used);
-        cache(dir.path(), 90).trim().unwrap();
-        assert!(!old.exists() && !old.parent().unwrap().exists());
-        assert!(used.exists() && new.exists());
-        cache(dir.path(), 10).trim().unwrap();
-        assert!(used.exists() && !new.exists(), "the last used one stays, however large");
-    }
-
-    #[test]
-    fn a_file_that_was_just_handed_out_is_not_deleted() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = ["1", "2", "3"].map(|id| put(dir.path(), id, 40, 300));
-        paths.iter().for_each(|path| touch(path));
-        cache(dir.path(), 10).trim().unwrap();
-        assert!(paths.iter().all(|path| path.exists()), "programs are about to open them");
-    }
-
-    #[test]
-    fn a_kept_file_stays_as_long_as_undoing_can_bring_its_edit_back() {
-        let history = sync::HISTORY.unsigned_abs();
-        assert!(FORGOTTEN > history, "{FORGOTTEN:?} is less than {history:?}");
-    }
-
-    #[test]
-    fn a_kept_file_stays_while_it_may_be_needed() {
-        let dir = tempfile::tempdir().unwrap();
-        let kept = Kept::new(dir.path().join("pasted"));
-        assert!(kept.is_empty());
-        let paths = ["a.png", "a.png", "b.png"].map(|name| kept.keep(name, b"x").unwrap());
-        let age = |path: &Path| {
-            let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
-            let place = File::open(path.parent().unwrap()).unwrap();
-            place.set_times(FileTimes::new().set_modified(time)).unwrap();
-        };
-        age(&paths[0]);
-        age(&paths[1]);
-        let last_session = Kept::new(dir.path().join("pasted"));
-        last_session.sweep(&HashSet::from([paths[0].clone()])).unwrap();
-        assert!(paths[0].exists(), "an edit names it");
-        assert!(!paths[1].exists(), "old, and nobody needs it");
-        assert!(paths[2].exists(), "an edit may still come");
-        // Those of this session are not old, whatever the clock was set to meanwhile.
-        age(&paths[2]);
-        kept.sweep(&HashSet::new()).unwrap();
-        assert!(paths[2].exists(), "the edit that names it may be on its way");
-        kept.release(&paths[2]).unwrap();
-        assert!(!paths[2].exists());
-        kept.release(Path::new("/etc/hostname")).unwrap();
-        assert!(Path::new("/etc/hostname").exists(), "only what is ours");
     }
 }

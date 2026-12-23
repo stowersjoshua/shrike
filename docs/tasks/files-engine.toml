@@ -1,7 +1,0 @@
-goal = "Small files are fetched ahead, downloads can be given up, and files go when nobody uses them"
-capabilities = ["attachments"]
-owns = ["crates/runtime/**", "crates/api/**", "crates/sim/**"]
-needs = ["files-contract"]
-out_of_scope = ["Uploads and pasted files", "Files in the description", "Continuing a broken download"]
-context = ["docs/adr/2026-12-22-files-stay-while-they-are-used.md", "docs/adr/2026-12-21-runtime-threads-and-signals.md", "docs/research/wrike-api.md"]
-review = true

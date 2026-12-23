@@ -19,6 +19,7 @@ const THREADS: usize = 3;
 
 type Job = Box<dyn FnOnce(Result<&Reader, BackendError>) + Send>;
 
+#[derive(Clone)]
 pub(crate) struct Readers {
     queue: Arc<Queue<Job>>,
 }

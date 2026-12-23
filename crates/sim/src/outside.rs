@@ -183,6 +183,22 @@ impl Outside<'_> {
         self.act("erase a task", id, |writer| writer.erase_task(id))
     }
 
+    /// Adds a file of this size to a task, without reading one from the disk.
+    pub fn attach(&mut self, task: &Id, name: &str, size: usize) -> Outcome<Id> {
+        self.act("attach a file", task, |writer| writer.attach(task, name, vec![b'x'; size]))
+    }
+
+    /// Adds a link to a file that another service keeps, such as Google. It has no size, and
+    /// downloading it is refused.
+    pub fn attach_link(
+        &mut self,
+        task: &Id,
+        name: &str,
+        kind: wire::AttachmentType,
+    ) -> Outcome<Id> {
+        self.act("attach a link", task, |writer| writer.attach_link(task, name, kind))
+    }
+
     /// Decides what the client may do with a folder and everything in it. `None` means as in the
     /// parents. An item with several parents gets the best of them.
     pub fn set_access(&mut self, folder: &Id, access: Option<Access>) -> Outcome {
