@@ -645,6 +645,119 @@ fn a_task_that_is_back_is_looked_after_when_wrike_moves_it_late() {
     assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 12), "where the user wants it");
 }
 
+/// Two linked tasks that the user has moved were deleted, and the user wants them nevertheless. Wrike
+/// brings the link back together with the second one, so nothing names it while the first one is still
+/// alone. Also if a colleague had made the link only just before that.
+#[test]
+fn linked_tasks_that_come_back_together_stay_where_the_user_put_them() {
+    let mut wrong = Vec::new();
+    let delays = [0, 2, 5, 15];
+    for case in delays.iter().flat_map(|delay| [0, 1, 2, 3].map(|kind| (*delay, kind))) {
+        let (delay, kind) = case;
+        let (sand_first, is_new_link) = (kind % 2 == 0, kind >= 2);
+        let (mut run, ids) = at_rest();
+        run.sim.quirks().restore_brings_relations = true;
+        run.offline = true;
+        let edits = vec![
+            Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+            Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+        ];
+        submit_all(&mut run, edits);
+        let mut colleague = run.sim.outside();
+        if is_new_link {
+            colleague.unlink(&ids.sand_then_paint).unwrap();
+            colleague.link(&ids.sand, &ids.paint).unwrap();
+        }
+        // Wrike keeps the link with the one that was deleted first.
+        colleague.delete_task(&ids.paint).unwrap();
+        colleague.delete_task(&ids.sand).unwrap();
+        go_online(&mut run);
+        run.pass(1200);
+        let mut waiting = run.attention();
+        assert_eq!(waiting.len(), 2, "{waiting:?}");
+        assert!(waiting.iter().all(|item| matches!(item.problem, Problem::TaskGone)));
+        waiting.sort_by_key(|item| (item.task == Some(run.id(&ids.sand))) != sand_first);
+        run.sim.quirks().cascade_delay = Duration::from_secs(delay);
+        for item in waiting {
+            run.resolve(item.id, Resolution::UseMine);
+        }
+        run.pass(1200);
+        assert_eq!(run.pending(), 0);
+        assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+        let (there, asked) = (start_of(&run, &ids.paint), run.attention().len());
+        // Whether a late move was Wrike's own doing cannot be told.
+        let is_quick = delay == 0;
+        if there != date(2026, 3, 12) && asked == 0 || is_quick && asked > 0 {
+            wrong.push((delay, sand_first, is_new_link, there, asked));
+        }
+    }
+    assert_eq!(
+        wrong,
+        [],
+        "(delay, first task first, new link, where the second one is, questions)"
+    );
+}
+
+/// The user moves two linked tasks and takes that back, but the first one only goes back later. By
+/// then a colleague has given the second one the very dates that the user no longer wanted. They are
+/// not the user's, so they are not sent again when Wrike moves the task along.
+#[test]
+fn dates_that_the_user_took_back_do_not_return() {
+    let (mut run, ids) = at_rest();
+    let edits = vec![
+        Edit::SetSchedule(run.id(&ids.sand), planned(9)),
+        Edit::SetSchedule(run.id(&ids.paint), planned(12)),
+    ];
+    let receipt = submit_all(&mut run, edits);
+    run.pass(120);
+    let sand = ids.sand.clone();
+    run.disturb = Some(Box::new(move |request| changes(request, &sand).then(|| error(403))));
+    assert!(run.undo(receipt.undo));
+    run.pass(120);
+    run.disturb = None;
+    let [item] = run.attention().try_into().unwrap();
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 4), "back where it was");
+    run.sim.outside().set_dates(&ids.paint, days(12)).unwrap();
+    run.pass(300);
+    run.sent.clear();
+    run.resolve(item.id, Resolution::UseMine);
+    run.pass(600);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 2));
+    assert_eq!(count(&run, |request| changes(request, &ids.paint)), 0, "nobody wanted that");
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 5), "Wrike moved it along");
+}
+
+/// A move of one task and then a move of two have to wait for the user, who insists on the later
+/// dates of the second task and then on the earlier ones. So those count when the first one moves.
+#[test]
+fn the_dates_that_the_user_insists_on_last_are_the_ones_that_count() {
+    let (mut run, ids) = at_rest();
+    let (sand, paint) = (run.id(&ids.sand), run.id(&ids.paint));
+    run.disturb =
+        Some(Box::new(|request| matches!(request, Request::UpdateTask { .. }).then(|| error(403))));
+    run.submit(Edit::SetSchedule(paint, planned(11)));
+    run.pass(60);
+    let [earlier] = run.attention().try_into().unwrap();
+    let edits = vec![Edit::SetSchedule(sand, planned(9)), Edit::SetSchedule(paint, planned(16))];
+    submit_all(&mut run, edits);
+    run.pass(60);
+    run.disturb = None;
+    let waiting = run.attention();
+    let new = |task| {
+        waiting.iter().find(|item| item.id != earlier.id && item.task == Some(task)).unwrap().id
+    };
+    for (edit, day) in [(new(paint), 16), (earlier.id, 11)] {
+        run.resolve(edit, Resolution::UseMine);
+        run.pass(300);
+        assert_eq!(start_of(&run, &ids.paint), date(2026, 3, day));
+    }
+    run.resolve(new(sand), Resolution::UseMine);
+    run.pass(300);
+    assert_eq!(start_of(&run, &ids.sand), date(2026, 3, 9));
+    assert_eq!(start_of(&run, &ids.paint), date(2026, 3, 11));
+    assert!(run.attention().is_empty(), "nothing is in doubt");
+}
+
 /// The user moves a task and later the one before it. The first move has to wait for the user, who
 /// insists on it after the second one. So that is where the task belongs.
 #[test]

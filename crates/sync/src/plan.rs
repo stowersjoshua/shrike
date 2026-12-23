@@ -11,9 +11,9 @@ use store::{Entity, Intent, IntentState, Store, StoreError, View};
 use crate::decide::{FRESH, Judge, Outcome, Verdict};
 use crate::job::{Job, Subject};
 use crate::line::{Line, Turn, holds};
-use crate::moves::{Chains, Earlier};
+use crate::moves::{Chains, Earlier, can_move_others};
 use crate::translate::{moves_task, shares_request};
-use crate::{Engine, Ms, Result};
+use crate::{Engine, MINUTE, Ms, Result};
 
 /// Writes on their way at once.
 const PARALLEL_WRITES: usize = 3;
@@ -170,9 +170,13 @@ impl Engine {
                 Turn::Ready if is_held => Verdict::Wait,
                 Turn::Ready => {
                     let is_close = *begun.entry(intent.entity).or_insert(room > 0);
-                    match judge.queued(intent, !is_close)? {
-                        Verdict::Send if self.meets_a_move(&view, chains, intent)? => Verdict::Wait,
-                        Verdict::Send => {
+                    let comes_back = self.waits_for_a_task(intent);
+                    match (judge.queued(intent, !is_close)?, comes_back) {
+                        (Verdict::Send, _) if self.meets_a_move(&view, chains, intent)? => {
+                            Verdict::Wait
+                        }
+                        (Verdict::Send, Some(until)) => Verdict::Later(until),
+                        (Verdict::Send, None) => {
                             let missing = self.unseen_followers(&view, chains, &judge, intent)?;
                             judged.needs.extend(missing.iter().skip(1));
                             let links = self.unknown_links(&view, chains, intent)?;
@@ -188,7 +192,7 @@ impl Engine {
                                 }
                             }
                         }
-                        verdict => verdict,
+                        (verdict, _) => verdict,
                     }
                 }
             };
@@ -254,6 +258,15 @@ impl Engine {
         Ok(!moved.is_disjoint(&moving))
     }
 
+    /// Until when an edit that can move other tasks waits for one that is about to come back. Wrike
+    /// can bring its links back with it, and nothing names those before. If that takes long, something
+    /// is wrong with that task, which must not hold up the others.
+    fn waits_for_a_task(&self, intent: &Intent) -> Option<Ms> {
+        let line = &self.push.line;
+        let until = line.restoring().map(|restore| line.since(restore.id) + MINUTE);
+        until.max().filter(|until| *until > self.now && can_move_others(&intent.edit))
+    }
+
     /// What has to be read before an edit may move other tasks. Afterward, only a look from right
     /// before tells what Wrike moved from what somebody else had changed until then.
     fn unseen_followers(
@@ -289,6 +302,9 @@ impl Engine {
         let mut moved = chains.followers(view, &self.push.line, &self.family, intent)?;
         if let Edit::SetSchedule(task, _) = intent.edit {
             moved.insert(task);
+        }
+        if can_move_others(&intent.edit) {
+            moved.extend(&self.push.restored);
         }
         let links = moved.iter().filter_map(|task| self.push.unknown_links.get(task)).flatten();
         Ok(links.filter(|link| !self.reads.is_bad(link)).cloned().collect())

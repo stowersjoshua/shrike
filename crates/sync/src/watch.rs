@@ -6,10 +6,10 @@
 //! task is watched until a later look shows it in its place. If Wrike moved it, the user's dates
 //! are sent again. If somebody else may have done it, the user is asked.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use jiff::Timestamp;
-use model::{Edit, EditId, Schedule, TaskId};
+use model::{Edit, EditId, Schedule, TaskId, WorkCalendar};
 use serde::{Deserialize, Serialize};
 use store::{Intent, IntentState, Slot, Store, View};
 
@@ -72,6 +72,47 @@ impl Rest {
     fn fits(&self, now: &Schedule) -> bool {
         same_schedule(&self.dates, now) || self.can_follow && is_shifted(&self.dates, now)
     }
+}
+
+/// How far the user's moves can take a task that comes after the moved ones: Wrike moves it by as much
+/// working time as those. In minutes, one number for each combination of the moves, because the task
+/// may have followed some of them already.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Pull(BTreeSet<i64>);
+
+/// More combinations than this are not kept. The moves themselves are.
+const MOST_PULLS: usize = 100;
+
+impl Pull {
+    /// Counts one more move of the user. A link follows the start or the end of the moved task.
+    pub fn add(&mut self, from: &Schedule, to: &Schedule, calendar: &WorkCalendar) {
+        let new = shifts(from, to, calendar);
+        if self.0.len() < MOST_PULLS {
+            let both = self.0.iter().flat_map(|known| new.iter().map(move |new| known + new));
+            let both: Vec<i64> = both.collect();
+            self.0.extend(both);
+        }
+        self.0.extend(new);
+        self.0.remove(&0);
+    }
+
+    /// Whether a task that went from here to there can have followed them.
+    fn fits(&self, from: &Schedule, to: &Schedule, calendar: &WorkCalendar) -> bool {
+        shifts(from, to, calendar).iter().any(|shift| self.0.contains(shift))
+    }
+}
+
+/// How much working time lies between the starts and between the ends of two schedules.
+fn shifts(from: &Schedule, to: &Schedule, calendar: &WorkCalendar) -> Vec<i64> {
+    let ends = |schedule: &Schedule| match *schedule {
+        Schedule::Planned { start, due, .. } => [Some(start), Some(due)],
+        Schedule::Milestone { due } => [None, Some(due)],
+        Schedule::Backlog { .. } => [None, None],
+    };
+    let weekends = matches!(from, Schedule::Planned { work_on_weekends: true, .. });
+    let days = calendar.days(weekends);
+    let pairs = ends(from).into_iter().zip(ends(to));
+    pairs.filter_map(|(from, to)| Some(days.minutes_between(from?, to?))).collect()
 }
 
 /// What is to be done about a task that is not where the user put it.
@@ -225,6 +266,12 @@ impl Engine {
                 for (edit, _) in own {
                     if self.is_in_place(view, Some(edit), &before)? {
                         there = Some(edit);
+                    } else if view.intent(edit)?.state == IntentState::Acknowledged
+                        && (there.is_none() || self.push.notes.latest.get(&task) != there.as_ref())
+                    {
+                        // It replaced the ones before it. If the task is where one of those put it,
+                        // somebody else did that.
+                        there = None;
                     }
                 }
                 let waiting = view.waiting_dates(task, there)?;
@@ -273,6 +320,11 @@ impl Engine {
         arrived: Option<Timestamp>,
     ) -> Result<()> {
         let Edit::SetSchedule(task, wanted) = intent.edit else { return Ok(()) };
+        if view.last_dates(task)? == Some(intent.id) {
+            self.push.notes.latest.remove(&task);
+        } else {
+            self.push.notes.latest.insert(task, intent.id);
+        }
         let is_watched = self.push.notes.watched.contains_key(&task);
         let mover = self.push.notes.unmoved.remove(&task).filter(|_| !is_watched);
         if mover.is_none() && !is_watched {
@@ -373,10 +425,14 @@ impl Engine {
                     after_others = Some(after);
                 }
                 // Wrike has one time for all changes of a task. If something else is different as
-                // well, that can be what came so late, and Wrike can have moved the task before.
+                // well, that can be what came so late, and Wrike can have moved the task before. It
+                // can also be something that we do not read. Then how far the task went tells.
+                let calendar = &view.catalog()?.calendar;
+                let pull = self.push.notes.pulls.get(&task);
+                let is_pulled = pull.is_some_and(|pull| pull.fits(&watched.after, &now, calendar));
                 if matches!(cause, Cause::Later)
                     && is_shifted(&watched.after, &now)
-                    && view.all_but_dates(task)? != watched.others
+                    && (is_pulled || view.all_but_dates(task)? != watched.others)
                 {
                     cause = Cause::Unknown;
                 }
@@ -402,6 +458,9 @@ impl Engine {
         if kept.is_empty() && self.push.notes.unmoved.is_empty() {
             self.push.notes.rests.clear();
         }
+        let unmoved = &self.push.notes.unmoved;
+        let pulls = &mut self.push.notes.pulls;
+        pulls.retain(|task, _| kept.contains_key(task) || unmoved.contains_key(task));
         self.push.notes.watched = kept;
         let again = self.due_again(&view, &again)?;
         if again.is_empty() && ask.is_empty() {

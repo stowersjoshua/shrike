@@ -64,6 +64,11 @@ struct Reach {
     from: Vec<TaskId>,
 }
 
+/// Whether Wrike can move other tasks because of an edit.
+pub(crate) fn can_move_others(edit: &Edit) -> bool {
+    matches!(edit, Edit::SetSchedule(..) | Edit::AddLink { .. } | Edit::ChangeLink { .. })
+}
+
 impl Chains {
     /// Forgets what Wrike has told anew. Returns whether it did.
     pub fn refresh(&mut self, store: &mut Store) -> Result<bool> {
@@ -365,8 +370,13 @@ impl Engine {
         intent: &Intent,
     ) -> Result<Option<Move>> {
         let since = self.push.line.since(intent.id).max(self.now - FRESH);
+        let from = match intent.edit {
+            Edit::SetSchedule(task, _) => view.server_task(task)?.map(|task| task.schedule),
+            _ => None,
+        };
         let mut note = Move {
             by: intent.id,
+            from,
             before: Vec::new(),
             updated: BTreeMap::new(),
             arrived: None,
@@ -416,6 +426,11 @@ impl Engine {
             let is_there = self.is_in_place(view, Some(note.by), &now)?;
             let dates = if is_there { now } else { given };
             self.push.notes.rests.insert(task, Rest { dates, can_follow: false });
+            let calendar = &view.catalog()?.calendar;
+            for (after, _) in &note.before {
+                let pull = self.push.notes.pulls.entry(*after).or_default();
+                note.from.iter().for_each(|from| pull.add(from, &dates, calendar));
+            }
             others.extend((!is_there).then_some(task));
         }
         let mover = edit.task();
