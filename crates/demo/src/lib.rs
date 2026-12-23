@@ -20,6 +20,7 @@ mod rank;
 mod script;
 mod search;
 mod timer;
+mod typos;
 mod world;
 
 pub use backend::{DemoBackend, Options, Sending};

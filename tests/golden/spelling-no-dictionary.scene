@@ -1,0 +1,6 @@
+size 1280x900
+no-dictionary
+open "Harbor Drone" table
+key ctrl+comma
+wait 100
+expect check-spelling

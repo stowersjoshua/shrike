@@ -1,5 +1,6 @@
 //! Pictures in descriptions.
 
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use api::Request;
@@ -7,6 +8,7 @@ use model::{Backend, BackendError};
 use sim::{Call, Fault, attachment_number};
 
 use crate::LocalBackend;
+use crate::tests::until;
 
 use super::{Bench, attach, named, notes, open_sand, wait, wait_for_files};
 
@@ -104,6 +106,15 @@ fn a_picture_that_is_known_does_not_wait_for_a_new_one() {
     let task = open_sand(&backend, &bench);
     let file = named(&backend, task, "old.png");
     assert_eq!(wait(backend.pictures(task, vec![old.clone()])).unwrap(), [Ok(file)]);
+    // The fault is for the next request, which must not be one for the opened task.
+    let last = Cell::new((bench.sim().requests(), Instant::now()));
+    until(&backend, "nothing else is asked for", || {
+        let requests = bench.sim().requests();
+        if requests != last.get().0 {
+            last.set((requests, Instant::now()));
+        }
+        last.get().1.elapsed() > Duration::from_millis(500)
+    });
     bench.sim().faults().next(Fault::Slow(Duration::from_secs(6)));
     let start = Instant::now();
     let found = wait(backend.pictures(task, vec![new.clone(), old])).unwrap();

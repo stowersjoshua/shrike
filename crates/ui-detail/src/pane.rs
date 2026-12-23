@@ -92,6 +92,9 @@ impl Pane {
             .vexpand(true)
             .build();
         root.set_widget_name("detail-pane");
+        let toasts = cx.view.edits.toasts().clone();
+        let spelling = cx.view.data.spelling();
+        spelling.on_problem(move |problem| toasts.error(problem)).tie(&root);
         let comments = Comments::new(&cx, &attachments);
         let this = Rc::new(Self {
             root,

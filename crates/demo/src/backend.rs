@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::ready;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -10,7 +11,7 @@ use std::time::Duration;
 use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId,
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId, Dictionaries,
     DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, NewVersion,
     News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
     TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
@@ -23,6 +24,7 @@ use crate::files::Files;
 use crate::script::{Script, Step};
 use crate::search;
 use crate::timer::Timer;
+use crate::typos::{self, Typos};
 use crate::world::{Touched, World};
 
 /// How the backend behaves apart from its data.
@@ -75,6 +77,7 @@ struct Shared {
     subscribers: Vec<Sender<Event>>,
     viewing: (Option<Scope>, Option<TaskId>),
     local: HashMap<String, String>,
+    typos: Typos,
     /// The latest version, and who waits for one other than the one they name.
     latest: Option<NewVersion>,
     waiting: Vec<(String, Sender<Result<NewVersion, BackendError>>)>,
@@ -122,6 +125,7 @@ impl DemoBackend {
             subscribers: Vec::new(),
             viewing: (None, None),
             local: HashMap::new(),
+            typos: Typos::default(),
             latest: None,
             waiting: Vec::new(),
         });
@@ -519,6 +523,28 @@ impl Backend for DemoBackend {
             None => state.waiting.push((than, sender)),
         }
         answer(receiver)
+    }
+
+    fn misspelled(&self, text: String) -> Reply<Vec<Range<usize>>> {
+        self.reply(move |inner| {
+            let state = inner.lock();
+            Ok(state.typos.find(&text, state.world.catalog()))
+        })
+    }
+
+    fn corrections(&self, word: String) -> Reply<Vec<String>> {
+        self.reply(move |_| Ok(typos::corrections(&word).unwrap_or_default()))
+    }
+
+    fn learn_word(&self, word: String) -> Reply<()> {
+        self.reply(move |inner| {
+            inner.lock().typos.learn(&word);
+            Ok(())
+        })
+    }
+
+    fn dictionaries(&self) -> Reply<Dictionaries> {
+        self.reply(|_| Ok(typos::dictionaries()))
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

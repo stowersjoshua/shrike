@@ -344,12 +344,20 @@ window 0,0 1280x900
           listitem 825,312 60x20
             label "Compact" 827,314 56x16
         presentation "pan-down-symbolic" 891,314 16x16
-    label "Theme file" 358,373 563x16
-    label "No theme file. The system's colors are used." 358,395 563x19
-    list 358,426 563x54
-      listitem 358,426 563x54
-        label "~/config/shrike/theme.css" 372,436 535x16
-        label "CSS with libadwaita's color variables, for example made by matugen" 372,455 535x14
+    label "Writing" 358,382 563x16
+    list 358,413 563x54
+      listitem #check-spelling 358,413 563x54
+        label "Check spelling" 372,423 483x16
+        label "Uses the dictionary en_US." 372,442 483x14
+        switch [checked] 861,427 46x26
+          none "switch-on-symbolic" 866,432 16x16
+          none "switch-off-symbolic" 886,432 16x16
+    label "Theme file" 358,491 563x16
+    label "No theme file. The system's colors are used." 358,513 563x19
+    list 358,544 563x54
+      listitem 358,544 563x54
+        label "~/config/shrike/theme.css" 372,554 535x16
+        label "CSS with libadwaita's color variables, for example made by matugen" 372,573 535x14
     tablist 377,176 525x34
       tab [focused checked] 377,176 129x34
         presentation "applications-graphics-symbolic" 391,185 16x16

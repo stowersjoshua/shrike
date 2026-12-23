@@ -126,6 +126,7 @@ async fn play(
         is_uncertain: scene.is_uncertain,
         download: scene.download,
         downloads: Mutex::default(),
+        has_no_dictionary: scene.has_no_dictionary,
     });
     let account: Rc<dyn Account> = Rc::new(StandIn {
         person: scene.account.map(|_| stage::person()),

@@ -255,6 +255,7 @@ impl Inner {
                 }
             });
             self.lay_out(line);
+            self.check_line(line);
         }
     }
 

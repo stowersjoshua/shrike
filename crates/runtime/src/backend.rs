@@ -1,6 +1,7 @@
 //! The backend that the interface talks to. It only hands work to other threads.
 
 use std::fmt;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -8,10 +9,12 @@ use std::time::Duration;
 
 use async_channel::Receiver;
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, DownloadProgress, EditBatch,
-    EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply, Resolution,
-    Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Dictionaries, DownloadProgress,
+    EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply,
+    Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
+    UndoToken,
 };
+use spelling::Speller;
 use store::{ChangeSet, Store, StoreError};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
@@ -74,6 +77,7 @@ struct Inner {
     downloads: Arc<Downloads>,
     pictures: Arc<Pictures>,
     kept: Kept,
+    speller: Arc<Speller>,
     /// What uses the directories of the account outside of the threads.
     working: Arc<Working>,
     /// `None` if nobody is to be asked for new versions.
@@ -162,6 +166,7 @@ impl LocalBackend {
             downloads,
             pictures,
             kept,
+            speller: Arc::new(Speller::new(settings.spelling.clone())),
             working,
             releases: Releases::new(settings),
             tokio,
@@ -282,6 +287,22 @@ impl LocalBackend {
                 if let Some(result) = shift.until_over(work).await {
                     answer.give(result);
                 }
+            });
+        }
+        reply
+    }
+
+    /// Asks the dictionaries, which takes its time: the first question loads them.
+    fn spell<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Speller) -> Result<T, BackendError> + Send + 'static,
+    ) -> Reply<T> {
+        let speller = self.0.speller.clone();
+        let (answer, reply) = answer::reply();
+        if let Some(shift) = self.0.working.begin() {
+            self.0.tokio.spawn_blocking(move || {
+                answer.give(work(&speller));
+                drop(shift);
             });
         }
         reply
@@ -468,6 +489,25 @@ impl Backend for LocalBackend {
             });
         }
         reply
+    }
+
+    fn misspelled(&self, text: String) -> Reply<Vec<Range<usize>>> {
+        let catalog = self.catalog();
+        self.spell(move |speller| Ok(speller.misspelled(&text, &catalog)))
+    }
+
+    fn corrections(&self, word: String) -> Reply<Vec<String>> {
+        self.spell(move |speller| Ok(speller.corrections(&word)))
+    }
+
+    fn learn_word(&self, word: String) -> Reply<()> {
+        self.spell(move |speller| {
+            speller.learn(&word).map_err(|error| BackendError::Storage(error.to_string()))
+        })
+    }
+
+    fn dictionaries(&self) -> Reply<Dictionaries> {
+        self.spell(|speller| Ok(speller.dictionaries()))
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

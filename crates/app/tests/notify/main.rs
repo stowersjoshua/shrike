@@ -173,7 +173,7 @@ fn cap_notifications__once_and_not_for_what_is_switched_off() -> Result<(), Fail
     let open = "-s 300 -M ctrl -k comma -m ctrl -s 800";
     // Past the first page to its tab, to the next one, and on that page to the second switch.
     let choose =
-        "-k Tab -k Tab -k Tab -k Tab -k Tab -k Right -k space -s 300 -k Tab -k Tab -k space";
+        "-k Tab -k Tab -k Tab -k Tab -k Tab -k Tab -k Right -k space -s 300 -k Tab -k Tab -k space";
     desktop.keys(&open.split(' ').chain(choose.split(' ')).collect::<Vec<_>>())?;
     desktop.until("assignments: true, mentions: false")?;
     let shown = service.next_shown()?;

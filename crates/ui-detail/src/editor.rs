@@ -28,6 +28,7 @@ mod history;
 mod input;
 mod mention;
 mod shape;
+mod spelling;
 mod style;
 
 /// The place of something that is not text.
@@ -74,7 +75,8 @@ struct Inner {
     typing: Cell<bool>,
     /// Lines before an insertion, and where it starts.
     inserting: Cell<Option<(i32, i32, bool)>>,
-    touched: Cell<Option<i32>>,
+    /// The line of a deletion, and whether another one was joined to it.
+    touched: Cell<Option<(i32, bool)>>,
     undo: RefCell<Vec<State>>,
     redo: RefCell<Vec<State>>,
     /// The kind of change that one step takes back as a whole.
@@ -129,6 +131,8 @@ impl Editor {
                 this.step(redo);
             }
         });
+        // First, so that it sees each change before something here changes more.
+        this.0.connect_spelling();
         this.0.connect_buffer();
         this.0.connect_input();
         this.0.connect_clipboard();

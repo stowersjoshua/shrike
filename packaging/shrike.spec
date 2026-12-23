@@ -29,6 +29,7 @@ License:        %{shrink:
     BSD-3-Clause AND
     CDLA-Permissive-2.0 AND
     ISC AND
+    MPL-2.0 AND
     Unicode-3.0 AND
     Zlib AND
     LicenseRef-Fedora-Public-Domain
@@ -51,6 +52,8 @@ BuildRequires:  appstream
 
 # The folders of the icons belong to it.
 Requires:       hicolor-icon-theme
+# To check the spelling. For other languages, the preferences name the package.
+Recommends:     hunspell-en-US
 
 # Compiled from the libsqlite3-sys crate, because Fedora 44's SQLite lacks a fix for a rare
 # corruption bug. %%check compares the number.

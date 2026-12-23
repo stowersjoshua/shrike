@@ -7,6 +7,10 @@ extend-exclude = [
   "Cargo.lock",
   "tests/golden/*.txt",         # pictures of the demo data
   "crates/markup/src/entity.rs", # names of HTML characters
+  # Wrong on purpose, to test the check for typos.
+  "tests/golden/spelling-*.scene",
+  "crates/**/tests/**/spelling.rs",
+  "crates/demo/src/typos.rs",
 ]
 
 [default.extend-words]
@@ -32,3 +36,6 @@ nd = "nd"
 iy = "iy"
 ba = "ba"
 frist = "frist"
+# Codes of languages.
+fo = "fo"
+shs = "shs"

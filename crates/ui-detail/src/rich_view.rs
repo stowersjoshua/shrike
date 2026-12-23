@@ -10,7 +10,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, gsk};
 use markup::{Line, LineKind};
-use ui_kit::{Palette, paint};
+use ui_kit::{Palette, SpellChecker, paint};
 
 /// Space left of plain lines.
 pub(crate) const EDGE: i32 = 8;
@@ -38,6 +38,7 @@ mod imp {
         pub(super) numbers: RefCell<Vec<i32>>,
         /// Undoes, or redoes if `true`, for a buffer that does not remember its own changes.
         pub(super) history: RefCell<Option<History>>,
+        pub(super) spelling: RefCell<Option<SpellChecker>>,
         width: Cell<i32>,
     }
 
@@ -79,6 +80,9 @@ mod imp {
             // place yet.
             if layer == gtk::TextViewLayer::AboveText {
                 self.draw_marks(&snapshot);
+                if let Some(spelling) = &*self.spelling.borrow() {
+                    spelling.draw(&*self.obj(), &snapshot);
+                }
             }
             self.parent_snapshot_layer(layer, snapshot);
         }
@@ -191,6 +195,27 @@ impl RichView {
             .property("top-margin", 6)
             .property("bottom-margin", 6)
             .build()
+    }
+
+    /// Its marks are drawn from now on.
+    pub(crate) fn set_spelling(&self, checker: SpellChecker) {
+        self.imp().spelling.replace(Some(checker));
+    }
+
+    /// Changes the whole text by code, and keeps the marks of what stays the same.
+    pub(crate) fn replace_all(&self, fill: impl FnOnce()) {
+        let checker = self.imp().spelling.borrow().clone();
+        match checker {
+            Some(checker) => checker.replace_all(fill),
+            None => fill(),
+        }
+    }
+
+    /// What these lines or characters are has changed, but not the text.
+    pub(crate) fn check_again(&self, from: &gtk::TextIter, to: &gtk::TextIter) {
+        if let Some(checker) = &*self.imp().spelling.borrow() {
+            checker.look_again(from.offset()..to.offset());
+        }
     }
 
     pub(crate) fn lines(&self) -> Vec<Line> {

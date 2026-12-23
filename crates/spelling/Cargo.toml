@@ -1,0 +1,21 @@
+[package]
+name = "spelling"
+description = "Finds wrong words with the dictionaries of the system."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Most dictionaries are not in UTF-8.
+encoding_rs = "0.8.35"
+model.workspace = true
+spellbook = "0.4.2"
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

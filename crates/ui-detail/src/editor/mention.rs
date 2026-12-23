@@ -36,6 +36,7 @@ impl Inner {
                     to.forward_to_tag_toggle(Some(&tag));
                     if self.buffer().slice(&from, &to, true) != label.as_str() {
                         self.buffer().remove_tag(&tag, &from, &to);
+                        self.view.check_again(&from, &to);
                     }
                     next = to;
                 }

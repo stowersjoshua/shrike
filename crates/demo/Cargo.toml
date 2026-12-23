@@ -11,6 +11,7 @@ publish.workspace = true
 async-channel.workspace = true
 jiff.workspace = true
 model.workspace = true
+spelling.workspace = true
 
 [dev-dependencies]
 model = { workspace = true, features = ["conformance"] }

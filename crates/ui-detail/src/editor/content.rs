@@ -72,6 +72,10 @@ impl Inner {
 
     /// Replaces everything.
     pub(super) fn fill(&self, rich: &RichText, cursor: i32) {
+        self.view.replace_all(|| self.put(rich, cursor));
+    }
+
+    fn put(&self, rich: &RichText, cursor: i32) {
         self.filling.set(true);
         self.buffer().set_text("");
         self.view.change_lines(|lines| *lines = vec![Line::default()]);

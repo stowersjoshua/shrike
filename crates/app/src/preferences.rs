@@ -1,6 +1,7 @@
 //! The preferences dialog. Every change applies at once.
 
 mod files;
+mod spelling;
 
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -50,7 +51,7 @@ pub fn dialog(
         .content_height(560)
         .build();
     dialog.set_widget_name("preferences");
-    dialog.add(&appearance(prefs, theme));
+    dialog.add(&appearance(prefs, theme, &spelling::group(data, toasts)));
     dialog.add(&notifications(data, toasts, updates));
     dialog.add(&spaces(data, toasts));
     dialog.add(&files::page(data, toasts));
@@ -62,7 +63,11 @@ pub fn dialog(
     dialog
 }
 
-fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage {
+fn appearance(
+    prefs: &Prefs,
+    theme: Option<&ThemeFile>,
+    writing: &adw::PreferencesGroup,
+) -> adw::PreferencesPage {
     let page = adw::PreferencesPage::builder()
         .title("Appearance")
         .icon_name("applications-graphics-symbolic")
@@ -92,6 +97,7 @@ fn appearance(prefs: &Prefs, theme: Option<&ThemeFile>) -> adw::PreferencesPage 
     group.add(&style);
     group.add(&density);
     page.add(&group);
+    page.add(writing);
 
     if let Some(theme) = theme {
         let state = match (theme.is_active(), theme.problems()) {

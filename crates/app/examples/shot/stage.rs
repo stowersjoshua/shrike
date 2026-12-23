@@ -2,6 +2,7 @@
 //! there is anything to show.
 
 use std::future::{pending, ready};
+use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -11,10 +12,10 @@ use app::{Account, Person, Trouble};
 use demo::{Clock, DataSet, DemoBackend};
 use gtk::{gdk, glib};
 use model::{
-    AttachmentId, AttentionItem, Backend, Catalog, DownloadProgress, Edit, EditBatch, EditId,
-    Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, NewVersion, Problem,
-    Receipt, Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
-    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Backend, Catalog, Dictionaries, DownloadProgress, Edit, EditBatch,
+    EditId, Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, NewVersion,
+    NoDictionary, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery,
+    SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use runtime::{AccountError, Later};
 
@@ -37,6 +38,7 @@ pub struct Staged {
     pub download: Option<DownloadProgress>,
     /// Keeps them from ending.
     pub downloads: Mutex<Vec<async_channel::Sender<DownloadProgress>>>,
+    pub has_no_dictionary: bool,
 }
 
 impl Staged {
@@ -210,6 +212,33 @@ impl Backend for Staged {
 
     fn newer_version(&self, than: String) -> Reply<NewVersion> {
         self.demo.newer_version(than)
+    }
+
+    fn misspelled(&self, text: String) -> Reply<Vec<Range<usize>>> {
+        if self.has_no_dictionary {
+            return Box::pin(ready(Ok(Vec::new())));
+        }
+        self.demo.misspelled(text)
+    }
+
+    fn corrections(&self, word: String) -> Reply<Vec<String>> {
+        self.demo.corrections(word)
+    }
+
+    fn learn_word(&self, word: String) -> Reply<()> {
+        self.demo.learn_word(word)
+    }
+
+    fn dictionaries(&self) -> Reply<Dictionaries> {
+        if !self.has_no_dictionary {
+            return self.demo.dictionaries();
+        }
+        let missing = NoDictionary {
+            language: "en_US".to_owned(),
+            package: Some("hunspell-en-US".to_owned()),
+            problem: None,
+        };
+        Box::pin(ready(Ok(Dictionaries { in_use: Vec::new(), missing: vec![missing] })))
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

@@ -189,6 +189,9 @@ impl TableView {
             }
         });
         let is_new = matches!(what, What::NewTask(..));
+        if is_new || matches!(what, What::Value { typed: Typed::Title, .. }) {
+            editor.check_spelling(self.cx.data.spelling());
+        }
         let task = match &what {
             What::Value { task, .. } => self.cx.data.task(*task),
             What::NewTask(..) => None,

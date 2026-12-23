@@ -35,6 +35,8 @@ use ui_kit::{
 
 #[path = "on_screen/pictures.rs"]
 mod pictures;
+#[path = "on_screen/spelling.rs"]
+mod spelling;
 
 const INSIDE: &str = "UI_DETAIL_TEST_INSIDE";
 
