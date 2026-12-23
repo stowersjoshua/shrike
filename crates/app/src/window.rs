@@ -3,6 +3,7 @@
 mod commands;
 mod folders;
 mod keys;
+mod navigator;
 mod pages;
 mod panes;
 mod tasks;
@@ -16,11 +17,13 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use model::{FolderId, Scope, Task, TaskId, ViewSettings};
 use ui_kit::{
-    Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Navigate,
-    Notice, Position, Prefs, Selection, Signal, ThemeFile, Toasts, View, ViewContext, ViewKind,
+    Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Notice,
+    Position, Prefs, Selection, Signal, ThemeFile, Toasts, View, ViewContext, ViewKind,
     ViewOptions, icon_button, max_width, places, pop_at,
 };
+use ui_viewer::Viewer;
 
+use self::navigator::Navigator;
 use crate::account::Account;
 use crate::commands::{Registry, SIDEBAR, TASK, VIEW};
 use crate::header::Header;
@@ -69,6 +72,8 @@ struct Shell {
     saved_views: SavedViews,
     sidebar: Sidebar,
     palette: CommandPalette,
+    /// Over everything else but the palette while a file is shown.
+    viewer: Viewer,
     notice: Notice,
     recent: RecentPage,
     pending: PendingPage,
@@ -94,40 +99,6 @@ struct Shell {
 impl std::fmt::Debug for Shell {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Shell").field("history", &self.history).finish_non_exhaustive()
-    }
-}
-
-/// Lets views open things without knowing the window.
-struct Navigator(RefCell<Weak<Shell>>);
-
-impl Navigator {
-    fn shell(&self) -> Option<Rc<Shell>> {
-        self.0.borrow().upgrade()
-    }
-}
-
-impl Navigate for Navigator {
-    fn open_task(&self, task: TaskId) {
-        if let Some(shell) = self.shell() {
-            shell.show_task(task, true);
-        }
-    }
-
-    fn open_scope(&self, scope: Scope, view: Option<ViewKind>) {
-        let Some(shell) = self.shell() else { return };
-        shell.go(match scope {
-            Scope::MyWork => Page::MyWork,
-            Scope::Folder(id) => {
-                let known = view.filter(|kind| ViewKind::FOLDER.contains(kind));
-                Page::Folder(id, known.unwrap_or_else(|| shell.view_for(id)))
-            }
-        });
-    }
-
-    fn new_task(&self, draft: Draft) {
-        if let Some(shell) = self.shell() {
-            shell.new_task(draft);
-        }
     }
 }
 
@@ -189,6 +160,7 @@ impl Window {
             saved_views: SavedViews::new(&data, &context.options),
             sidebar: Sidebar::new(&data),
             palette: CommandPalette::new(&data, &local, &registry),
+            viewer: Viewer::new(&data),
             notice: Notice::new(),
             recent: RecentPage::new(&local, &data),
             pending: PendingPage::new(&data),
@@ -372,6 +344,7 @@ impl Shell {
         self.inner.set_sidebar(Some(&self.build_detail()));
         self.outer.set_content(Some(&self.inner));
         let root = gtk::Overlay::builder().child(&self.outer).build();
+        root.add_overlay(self.viewer.widget());
         root.add_overlay(self.palette.widget());
         self.window.set_content(Some(&root));
         self.window_breakpoints();
@@ -521,6 +494,14 @@ impl Shell {
             }
         };
         self.palette.on_open(open(self.this.clone())).tie(window);
+        let weak = self.this.clone();
+        self.viewer
+            .on_toggle(move |is_open| {
+                if let Some(shell) = weak.upgrade() {
+                    shell.cover(is_open);
+                }
+            })
+            .tie(window);
         self.recent.on_open(open(self.this.clone())).tie(window);
         self.pending.on_open(open(self.this.clone())).tie(window);
 
@@ -614,7 +595,9 @@ impl Shell {
     }
 
     fn show_task(&self, task: TaskId, focus: bool) {
-        self.open_task.set(Some(task));
+        if self.open_task.replace(Some(task)) != Some(task) {
+            self.viewer.close();
+        }
         self.detail.set_task(Some(task));
         self.inner.set_show_sidebar(true);
         if focus && self.inner.is_collapsed() {
@@ -783,7 +766,8 @@ impl Shell {
     fn show_shortcuts(&self) {
         // Views that were not opened yet are built now, so that their keys are listed.
         let all = ViewKind::FOLDER.into_iter().chain([ViewKind::MyWork]);
-        let more = all.flat_map(|kind| self.view(kind).commands()).collect();
+        let views = all.flat_map(|kind| self.view(kind).commands());
+        let more = views.chain(self.viewer.commands()).collect();
         self.registry.shortcuts(more).present(Some(&self.window));
     }
 

@@ -1,0 +1,10 @@
+size 1280x900
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+click "notes.txt"
+expect "5 of 9"
+key Right
+key Escape
+key ctrl+comma
+click "Files"
+expect "Delete local copies"

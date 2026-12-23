@@ -1,7 +1,0 @@
-goal = "Pictures and text files are shown inside the window, and the preferences have a page about files"
-capabilities = ["attachments", "adaptive", "theming"]
-owns = ["crates/ui-*/**", "crates/app/**", "tests/golden/**"]
-needs = ["files-contract"]
-out_of_scope = ["PDF, office files, audio and video: the desktop has programs for them", "Pictures in the description and in comments", "Editing files"]
-context = ["docs/guides/ui-views.md", "docs/adr/2026-12-22-files-stay-while-they-are-used.md"]
-review = true

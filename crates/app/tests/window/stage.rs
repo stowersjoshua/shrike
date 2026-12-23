@@ -18,7 +18,7 @@ use gtk::{gio, glib};
 use model::{FolderId, Scope};
 use ui_kit::{Clock, Preferences, Style, ViewKind, describe};
 
-use input::Input;
+pub use input::{Input, LEFT};
 
 pub type Failure = Box<dyn std::error::Error>;
 
@@ -126,11 +126,7 @@ fn inside(
 ) -> Result<(), Failure> {
     let _watch = file_watch()?;
     let (width, height) = look.size;
-    let mode = format!("{width}x{height}");
-    let arguments = ["--output", "HEADLESS-1", "--custom-mode", &mode];
-    if !Command::new("wlr-randr").args(arguments).status()?.success() {
-        return Err(format!("the compositor refused the size {mode}").into());
-    }
+    set_size(look.size)?;
     let mut input = Input::connect(look.size)?;
     // Out of the way, so that nothing is hovered.
     input.move_to((f64::from(width), f64::from(height)))?;
@@ -158,6 +154,16 @@ fn inside(
     });
     application.run_with_args::<&str>(&[]);
     result.take().unwrap_or_else(|| Err("the application ended too early".into()))
+}
+
+/// Changes the size of the display, which the window always fills.
+fn set_size((width, height): (i32, i32)) -> Result<(), Failure> {
+    let mode = format!("{width}x{height}");
+    let arguments = ["--output", "HEADLESS-1", "--custom-mode", &mode];
+    if !Command::new("wlr-randr").args(arguments).status()?.success() {
+        return Err(format!("the compositor refused the size {mode}").into());
+    }
+    Ok(())
 }
 
 /// Makes sure that this process hears of changed files at once. The kernel gives each user a limited
@@ -194,13 +200,21 @@ pub struct Desktop {
 impl Desktop {
     /// Opens the main window with the invented data, and waits until all of it is drawn.
     pub async fn open(&self, theme: Option<&Path>) -> Result<Stage, Failure> {
+        self.open_with(theme, DemoBackend::new()).await
+    }
+
+    /// The same with a backend of the test, for example one whose answers take a while.
+    pub async fn open_with(
+        &self,
+        theme: Option<&Path>,
+        demo: DemoBackend,
+    ) -> Result<Stage, Failure> {
         let settings = gtk::Settings::default().ok_or("no display")?;
         settings.set_gtk_enable_animations(false);
         settings.set_gtk_cursor_blink(false);
         settings.set_gtk_decoration_layout(Some("appmenu:close"));
         settings.set_gtk_font_name(Some("Adwaita Sans 11"));
         settings.set_gtk_xft_dpi((96.0 * 1024.0 * self.look.text_scale).round() as i32);
-        let demo = DemoBackend::new();
         let options = app::Options {
             backend: Arc::new(demo.clone()),
             clock: Clock::fixed(demo.clock().now()),
@@ -284,6 +298,27 @@ impl Stage {
         for c in text.chars() {
             self.input.borrow_mut().type_char(c)?;
         }
+        self.settle().await;
+        Ok(())
+    }
+
+    /// Uses the pointer, or keys that stay down meanwhile.
+    pub async fn point(
+        &self,
+        act: impl FnOnce(&mut Input) -> anyhow::Result<()>,
+    ) -> Result<(), Failure> {
+        act(&mut self.input.borrow_mut())?;
+        self.settle().await;
+        Ok(())
+    }
+
+    /// Another size of the window. The pointer still counts in the first one.
+    pub async fn resize(&mut self, size: (i32, i32)) -> Result<(), Failure> {
+        set_size(size)?;
+        self.size = size;
+        let root = self.root();
+        let is_done = || (root.width(), root.height()) == size;
+        self.until(&format!("the window has {size:?}"), is_done).await?;
         self.settle().await;
         Ok(())
     }

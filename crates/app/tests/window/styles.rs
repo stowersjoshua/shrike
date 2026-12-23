@@ -126,6 +126,17 @@ fn unreadable(root: &gtk::Widget, picture: &Picture) -> Result<(Vec<String>, usi
     Ok((bad.into_iter().map(|(what, place)| format!("{what}, at {place}")).collect(), read))
 }
 
+/// Everything on screen can be read, and there are at least so many texts.
+pub fn all_readable(stage: &Stage, place: &str, least: usize) -> Result<(), Failure> {
+    let picture = picture(&stage.root()).ok_or("no picture")?;
+    let (bad, read) = unreadable(&stage.root(), &picture)?;
+    fail_if(bad, place)?;
+    if read < least {
+        return Err(format!("only {read} texts in {place}").into());
+    }
+    Ok(())
+}
+
 fn fail_if(bad: Vec<String>, place: &str) -> Result<(), Failure> {
     if bad.is_empty() {
         return Ok(());

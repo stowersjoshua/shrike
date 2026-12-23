@@ -1,0 +1,7 @@
+size 640x800
+start-theme matugen-moss.css
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+scroll detail-pane 500
+click "notes.txt"
+expect "5 of 9"

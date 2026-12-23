@@ -39,6 +39,8 @@ button.detail-action { min-width: 26px; min-height: 26px; padding: 0; }
 .detail-row.file { padding: 2px 0; }
 button.detail-link { padding: 1px 6px; min-height: 22px; font-weight: normal; }
 .detail-file-about { padding: 0 6px; }
+progressbar.detail-download { margin: 0 6px -1px; }
+progressbar.detail-download > trough, progressbar.detail-download > trough > progress { min-height: 2px; }
 .detail-kind { font-size: 0.92em; }
 button.detail-remove { min-width: 22px; min-height: 22px; padding: 0; }
 .detail-add-line { min-height: 28px; margin-top: 4px; background: none; border: 1px solid var(--line-color); }

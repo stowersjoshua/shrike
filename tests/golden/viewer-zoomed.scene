@@ -1,0 +1,12 @@
+# 480 pixels wide, so four times of that is more than the window has.
+size 1280x900
+style dark
+contrast high
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+click "profile-plot.png"
+key equal
+key equal
+key equal
+key equal
+expect "3 of 9"

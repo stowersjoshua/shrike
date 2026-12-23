@@ -104,7 +104,7 @@ fn text(r: &Rect) -> String {
     format!("{},{} {}x{}", r.x(), r.y(), r.width(), r.height())
 }
 
-fn all_fits(stage: &Stage, state: &str) -> Result<(), Failure> {
+pub fn all_fits(stage: &Stage, state: &str) -> Result<(), Failure> {
     let found = cut_off(stage);
     if found.is_empty() {
         return Ok(());
@@ -235,7 +235,7 @@ async fn open_all(stage: &Stage) -> Result<(), Failure> {
         all_fits(stage, name)?;
         let open = dialog().ok_or("it closed")?;
         if let Some(preferences) = open.downcast_ref::<adw::PreferencesDialog>() {
-            for page in ["notifications", "spaces"] {
+            for page in ["notifications", "spaces", "files"] {
                 preferences.set_visible_page_name(page);
                 stage.settle().await;
                 all_fits(stage, &format!("{name}, {page}"))?;

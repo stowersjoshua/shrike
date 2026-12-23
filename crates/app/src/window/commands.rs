@@ -292,6 +292,13 @@ impl Shell {
                 self.call(|s| s.show_preferences(Some(Tab::Spaces))),
             )
             .also("offline keep folders"),
+            Command::new(
+                "file-space",
+                "Space that files take",
+                General,
+                self.call(|s| s.show_preferences(Some(Tab::Files))),
+            )
+            .also("disk limit delete local copies attachments offline"),
             command(
                 "sign-in",
                 "Enter a new access token",

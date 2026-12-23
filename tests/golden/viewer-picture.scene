@@ -1,0 +1,5 @@
+size 1280x900
+open "Estuary Mapper" table
+task "Sound velocity profiles"
+click "profile-plot.png"
+expect "3 of 9"

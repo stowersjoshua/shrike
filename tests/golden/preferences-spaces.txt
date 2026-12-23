@@ -331,38 +331,41 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    label "Spaces" 374,240 532x16
-    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike. Folders outside spaces are always kept." 374,262 532x37
-    list 374,311 532x219
-      listitem 374,311 532x55
-        label "Field Robotics" 388,330 452x16
-        switch [checked] 846,325 46x26
-          none "switch-on-symbolic" 851,330 16x16
-          none "switch-off-symbolic" 871,330 16x16
-      listitem 374,366 532x55
-        label "Platform" 388,385 452x16
-        switch [checked] 846,380 46x26
-          none "switch-on-symbolic" 851,385 16x16
-          none "switch-off-symbolic" 871,385 16x16
-      listitem 374,421 532x55
-        label "Operations" 388,440 452x16
-        switch [checked] 846,435 46x26
-          none "switch-on-symbolic" 851,440 16x16
-          none "switch-off-symbolic" 871,440 16x16
-      listitem 374,476 532x54
-        label "Personal" 388,495 452x16
-        switch [checked] 846,490 46x26
-          none "switch-on-symbolic" 851,495 16x16
-          none "switch-off-symbolic" 871,495 16x16
-    tablist 443,176 393x34
-      tab [focused] 443,176 129x34
-        presentation "applications-graphics-symbolic" 457,185 16x16
-        label "Appearance" 479,185 78x16
-      tab 575,176 129x34
-        presentation "preferences-system-notifications-symbolic" 587,185 16x16
-        label "Notifications" 609,185 83x16
-      tab [checked] 707,176 129x34
-        presentation "space-symbolic" 736,185 16x16
-        label "Spaces" 758,185 48x16
-    button 920,176 34x34
-      presentation "window-close-symbolic" 925,181 24x24
+    label "Spaces" 358,240 563x16
+    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike. Folders outside spaces are always kept." 358,262 563x37
+    list 358,311 563x219
+      listitem 358,311 563x55
+        label "Field Robotics" 372,330 483x16
+        switch [checked] 861,325 46x26
+          none "switch-on-symbolic" 866,330 16x16
+          none "switch-off-symbolic" 886,330 16x16
+      listitem 358,366 563x55
+        label "Platform" 372,385 483x16
+        switch [checked] 861,380 46x26
+          none "switch-on-symbolic" 866,385 16x16
+          none "switch-off-symbolic" 886,385 16x16
+      listitem 358,421 563x55
+        label "Operations" 372,440 483x16
+        switch [checked] 861,435 46x26
+          none "switch-on-symbolic" 866,440 16x16
+          none "switch-off-symbolic" 886,440 16x16
+      listitem 358,476 563x54
+        label "Personal" 372,495 483x16
+        switch [checked] 861,490 46x26
+          none "switch-on-symbolic" 866,495 16x16
+          none "switch-off-symbolic" 886,495 16x16
+    tablist 377,176 525x34
+      tab [focused] 377,176 129x34
+        presentation "applications-graphics-symbolic" 391,185 16x16
+        label "Appearance" 413,185 78x16
+      tab 509,176 129x34
+        presentation "preferences-system-notifications-symbolic" 521,185 16x16
+        label "Notifications" 543,185 83x16
+      tab [checked] 641,176 129x34
+        presentation "space-symbolic" 670,185 16x16
+        label "Spaces" 692,185 48x16
+      tab 773,176 129x34
+        presentation "mail-attachment-symbolic" 811,185 16x16
+        label "Files" 833,185 31x16
+    button 980,176 34x34
+      presentation "window-close-symbolic" 985,181 24x24

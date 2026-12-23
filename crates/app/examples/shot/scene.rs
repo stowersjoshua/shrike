@@ -13,6 +13,7 @@
 //! answer refused             # to a token or to signing out: ok, never, or a name in stage.rs
 //! outside "Operations"          # this space is a folder at the top of the account, in no space
 //! first-sync my-work Harbor  # has not finished: only these have tasks; nothing: no spaces yet
+//! download 40000 98000       # so many bytes of a file that is opened are here; it never goes on
 //! uncertain                  # nobody knows whether a new task was created
 //! window sign-in             # instead of the main window: also running, slow, or a problem
 //! kept 2                     # so many copies of old data that could not be opened
@@ -49,7 +50,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use model::SyncPhase;
+use model::{DownloadProgress, SyncPhase};
 
 use crate::stage::{FirstSync, Page};
 
@@ -70,6 +71,7 @@ pub struct Scene {
     /// The title of a space that is a folder in no space instead.
     pub outside: Option<String>,
     pub is_uncertain: bool,
+    pub download: Option<DownloadProgress>,
     pub page: Option<Page>,
     pub steps: Vec<Step>,
 }
@@ -164,6 +166,7 @@ impl Scene {
             first_sync: None,
             outside: None,
             is_uncertain: false,
+            download: None,
             page: None,
             steps: Vec::new(),
         };
@@ -233,6 +236,12 @@ impl Scene {
             }
             "outside" => {
                 self.outside = Some(first()?.to_owned());
+                return Ok(());
+            }
+            "download" => {
+                let total = rest.get(1).context("how large is the file?")?.parse()?;
+                self.download =
+                    Some(DownloadProgress { done: first()?.parse()?, total: Some(total) });
                 return Ok(());
             }
             "uncertain" => {

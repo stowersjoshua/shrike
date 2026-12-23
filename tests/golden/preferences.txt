@@ -331,34 +331,37 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    list 374,240 532x109
-      listitem 374,240 532x55
-        label "Style" 388,259 441x16
-        list 835,257 35x20
-          listitem 835,257 35x20
-            label "Light" 837,259 31x16
-        presentation "pan-down-symbolic" 876,259 16x16
-      listitem 374,295 532x54
-        label "Row height" 388,314 416x16
-        list 810,312 60x20
-          listitem 810,312 60x20
-            label "Compact" 812,314 56x16
-        presentation "pan-down-symbolic" 876,314 16x16
-    label "Theme file" 374,373 532x16
-    label "No theme file. The system's colors are used." 374,395 532x19
-    list 374,426 532x54
-      listitem 374,426 532x54
-        label "~/config/shrike/theme.css" 388,436 504x16
-        label "CSS with libadwaita's color variables, for example made by matugen" 388,455 504x14
-    tablist 443,176 393x34
-      tab [focused checked] 443,176 129x34
-        presentation "applications-graphics-symbolic" 457,185 16x16
-        label "Appearance" 479,185 78x16
-      tab 575,176 129x34
-        presentation "preferences-system-notifications-symbolic" 587,185 16x16
-        label "Notifications" 609,185 83x16
-      tab 707,176 129x34
-        presentation "space-symbolic" 736,185 16x16
-        label "Spaces" 758,185 48x16
-    button 920,176 34x34
-      presentation "window-close-symbolic" 925,181 24x24
+    list 358,240 563x109
+      listitem 358,240 563x55
+        label "Style" 372,259 472x16
+        list 850,257 35x20
+          listitem 850,257 35x20
+            label "Light" 852,259 31x16
+        presentation "pan-down-symbolic" 891,259 16x16
+      listitem 358,295 563x54
+        label "Row height" 372,314 447x16
+        list 825,312 60x20
+          listitem 825,312 60x20
+            label "Compact" 827,314 56x16
+        presentation "pan-down-symbolic" 891,314 16x16
+    label "Theme file" 358,373 563x16
+    label "No theme file. The system's colors are used." 358,395 563x19
+    list 358,426 563x54
+      listitem 358,426 563x54
+        label "~/config/shrike/theme.css" 372,436 535x16
+        label "CSS with libadwaita's color variables, for example made by matugen" 372,455 535x14
+    tablist 377,176 525x34
+      tab [focused checked] 377,176 129x34
+        presentation "applications-graphics-symbolic" 391,185 16x16
+        label "Appearance" 413,185 78x16
+      tab 509,176 129x34
+        presentation "preferences-system-notifications-symbolic" 521,185 16x16
+        label "Notifications" 543,185 83x16
+      tab 641,176 129x34
+        presentation "space-symbolic" 670,185 16x16
+        label "Spaces" 692,185 48x16
+      tab 773,176 129x34
+        presentation "mail-attachment-symbolic" 811,185 16x16
+        label "Files" 833,185 31x16
+    button 980,176 34x34
+      presentation "window-close-symbolic" 985,181 24x24

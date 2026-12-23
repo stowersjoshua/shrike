@@ -4,17 +4,17 @@
 use std::future::{pending, ready};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
 use app::{Account, Person, Trouble};
 use demo::{Clock, DataSet, DemoBackend};
 use gtk::{gdk, glib};
 use model::{
-    AttachmentId, AttentionItem, Backend, Catalog, Edit, EditBatch, EditId, Event, FolderCounts,
-    FolderId, FolderKind, Importance, NewTask, Problem, Receipt, Reply, Resolution, Schedule,
-    Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
-    UndoToken,
+    AttachmentId, AttentionItem, Backend, Catalog, DownloadProgress, Edit, EditBatch, EditId,
+    Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, Problem, Receipt,
+    Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus, TaskDetail,
+    TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use runtime::{AccountError, Later};
 
@@ -33,6 +33,10 @@ pub struct Staged {
     pub first_sync: Option<FirstSync>,
     /// Nobody knows whether a new task arrived.
     pub is_uncertain: bool,
+    /// How far every download is. They never go on.
+    pub download: Option<DownloadProgress>,
+    /// Keeps them from ending.
+    pub downloads: Mutex<Vec<async_channel::Sender<DownloadProgress>>>,
 }
 
 impl Staged {
@@ -155,7 +159,37 @@ impl Backend for Staged {
     }
 
     fn attachment_file(&self, attachment: AttachmentId) -> Reply<PathBuf> {
+        if self.download.is_some() {
+            return Box::pin(pending());
+        }
         self.demo.attachment_file(attachment)
+    }
+
+    fn attachment_progress(
+        &self,
+        attachment: AttachmentId,
+    ) -> async_channel::Receiver<DownloadProgress> {
+        let Some(now) = self.download else {
+            return self.demo.attachment_progress(attachment);
+        };
+        let (sender, receiver) = async_channel::bounded(1);
+        let _ = sender.try_send(now);
+        if let Ok(mut downloads) = self.downloads.lock() {
+            downloads.push(sender);
+        }
+        receiver
+    }
+
+    fn file_use(&self) -> Reply<FileUse> {
+        self.demo.file_use()
+    }
+
+    fn set_file_limit(&self, bytes: u64) -> Reply<FileUse> {
+        self.demo.set_file_limit(bytes)
+    }
+
+    fn forget_files(&self) -> Reply<FileUse> {
+        self.demo.forget_files()
     }
 
     fn attachment_preview(&self, attachment: AttachmentId) -> Reply<PathBuf> {

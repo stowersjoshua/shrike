@@ -1,6 +1,6 @@
 //! One table of commands for the keys, the palette, the shortcuts window and the menus.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -19,6 +19,9 @@ pub const DETAIL: &str = "detail";
 /// Action group of the commands that change the folder with the focus in the sidebar.
 pub const SIDEBAR: &str = "sidebar";
 
+/// Commands that also work while something covers the window.
+const ALWAYS: [&str; 4] = ["quit", "shortcuts", "preferences", "about"];
+
 /// Keys that menus show as well.
 pub const NEW_FOLDER: &str = "<Control><Alt>n";
 pub const RENAME: &str = "F2";
@@ -35,6 +38,13 @@ struct Inner {
     app: adw::Application,
     window: adw::ApplicationWindow,
     groups: RefCell<Vec<Group>>,
+    is_covered: Cell<bool>,
+}
+
+impl Inner {
+    fn is_possible(&self, command: &Command) -> bool {
+        (!self.is_covered.get() || ALWAYS.contains(&command.id)) && command.is_enabled()
+    }
 }
 
 #[derive(Debug)]
@@ -53,6 +63,7 @@ impl Registry {
                 app: app.clone(),
                 window: window.clone(),
                 groups: RefCell::default(),
+                is_covered: Cell::new(false),
             }),
         }
     }
@@ -93,7 +104,7 @@ impl Registry {
         let actions = gio::SimpleActionGroup::new();
         for command in &commands {
             let action = gio::SimpleAction::new(command.id, None);
-            action.set_enabled(command.is_enabled());
+            action.set_enabled(self.inner.is_possible(command));
             let command = command.clone();
             action.connect_activate(move |_, _| command.run());
             actions.add_action(&action);
@@ -111,6 +122,19 @@ impl Registry {
         }
     }
 
+    /// Something covers the window, so that no key changes what nobody can see. The other way to
+    /// quit, Ctrl+W, belongs to what is on top, as it does in a dialog.
+    pub fn cover(&self, is_covered: bool) {
+        self.inner.is_covered.set(is_covered);
+        let groups = self.inner.groups.borrow();
+        let quit = groups.iter().flat_map(|group| &group.commands).find(|c| c.id == "quit");
+        let keys = quit.map(|quit| quit.keys.clone()).unwrap_or_default();
+        drop(groups);
+        let count = if is_covered { keys.len().min(1) } else { keys.len() };
+        self.inner.app.set_accels_for_action(&format!("{WINDOW}.quit"), &keys[..count]);
+        self.refresh();
+    }
+
     /// Grays out what is not possible now. Call it after the selection or the page changed.
     pub fn refresh(&self) {
         let states: Vec<_> = self
@@ -123,7 +147,7 @@ impl Registry {
         for (actions, command) in states {
             let action = actions.lookup_action(command.id).and_downcast::<gio::SimpleAction>();
             if let Some(action) = action {
-                action.set_enabled(command.is_enabled());
+                action.set_enabled(self.inner.is_possible(&command));
             }
         }
     }
