@@ -1,0 +1,7 @@
+goal = "The backend tells how a download is going and how much space files take"
+capabilities = ["attachments"]
+owns = ["crates/model/**", "crates/demo/**"]
+needs = []
+out_of_scope = ["Fetching anything: the runtime does that", "Widgets"]
+context = ["docs/adr/2026-12-22-files-stay-while-they-are-used.md"]
+review = true
