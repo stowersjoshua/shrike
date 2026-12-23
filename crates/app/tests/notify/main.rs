@@ -116,6 +116,19 @@ fn cap_notifications__once_and_taken_back_at_the_end() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Without its number, which comes with the answer, it could not be taken back.
+#[test]
+fn cap_notifications__once_and_taken_back_before_the_desktop_has_answered() -> Result<(), Failure> {
+    let home = Home::new("news-slow")?;
+    let bus = Bus::start(&home.data())?;
+    let service = Notifications::start_slow(&bus, PLAIN, Duration::from_millis(700))?;
+    let mut desktop = start(&home, &bus, "300", "0")?;
+    let shown = service.next_shown()?;
+    desktop.terminate()?;
+    assert_eq!(service.next()?, Asked::Close(shown.number));
+    Ok(())
+}
+
 #[test]
 fn cap_notifications__once_and_a_click_while_the_window_closes_opens_it_again()
 -> Result<(), Failure> {
