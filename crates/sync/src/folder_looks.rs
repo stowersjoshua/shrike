@@ -15,11 +15,16 @@ use store::{Entity, Intent, RequestNo, Store};
 use crate::folders::Folders;
 use crate::job::{Flight, Found, Subject, What};
 use crate::line::Line;
+use crate::same::same_title;
 use crate::walk::{earlier, folder_query, long_ago};
 use crate::{Engine, MINUTE, Ms, Result, SECOND};
 
 /// For this long after a change, an answer can still be from before it.
 const LAG: SignedDuration = SignedDuration::from_secs(120);
+
+/// A folder that was made this long before its edit can still be the one that the edit made, because
+/// somebody may have set the clock of the computer in between.
+const CLOCK_ERROR: SignedDuration = SignedDuration::from_hours(24);
 
 /// A folder that Wrike does not show may only seem to be gone. It counts after a second look, not
 /// earlier than this after the first one.
@@ -141,7 +146,7 @@ impl Engine {
     fn can_be(&self, store: &Store, create: &Intent, folder: &wire::Folder) -> Result<bool> {
         let Edit::CreateFolder(new) = &create.edit else { return Ok(false) };
         let view = store.view();
-        if folder.title.as_deref().map(str::trim) == Some(new.title.trim())
+        if folder.title.as_deref().is_some_and(|title| same_title(title, &new.title))
             && folder
                 .parent_ids
                 .iter()
@@ -152,7 +157,7 @@ impl Engine {
         }
         // Both times are Wrike's, or as near to that as we know.
         let made = self.push.wrike_time(create.created).unwrap_or(create.created);
-        Ok(folder.created_date.is_some_and(|at| at >= earlier(made, LAG)))
+        Ok(folder.created_date.is_some_and(|at| at >= earlier(made, CLOCK_ERROR)))
     }
 
     pub(crate) fn take_one_folder(

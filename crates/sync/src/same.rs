@@ -12,10 +12,8 @@ use store::{Slot, Value};
 pub(crate) fn same_value(slot: Slot, a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Text(a), Value::Text(b)) if slot == Slot::Description => same_markup(a, b),
-        (Value::Text(a), Value::Text(b)) => {
-            let is_same = a.trim() == b.trim();
-            is_same || slot == Slot::Title && (is_plain_title(a, b) || is_plain_title(b, a))
-        }
+        (Value::Text(a), Value::Text(b)) if slot == Slot::Title => same_title(a, b),
+        (Value::Text(a), Value::Text(b)) => a.trim() == b.trim(),
         (Value::Comment(Some(a)), Value::Comment(Some(b))) => same_markup(a, b),
         (Value::Schedule(a), Value::Schedule(b)) => same_schedule(a, b),
         (Value::Field(Some(a)), Value::Field(Some(b))) => same_field(a, b),
@@ -23,6 +21,10 @@ pub(crate) fn same_value(slot: Slot, a: &Value, b: &Value) -> bool {
         (Value::Place { .. }, Value::Place { .. }) => false,
         _ => a == b,
     }
+}
+
+pub(crate) fn same_title(a: &str, b: &str) -> bool {
+    a.trim() == b.trim() || is_plain_title(a, b) || is_plain_title(b, a)
 }
 
 /// Whether one title is what Wrike makes of the other one in the name of a folder: it puts a space in

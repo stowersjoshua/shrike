@@ -217,3 +217,10 @@ fn cap_offline_edits__no_duplicates_although_the_clock_jumps_again_and_again() {
     scenario.settle_quietly();
     scenario.check_created();
 }
+
+/// Once the name and the time of a lost folder were both different, and once a question kept a
+/// deletion back that was undone.
+#[test]
+fn regression_a_folder_is_made_once_and_need_not_be_restored_if_it_never_left() {
+    simulate_all(harsh_with_folders, &[700_135, 700_390]);
+}

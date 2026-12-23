@@ -12,6 +12,7 @@ use api::request::TaskScope;
 use api::wire::{self, ItemScope};
 use api::{Id, Reply, Request};
 use common::{Run, changes_folder, count, new_task_in};
+use jiff::SignedDuration;
 use model::{Edit, FolderId, NewFolder, Problem, Receipt, Resolution, TaskId};
 use sim::{Access, Entity, Fault, SmallWorld, What};
 use sync::Input;
@@ -198,6 +199,30 @@ fn cap_folders__once_although_it_was_renamed_and_moved_meanwhile() {
         run.pass(240);
         assert_eq!(count(&run, is_new_folder), 1);
         assert_eq!(title_here(&run, folder).as_deref(), Some("Ropes"));
+        done(&mut run);
+    }
+}
+
+/// Wrike has no commas in the names of folders, and the time of the edit is wrong.
+#[test]
+fn cap_folders__once_although_name_and_time_are_different() {
+    for (title, theirs) in [("Rigging, new", None), ("Rigging", Some("Ropes"))] {
+        let (mut run, ids) = at_rest();
+        run.sim.quirks().folder_lists_tell_metadata = false;
+        run.offline = true;
+        run.set_clock(SignedDuration::from_mins(20));
+        let parent = lid(&run, &ids.boatyard);
+        make(&mut run, parent, title);
+        run.set_clock(SignedDuration::ZERO);
+        run.sim.faults().next_write(Fault::AnswerLost);
+        go_online(&mut run);
+        run.pass_until(120, |run| !run.sim.log().created(Entity::Folder).is_empty());
+        let made = run.sim.log().created(Entity::Folder)[0].clone();
+        if let Some(theirs) = theirs {
+            run.sim.outside().rename_folder(&made, theirs).unwrap();
+        }
+        run.pass(400);
+        assert_eq!(run.sim.log().created(Entity::Folder).len(), 1, "{title}");
         done(&mut run);
     }
 }

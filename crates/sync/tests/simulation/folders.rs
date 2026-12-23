@@ -234,7 +234,10 @@ impl Scenario {
                     || log.values(&remote(*folder), "title").iter().any(|to| *to == title)
             }
             (Edit::DeleteFolder(folder), _) => happened(*folder, What::Deleted),
-            (Edit::RestoreFolder(folder), _) => happened(*folder, What::Restored),
+            // If a question kept the deletion back, the folder has always been there.
+            (Edit::RestoreFolder(folder), _) => {
+                happened(*folder, What::Restored) || !happened(*folder, What::Deleted)
+            }
             _ => true,
         };
         assert!(is_there, "never arrived: {intent:#?}");
