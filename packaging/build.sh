@@ -111,8 +111,13 @@ if [[ -n "$build" ]]; then
   done
   sources
 fi
+# The last step, the program itself, takes 7 GB for each release.
+free="$(awk '/^MemAvailable/ { print int($2 / 1024 / 1024) }' /proc/meminfo)"
 pids=() failed=0
-for release in "${releases[@]}"; do one "$release" & pids+=($!); done
+for release in "${releases[@]}"; do
+  one "$release" & pids+=($!)
+  [[ -z "$build" || "$free" -ge $((8 * ${#releases[@]})) ]] || wait "$!" || true
+done
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 if [[ "$failed" == 0 && -n "$tested" ]]; then
   { echo "# Written by packaging/build.sh when the tests in clean containers have passed. Do not edit."
