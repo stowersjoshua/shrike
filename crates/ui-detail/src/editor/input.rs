@@ -59,18 +59,22 @@ impl Inner {
                     lines.drain(gone);
                 });
             }
-            this.touched.set(Some(first));
+            this.touched.set(Some((first, first < last)));
         });
         let weak = Rc::downgrade(self);
         buffer.connect_changed(move |buffer| {
             let Some(this) = weak.upgrade().filter(|this| !this.filling.get()) else { return };
             // An insertion is finished by `inserted`.
-            let Some(line) = this.touched.take() else { return };
+            let Some((line, is_joined)) = this.touched.take() else { return };
             if buffer.char_count() == 0 {
                 this.view.change_lines(|lines| *lines = vec![Line::default()]);
             }
             this.drop_broken_mentions(line);
             this.lay_out(line);
+            if is_joined {
+                // Code and text may have become one.
+                this.check_line(line);
+            }
             this.tell();
         });
         let weak = Rc::downgrade(self);

@@ -221,6 +221,133 @@ fn cap_spelling__corrected_in_the_description_keeps_its_style() {
     });
 }
 
+/// A heading or an item stays one although all of it is replaced, and so does each style.
+#[test]
+fn cap_spelling__corrected_words_keep_every_part_of_their_style() {
+    let name = "spelling::cap_spelling__corrected_words_keep_every_part_of_their_style";
+    on_screen(name, |stage| async move {
+        for (source, wanted) in [
+            ("<h2>teh</h2>", "<h2>the</h2>"),
+            ("<ul><li>teh</li></ul>", "<ul><li>the</li></ul>"),
+            ("t<b>eh</b> boat", "t<b>he</b> boat"),
+            ("<b>t</b>eh boat", "<b>t</b>he boat"),
+            ("🚢 <i>teh</i> boat", "🚢 <i>the</i> boat"),
+        ] {
+            let edit = Edit::SetDescription(TASK, source.to_owned());
+            stage.backend.colleague(people::THEO, &edit).unwrap();
+            let stage = stage.again();
+            stage.open(TASK).await;
+            stage.click("detail-edit-description");
+            let editor = stage.get::<gtk::TextView>("detail-description-editor");
+            until_marked(&editor, &["teh"]).await;
+            let at = text(&editor).chars().position(|c| c == 't').unwrap();
+            put_cursor(editor.upcast_ref(), i32::try_from(at).unwrap() + 1);
+            choose_word(&open_menu(editor.upcast_ref()).await, "the");
+            until_marked(&editor, &[]).await;
+            stage.click("detail-description-save");
+            pause().await;
+            let after = stage.detail(TASK).await.description;
+            assert_eq!(normal(&after), normal(wanted));
+        }
+    });
+}
+
+/// The word in a long text is still on screen after its menu was used.
+#[test]
+fn cap_spelling__corrected_words_stay_on_screen() {
+    let name = "spelling::cap_spelling__corrected_words_stay_on_screen";
+    on_screen(name, |stage| async move {
+        let line = "<p>The survey boat moves the long line of buoys</p>";
+        let source = [&line.repeat(60), "<p>teh middle</p>", &line.repeat(60)].concat();
+        let edit = Edit::SetDescription(TASK, source);
+        stage.backend.colleague(people::THEO, &edit).unwrap();
+        stage.open(TASK).await;
+        stage.click("detail-edit-description");
+        let editor = stage.get::<gtk::TextView>("detail-description-editor");
+        editor.grab_focus();
+        until_marked(&editor, &["teh"]).await;
+        let scroller = editor.ancestor(gtk::ScrolledWindow::static_type());
+        let scroller = scroller.and_downcast::<gtk::ScrolledWindow>().unwrap();
+        let word = ui_kit::describe::parts(&editor)
+            .into_iter()
+            .find(|part| part.kind == "misspelled")
+            .unwrap();
+        let center = word.bounds.center();
+        let place = editor.compute_point(&scroller, &center).unwrap();
+        let scrolling = scroller.vadjustment();
+        scrolling.set_value(scrolling.value() + f64::from(place.y()) - 200.0);
+        pause().await;
+        let before = scrolling.value();
+        assert!(before > 400.0, "{before}");
+        // The cursor is far away, at the end, and the pointer opens the menu.
+        for choice in [None, Some("the")] {
+            let controllers = editor.observe_controllers();
+            let click = (0..controllers.n_items())
+                .filter_map(|at| controllers.item(at).and_downcast::<gtk::GestureClick>())
+                .find(|click| click.button() == gdk::BUTTON_SECONDARY)
+                .unwrap();
+            let (x, y) = (f64::from(center.x()), f64::from(center.y()));
+            click.emit_by_name::<()>("pressed", &[&1, &x, &y]);
+            let menu = || {
+                let mut found = None;
+                walk(editor.upcast_ref(), &mut |widget| {
+                    let menu = widget.downcast_ref::<gtk::PopoverMenu>();
+                    found = menu.filter(|menu| menu.is_mapped()).cloned().or(found.take());
+                });
+                found
+            };
+            until("the menu is open", || menu().is_some()).await;
+            match choice {
+                Some(word) => choose_word(&menu().unwrap(), word),
+                None => menu().unwrap().popdown(),
+            }
+            pause().await;
+            let after = scrolling.value();
+            assert!((after - before).abs() < 30.0, "{before} and then {after}, {choice:?}");
+        }
+        assert!(text(&editor).contains("the middle"));
+    });
+}
+
+#[test]
+fn cap_spelling__marked_words_follow_a_line_that_becomes_code() {
+    let name = "spelling::cap_spelling__marked_words_follow_a_line_that_becomes_code";
+    on_screen(name, |stage| async move {
+        let source = "<pre>let boat = 1</pre><p>boat teh bouy</p>".to_owned();
+        stage.backend.colleague(people::THEO, &Edit::SetDescription(TASK, source)).unwrap();
+        stage.open(TASK).await;
+        stage.click("detail-edit-description");
+        let editor = stage.get::<gtk::TextView>("detail-description-editor");
+        until_marked(&editor, &["teh", "bouy"]).await;
+        let end = i32::try_from(text(&editor).find('\n').unwrap()).unwrap();
+        let buffer = editor.buffer();
+        buffer.delete(&mut buffer.iter_at_offset(end), &mut buffer.iter_at_offset(end + 1));
+        until_marked(&editor, &[]).await;
+    });
+}
+
+/// A dialog that is closed is gone, although a wrong word was drawn in it.
+#[test]
+fn cap_spelling__marked_fields_are_let_go() {
+    let name = "spelling::cap_spelling__marked_fields_are_let_go";
+    on_screen(name, |stage| async move {
+        let context = &stage.context;
+        let draft = Draft { folder: Some(folders::HARBOR_DRONE), ..Draft::default() };
+        ui_detail::new_task(&stage.window, &context.data, &context.edits, draft, |_| {});
+        until("the dialog", || stage.has("new-task-title", gtk::Widget::is_mapped)).await;
+        let field = {
+            let view = stage.get::<gtk::TextView>("new-task-description");
+            add(&view, "teh boat ");
+            until_marked(&view, &["teh"]).await;
+            pause().await;
+            view.downgrade()
+        };
+        let dialog = field.upgrade().and_then(|view| view.ancestor(adw::Dialog::static_type()));
+        dialog.and_downcast::<adw::Dialog>().unwrap().force_close();
+        until("the field is gone", || field.upgrade().is_none()).await;
+    });
+}
+
 #[test]
 fn cap_spelling__corrected_in_every_other_field_is_one_step() {
     let name = "spelling::cap_spelling__corrected_in_every_other_field_is_one_step";

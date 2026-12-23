@@ -1,6 +1,8 @@
 //! The menu of a marked word: corrections, then the usual menu of a text field.
 
+use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk::graphene::Point;
 use gtk::prelude::*;
@@ -80,12 +82,37 @@ pub(super) fn connect(this: &Rc<Inner>, widget: &gtk::Widget) {
     widget.add_controller(keys);
 }
 
+/// Keeps what is on screen in place. A pane scrolls to the start of a field that gets the focus,
+/// and in a long text that is far away from the word.
+struct Holding(Option<gtk::Viewport>);
+
+impl Holding {
+    fn of(widget: &gtk::Widget) -> Self {
+        let pane = widget.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>();
+        let pane = pane.filter(gtk::Viewport::is_scroll_to_focus);
+        if let Some(pane) = &pane {
+            pane.set_scroll_to_focus(false);
+        }
+        Self(pane)
+    }
+
+    fn end(self) {
+        if let Some(pane) = self.0 {
+            pane.set_scroll_to_focus(true);
+        }
+    }
+}
+
 impl Inner {
     fn open(self: &Rc<Self>, place: std::ops::Range<i32>) {
         let word = self.field.read(&place);
         self.marks.borrow_mut().hold(place);
         self.word.replace(word.clone());
-        self.field.focus();
+        if let Some(widget) = self.field.widget() {
+            let holding = Holding::of(&widget);
+            self.field.focus();
+            holding.end();
+        }
         let corrections = self.spelling.backend().corrections(word.clone());
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
@@ -140,9 +167,14 @@ impl Inner {
         popover.set_has_arrow(false);
         describe::set_label(&popover, &format!("Spelling of “{word}”"));
         let weak = Rc::downgrade(self);
+        let holding = Cell::new(Some(Holding::of(widget)));
         popover.connect_closed(move |_| {
             if let Some(this) = weak.upgrade() {
                 this.field.focus();
+            }
+            // GTK moves the focus once more when the menu is gone.
+            if let Some(holding) = holding.take() {
+                glib::timeout_add_local_once(Duration::from_millis(100), move || holding.end());
             }
         });
         let at = areas.first().map(|area| {

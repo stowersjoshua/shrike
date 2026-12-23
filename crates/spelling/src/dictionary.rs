@@ -67,7 +67,7 @@ fn encoding(rules: &[u8]) -> Result<&'static Encoding, String> {
     let name = name.unwrap_or_else(|| "ISO8859-1".to_owned());
     // Hunspell's own names for what everybody else calls differently.
     let usual = match name.as_str() {
-        "TIS620-2533" => "tis-620",
+        "TIS620" | "TIS620-2533" => "tis-620",
         other => other.strip_prefix("microsoft-cp").map_or(other, |_| &other["microsoft-".len()..]),
     };
     Encoding::for_label(usual.as_bytes()).ok_or(format!("its encoding {name} is not known"))

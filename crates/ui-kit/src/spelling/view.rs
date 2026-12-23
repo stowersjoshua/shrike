@@ -57,22 +57,28 @@ struct View {
 pub(super) struct Drawn {
     /// Upper and lower end, in coordinates of the view.
     range: Cell<(f32, f32)>,
-    scroller: RefCell<Option<(gtk::ScrolledWindow, glib::SignalHandlerId)>>,
+    /// What moves the view. Weak, because whatever scrolls the view also owns it.
+    scrolling: RefCell<Option<(glib::WeakRef<gtk::Adjustment>, glib::SignalHandlerId)>>,
+}
+
+impl Drop for Drawn {
+    fn drop(&mut self) {
+        self.let_go();
+    }
 }
 
 impl Drawn {
     /// Redraws the view when it is scrolled further than the marks go.
     fn follow(&self, checker: &Rc<Inner>, scroller: Option<gtk::ScrolledWindow>) {
-        let known = self.scroller.borrow().as_ref().map(|(known, _)| known.clone());
-        if known == scroller {
+        let scrolling = scroller.map(|scroller| scroller.vadjustment());
+        let known = self.scrolling.borrow().as_ref().and_then(|(known, _)| known.upgrade());
+        if known == scrolling {
             return;
         }
-        if let Some((old, handler)) = self.scroller.take() {
-            old.vadjustment().disconnect(handler);
-        }
-        let Some(scroller) = scroller else { return };
+        self.let_go();
+        let Some(scrolling) = scrolling else { return };
         let weak = Rc::downgrade(checker);
-        let handler = scroller.vadjustment().connect_value_changed(move |_| {
+        let handler = scrolling.connect_value_changed(move |_| {
             let Some(this) = weak.upgrade() else { return };
             let Some(view) = this.field.widget() else { return };
             let (start, end) = this.drawn.range.get();
@@ -80,7 +86,15 @@ impl Drawn {
                 view.queue_draw();
             }
         });
-        self.scroller.replace(Some((scroller, handler)));
+        self.scrolling.replace(Some((scrolling.downgrade(), handler)));
+    }
+
+    fn let_go(&self) {
+        if let Some((old, handler)) = self.scrolling.take()
+            && let Some(old) = old.upgrade()
+        {
+            old.disconnect(handler);
+        }
     }
 }
 

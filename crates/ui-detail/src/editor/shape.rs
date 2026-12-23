@@ -255,13 +255,7 @@ impl Inner {
                 }
             });
             self.lay_out(line);
-            if let Some(start) = self.buffer().iter_at_line(line) {
-                let mut end = start;
-                if !end.ends_line() {
-                    end.forward_to_line_end();
-                }
-                self.view.check_again(&start, &end);
-            }
+            self.check_line(line);
         }
     }
 

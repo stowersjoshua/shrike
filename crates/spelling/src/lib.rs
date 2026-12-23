@@ -27,6 +27,7 @@ pub use words::{Names, unknown_words};
 
 /// How many corrections are worth reading.
 const CORRECTIONS: usize = 5;
+const LONGEST: usize = 60;
 
 /// Where to look, and for what.
 #[derive(Clone, Debug, Default)]
@@ -107,6 +108,10 @@ impl Speller {
 
     /// What may have been meant, the best first.
     pub fn corrections(&self, word: &str) -> Vec<String> {
+        // No word is this long, and looking for similar ones would take seconds.
+        if word.chars().nth(LONGEST).is_some() {
+            return Vec::new();
+        }
         let loaded = self.loaded();
         let plain = words::in_one_form(word);
         let judges = loaded.dictionaries.iter().filter(|one| one.can_judge(&plain));
@@ -131,6 +136,9 @@ impl Speller {
     /// Adds a word to the list of the preferred language. From then on it is right.
     pub fn learn(&self, word: &str) -> io::Result<()> {
         let loaded = self.loaded();
+        // With the word, its possessive is right as well, but not the other way around.
+        let word = words::in_one_form(word.trim());
+        let word = word.strip_suffix("'s").unwrap_or(&word);
         match lock(&loaded.learned).first_mut() {
             Some(list) => list.add(word),
             None => Err(io::Error::new(io::ErrorKind::NotFound, "there is no dictionary")),

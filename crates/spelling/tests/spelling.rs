@@ -128,14 +128,14 @@ fn cap_spelling__learned_words_are_right_here_and_after_a_restart() {
     speller.learn("shoalbot").unwrap();
     speller.learn("shoalbot").unwrap();
     speller.learn("Tidewater’s").unwrap();
-    let text = "Shoalbot is the shoalbot's shoalbot, Tidewater's";
+    let text = "Shoalbot is the shoalbot's shoalbot, Tidewater's Tidewater";
     assert_eq!(wrong(&speller, text), NOTHING);
     assert_eq!(wrong(&home.speller(&["en_US"]), text), NOTHING);
-    assert_eq!(fs::read_to_string(home.list("en_US")).unwrap(), "shoalbot\nTidewater's\n");
+    assert_eq!(fs::read_to_string(home.list("en_US")).unwrap(), "shoalbot\nTidewater\n");
     for nonsense in ["", "  ", "#word", "two\nlines"] {
         speller.learn(nonsense).unwrap_err();
     }
-    assert_eq!(fs::read_to_string(home.list("en_US")).unwrap(), "shoalbot\nTidewater's\n");
+    assert_eq!(fs::read_to_string(home.list("en_US")).unwrap(), "shoalbot\nTidewater\n");
 }
 
 #[test]

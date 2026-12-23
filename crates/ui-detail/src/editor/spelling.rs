@@ -51,15 +51,53 @@ impl Inner {
         prose
     }
 
-    /// One step to undo. The new word looks like the old one.
-    fn correct(&self, mut from: gtk::TextIter, mut to: gtk::TextIter, word: &str) {
-        let style = self.style_of(&from.tags());
+    /// One step to undo. The new word looks like the old one, and the cursor goes with it.
+    fn correct(&self, from: gtk::TextIter, to: gtk::TextIter, word: &str) {
+        // Only what differs is typed. So the rest keeps its style, and the text is never empty,
+        // which would end a heading or a list.
+        let old: Vec<char> = self.buffer().slice(&from, &to, true).chars().collect();
+        let new: Vec<char> = word.chars().collect();
+        let same = |pairs: &mut dyn Iterator<Item = (&char, &char)>| {
+            pairs.take_while(|(old, new)| old == new).count()
+        };
+        let before = same(&mut old.iter().zip(&new));
+        let after = same(&mut old[before..].iter().rev().zip(new[before..].iter().rev()));
+        let (old_middle, new_middle) =
+            (old.len() - before - after, &new[before..new.len() - after]);
+        let offset = |count: usize| i32::try_from(count).unwrap_or(i32::MAX);
+        // Places are numbers from here on: a change makes the others invalid.
+        let start = from.offset() + offset(before);
+        let end = from.offset() + offset(new.len());
+        let buffer = self.buffer();
+
         self.remember(None);
-        self.burst.set(Some(Step::Deleting));
-        self.buffer().delete(&mut from, &mut to);
-        self.burst.set(Some(Step::Typing));
-        self.next.replace(Some(style));
-        self.buffer().insert(&mut from, word);
+        if !new_middle.is_empty() {
+            let mut at = buffer.iter_at_offset(start);
+            if old_middle > 0 {
+                self.next.replace(Some(self.style_of(&at.tags())));
+            }
+            self.burst.set(Some(Step::Typing));
+            buffer.insert(&mut at, &new_middle.iter().collect::<String>());
+        }
+        if old_middle > 0 {
+            let gone = start + offset(new_middle.len());
+            self.burst.set(Some(Step::Deleting));
+            buffer.delete(
+                &mut buffer.iter_at_offset(gone),
+                &mut buffer.iter_at_offset(gone + offset(old_middle)),
+            );
+        }
         self.burst.set(None);
+        buffer.place_cursor(&buffer.iter_at_offset(end));
+    }
+
+    /// What this line is has changed, and with it whether words in it are checked.
+    pub(super) fn check_line(&self, line: i32) {
+        let Some(start) = self.buffer().iter_at_line(line) else { return };
+        let mut end = start;
+        if !end.ends_line() {
+            end.forward_to_line_end();
+        }
+        self.view.check_again(&start, &end);
     }
 }

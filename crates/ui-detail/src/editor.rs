@@ -75,7 +75,8 @@ struct Inner {
     typing: Cell<bool>,
     /// Lines before an insertion, and where it starts.
     inserting: Cell<Option<(i32, i32, bool)>>,
-    touched: Cell<Option<i32>>,
+    /// The line of a deletion, and whether another one was joined to it.
+    touched: Cell<Option<(i32, bool)>>,
     undo: RefCell<Vec<State>>,
     redo: RefCell<Vec<State>>,
     /// The kind of change that one step takes back as a whole.

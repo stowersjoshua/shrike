@@ -98,7 +98,8 @@ impl Spelling {
     pub async fn dictionaries(&self) -> Result<Dictionaries, BackendError> {
         let found = self.0.backend.dictionaries().await?;
         let before = self.0.in_use.replace(Some(found.in_use.clone()));
-        if before.is_some_and(|before| before != found.in_use) {
+        // Also the first time, because a text may have been checked without it.
+        if before.as_ref() != Some(&found.in_use) {
             self.0.changed.emit(&());
         }
         Ok(found)
