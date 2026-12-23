@@ -151,7 +151,9 @@ impl Scenario {
             self.run.try_submit(Edit::DeleteFolder(*child)).unwrap();
         }
         for task in self.run.view().tasks(Scope::Folder(folder)).unwrap().tasks {
-            if !task.folders.contains(&folder) {
+            // Deleting a task before it can have taken this one along.
+            let is_there = self.run.view().task(task.id).unwrap().is_some();
+            if !is_there || !task.folders.contains(&folder) {
                 continue;
             }
             // Not drawn, because this can happen where nothing with folders is drawn.
