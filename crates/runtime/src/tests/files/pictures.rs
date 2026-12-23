@@ -23,6 +23,18 @@ fn address(number: u32) -> String {
     format!("https://storage-eu.www.wrike.com/filemeta/thumb800/F{number}.A7")
 }
 
+/// A fault is for the next request, which must not be one that the test does not mean.
+fn wait_for_quiet(bench: &Bench, backend: &LocalBackend) {
+    let last = Cell::new((bench.sim().requests(), Instant::now()));
+    until(backend, "nothing else is asked for", || {
+        let requests = bench.sim().requests();
+        if requests != last.get().0 {
+            last.set((requests, Instant::now()));
+        }
+        last.get().1.elapsed() > Duration::from_millis(500)
+    });
+}
+
 #[test]
 fn cap_task_detail__pictures_are_files_of_the_task_also_offline_after_a_restart() {
     let mut bench = Bench::new();
@@ -92,6 +104,7 @@ fn a_failure_to_ask_about_a_picture_is_told_and_not_kept() {
     let sim = bench.disconnect();
     assert_eq!(ask(), [Err(BackendError::Offline)]);
     bench.reconnect(sim);
+    wait_for_quiet(&bench, &backend);
     bench.sim().faults().next(Fault::TooManyRequests { retry_after: None });
     assert!(matches!(ask()[..], [Err(BackendError::Invalid(_))]), "nor what Wrike put off");
     assert_eq!(ask(), [Ok(file)]);
@@ -106,15 +119,7 @@ fn a_picture_that_is_known_does_not_wait_for_a_new_one() {
     let task = open_sand(&backend, &bench);
     let file = named(&backend, task, "old.png");
     assert_eq!(wait(backend.pictures(task, vec![old.clone()])).unwrap(), [Ok(file)]);
-    // The fault is for the next request, which must not be one for the opened task.
-    let last = Cell::new((bench.sim().requests(), Instant::now()));
-    until(&backend, "nothing else is asked for", || {
-        let requests = bench.sim().requests();
-        if requests != last.get().0 {
-            last.set((requests, Instant::now()));
-        }
-        last.get().1.elapsed() > Duration::from_millis(500)
-    });
+    wait_for_quiet(&bench, &backend);
     bench.sim().faults().next(Fault::Slow(Duration::from_secs(6)));
     let start = Instant::now();
     let found = wait(backend.pictures(task, vec![new.clone(), old])).unwrap();
