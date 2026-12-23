@@ -6,10 +6,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk::glib;
-use model::{Backend, FolderId, Scope, TaskId, ViewSettings};
+use model::{Backend, Catalog, FolderId, Scope, TaskId, ViewSettings};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use ui_kit::{Preferences, Saving, Signal, Subscription, ViewKind};
+use ui_kit::{Preferences, Saving, Signal, Subscription, ViewKind, places};
 
 use crate::history::Page;
 
@@ -161,9 +161,18 @@ impl Local {
         starred
     }
 
-    /// Latest first.
-    pub fn recent(&self) -> Vec<Visit> {
-        self.inner.recent.borrow().iter().cloned().collect()
+    /// Latest first. Folders have the name and the place that they have now, and those that are
+    /// gone are left out.
+    pub fn recent(&self, catalog: &Catalog) -> Vec<Visit> {
+        let as_it_is = |visit: &Visit| match visit.item {
+            Item::Folder(id) => catalog.folders.get(&id).map(|folder| Visit {
+                item: visit.item,
+                title: folder.title.clone(),
+                location: places::location(catalog, id),
+            }),
+            Item::Task(_) => Some(visit.clone()),
+        };
+        self.inner.recent.borrow().iter().filter_map(as_it_is).collect()
     }
 
     pub fn visited(&self, visit: Visit) {

@@ -1,6 +1,6 @@
 id = "attachments"
 priority = "P1"
-outcome = "Files on tasks can be used"
+outcome = "Files on tasks can be seen at once, without filling the disk"
 
 [[criteria]]
 id = "open"
@@ -13,3 +13,33 @@ id = "add"
 given = "a file is chosen, dropped or an image pasted"
 when = "it is added"
 then = "it uploads in the background and shows its state"
+
+[[criteria]]
+id = "view"
+given = "a picture or a text file on a task"
+when = "it is clicked"
+then = "it is shown inside the window, and the arrow keys go through the other files of the task"
+
+[[criteria]]
+id = "ahead"
+given = "a task with small files and a connection that is not metered"
+when = "the task is opened"
+then = "its small files are fetched in the background, so that they open at once and also offline"
+
+[[criteria]]
+id = "large"
+given = "a file that is larger than what is fetched ahead"
+when = "it is opened"
+then = "its download shows how far it is and can be given up"
+
+[[criteria]]
+id = "forget"
+given = "files that nobody has opened for a while"
+when = "their time is over or the limit is reached"
+then = "they are deleted from this computer, never from Wrike, and come back when they are opened"
+
+[[criteria]]
+id = "limit"
+given = "the preferences"
+when = "the page about files is opened"
+then = "it tells how much space files take, and the limit can be changed and everything deleted at once"

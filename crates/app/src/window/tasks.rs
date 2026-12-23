@@ -62,6 +62,16 @@ impl Shell {
                 .also(also)
                 .when(move || weak.upgrade().is_some_and(|s| !s.subjects().is_empty()))
         };
+        let weak = self.this.clone();
+        let new_folder = Command::new(
+            "move-to-new-folder",
+            "Move to new folder…",
+            CommandGroup::Tasks,
+            self.call(|s| s.move_to_new_folder()),
+        )
+        // Wrike lets no other program turn a task into a folder, and this is what comes closest.
+        .also("convert turn into create make collect group")
+        .when(move || weak.upgrade().is_some_and(|s| !s.subjects().is_empty()));
         vec![
             command(
                 "set-status",
@@ -75,6 +85,7 @@ impl Shell {
             command("set-start", "Set the start date", Field::Start, &[], "schedule begin"),
             command("set-importance", "Set the importance", Field::Importance, &["p"], "priority"),
             command("set-folders", "Change the location", Field::Folders, &["l"], "move folder"),
+            new_folder,
         ]
     }
 

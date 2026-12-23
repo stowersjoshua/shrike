@@ -279,6 +279,15 @@ impl Stage {
         Ok(())
     }
 
+    /// Types on the keyboard. Only what a keyboard has on its keys can be typed.
+    pub async fn type_text(&self, text: &str) -> Result<(), Failure> {
+        for c in text.chars() {
+            self.input.borrow_mut().type_char(c)?;
+        }
+        self.settle().await;
+        Ok(())
+    }
+
     /// Opens a folder in a view, or My Work, and waits for its tasks.
     pub async fn go(&self, kind: ViewKind, folder: FolderId) -> Result<(), Failure> {
         let (page, scope) = match kind {

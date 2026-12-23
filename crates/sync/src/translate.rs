@@ -1,8 +1,8 @@
 //! From the user's edits to Wrike's requests.
 
 use api::request::{
-    CommentTarget, CommentText, CustomFieldChange, Dates, DependencyChange, Item, MetadataChange,
-    NewDependency, NewTask, OtherEnd, TaskChange, UploadTarget,
+    CommentTarget, CommentText, CustomFieldChange, Dates, DependencyChange, FolderChange, Item,
+    MetadataChange, NewDependency, NewFolder, NewTask, OtherEnd, TaskChange, UploadTarget,
 };
 use api::wire::{Importance as WireImportance, RelationType};
 use api::{Id, Request};
@@ -110,10 +110,7 @@ impl Translate<'_> {
                     responsibles,
                     priority_before,
                     priority_after,
-                    metadata: vec![MetadataChange {
-                        key: MARK_KEY.into(),
-                        value: Some(first.mark.clone()),
-                    }],
+                    metadata: vec![mark(first)],
                     ..Default::default()
                 };
                 Request::CreateTask { folder, task }
@@ -157,7 +154,32 @@ impl Translate<'_> {
                 file_name: file_name(path),
                 source: path.clone(),
             },
-            _ => {
+            Edit::CreateFolder(new) => {
+                let folder = NewFolder { title: new.title.clone(), metadata: vec![mark(first)] };
+                Request::CreateFolder { parent: known!(self.folder(new.parent)), folder }
+            }
+            Edit::RenameFolder(_, title) => {
+                let change = FolderChange { title: Some(title.clone()), ..Default::default() };
+                Request::UpdateFolder { id: known!(own()), change }
+            }
+            Edit::RestoreFolder(_) => {
+                let change = FolderChange { restore: Some(true), ..Default::default() };
+                Request::UpdateFolder { id: known!(own()), change }
+            }
+            Edit::DeleteFolder(_) => Request::DeleteFolder { id: known!(own()) },
+            Edit::SetTitle(..)
+            | Edit::SetStatus(..)
+            | Edit::SetImportance(..)
+            | Edit::SetSchedule(..)
+            | Edit::SetDescription(..)
+            | Edit::SetField(..)
+            | Edit::AddAssignee(..)
+            | Edit::RemoveAssignee(..)
+            | Edit::AddFolder(..)
+            | Edit::RemoveFolder(..)
+            | Edit::AddParent(..)
+            | Edit::RemoveParent(..)
+            | Edit::MoveNextTo { .. } => {
                 let id = known!(own());
                 let mut change = TaskChange::default();
                 for edit in edits {
@@ -249,6 +271,11 @@ impl Translate<'_> {
     fn person(&self, id: ContactId) -> Result<Option<Id>, StoreError> {
         self.view.remote_contact(id)
     }
+}
+
+/// What a new thing is recognized by if the answer is lost.
+fn mark(create: &Intent) -> MetadataChange {
+    MetadataChange { key: MARK_KEY.into(), value: Some(create.mark.clone()) }
 }
 
 pub(crate) fn file_name(path: &std::path::Path) -> String {

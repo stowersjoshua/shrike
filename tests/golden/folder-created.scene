@@ -1,0 +1,8 @@
+# Enter creates the folder in a space of its own, unfolds the space and opens the folder.
+open "Harbor Drone" table
+right-click "Personal"
+click "New folder"
+type "Boat shed"
+key Return
+expect "Created “Boat shed”"
+expect-not folder-name

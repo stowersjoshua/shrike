@@ -1,0 +1,7 @@
+# Two tasks go into a folder that is made for them. A task can come from a subfolder.
+open "Harbor Drone" table
+ctrl-click title:"Water-ingress test"
+ctrl-click title:"Shoreline drift model"
+right-click title:"Shoreline drift model"
+click "Move to new folder…"
+type "Sea trials"

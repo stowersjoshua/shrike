@@ -162,5 +162,6 @@ impl Scenario {
     pub fn stop_trouble(&mut self) {
         self.broken.borrow_mut().clear();
         self.run.store().fail_after(u32::MAX);
+        self.run.is_fragile = false;
     }
 }

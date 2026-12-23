@@ -116,7 +116,7 @@ pub fn random_request(rng: &mut Rng, sim: &Sim) -> Request {
     let status = rng.pick(&statuses).cloned();
     let day = |rng: &mut Rng| date(2026, 3, 1 + rng.below(28) as i8);
     let word = format!("Word {}", rng.below(1000));
-    match rng.below(26) {
+    match rng.below(30) {
         0 => retitle(&one, if rng.chance(0.1) { "" } else { &word }),
         1 => update(&one, TaskChange { custom_status: status, ..Default::default() }),
         2 | 3 => {
@@ -196,6 +196,20 @@ pub fn random_request(rng: &mut Rng, sim: &Sim) -> Request {
             Request::UploadAttachment { to: UploadTarget::Task(one), file_name: word, source }
         }
         24 => Request::GetTasks { ids: vec![one, two, three], fields: vec![] },
+        25 => {
+            let title = if rng.chance(0.1) { String::new() } else { word };
+            let metadata = vec![MetadataChange { key: "mark".into(), value: Some("1".into()) }];
+            Request::CreateFolder { parent: here, folder: NewFolder { title, metadata } }
+        }
+        26 => {
+            let change = FolderChange { title: Some(word), restore: None };
+            Request::UpdateFolder { id: here, change }
+        }
+        27 => {
+            let change = FolderChange { title: None, restore: Some(true) };
+            Request::UpdateFolder { id: here, change }
+        }
+        28 => Request::DeleteFolder { id: here },
         _ => {
             let query = TaskQuery { page_size: Some(20), sub_tasks: true, ..Default::default() };
             Request::ListTasks { scope: TaskScope::Folder { id: here, descendants: true }, query }

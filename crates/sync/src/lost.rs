@@ -5,7 +5,7 @@ use model::{Edit, TaskId};
 use store::{Entity, Intent, Slot, Trouble};
 
 use crate::decide::{
-    COMMENT_GONE, ERASED, GONE, Judge, NOT_CONFIRMED, Outcome, Verdict, aside, subject,
+    COMMENT_GONE, ERASED, GONE, Judge, NOT_CONFIRMED, Outcome, Verdict, about, aside, subject,
 };
 use crate::job::{Found, Subject};
 use crate::same::{same_markup, same_value};
@@ -19,6 +19,8 @@ const UNREADABLE_SINCE: &str = "This change may have arrived, but Wrike has not 
     the task since. Look at the task in Wrike, then try again or discard the change.";
 const MAYBE_CREATED: &str = "This task may have arrived, but Wrike has not been able to look for \
     it for more than half an hour. If you find it in Wrike, discard this one. If not, try again.";
+const NOT_TOLD: &str = "This folder may have arrived, but Wrike does not tell which folder came from \
+    here. If you find it in Wrike, discard this one. If not, try again.";
 const MAYBE_ATTACHED: &str = "This file may have arrived, but Wrike has not been able to list the \
     files of the task for more than half an hour. If you find it in Wrike, discard this one. If \
     not, try again.";
@@ -30,10 +32,12 @@ impl Judge<'_> {
         Ok(match (&verdict, &intent.edit) {
             (Verdict::Look(subject, _), edit) if self.is_hopeless(*subject)? => match edit {
                 // Sending one of these again could make a second one, so the user has to decide.
-                Edit::CreateTask(_) => aside(MAYBE_CREATED),
+                Edit::CreateTask(_) | Edit::CreateFolder(_) => {
+                    aside(&about(intent.entity, MAYBE_CREATED))
+                }
                 Edit::AddAttachment { .. } => aside(MAYBE_ATTACHED),
                 Edit::AddComment { .. } => Verdict::Do(Outcome::Aside(Trouble::MaybeSent)),
-                _ => aside(UNREADABLE_SINCE),
+                _ => aside(&about(intent.entity, UNREADABLE_SINCE)),
             },
             _ => verdict,
         })
@@ -43,7 +47,7 @@ impl Judge<'_> {
         let lost = self.push.lost.get(&intent.id).copied().unwrap_or(0);
         // Requests can take effect after we gave up on them, and lists lag behind.
         let wait = match intent.edit {
-            Edit::CreateTask(_) => 60 * SECOND,
+            Edit::CreateTask(_) | Edit::CreateFolder(_) => 60 * SECOND,
             Edit::AddComment { .. } | Edit::AddAttachment { .. } => 45 * SECOND,
             _ => 30 * SECOND,
         };
@@ -61,6 +65,7 @@ impl Judge<'_> {
         };
         let effect = match subject {
             Subject::Task(task) => self.effect_on_task(intent, task, found)?,
+            Subject::Folder(folder) => self.effect_on_folder(intent, folder, found)?,
             Subject::Link(_) | Subject::Comment(_) => {
                 let removes = matches!(intent.edit, Edit::RemoveLink(_) | Edit::DeleteComment(_));
                 match found {
@@ -100,6 +105,10 @@ impl Judge<'_> {
                 let before = self.push.notes.sent.get(&intent.id).copied().flatten();
                 before.is_none() || before != self.view.changed_at(task)?
             }
+            Subject::Folder(folder) => {
+                let before = self.push.notes.sent.get(&intent.id).copied().flatten();
+                before.is_none() || before != self.view.folder_changed_at(folder)?
+            }
             Subject::Link(_) | Subject::LinksOf(_) => {
                 let (lost, look) = (self.push.lost.get(&intent.id), self.push.looks.get(&subject));
                 !matches!((lost, look), (Some(lost), Some(look)) if look.at - lost < SOON)
@@ -108,7 +117,7 @@ impl Judge<'_> {
         })
     }
 
-    fn shows(&self, intent: &Intent) -> Result<bool> {
+    pub(crate) fn shows(&self, intent: &Intent) -> Result<bool> {
         let current = self.view.current_value(intent.id)?;
         Ok(same_value(intent.slot, &current, &intent.wanted))
     }
@@ -137,6 +146,7 @@ impl Judge<'_> {
     pub fn effect(&self, intent: &Intent, found: &Found) -> Option<Verdict> {
         match (&intent.edit, found) {
             (Edit::AddLink { .. }, found) => self.effect_on_links(intent, found),
+            (Edit::CreateFolder(_), Found::Unclear) => Some(aside(NOT_TOLD)),
             (Edit::AddComment { .. }, Found::Comments(comments)) => {
                 let new =
                     self.alike_comments(intent, comments).find(|c| self.is_new(intent, &c.id));

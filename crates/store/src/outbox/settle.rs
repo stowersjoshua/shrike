@@ -2,15 +2,17 @@
 //! trouble.
 
 use jiff::Timestamp;
-use model::{Edit, EditId, FieldValue, Resolution, TaskId};
+use model::{Edit, EditId, FieldValue, FolderId, Resolution, TaskId};
 use rusqlite::params;
 
 use super::Trouble;
 use crate::apply::{Applied, Confirmed, RequestNo};
 use crate::error::{Result, StoreError, invalid};
-use crate::intent::{Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state};
-use crate::project::{IN_BIN, PRESENT};
-use crate::record::{column, run, value};
+use crate::intent::{
+    Entity, Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state,
+};
+use crate::project::{GONE, IN_BIN, PRESENT};
+use crate::record::{column, exists, run, value};
 use crate::tx::Tx;
 
 impl Tx<'_> {
@@ -54,15 +56,15 @@ impl Tx<'_> {
             for id in edits {
                 let from = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                 let entry = tx.expect(*id, &from, IntentState::Queued)?;
+                if entry.state != IntentState::Queued {
+                    tx.requeue_entry(&entry)?;
+                }
                 run(
                     tx.conn,
                     "UPDATE outbox SET next_at = ?2, attempts = max(attempts - ?3, 0)
                      WHERE seq = ?1",
                     params![id.0, next_at.map(|t| t.as_second()), i64::from(!counted)],
                 )?;
-                if entry.state != IntentState::Queued {
-                    tx.requeue_entry(&entry)?;
-                }
             }
             Ok(())
         })
@@ -164,7 +166,10 @@ impl Tx<'_> {
                 let last = late.iter().rfind(|e| e.slot == change.slot).unwrap_or(change);
                 if self.server_value(entry.entity, change.slot)? != self.wanted(last) {
                     self.requeue_entry(change)?;
-                    self.rebase(change, false)?;
+                    match self.title_sent(entry, &carried, change)? {
+                        Some(sent) => self.expect_from(change, change.id.0, &sent)?,
+                        None => self.rebase(change, false)?,
+                    }
                 }
             }
         }
@@ -175,6 +180,36 @@ impl Tx<'_> {
             self.now_seen(entry, &server)?;
         }
         self.rebase(entry, true)
+    }
+
+    /// The title that a create left with, if Wrike has one that came from somebody else. The user
+    /// has not seen that one, so what they typed since must not count as made on top of it.
+    fn title_sent(
+        &mut self,
+        create: &Entry,
+        carried: &[Entry],
+        change: &Entry,
+    ) -> Result<Option<Value>> {
+        let made = match &create.edit {
+            Edit::CreateTask(new) => &new.title,
+            Edit::CreateFolder(new) => &new.title,
+            _ => return Ok(None),
+        };
+        if change.slot != Slot::Title {
+            return Ok(None);
+        }
+        let made = Value::Text(made.clone());
+        let titles = || carried.iter().filter(|e| e.slot == Slot::Title);
+        let server = self.server_value(create.entity, Slot::Title)?;
+        let is_there = |sent: &Value| match (sent, &server) {
+            (Value::Text(sent), Value::Text(there)) => sent.trim() == there.trim(),
+            _ => false,
+        };
+        if is_there(&made) || titles().any(|e| is_there(&self.wanted(e))) {
+            return Ok(None);
+        }
+        let first = titles().rfind(|e| Some(e.id.0) <= create.sent_upto);
+        Ok(Some(first.map_or(made, |e| self.wanted(e))))
     }
 
     /// Later edits of the same slot were made on top of this one. Now that it is settled, they
@@ -267,8 +302,12 @@ impl Tx<'_> {
             let entry = tx.expect(edit, &waiting, IntentState::Queued)?;
             let mut halves = tx.other_half(&entry)?;
             halves.push(entry);
-            for entry in halves {
-                tx.decide(&entry, how)?;
+            for entry in &halves {
+                tx.decide(entry, how)?;
+            }
+            if how == Resolution::UseMine {
+                // The user can have deleted the folder meanwhile, because it was empty.
+                tx.check_places(&halves)?;
             }
             Ok(())
         })
@@ -281,20 +320,41 @@ impl Tx<'_> {
         }
         match how {
             Resolution::Discard if entry.creates() => {
-                for other in self.dependents(entry.entity, None)? {
-                    self.discard(&other)?;
+                if let Entity::Folder(folder) = entry.entity {
+                    self.empty_for_discard(entry, folder)?;
                 }
-                Ok(())
+                // Giving up a move can bring back an earlier one.
+                loop {
+                    let others = self.dependents(entry.entity, None)?;
+                    if others.is_empty() {
+                        return Ok(());
+                    }
+                    for other in others {
+                        self.discard(&other)?;
+                    }
+                }
             }
             Resolution::Discard => self.discard(entry),
             Resolution::UseMine => {
+                if let Edit::DeleteFolder(folder) = entry.edit
+                    && !self.is_folder_deleted(folder)?
+                {
+                    // The user can have put something into it since.
+                    self.check_folder(&entry.edit)?;
+                }
                 self.insist(entry.id)?;
-                let sql = "UPDATE outbox SET attempts = 0, next_at = NULL WHERE seq = ?1";
+                let sql = "UPDATE outbox SET attempts = 0 WHERE seq = ?1";
                 run(self.conn, sql, [entry.id.0])?;
-                if entry.problem == Some(StoredProblem::TaskGone) {
+                if matches!(
+                    entry.problem,
+                    Some(StoredProblem::TaskGone | StoredProblem::FolderGone)
+                ) {
                     self.restore_for(entry)?;
                     // The question did not show what else has changed. If that matters, there is
                     // another one once the task is back.
+                    return self.requeue_entry(entry);
+                }
+                if entry.problem != Some(StoredProblem::Conflict) && self.is_out_of_sight(entry)? {
                     return self.requeue_entry(entry);
                 }
                 let server = self.server_value(entry.entity, entry.slot)?;
@@ -307,6 +367,37 @@ impl Tx<'_> {
                 self.requeue_entry(entry)
             }
         }
+    }
+
+    /// Whether an edit changes something that is deleted in Wrike. Then only a question about a
+    /// conflict shows what is there.
+    fn is_out_of_sight(&self, entry: &Entry) -> Result<bool> {
+        let (_, lid) = entry.entity.code();
+        let sql = match entry.entity {
+            Entity::Task(_) => "SELECT 1 FROM task_base WHERE lid = ?1 AND state IN (?2, ?3)",
+            Entity::Folder(_) => "SELECT 1 FROM folder WHERE lid = ?1 AND state IN (?2, ?3)",
+            _ => return Ok(false),
+        };
+        Ok(entry.slot != Slot::Exists && exists(self.conn, sql, [lid, IN_BIN, GONE])?)
+    }
+
+    /// Gives up the moves that a new folder was made for. If anything else is in it, the folder has
+    /// to stay, and nothing is given up.
+    fn empty_for_discard(&mut self, create: &Entry, folder: FolderId) -> Result<()> {
+        for entry in self.dependents(create.entity, None)? {
+            if entry.batch == create.batch
+                && matches!(entry.edit, Edit::AddFolder(..) | Edit::RemoveFolder(..))
+                && crate::intent::entry(self.conn, entry.id)?.state.is_unsent()
+            {
+                self.discard(&entry)?;
+            }
+        }
+        self.settle()?;
+        // The user can have deleted it already, before Wrike answered.
+        if !self.is_folder_deleted(folder)? {
+            self.check_folder(&Edit::DeleteFolder(folder))?;
+        }
+        self.let_go(create.entity)
     }
 
     pub(super) fn discard(&mut self, entry: &Entry) -> Result<()> {
@@ -322,7 +413,8 @@ impl Tx<'_> {
         self.now_seen(entry, &server)
     }
 
-    /// The user wants an edit on a task that is in the recycle bin: bring the task back first.
+    /// The user wants an edit on a task, or in a folder, that is in the recycle bin: bring that back
+    /// first.
     pub(super) fn restore_for(&mut self, entry: &Entry) -> Result<()> {
         for task in column::<i64>(
             self.conn,
@@ -332,6 +424,8 @@ impl Tx<'_> {
             let state = value(self.conn, "SELECT state FROM task_base WHERE lid = ?1", [task])?;
             match state {
                 Some(PRESENT) => {}
+                // It is still to be made.
+                _ if self.own_create(Entity::Task(TaskId(task)))?.is_some() => {}
                 Some(IN_BIN) => {
                     let batch =
                         value(self.conn, "SELECT batch FROM outbox WHERE seq = ?1", [entry.id.0])?;
@@ -339,6 +433,22 @@ impl Tx<'_> {
                     self.push(&Edit::RestoreTask(TaskId(task)), batch, entry.created, None, None)?;
                 }
                 _ => return invalid("The task was erased in Wrike and cannot be brought back."),
+            }
+        }
+        let mut folders = column::<i64>(
+            self.conn,
+            "SELECT lid FROM outbox_target WHERE seq = ?1 AND kind = 4",
+            [entry.id.0],
+        )?;
+        folders.extend(entry.edit.folder().map(|folder| folder.0));
+        for folder in folders {
+            let state = value(self.conn, "SELECT state FROM folder WHERE lid = ?1", [folder])?;
+            // One that is gone only here, because the user deletes it, needs nothing.
+            if state == Some(IN_BIN) {
+                let edit = Edit::RestoreFolder(FolderId(folder));
+                self.push(&edit, entry.batch, entry.created, None, None)?;
+            } else if state == Some(GONE) {
+                return invalid("The folder was erased in Wrike and cannot be brought back.");
             }
         }
         Ok(())

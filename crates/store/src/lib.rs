@@ -14,23 +14,28 @@
 //! it, and refuses steps that would lose an edit. Design: `docs/research/sync-engine.md`.
 
 mod apply;
+mod approvals;
 mod catalog;
 mod compare;
 mod display;
 mod error;
 mod folder_counts;
+mod folders;
 mod intent;
 mod ledger;
 mod missing;
 mod news;
 mod notes;
 mod outbox;
+mod places;
 mod project;
 mod questions;
 mod record;
 mod schema;
 mod search;
+mod sendable;
 mod text;
+mod tree;
 mod tx;
 mod view;
 mod wire;

@@ -1,0 +1,6 @@
+style dark
+open "Harbor Drone" gantt
+key F6
+key Down
+key F2
+expect folder-name

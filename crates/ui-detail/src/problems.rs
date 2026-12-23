@@ -94,7 +94,7 @@ pub fn problem_card(data: &LiveData, item: &AttentionItem) -> gtk::Widget {
         Problem::Rejected { message } => {
             let mut lines = vec![message.clone()];
             lines.extend(written.map(|text| format!("You wrote: {text}")));
-            ("Wrike refused this edit", lines, Some("Try again"), "Discard")
+            (refused(&item.edit), lines, Some("Try again"), "Discard")
         }
         Problem::TaskGone => {
             let mut lines = vec!["The task was deleted in Wrike.".to_owned()];
@@ -102,7 +102,7 @@ pub fn problem_card(data: &LiveData, item: &AttentionItem) -> gtk::Widget {
             ("Not saved in Wrike", lines, None, "Discard my edit")
         }
         Problem::FolderGone { title } => {
-            let mut lines = vec![format!("The folder “{title}” was deleted in Wrike.")];
+            let mut lines = vec![without_folder(&item.edit, title)];
             lines.extend(written.map(|text| format!("You wrote: {text}")));
             ("Not saved in Wrike", lines, None, "Discard my edit")
         }
@@ -196,13 +196,54 @@ fn doubt(edit: &Edit) -> (&'static str, &'static str, &'static str, &'static str
             "Upload again",
             "Do not upload",
         ),
-        _ => (
+        Edit::CreateFolder(_) => (
+            "This folder may have been created already",
+            "Look for it in Wrike first. Creating it again could make a second one.",
+            "Create again",
+            "Do not create",
+        ),
+        Edit::AddComment { .. } | Edit::ChangeComment { .. } => (
             "This comment may have been sent already",
             "Sending it again could notify people twice.",
             "Send again",
             "Do not send",
         ),
+        // What sets a value or moves something has the same result the second time.
+        _ => (
+            "This edit may have been saved already",
+            "It is safe to send it again.",
+            "Send again",
+            "Do not send",
+        ),
     }
+}
+
+/// The title of an edit that Wrike said no to. The reason that it gave comes below.
+fn refused(edit: &Edit) -> &'static str {
+    match edit {
+        Edit::CreateFolder(_) => "Wrike did not create this folder",
+        Edit::RenameFolder(..) => "Wrike did not rename this folder",
+        Edit::DeleteFolder(_) => "Wrike did not delete this folder",
+        Edit::RestoreFolder(_) => "Wrike did not bring this folder back",
+        _ => "Wrike refused this edit",
+    }
+}
+
+/// What an edit wanted with a folder that somebody deleted in Wrike.
+fn without_folder(edit: &Edit, title: &str) -> String {
+    // It can have been gone before it was ever known here.
+    let folder = if title.is_empty() { "The folder".to_owned() } else { format!("“{title}”") };
+    let what = match edit {
+        Edit::CreateTask(_) => "where this task should go",
+        Edit::AddFolder(..) => "where you moved this task",
+        Edit::RemoveFolder(..) => "which you took this task out of",
+        Edit::CreateFolder(_) => "where this folder should go",
+        Edit::RestoreFolder(_) => "where this folder was",
+        Edit::RenameFolder(..) => "which you renamed",
+        Edit::DeleteFolder(_) => return format!("{folder} was already deleted in Wrike."),
+        _ => return format!("{folder} was deleted in Wrike."),
+    };
+    format!("{folder}, {what}, was deleted in Wrike.")
 }
 
 fn choice(
@@ -278,6 +319,8 @@ fn written(edit: &Edit) -> Option<String> {
         | Edit::AddComment { markup, .. }
         | Edit::ChangeComment { markup, .. } => readable(markup),
         Edit::CreateTask(task) => task.title.clone(),
+        Edit::CreateFolder(folder) => folder.title.clone(),
+        Edit::RenameFolder(_, title) => title.clone(),
         Edit::AddAttachment { path, .. } => path.file_name()?.to_string_lossy().into_owned(),
         _ => return None,
     };

@@ -49,6 +49,7 @@ struct Delivery {
     at: Timestamp,
     no: RequestNo,
     result: Result<Reply, NetError>,
+    changes_folder: bool,
 }
 
 /// Makes certain requests fail or answer slowly, again and again.
@@ -83,6 +84,8 @@ pub struct Run {
     /// When it was set, and how far ahead it was from then on.
     pub clock: Vec<(Timestamp, SignedDuration)>,
     steps: usize,
+    /// How many of them were at the same moment.
+    steps_at: (Timestamp, usize),
     /// When the engine was started.
     started: Timestamp,
 }
@@ -116,6 +119,7 @@ impl Run {
             clock_ahead: SignedDuration::ZERO,
             clock: Vec::new(),
             steps: 0,
+            steps_at: (Timestamp::UNIX_EPOCH, 0),
             started: Timestamp::UNIX_EPOCH,
         };
         run.start();
@@ -193,7 +197,13 @@ impl Run {
 
     pub fn step(&mut self, input: Input) {
         self.steps += 1;
-        assert!(self.steps < 200_000, "the engine never rests");
+        let at = self.sim.now();
+        self.steps_at = if self.steps_at.0 == at { (at, self.steps_at.1 + 1) } else { (at, 1) };
+        // Two thousand steps without a millisecond in between are a loop, whoever makes them.
+        if self.steps >= 200_000 || self.steps_at.1 >= 2000 {
+            let last = &self.sent[self.sent.len().saturating_sub(6)..];
+            panic!("the engine never rests, last {last:#?} with {:#?}", self.edits_that_wait());
+        }
         let now = self.moment();
         let (engine, store) = (self.engine.as_mut().unwrap(), self.store.as_mut().unwrap());
         let started = std::time::Instant::now();
@@ -229,6 +239,11 @@ impl Run {
     fn send(&mut self, start: Start) {
         let Start { no, request, priority } = start;
         let at = self.sim.now();
+        let changes_folder = changes_folder(&request);
+        if changes_folder {
+            let is_alone = self.on_their_way.iter().all(|other| !other.changes_folder);
+            assert!(is_alone, "Wrike wants changes of folders one at a time");
+        }
         self.sent.push(Sent { at, request: request.clone(), priority, life: self.life });
         let (result, took) = if self.offline {
             (Err(NetError::NotSent { reason: "no network".into() }), Duration::from_millis(5))
@@ -242,12 +257,17 @@ impl Run {
             }
             (answer.result, answer.took.max(Duration::from_millis(1)))
         };
-        self.on_their_way.push(Delivery { at: at.checked_add(took).unwrap(), no, result });
+        let at = at.checked_add(took).unwrap();
+        self.on_their_way.push(Delivery { at, no, result, changes_folder });
     }
 
     /// Lets this many seconds pass.
     pub fn pass(&mut self, seconds: i64) {
-        let end = self.sim.now().checked_add(SignedDuration::from_secs(seconds)).unwrap();
+        self.pass_for(SignedDuration::from_secs(seconds));
+    }
+
+    pub fn pass_for(&mut self, time: SignedDuration) {
+        let end = self.sim.now().checked_add(time).unwrap();
         loop {
             let next = self.on_their_way.iter().enumerate().min_by_key(|(_, d)| (d.at, d.no));
             let answer = next.map(|(place, delivery)| (delivery.at, place));
@@ -343,6 +363,10 @@ impl Run {
     pub fn edits(&self) -> Vec<store::Intent> {
         let view = self.view();
         (1..).map_while(|id| view.intent(EditId(id)).ok()).collect()
+    }
+
+    fn edits_that_wait(&self) -> Vec<store::Intent> {
+        self.edits().into_iter().filter(|intent| intent.state.is_live()).collect()
     }
 
     /// Lets everything come to rest. A task that was erased is only believed to be gone after ten
@@ -695,6 +719,13 @@ pub fn new_task_in(folder: FolderId, title: &str) -> Edit {
 
 pub fn count(run: &Run, is_it: impl Fn(&Request) -> bool) -> usize {
     run.sent.iter().filter(|sent| is_it(&sent.request)).count()
+}
+
+pub fn changes_folder(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::CreateFolder { .. } | Request::UpdateFolder { .. } | Request::DeleteFolder { .. }
+    )
 }
 
 pub fn is_create(request: &Request) -> bool {

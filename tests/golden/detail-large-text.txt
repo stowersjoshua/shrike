@@ -380,7 +380,7 @@ window 0,0 1440x900
     button 1395,0 34x46
       presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 354x900
-    list "Places" #sidebar-list 0,46 354x854
+    list "Places" #sidebar-list 0,46 354x814
       listitem 6,46 342x28
         button 6,46 342x28
           img "my-work-symbolic" 14,46 14x28
@@ -448,3 +448,6 @@ window 0,0 1440x900
     button "Search" #search 180,0 163x46
       label "Search" 190,2 65x42
       label "Ctrl K" 263,11 70x23
+    button "New folder" #new-folder 6,866 342x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 102x28

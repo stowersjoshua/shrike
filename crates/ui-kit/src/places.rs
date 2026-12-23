@@ -47,6 +47,19 @@ pub fn children<'a>(catalog: &'a Catalog, folder: FolderId, path: &[FolderId]) -
         .collect()
 }
 
+/// Whether it is a space, which can only be renamed or deleted in Wrike.
+pub fn is_space(catalog: &Catalog, folder: FolderId) -> bool {
+    let kind = catalog.folders.get(&folder).map(|folder| &folder.kind);
+    kind == Some(&FolderKind::Space) || catalog.spaces.contains(&folder)
+}
+
+/// "Field Robotics / Programs / Harbor Drone", with the folder itself.
+pub fn path(catalog: &Catalog, folder: FolderId) -> String {
+    let title = catalog.folders.get(&folder).map_or("", |folder| folder.title.as_str());
+    let above = location(catalog, folder);
+    if above.is_empty() { title.to_owned() } else { format!("{above} / {title}") }
+}
+
 /// Icon for a folder of this kind.
 pub fn icon(kind: &FolderKind) -> &'static str {
     match kind {

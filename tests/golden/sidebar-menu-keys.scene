@@ -4,5 +4,8 @@ open "Harbor Drone" table
 key F6
 key Down
 key shift+F10
+key Down
+key Down
+key Down
 key Return
 expect "Starred on this computer"

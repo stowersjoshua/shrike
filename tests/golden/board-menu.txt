@@ -115,7 +115,7 @@ window 0,0 1440x900
       button "New task in Canceled" 2472,104 24x24
         presentation "list-add-symbolic" 2472,109 24x14
     scrollbar 236,889 1204x11
-    menu 1162,145 301x558
+    menu 1162,145 301x590
       menuitem [focused selected] 1191,172 243x32
         label "Open" 1203,172 38x32
         presentation "Return" 1376,172 46x32
@@ -143,24 +143,26 @@ window 0,0 1440x900
       menuitem 1191,441 243x32
         label "Location…" 1203,441 73x32
         presentation "L" 1413,441 9x32
-      separator 1191,479 243x1
-      menuitem 1191,486 243x32
-        label "New subtask" 1203,486 90x32
-        presentation "Shift+Ctrl+N" 1335,486 87x32
+      menuitem 1191,473 243x32
+        label "Move to new folder…" 1203,473 145x32
+      separator 1191,511 243x1
       menuitem 1191,518 243x32
-        label "Open in Wrike" 1203,518 97x32
-        presentation "Shift+Ctrl+O" 1335,518 87x32
-      separator 1191,556 243x1
-      menuitem 1191,563 243x32
-        label "Copy" 1203,563 37x32
-        presentation "Ctrl+C" 1376,563 46x32
+        label "New subtask" 1203,518 90x32
+        presentation "Shift+Ctrl+N" 1335,518 87x32
+      menuitem 1191,550 243x32
+        label "Open in Wrike" 1203,550 97x32
+        presentation "Shift+Ctrl+O" 1335,550 87x32
+      separator 1191,588 243x1
       menuitem 1191,595 243x32
-        label "Copy as links" 1203,595 93x32
-        presentation "Shift+Ctrl+L" 1338,595 84x32
-      separator 1191,633 243x1
-      menuitem 1191,640 243x32
-        label "Move to the recycle bin" 1203,640 162x32
-        presentation "Delete" 1377,640 45x32
+        label "Copy" 1203,595 37x32
+        presentation "Ctrl+C" 1376,595 46x32
+      menuitem 1191,627 243x32
+        label "Copy as links" 1203,627 93x32
+        presentation "Shift+Ctrl+L" 1338,627 84x32
+      separator 1191,665 243x1
+      menuitem 1191,672 243x32
+        label "Move to the recycle bin" 1203,672 162x32
+        presentation "Delete" 1377,672 45x32
   button "Back" #back 247,10 28x26
     presentation "go-previous-symbolic" 249,15 24x16
   button "Forward" #forward [disabled] 275,10 28x26
@@ -193,7 +195,7 @@ window 0,0 1440x900
   button 1395,0 34x46
     presentation "window-close-symbolic" 1400,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -261,3 +263,6 @@ window 0,0 1440x900
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28

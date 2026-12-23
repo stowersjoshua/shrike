@@ -151,19 +151,21 @@ impl Tx<'_> {
         }))
     }
 
-    /// Replays edits on a task. `None` if the task is not visible afterward.
-    pub(crate) fn replay_task(
+    /// Replays edits on a task, but for those that are `held` back. `None` if the task is not
+    /// visible afterward.
+    pub(crate) fn replay_without(
         &mut self,
         id: i64,
         base: Option<(Record, bool)>,
         entries: &[Entry],
+        held: impl Fn(&Entry) -> bool,
     ) -> Result<Option<Record>> {
         let (mut record, mut visible) = match base {
             Some((record, visible)) => (Some(record), visible),
             None => (None, false),
         };
         let catalog: std::sync::Arc<Catalog> = self.catalog()?;
-        for entry in entries.iter().filter(|e| e.shows()) {
+        for entry in entries.iter().filter(|e| e.shows() && !held(e)) {
             let edit = folded(self.conn, entry)?;
             let cx = replay::Context {
                 catalog: &catalog,

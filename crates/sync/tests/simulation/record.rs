@@ -3,7 +3,7 @@
 //! It only knows what the user did and saw, and the log of the simulator. How the engine works is
 //! none of its business.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use api::request::Dates;
@@ -42,9 +42,12 @@ pub struct Record {
     made: BTreeMap<EditId, Action>,
     /// When the user answered a question about an edit, knowing what Wrike has instead.
     decided: BTreeMap<EditId, Action>,
-    /// When the user answered a question about an older edit that this one has replaced. They know
-    /// what Wrike has since then, but that makes this edit no newer.
+    /// When the user answered a question about an older edit that this one has replaced, or brought
+    /// this one back with an undo. They know what they have seen until then, but that makes this
+    /// edit no newer.
     informed: BTreeMap<EditId, Action>,
+    /// Edits that a later one had replaced before the current action.
+    replaced: BTreeSet<EditId>,
     /// What was on the screen, and at which action for the first time.
     seen: BTreeMap<(TaskId, Field, String), Action>,
 }
@@ -146,6 +149,9 @@ impl Record {
     /// Call it before an action of the user.
     pub fn look(&mut self, run: &Run) {
         self.actions += 1;
+        let edits = run.edits().into_iter();
+        let replaced = edits.filter(|edit| edit.state == IntentState::Replaced);
+        self.replaced = replaced.map(|edit| edit.id).collect();
         let view = run.view();
         for shown in every_task(run) {
             let task = shown.id;
@@ -165,8 +171,15 @@ impl Record {
 
     /// Call it after an action, with how many edits there were before.
     pub fn note(&mut self, before: usize, run: &Run) {
-        for id in before + 1..=run.edits().len() {
+        let edits = run.edits();
+        for id in before + 1..=edits.len() {
             self.made.insert(EditId(id as i64), self.actions);
+        }
+        // Undo takes away the edit that had replaced it.
+        for edit in edits.iter().filter(|edit| self.replaced.contains(&edit.id)) {
+            if edit.state != IntentState::Replaced {
+                self.informed.insert(edit.id, self.actions);
+            }
         }
     }
 
@@ -194,7 +207,11 @@ impl Record {
                     self.seen.entry(key).or_insert(self.actions);
                 }
             }
-            // The dates of a task that is gone by now are only in the question.
+            // The title and the dates of a task that is gone by now are only in the question.
+            if matches!(edit.edit, Edit::SetTitle(..)) {
+                let key = (task, Field::Title, theirs.trim().to_owned());
+                self.seen.entry(key).or_insert(self.actions);
+            }
             for told in run.sim.log().values(&id, "dates") {
                 let there = schedule(&serde_json::from_value(told.clone()).unwrap_or_default());
                 if reads_like(&there, theirs) {
@@ -412,6 +429,9 @@ impl Scenario {
         if is_given_up {
             return;
         }
+        if self.is_never_shown(next, turns) {
+            return;
+        }
         let since = self.known().action_of(last, edits);
         // A later move of the user takes it away. What happens after that is no matter, also if
         // the task comes by the same dates once more.
@@ -439,6 +459,24 @@ impl Scenario {
             next.effect.at,
             self.story(task, field, turns, next.effect.no)
         );
+    }
+
+    /// Whether a colleague changed the task again before any answer could show what became of it,
+    /// also if Wrike moved it once more because of the user in between.
+    fn is_never_shown(&self, next: &Turn<'_>, turns: &[Turn<'_>]) -> bool {
+        let (id, from) = (&next.effect.id, (next.effect.at, next.effect.no));
+        let mut later = turns.iter().skip_while(|turn| (turn.effect.at, turn.effect.no) != from);
+        let Some(after) = later.find(|turn| !turn.effect.by_client) else { return false };
+        let between = next.effect.at..=after.effect.at;
+        !self.run.sim.log().entries().iter().any(|entry| {
+            between.contains(&entry.at)
+                && entry.result.is_ok()
+                && match &entry.call {
+                    Call::Client(Request::GetTasks { ids, .. }) => ids.contains(id),
+                    Call::Client(Request::ListTasks { .. }) => true,
+                    _ => false,
+                }
+        })
     }
 
     /// What happened to a field, for the message of a failure.

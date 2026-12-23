@@ -5,17 +5,9 @@ use std::sync::Arc;
 
 use super::{Probe, has, ok, wait};
 use crate::{
-    Backend, BackendError, Edit, EditBatch, Event, Folder, FolderId, FolderKind,
-    NO_FOLDER_EDITS_YET, NewFolder, NewTask, Receipt, Scope, TaskId, UndoToken,
+    Backend, BackendError, Edit, EditBatch, Event, Folder, FolderId, FolderKind, NewFolder,
+    NewTask, Receipt, Scope, TaskId, UndoToken,
 };
-
-/// Whether the backend says that it cannot change folders yet. The edit names no real folder, so
-/// that asking changes nothing.
-pub fn refuses_folders(backend: &dyn Backend) -> bool {
-    let edit = Edit::RenameFolder(FolderId(i64::MAX), "Name".to_owned());
-    let answer = wait(backend.submit(EditBatch::one("Ask", edit)));
-    answer == Err(BackendError::Invalid(NO_FOLDER_EDITS_YET.to_owned()))
-}
 
 pub fn new_folders_can_be_used_at_once(backend: Arc<dyn Backend>) {
     let probe = Probe::new(backend);

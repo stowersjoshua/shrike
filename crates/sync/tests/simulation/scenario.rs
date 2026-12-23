@@ -24,7 +24,7 @@ pub struct Typed {
     pub titles: BTreeMap<String, String>,
     /// Titles that were sent although Wrike had another one, because the user said so.
     pub insisted: BTreeSet<String>,
-    /// Comments that were sent again because the user said so.
+    /// New things that were sent again because the user said so.
     pub repeated: BTreeSet<String>,
 }
 
@@ -36,6 +36,10 @@ pub struct Scenario {
     pub broken: AllBroken,
     /// How many seconds it takes at most until reads show all that came of a write.
     pub lag: i64,
+    /// The same for lists.
+    pub list_lag: i64,
+    /// Decides what is done with folders, if anything.
+    pub folder_rng: Option<Rng>,
     /// Only kept where linked tasks are moved.
     pub record: Option<Record>,
 }
@@ -54,6 +58,7 @@ impl Scenario {
     pub fn with(seed: u64, quirks: Quirks, generate: fn(u64, usize) -> Sim) -> Self {
         let mut rng = Rng::stream(seed, 1);
         let lag = (quirks.read_delay + quirks.cascade_delay).as_secs() as i64;
+        let list_lag = (quirks.read_delay + quirks.list_delay).as_secs() as i64;
         let count = 8 + rng.below(40);
         let sim = generate(seed, count).with_quirks(quirks);
         let mut options = Options::new(seed);
@@ -61,7 +66,16 @@ impl Scenario {
         options.text_page_size = [2, 5, 200][rng.below(3)];
         let mut run = Run::new(sim, options);
         run.clock_ahead = SignedDuration::from_mins([0, 0, 90, -90][rng.below(4)]);
-        Self { run, rng, typed: Typed::default(), broken: AllBroken::default(), lag, record: None }
+        Self {
+            run,
+            rng,
+            typed: Typed::default(),
+            broken: AllBroken::default(),
+            lag,
+            list_lag,
+            folder_rng: None,
+            record: None,
+        }
     }
 
     /// Like `play`, but the clock of the computer is wrong now and then.
@@ -86,6 +100,7 @@ impl Scenario {
 
     /// One thing that somebody does, and some time.
     pub fn act(&mut self) {
+        self.act_on_folders();
         match self.rng.below(100) {
             0..45 => self.edit(),
             45..75 => {
@@ -305,7 +320,15 @@ impl Scenario {
         let mine = self.rng.chance(0.6);
         if mine {
             match &item.edit {
-                Edit::SetTitle(_, title) => _ = self.typed.insisted.insert(title.clone()),
+                Edit::SetTitle(_, title) | Edit::RenameFolder(_, title) => {
+                    self.typed.insisted.insert(title.clone());
+                }
+                Edit::CreateFolder(new) if may_have_arrived(&item.problem) => {
+                    self.typed.repeated.insert(new.title.clone());
+                }
+                Edit::CreateTask(new) if may_have_arrived(&item.problem) => {
+                    self.typed.repeated.insert(new.title.clone());
+                }
                 Edit::AddComment { markup, .. } if item.problem == Problem::MaybeSent => {
                     self.typed.repeated.insert(markup.clone());
                 }
@@ -321,7 +344,9 @@ impl Scenario {
             if let Some(record) = &mut own.record {
                 record.decide(item, &own.run);
             }
-            own.run.resolve(item.id, how);
+            if !own.run.resolve(item.id, how) && how == Resolution::Discard {
+                own.empty_and_discard(item);
+            }
             if let Some(record) = &mut own.record {
                 record.decided(item.id, &own.run);
             }
@@ -367,4 +392,9 @@ impl Scenario {
         }
         self.run.pass(3 * 3600);
     }
+}
+
+/// Whether the user is asked because nobody can tell if something new is there already.
+fn may_have_arrived(problem: &Problem) -> bool {
+    matches!(problem, Problem::Rejected { message } if message.contains("may have arrived"))
 }

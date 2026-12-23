@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gtk::glib;
-use model::{Backend, Edit, EditBatch, TaskId, UndoToken};
+use model::{Backend, BackendError, Edit, EditBatch, FolderId, TaskId, UndoToken};
 
 use crate::{Saving, Signal, Subscription, Toasts};
 
@@ -26,6 +26,14 @@ struct Inner {
     undo: RefCell<Vec<Step>>,
     redo: RefCell<Vec<Step>>,
     changed: Signal<()>,
+}
+
+/// What a batch has made, in order. The ids can be used at once.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Created {
+    pub tasks: Vec<TaskId>,
+    /// They may be in [`crate::LiveData::catalog`] only a moment later.
+    pub folders: Vec<FolderId>,
 }
 
 /// What a step did, as shown in the toast, and how to revert it.
@@ -70,7 +78,7 @@ impl Edits {
         self.submit(done.clone(), EditBatch::one(done, edit));
     }
 
-    /// Like [`submit`](Self::submit), and returns the created tasks, or `None` if it failed.
+    /// Like [`submit`](Self::submit), and returns what was created, or `None` if it failed.
     /// Keep what the user typed until this returns `Some`.
     ///
     /// The backend has the edits when this returns, not only when the answer is awaited: the
@@ -79,18 +87,25 @@ impl Edits {
         &self,
         done: String,
         batch: EditBatch,
-    ) -> impl Future<Output = Option<Vec<TaskId>>> + use<> {
+    ) -> impl Future<Output = Option<Created>> + use<> {
         // From here on, so that quitting right now waits for it.
         let saving = (!batch.edits.is_empty()).then(Saving::begin);
+        let is_deletion = matches!(batch.edits[..], [Edit::DeleteFolder(_)]);
         let reply = (!batch.edits.is_empty()).then(|| self.inner.backend.submit(batch));
         let this = self.clone();
         async move {
-            let (Some(reply), Some(saving)) = (reply, saving) else { return Some(Vec::new()) };
+            let (Some(reply), Some(saving)) = (reply, saving) else {
+                return Some(Created::default());
+            };
             let inner = &this.inner;
             let receipt = match reply.await {
                 Ok(receipt) => receipt,
                 Err(error) => {
-                    inner.toasts.error(&format!("Not saved: {error}"));
+                    inner.toasts.error(&match &error {
+                        // It says what is still in the folder, and nothing was to be saved.
+                        BackendError::Invalid(why) if is_deletion => why.clone(),
+                        _ => format!("Not saved: {error}"),
+                    });
                     saving.failed(&error.to_string());
                     return None;
                 }
@@ -101,7 +116,7 @@ impl Edits {
             inner.changed.emit(&());
             let again = this.clone();
             inner.toasts.undo(&done, move || again.undo());
-            Some(receipt.created)
+            Some(Created { tasks: receipt.created, folders: receipt.folders })
         }
     }
 

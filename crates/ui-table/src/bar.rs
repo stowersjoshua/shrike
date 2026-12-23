@@ -124,6 +124,10 @@ impl Bulk {
                 content.append(&button);
             }
         }
+        let new_folder = flat("New folder…", "bulk-new-folder");
+        new_folder.set_action_name(Some("task.move-to-new-folder"));
+        new_folder.set_tooltip_text(Some("Move to a new folder"));
+        content.append(&new_folder);
         let delete = icon_button("user-trash-symbolic", "Move to the recycle bin");
         on_click(&delete, view, |view, _| view.delete());
         content.append(&delete);

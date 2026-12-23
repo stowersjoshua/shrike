@@ -1,0 +1,5 @@
+# A folder with something in it stays, and the message says what that is.
+open "Harbor Drone" table
+right-click "Programs"
+click "Delete"
+expect "“Programs” still has 2 folders in it. Move or delete them first."

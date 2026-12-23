@@ -420,7 +420,7 @@ impl TableView {
         let stored = self.cx.edits.submit_and_wait(done, batch);
         glib::spawn_future_local(async move {
             let stored = stored.await;
-            if let Some(id) = stored.as_ref().and_then(|created| created.first()) {
+            if let Some(id) = stored.as_ref().and_then(|created| created.tasks.first()) {
                 editing.created.set(Some(*id));
             }
             if let What::NewTask(_, slot) = &editing.what

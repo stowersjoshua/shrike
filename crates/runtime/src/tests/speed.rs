@@ -55,7 +55,7 @@ fn apply(tx: &mut Tx<'_>, reply: &Reply, no: RequestNo) -> Result<(), StoreError
         Reply::Workflows(workflows) => tx.apply_workflows(workflows),
         Reply::CustomFields(fields) => tx.apply_fields(fields),
         Reply::Spaces(spaces) => tx.apply_spaces(spaces),
-        Reply::Folders(page) => tx.apply_folders(&page.items, true),
+        Reply::Folders(page) => tx.apply_folders(&page.items, true, no).map(drop),
         Reply::Tasks(page) => page.items.iter().try_for_each(|t| tx.apply_task(t, no).map(drop)),
         _ => Ok(()),
     }

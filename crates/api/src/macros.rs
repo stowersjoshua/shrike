@@ -1,4 +1,4 @@
-//! Three shapes repeat all over this crate. The macros keep the tolerance rules in one place.
+//! Four shapes repeat all over this crate. The macros keep the tolerance rules in one place.
 
 /// An object as Wrike sends it.
 ///
@@ -110,4 +110,14 @@ macro_rules! closed_enum {
             }
         }
     };
+}
+
+/// Declares parameters that are all optional.
+macro_rules! parameters {
+    ($($(#[$meta:meta])* pub struct $name:ident { $($body:tt)* })*) => {$(
+        $(#[$meta])*
+        #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+        #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+        pub struct $name { $($body)* }
+    )*};
 }

@@ -1,0 +1,9 @@
+# My Work is no folder, so the place is asked for.
+size 640x800
+open my-work
+key ctrl+k
+type "convert to folder"
+key Return
+type "This week"
+key Return
+type "errands"

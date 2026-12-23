@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use api::Id;
-use model::{CommentId, EditId, LinkId, TaskId};
+use model::{CommentId, EditId, FolderId, LinkId, TaskId};
 use serde::{Deserialize, Serialize};
 use store::RequestNo;
 
@@ -28,6 +28,12 @@ pub(crate) enum Job {
     Approvals(TaskId),
     /// Look for a task that may have been created, in the recycle bin or outside.
     Created(EditId, bool),
+    /// Look for a folder that may have been created.
+    CreatedFolder(EditId),
+    /// Read one folder by id.
+    OneFolder(FolderId),
+    /// The tasks in one folder, to know whether it is empty.
+    Inside(FolderId),
     /// The next page of the first full load, newest change first.
     First,
     /// The same with descriptions, which are too large to wait for.
@@ -123,6 +129,9 @@ pub(crate) enum Subject {
     Replies(CommentId),
     Files(TaskId),
     Created(EditId),
+    Folder(FolderId),
+    /// The tasks in a folder.
+    Inside(FolderId),
 }
 
 /// What a read has shown, and when it was asked.
@@ -145,4 +154,9 @@ pub(crate) enum Found {
     Links(Vec<api::wire::Dependency>),
     Comments(Vec<api::wire::Comment>),
     Files(Vec<api::wire::Attachment>),
+    /// The store has it now, as far as it did not know anything newer.
+    Folder(Box<api::wire::Folder>),
+    Tasks(Vec<api::wire::Task>),
+    /// Wrike does not tell enough to answer the question.
+    Unclear,
 }

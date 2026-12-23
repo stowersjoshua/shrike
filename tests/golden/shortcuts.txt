@@ -259,7 +259,7 @@ window 0,0 1280x900
   button 1235,0 34x46
     presentation "window-close-symbolic" 1240,11 24x24
   group #sidebar 0,0 236x900
-    list "Places" #sidebar-list 0,46 236x854
+    list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28
         button 6,46 224x28
           img "my-work-symbolic" 14,46 14x28
@@ -327,17 +327,22 @@ window 0,0 1280x900
     button "Search" #search 102,0 123x46
       label "Search" 112,2 44x42
       label "Ctrl K" 164,15 51x16
+    button "New folder" #new-folder 6,866 224x28
+      img "list-add-symbolic" 14,866 14x28
+      label "New folder" 36,866 68x28
   dialog 0,0 1280x900
-    togglebutton 445,103 75x30
-      label "General" 457,106 51x24
-    togglebutton 526,103 93x30
-      label "Navigation" 538,106 69x24
-    togglebutton 625,103 62x30
-      label "Tasks" 637,106 38x24
-    togglebutton 693,103 56x30
-      label "View" 705,106 32x24
-    togglebutton 755,103 80x30
-      label "Timeline" 767,106 56x24
+    togglebutton 406,103 75x30
+      label "General" 418,106 51x24
+    togglebutton 487,103 93x30
+      label "Navigation" 499,106 69x24
+    togglebutton 586,103 62x30
+      label "Tasks" 598,106 38x24
+    togglebutton 654,103 72x30
+      label "Folders" 666,106 48x24
+    togglebutton 732,103 56x30
+      label "View" 744,106 32x24
+    togglebutton 794,103 80x30
+      label "Timeline" 806,106 56x24
     label "General" 382,166 516x16
     list 382,197 516x494
       listitem 382,197 516x55
@@ -596,195 +601,211 @@ window 0,0 1280x900
         label 813,3086 73x28
           label "Ctrl" 813,3086 35x28
           label "↓" 854,3086 32x28
-    label "View" 382,3160 516x16
-    list 382,3191 516x1099
+    label "Folders" 382,3160 516x16
+    list 382,3191 516x164
       listitem 382,3191 516x55
-        label "Saved views" 394,3210 451x16
-        label 854,3204 32x28
-          label "V" 854,3204 32x28
+        label "New folder" 394,3210 372x16
+        label 775,3204 111x28
+          label "Ctrl" 775,3204 35x28
+          label "Alt" 816,3204 32x28
+          label "N" 854,3204 32x28
       listitem 382,3246 516x55
-        label "Show or hide sidebar" 394,3265 405x16
-        label 808,3259 78x28
-          label "Shift" 808,3259 40x28
-          label "F9" 854,3259 32x28
-      listitem 382,3301 516x55
-        label "Show or hide the detail pane" 394,3320 451x16
-        label 854,3314 32x28
-          label "F9" 854,3314 32x28
-      listitem 382,3356 516x55
-        label "Filter this view" 394,3375 410x16
-        label 813,3369 73x28
-          label "Ctrl" 813,3369 35x28
-          label "F" 854,3369 32x28
-      listitem 382,3411 516x55
-        label "Expand all rows" 394,3430 343x16
-        label 746,3424 140x28
-          label "+" 746,3424 32x28
-          label "/" 784,3424 5x28
-          label "=" 795,3424 32x28
-          label "/" 833,3424 5x28
-          label "KP +" 844,3424 42x28
-      listitem 382,3466 516x55
-        label "Collapse all rows" 394,3485 392x16
-        label 795,3479 91x28
-          label "-" 795,3479 32x28
-          label "/" 833,3479 5x28
-          label "KP -" 844,3479 42x28
-      listitem 382,3521 516x55
-        label "Group by…" 394,3540 451x16
-        label 854,3534 32x28
-          label "G" 854,3534 32x28
-      listitem 382,3576 516x55
-        label "Show or hide columns" 394,3595 451x16
-        label 854,3589 32x28
-          label "C" 854,3589 32x28
-      listitem 382,3631 516x55
-        label "Sort by this column" 394,3650 451x16
-        label 854,3644 32x28
-          label "O" 854,3644 32x28
-      listitem 382,3686 516x55
-        label "Hide this column" 394,3705 451x16
-        label 854,3699 32x28
-          label "H" 854,3699 32x28
-      listitem 382,3741 516x55
-        label "Move this column left" 394,3760 405x16
-        label 808,3754 78x28
-          label "Shift" 808,3754 40x28
-          label "←" 854,3754 32x28
-      listitem 382,3796 516x55
-        label "Move this column right" 394,3815 405x16
-        label 808,3809 78x28
-          label "Shift" 808,3809 40x28
-          label "→" 854,3809 32x28
-      listitem 382,3851 516x55
-        label "Make this column wider" 394,3870 451x16
-        label 854,3864 32x28
-          label ">" 854,3864 32x28
-      listitem 382,3906 516x55
-        label "Make this column narrower" 394,3925 451x16
-        label 854,3919 32x28
-          label "<" 854,3919 32x28
-      listitem 382,3961 516x55
-        label "Collapse or show the column" 394,3980 451x16
-        label 854,3974 32x28
-          label "-" 854,3974 32x28
-      listitem 382,4016 516x55
-        label "Make the task list wider" 394,4035 410x16
-        label 813,4029 73x28
-          label "Ctrl" 813,4029 35x28
-          label ">" 854,4029 32x28
-      listitem 382,4071 516x55
-        label "Make the task list narrower" 394,4090 410x16
-        label 813,4084 73x28
-          label "Ctrl" 813,4084 35x28
-          label "<" 854,4084 32x28
-      listitem 382,4126 516x55
-        label "Show months" 394,4145 451x16
-        label 854,4139 32x28
-          label "M" 854,4139 32x28
-      listitem 382,4181 516x55
-        label "Show weeks" 394,4200 451x16
-        label 854,4194 32x28
-          label "W" 854,4194 32x28
-      listitem 382,4236 516x54
-        label "Show or hide tasks without dates" 394,4255 451x16
-        label 854,4249 32x28
-          label "U" 854,4249 32x28
-    label "Timeline" 382,4323 516x16
-    list 382,4354 516x934
+        label "Rename the folder in the sidebar" 394,3265 451x16
+        label 854,3259 32x28
+          label "F2" 854,3259 32x28
+      listitem 382,3301 516x54
+        label "Delete the folder in the sidebar" 394,3320 431x16
+        label 834,3314 52x28
+          label "Delete" 834,3314 52x28
+    label "View" 382,3388 516x16
+    list 382,3419 516x1099
+      listitem 382,3419 516x55
+        label "Saved views" 394,3438 451x16
+        label 854,3432 32x28
+          label "V" 854,3432 32x28
+      listitem 382,3474 516x55
+        label "Show or hide sidebar" 394,3493 405x16
+        label 808,3487 78x28
+          label "Shift" 808,3487 40x28
+          label "F9" 854,3487 32x28
+      listitem 382,3529 516x55
+        label "Show or hide the detail pane" 394,3548 451x16
+        label 854,3542 32x28
+          label "F9" 854,3542 32x28
+      listitem 382,3584 516x55
+        label "Filter this view" 394,3603 410x16
+        label 813,3597 73x28
+          label "Ctrl" 813,3597 35x28
+          label "F" 854,3597 32x28
+      listitem 382,3639 516x55
+        label "Expand all rows" 394,3658 343x16
+        label 746,3652 140x28
+          label "+" 746,3652 32x28
+          label "/" 784,3652 5x28
+          label "=" 795,3652 32x28
+          label "/" 833,3652 5x28
+          label "KP +" 844,3652 42x28
+      listitem 382,3694 516x55
+        label "Collapse all rows" 394,3713 392x16
+        label 795,3707 91x28
+          label "-" 795,3707 32x28
+          label "/" 833,3707 5x28
+          label "KP -" 844,3707 42x28
+      listitem 382,3749 516x55
+        label "Group by…" 394,3768 451x16
+        label 854,3762 32x28
+          label "G" 854,3762 32x28
+      listitem 382,3804 516x55
+        label "Show or hide columns" 394,3823 451x16
+        label 854,3817 32x28
+          label "C" 854,3817 32x28
+      listitem 382,3859 516x55
+        label "Sort by this column" 394,3878 451x16
+        label 854,3872 32x28
+          label "O" 854,3872 32x28
+      listitem 382,3914 516x55
+        label "Hide this column" 394,3933 451x16
+        label 854,3927 32x28
+          label "H" 854,3927 32x28
+      listitem 382,3969 516x55
+        label "Move this column left" 394,3988 405x16
+        label 808,3982 78x28
+          label "Shift" 808,3982 40x28
+          label "←" 854,3982 32x28
+      listitem 382,4024 516x55
+        label "Move this column right" 394,4043 405x16
+        label 808,4037 78x28
+          label "Shift" 808,4037 40x28
+          label "→" 854,4037 32x28
+      listitem 382,4079 516x55
+        label "Make this column wider" 394,4098 451x16
+        label 854,4092 32x28
+          label ">" 854,4092 32x28
+      listitem 382,4134 516x55
+        label "Make this column narrower" 394,4153 451x16
+        label 854,4147 32x28
+          label "<" 854,4147 32x28
+      listitem 382,4189 516x55
+        label "Collapse or show the column" 394,4208 451x16
+        label 854,4202 32x28
+          label "-" 854,4202 32x28
+      listitem 382,4244 516x55
+        label "Make the task list wider" 394,4263 410x16
+        label 813,4257 73x28
+          label "Ctrl" 813,4257 35x28
+          label ">" 854,4257 32x28
+      listitem 382,4299 516x55
+        label "Make the task list narrower" 394,4318 410x16
+        label 813,4312 73x28
+          label "Ctrl" 813,4312 35x28
+          label "<" 854,4312 32x28
       listitem 382,4354 516x55
-        label "Go to today" 394,4373 451x16
+        label "Show months" 394,4373 451x16
         label 854,4367 32x28
-          label "T" 854,4367 32x28
+          label "M" 854,4367 32x28
       listitem 382,4409 516x55
-        label "Go to the selected bar" 394,4428 451x16
+        label "Show weeks" 394,4428 451x16
         label 854,4422 32x28
-          label "G" 854,4422 32x28
-      listitem 382,4464 516x55
-        label "Move one working day later" 394,4483 410x16
-        label 813,4477 73x28
-          label "Ctrl" 813,4477 35x28
-          label "→" 854,4477 32x28
-      listitem 382,4519 516x55
-        label "Move one working day earlier" 394,4538 410x16
-        label 813,4532 73x28
-          label "Ctrl" 813,4532 35x28
-          label "←" 854,4532 32x28
-      listitem 382,4574 516x55
-        label "Make due one working day later" 394,4593 364x16
-        label 767,4587 119x28
-          label "Ctrl" 767,4587 35x28
-          label "Shift" 808,4587 40x28
-          label "→" 854,4587 32x28
-      listitem 382,4629 516x55
-        label "Make due one working day earlier" 394,4648 364x16
-        label 767,4642 119x28
-          label "Ctrl" 767,4642 35x28
-          label "Shift" 808,4642 40x28
-          label "←" 854,4642 32x28
-      listitem 382,4684 516x55
-        label "Move with everything linked to it…" 394,4703 405x16
-        label 808,4697 78x28
-          label "Shift" 808,4697 40x28
-          label "M" 854,4697 32x28
-      listitem 382,4739 516x55
-        label "Link to a task that waits for this one…" 394,4758 451x16
-        label 854,4752 32x28
-          label "R" 854,4752 32x28
-      listitem 382,4794 516x55
-        label "Link to a task that this one waits for…" 394,4813 405x16
-        label 808,4807 78x28
-          label "Shift" 808,4807 40x28
-          label "R" 854,4807 32x28
-      listitem 382,4849 516x55
-        label "Change or remove a link…" 394,4868 410x16
-        label 813,4862 73x28
-          label "Ctrl" 813,4862 35x28
-          label "L" 854,4862 32x28
-      listitem 382,4904 516x55
-        label "Show or hide the critical path" 394,4923 405x16
-        label 808,4917 78x28
-          label "Shift" 808,4917 40x28
-          label "C" 854,4917 32x28
-      listitem 382,4959 516x55
-        label "Zoom in" 394,4978 220x16
-        label 623,4972 263x28
-          label "Ctrl" 623,4972 35x28
-          label "+" 664,4972 32x28
-          label "/" 702,4972 5x28
-          label "Ctrl" 713,4972 35x28
-          label "=" 754,4972 32x28
-          label "/" 792,4972 5x28
-          label "Ctrl" 803,4972 35x28
-          label "KP +" 844,4972 42x28
-      listitem 382,5014 516x55
-        label "Zoom out" 394,5033 310x16
-        label 713,5027 173x28
-          label "Ctrl" 713,5027 35x28
-          label "-" 754,5027 32x28
-          label "/" 792,5027 5x28
-          label "Ctrl" 803,5027 35x28
-          label "KP -" 844,5027 42x28
-      listitem 382,5069 516x55
-        label "Fit the whole plan" 394,5088 310x16
-        label 713,5082 173x28
-          label "Ctrl" 713,5082 35x28
-          label "0" 754,5082 32x28
-          label "/" 792,5082 5x28
-          label "Ctrl" 803,5082 35x28
-          label "KP 0" 844,5082 42x28
-      listitem 382,5124 516x55
-        label "Go back a month or week" 394,5143 416x16
-        label 819,5137 67x28
-          label "Page_Up" 819,5137 67x28
-      listitem 382,5179 516x55
-        label "Go forward a month or week" 394,5198 397x16
-        label 800,5192 86x28
-          label "Page_Down" 800,5192 86x28
-      listitem 382,5234 516x54
-        label "Go to the selected task" 394,5253 451x16
-        label 854,5247 32x28
-          label "G" 854,5247 32x28
+          label "W" 854,4422 32x28
+      listitem 382,4464 516x54
+        label "Show or hide tasks without dates" 394,4483 451x16
+        label 854,4477 32x28
+          label "U" 854,4477 32x28
+    label "Timeline" 382,4551 516x16
+    list 382,4582 516x934
+      listitem 382,4582 516x55
+        label "Go to today" 394,4601 451x16
+        label 854,4595 32x28
+          label "T" 854,4595 32x28
+      listitem 382,4637 516x55
+        label "Go to the selected bar" 394,4656 451x16
+        label 854,4650 32x28
+          label "G" 854,4650 32x28
+      listitem 382,4692 516x55
+        label "Move one working day later" 394,4711 410x16
+        label 813,4705 73x28
+          label "Ctrl" 813,4705 35x28
+          label "→" 854,4705 32x28
+      listitem 382,4747 516x55
+        label "Move one working day earlier" 394,4766 410x16
+        label 813,4760 73x28
+          label "Ctrl" 813,4760 35x28
+          label "←" 854,4760 32x28
+      listitem 382,4802 516x55
+        label "Make due one working day later" 394,4821 364x16
+        label 767,4815 119x28
+          label "Ctrl" 767,4815 35x28
+          label "Shift" 808,4815 40x28
+          label "→" 854,4815 32x28
+      listitem 382,4857 516x55
+        label "Make due one working day earlier" 394,4876 364x16
+        label 767,4870 119x28
+          label "Ctrl" 767,4870 35x28
+          label "Shift" 808,4870 40x28
+          label "←" 854,4870 32x28
+      listitem 382,4912 516x55
+        label "Move with everything linked to it…" 394,4931 405x16
+        label 808,4925 78x28
+          label "Shift" 808,4925 40x28
+          label "M" 854,4925 32x28
+      listitem 382,4967 516x55
+        label "Link to a task that waits for this one…" 394,4986 451x16
+        label 854,4980 32x28
+          label "R" 854,4980 32x28
+      listitem 382,5022 516x55
+        label "Link to a task that this one waits for…" 394,5041 405x16
+        label 808,5035 78x28
+          label "Shift" 808,5035 40x28
+          label "R" 854,5035 32x28
+      listitem 382,5077 516x55
+        label "Change or remove a link…" 394,5096 410x16
+        label 813,5090 73x28
+          label "Ctrl" 813,5090 35x28
+          label "L" 854,5090 32x28
+      listitem 382,5132 516x55
+        label "Show or hide the critical path" 394,5151 405x16
+        label 808,5145 78x28
+          label "Shift" 808,5145 40x28
+          label "C" 854,5145 32x28
+      listitem 382,5187 516x55
+        label "Zoom in" 394,5206 220x16
+        label 623,5200 263x28
+          label "Ctrl" 623,5200 35x28
+          label "+" 664,5200 32x28
+          label "/" 702,5200 5x28
+          label "Ctrl" 713,5200 35x28
+          label "=" 754,5200 32x28
+          label "/" 792,5200 5x28
+          label "Ctrl" 803,5200 35x28
+          label "KP +" 844,5200 42x28
+      listitem 382,5242 516x55
+        label "Zoom out" 394,5261 310x16
+        label 713,5255 173x28
+          label "Ctrl" 713,5255 35x28
+          label "-" 754,5255 32x28
+          label "/" 792,5255 5x28
+          label "Ctrl" 803,5255 35x28
+          label "KP -" 844,5255 42x28
+      listitem 382,5297 516x55
+        label "Fit the whole plan" 394,5316 310x16
+        label 713,5310 173x28
+          label "Ctrl" 713,5310 35x28
+          label "0" 754,5310 32x28
+          label "/" 792,5310 5x28
+          label "Ctrl" 803,5310 35x28
+          label "KP 0" 844,5310 42x28
+      listitem 382,5352 516x55
+        label "Go back a month or week" 394,5371 416x16
+        label 819,5365 67x28
+          label "Page_Up" 819,5365 67x28
+      listitem 382,5407 516x55
+        label "Go forward a month or week" 394,5426 397x16
+        label 800,5420 86x28
+          label "Page_Down" 800,5420 86x28
+      listitem 382,5462 516x54
+        label "Go to the selected task" 394,5481 451x16
+        label 854,5475 32x28
+          label "G" 854,5475 32x28
     scrollbar 929,91 11x764
     searchbox 440,51 400x34
       presentation "system-search-symbolic" 449,51 16x34

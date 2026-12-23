@@ -1,0 +1,5 @@
+# A space can get a folder, but only Wrike can rename or delete it.
+open "Harbor Drone" table
+right-click "Personal"
+expect "New folder"
+expect-not "Rename…"

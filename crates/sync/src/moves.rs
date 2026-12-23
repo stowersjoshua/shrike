@@ -27,6 +27,7 @@ use crate::job::{Found, Subject};
 use crate::line::Line;
 use crate::marks::Move;
 use crate::same::{is_shifted, same_schedule, same_value};
+use crate::watch::{LATE, Rest};
 use crate::{Engine, Ms, Result, SECOND};
 
 /// If more links than this changed at once, everything is asked for again.
@@ -187,9 +188,15 @@ impl Chains {
 
     /// Those of some tasks that are after none of the others.
     pub fn first_of(&mut self, view: &View<'_>, tasks: &[TaskId]) -> Result<BTreeSet<TaskId>> {
+        let after = self.after_all(view, tasks)?;
+        Ok(tasks.iter().filter(|task| !after.contains(task)).copied().collect())
+    }
+
+    /// Everything after some tasks, as Wrike has the links.
+    pub fn after_all(&mut self, view: &View<'_>, tasks: &[TaskId]) -> Result<HashSet<TaskId>> {
         let mut after = HashSet::new();
         self.follow(view, None, tasks, Way::After, &mut after)?;
-        Ok(tasks.iter().filter(|task| !after.contains(task)).copied().collect())
+        Ok(after)
     }
 
     /// The tasks that Wrike can move because of an edit.
@@ -400,7 +407,18 @@ impl Engine {
     /// Compares the dates before and after.
     fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
         self.push.moved_at = self.now;
-        let mover = view.intent(note.by)?.edit.task();
+        let edit = view.intent(note.by)?.edit;
+        let mut others = Vec::new();
+        if let Edit::SetSchedule(task, wanted) = edit
+            && let Some(now) = view.server_task(task)?.map(|task| task.schedule)
+        {
+            let given = self.push.notes.given.get(&note.by).copied().unwrap_or(wanted);
+            let is_there = self.is_in_place(view, Some(note.by), &now)?;
+            let dates = if is_there { now } else { given };
+            self.push.notes.rests.insert(task, Rest { dates, can_follow: false });
+            others.extend((!is_there).then_some(task));
+        }
+        let mover = edit.task();
         // If the moved task is somewhere else by now, its time is that of a later change.
         let mover = mover.map(|task| view.server_task(task)).transpose()?.flatten();
         let mover = match mover {
@@ -412,20 +430,37 @@ impl Engine {
             (None, Some(task)) => view.changed_at(task)?,
             (None, None) => None,
         };
+        let mut seen = Vec::new();
         for (task, before) in &note.before {
             if matches!(self.push.look(Subject::Task(*task), 0), Some(Found::Gone)) {
                 continue;
             }
             let Some(after) = view.server_task(*task)?.map(|task| task.schedule) else { continue };
             let is_moved = !same_schedule(before, &after);
-            let is_ours = !is_moved
-                || is_shifted(before, &after)
-                    && !note.unseen.contains(task)
-                    && self.is_by_wrike(view, note, by, *task)?;
+            let is_by_wrike = !is_moved
+                || is_shifted(before, &after) && self.is_by_wrike(view, note, by, *task)?;
+            seen.push((task, before, after, is_moved, is_by_wrike));
+        }
+        // Wrike also moves what comes after a task that somebody else has changed. By its time and
+        // its length that can look the same as what comes of the user's own move.
+        for (task, before, after, _, is_by_wrike) in &seen {
+            others.extend((!is_by_wrike).then_some(**task));
+            let dates = if *is_by_wrike { *after } else { **before };
+            self.push.notes.rests.insert(**task, Rest { dates, can_follow: *is_by_wrike });
+        }
+        let after_others = self.push.chains.after_all(view, &others)?;
+        for (task, before, after, is_moved, is_by_wrike) in seen {
+            let is_certain =
+                is_by_wrike && !note.unseen.contains(task) && !after_others.contains(task);
+            let is_ours = !is_moved || is_certain;
             if is_moved && is_ours {
                 self.moved_on(view, *task, before, after)?;
             }
             self.watch(view, note, by, is_ours, (*task, *before, after))?;
+            if !is_moved && !self.push.notes.watched.contains_key(task) {
+                self.push.notes.unmoved.insert(*task, by);
+                self.push.unmoved_until.insert(*task, self.now + LATE);
+            }
         }
         Ok(())
     }

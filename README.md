@@ -66,6 +66,8 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 |---|---|
 | Ctrl+K | Go to or do anything |
 | Ctrl+N, Ctrl+Shift+N | New task, new subtask |
+| Ctrl+Alt+N | New folder |
+| F2, Delete in the sidebar | Rename or delete a folder |
 | Ctrl+F, Ctrl+Shift+F | Filter this view, search descriptions and comments |
 | S, A | Set the status, assign people |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
