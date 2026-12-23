@@ -409,6 +409,11 @@ impl Engine {
                 kept.insert(task, watched);
                 continue;
             }
+            if view.is_in_bin(task)? {
+                // Wrike can still have moved it, and it can come back.
+                kept.insert(task, watched);
+                continue;
+            }
             let here = view.server_task(task)?.map(|task| task.schedule);
             let (Some(edit), Some(now)) = (watched.edit, here) else { continue };
             if !self.is_in_place(&view, Some(edit), &now)? {
