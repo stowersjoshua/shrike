@@ -28,7 +28,7 @@ args=(run --rm --init --security-opt label=disable --network host --shm-size=2g
   -e CARGO_HOME=/cache/cargo -e CARGO_TERM_COLOR=never -e HOME=/tmp -e "CARGO_TARGET_DIR=$here/target/fedora$fedora"
   # Dependencies compile once per machine: sccache is shared, target directories are per worktree.
   -e RUSTC_WRAPPER=sccache -e SCCACHE_DIR=/cache/sccache -e "SCCACHE_BASEDIRS=$here"
-  -e SCCACHE_SERVER_UDS=/tmp/sccache.sock -e SCCACHE_CACHE_SIZE=8G -e CARGO_INCREMENTAL=0
+  -e SCCACHE_SERVER_UDS=/tmp/sccache.sock -e SCCACHE_CACHE_SIZE=20G -e CARGO_INCREMENTAL=0
   -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e 'GIT_CONFIG_VALUE_0=*')
 if [[ "$engine" == *docker ]]; then
   # Podman adds the caller to the image's list of users, docker does not, and dbus-daemon refuses

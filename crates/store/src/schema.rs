@@ -63,6 +63,14 @@ pub(crate) fn recreate_derived(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// The same without touching the schema, after which SQLite would have to plan every query again.
+pub(crate) fn clear_derived(conn: &Connection) -> Result<()> {
+    for table in DERIVED_TABLES {
+        conn.execute_batch(&format!("DELETE FROM {table}"))?;
+    }
+    Ok(())
+}
+
 /// Every derived row as text, to compare two computations of them.
 pub(crate) fn dump_derived(conn: &Connection) -> Result<std::collections::BTreeSet<String>> {
     let mut out = std::collections::BTreeSet::new();

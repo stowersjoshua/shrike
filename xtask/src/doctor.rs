@@ -7,6 +7,8 @@ use std::path::Path;
 
 const HOOKS: &str = ".githooks";
 const MIN_FREE_GIB: u64 = 15;
+const WATCHES: &str = "/proc/sys/fs/inotify/max_user_instances";
+const MIN_WATCHES: u32 = 512;
 
 pub fn setup() -> Res<bool> {
     if in_container() {
@@ -43,6 +45,7 @@ pub fn doctor() -> Res<bool> {
     shadowing(&mut problems);
     tools(&mut problems);
     disk(&mut problems)?;
+    watches(&mut problems);
     if problems.is_empty() {
         println!("everything needed is here");
     }
@@ -77,6 +80,19 @@ fn shadowing(problems: &mut Vec<Problem>) {
                 ));
             }
         }
+    }
+}
+
+/// Every window that a test opens needs one, and a desktop alone has dozens.
+fn watches(problems: &mut Vec<Problem>) {
+    let limit = std::fs::read_to_string(WATCHES).ok().and_then(|text| text.trim().parse().ok());
+    if let Some(limit) = limit.filter(|limit: &u32| *limit < MIN_WATCHES) {
+        problems.push(Problem::new(
+            format!("Linux allows only {limit} file watches for each user"),
+            "window tests wait for a free one, and fail if there is none for long",
+            "echo fs.inotify.max_user_instances=1024 | sudo tee /etc/sysctl.d/60-inotify.conf\n\
+             sudo sysctl --system",
+        ));
     }
 }
 

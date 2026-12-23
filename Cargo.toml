@@ -88,9 +88,11 @@ allow_attributes_without_reason = "deny"
 
 [profile.dev]
 debug = "line-tables-only"
+# These are built once and then come from the cache, and tests spend much of their time in SQLite.
+# The crates of this repository stay as they are: what tests gain, every rebuild loses again.
 [profile.dev.package."*"]
 debug = false
-opt-level = 1
+opt-level = 3
 [profile.release]
 lto = "thin"
 codegen-units = 1
