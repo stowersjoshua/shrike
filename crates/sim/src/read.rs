@@ -1,3 +1,4 @@
+mod files;
 mod folders;
 
 use std::time::Duration;
@@ -566,26 +567,6 @@ impl Reader<'_> {
         rows.into_iter().map(|row| comment(row, show_type, plain_text)).collect()
     }
 
-    fn attachment(&self, id: &Id) -> Result<&crate::world::AttachmentRow, NetError> {
-        check_id_list(std::slice::from_ref(id))?;
-        self.world.check(Kind::Attachment, id, self.quirks)?;
-        let row = self.world.attachments.get(id);
-        let row = row.ok_or_else(|| gone(Kind::Attachment, self.quirks))?;
-        self.readable_attachment(&row.wire)?;
-        Ok(row)
-    }
-
-    fn download(&self, id: &Id, preview: bool) -> Answered {
-        let row = self.attachment(id)?;
-        let is_image =
-            row.wire.content_type.as_deref().is_some_and(|kind| kind.starts_with("image/"));
-        if preview && !is_image {
-            return Err(refuse(404, ErrorCode::ResourceNotFound, "There is no preview"));
-        }
-        let bytes = row.bytes.clone();
-        Ok((Reply::Saved { size: bytes.len() as u64 }, Some(bytes)))
-    }
-
     fn check_window(&self, range: InstantRange, longest: i64) -> Result<(), NetError> {
         let end = range.end.unwrap_or(self.now).as_second();
         match range.start {
@@ -631,14 +612,6 @@ impl Reader<'_> {
 
     fn readable_folder(&self, row: &FolderRow) -> Result<(), NetError> {
         if self.sees_folder(&row.id) { Ok(()) } else { Err(self.no_access(Kind::Folder)) }
-    }
-
-    fn readable_attachment(&self, row: &wire::Attachment) -> Result<(), NetError> {
-        if self.sees_item(row.task_id.as_ref(), row.folder_id.as_ref()) {
-            Ok(())
-        } else {
-            Err(self.no_access(Kind::Attachment))
-        }
     }
 
     fn no_access(&self, kind: Kind) -> NetError {

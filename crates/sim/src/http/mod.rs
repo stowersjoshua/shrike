@@ -8,6 +8,7 @@
 //! ends with a closed connection, which a client cannot tell apart.
 
 mod encode;
+mod slow;
 
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -18,7 +19,7 @@ use std::time::Duration;
 
 use api::http::{BASE_PATH, Body, DecodeError, HttpRequest, Method};
 use api::{ErrorCode, NetError, Reply, Request, wire};
-use http_body_util::{BodyExt, Full, Limited};
+use http_body_util::{BodyExt, Either, Full, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{AUTHORIZATION, CONTENT_TYPE, HeaderName, RETRY_AFTER};
 use hyper::service::service_fn;
@@ -27,6 +28,7 @@ use jiff::Timestamp;
 use percent_encoding::percent_decode_str;
 use tokio::sync::oneshot;
 
+use self::slow::Slow;
 use crate::world::{invalid, refuse};
 use crate::{Files, Sim};
 
@@ -154,7 +156,7 @@ async fn listen(listener: std::net::TcpListener, shared: Arc<Shared>) {
     }
 }
 
-type Response = hyper::Response<Full<Bytes>>;
+type Response = hyper::Response<Either<Full<Bytes>, Slow>>;
 
 /// An error closes the connection without any answer.
 async fn respond(
@@ -215,10 +217,10 @@ async fn respond(
         Err(DecodeError::InvalidParameter(text)) => return Ok(refusal(&invalid(&text))),
     };
     let mut files = InMemory { body, saved: None };
-    let answer = {
+    let (answer, pause) = {
         let mut sim = lock(&shared.sim);
         sim.advance_to(now());
-        sim.exchange(&request, &mut files)
+        (sim.exchange(&request, &mut files), sim.quirks().download_pause)
     };
     let reply = match answer.result {
         Err(NetError::NotSent { .. } | NetError::Ambiguous { .. }) => {
@@ -230,7 +232,7 @@ async fn respond(
         tokio::time::sleep(answer.took).await;
     }
     Ok(match reply {
-        Ok(reply) => success(shared, &request, reply, files.saved),
+        Ok(reply) => success(shared, &request, reply, files.saved, pause),
         Err(error) => refusal(&error),
     })
 }
@@ -240,6 +242,7 @@ fn success(
     request: &Request,
     mut reply: Reply,
     saved: Option<Vec<u8>>,
+    pause: Duration,
 ) -> Response {
     if let Reply::AttachmentUrls(links) = &mut reply {
         for link in links {
@@ -249,12 +252,19 @@ fn success(
     match encode::encode(request, reply) {
         Some(Ok(json)) => bytes("application/json;charset=utf-8", json.into()),
         Some(Err(_)) => error_page(500),
-        None => bytes("application/octet-stream", saved.unwrap_or_default().into()),
+        None => {
+            let content = Bytes::from(saved.unwrap_or_default());
+            let whole = bytes("application/octet-stream", content.clone());
+            if pause.is_zero() {
+                return whole;
+            }
+            whole.map(|_| Either::Right(Slow::new(content, pause)))
+        }
     }
 }
 
 fn bytes(content_type: &'static str, body: Bytes) -> Response {
-    let mut response = Response::new(Full::new(body));
+    let mut response = Response::new(Either::Left(Full::new(body)));
     let content_type = hyper::header::HeaderValue::from_static(content_type);
     response.headers_mut().insert(CONTENT_TYPE, content_type);
     response

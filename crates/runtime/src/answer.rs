@@ -22,11 +22,15 @@ impl<T, E> Answer<T, E> {
     }
 }
 
+pub(crate) fn gone() -> BackendError {
+    BackendError::Storage(GONE.to_owned())
+}
+
 /// An answer for one of the backend's methods.
 pub(crate) fn reply<T: Send + 'static>() -> (Answer<T, BackendError>, Reply<T>) {
     let (sender, receiver) = async_channel::bounded(1);
-    let gone = |_| Err(BackendError::Storage(GONE.to_owned()));
-    (Answer(sender), Box::pin(async move { receiver.recv().await.unwrap_or_else(gone) }))
+    let none = |_| Err(gone());
+    (Answer(sender), Box::pin(async move { receiver.recv().await.unwrap_or_else(none) }))
 }
 
 pub(crate) fn later<T: Send + 'static>() -> (Answer<T, AccountError>, Later<T>) {

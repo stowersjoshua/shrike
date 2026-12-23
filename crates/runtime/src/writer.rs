@@ -14,10 +14,10 @@ use std::time::{Duration, Instant};
 
 use api::Client;
 use jiff::Timestamp;
-use model::{Edit, EditId, Scope, SyncPhase, TaskId};
+use model::{BackendError, Edit, EditId, Reply, Scope, SyncPhase, TaskId};
 use store::{ChangeSet, IntentState, RequestNo, Store, StoreError};
 
-use crate::answer::{Answer, later};
+use crate::answer::{Answer, later, reply};
 use crate::carrier::{Carrier, Outcome, lost};
 use crate::clock::{self, JumpWatch};
 use crate::disk::Lock;
@@ -42,8 +42,35 @@ pub(crate) struct Done {
 
 pub(crate) type Work = Box<dyn FnOnce(&mut Store) -> Done + Send>;
 
+/// Small things that the runtime remembers for itself. They are no edits, so the engine does not
+/// hear of them.
+#[derive(Clone, Debug)]
+pub(crate) struct Notes(pub Arc<Queue<Command>>);
+
+impl Notes {
+    fn ask<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Store) -> Result<T, StoreError> + Send + 'static,
+    ) -> Reply<T> {
+        let (answer, reply) = reply();
+        let work = move |store: &mut Store| answer.give(work(store).map_err(BackendError::from));
+        self.0.add(Lane::Rest, Command::Note(Box::new(work)));
+        reply
+    }
+
+    pub(crate) fn load(&self, key: &'static str) -> Reply<Option<String>> {
+        self.ask(move |store| store.view().load_local(key))
+    }
+
+    pub(crate) fn save(&self, key: &'static str, value: String) -> Reply<()> {
+        self.ask(move |store| store.write(|tx| tx.save_local(key, &value)).map(drop))
+    }
+}
+
 pub(crate) enum Command {
     Write(Work),
+    /// See [`Notes`].
+    Note(Box<dyn FnOnce(&mut Store) + Send>),
     Tell(Input),
     Answer {
         epoch: u64,
@@ -60,6 +87,7 @@ impl fmt::Debug for Command {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Write(_) => "Write",
+            Self::Note(_) => "Note",
             Self::Tell(_) => "Tell",
             Self::Answer { .. } => "Answer",
             Self::Connect(_) => "Connect",
@@ -253,7 +281,14 @@ impl Writer {
                 told?;
                 self.step(Input::Edited)
             }
+            Command::Note(work) => {
+                work(self.store()?);
+                Ok(())
+            }
             Command::Answer { epoch, no, result } => {
+                if let Ok(api::Reply::Attachments(files)) = &*result {
+                    self.shared.note_kinds(files);
+                }
                 if self.carrier.landed(epoch, no) {
                     self.step(Input::Answer(no, result))?;
                 }
@@ -294,7 +329,13 @@ impl Writer {
             Input::Awake => return self.awake(),
             _ => {}
         }
-        self.step(input)
+        let is_view = matches!(input, Input::Viewing(..));
+        let done = self.step(input);
+        if is_view {
+            // Files are fetched after what the engine has just asked for.
+            self.shared.set_viewing(self.viewing.1);
+        }
+        done
     }
 
     /// The computer slept or the clock was set.
@@ -322,13 +363,14 @@ impl Writer {
         let Step { send, changes, wake_at, phase, last_success } =
             engine.step(store, clock::moment(), input)?;
         self.wake_at = wake_at;
-        for (no, request) in send {
+        for start in send {
             if self.shared.client().is_none() {
                 // There was a problem the last time.
                 self.shared.set_client(self.new_client());
             }
-            self.carrier.send(self.shared.client(), no, request);
+            self.carrier.send(self.shared.client(), start);
         }
+        self.shared.set_syncing(self.carrier.is_busy());
         for changes in changes {
             self.gathered.add(changes, &self.shared);
         }
@@ -376,6 +418,7 @@ impl Writer {
     /// Ends the engine and starts another one, if there is a token.
     fn restart(&mut self) -> Result<(), StoreError> {
         self.carrier.reset();
+        self.shared.set_syncing(false);
         self.engine = None;
         self.wake_at = None;
         self.restart_at = None;
@@ -406,6 +449,7 @@ impl Writer {
     fn fail(&mut self, reason: &str) {
         tracing::error!(reason, failures = self.failures, "syncing failed and will start again");
         self.carrier.reset();
+        self.shared.set_syncing(false);
         self.engine = None;
         self.store = None;
         self.wake_at = None;

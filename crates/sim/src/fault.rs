@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::time::Duration;
 
+use api::Request;
+
 use crate::Rng;
+use crate::server::is_write;
 
 /// Something that goes wrong with one request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +104,7 @@ pub struct Faults {
     script: BTreeMap<u64, Fault>,
     next: Vec<Fault>,
     next_write: Vec<Fault>,
+    next_download: Vec<Fault>,
 }
 
 impl Faults {
@@ -111,6 +115,7 @@ impl Faults {
             script: BTreeMap::new(),
             next: Vec::new(),
             next_write: Vec::new(),
+            next_download: Vec::new(),
         }
     }
 
@@ -122,6 +127,11 @@ impl Faults {
     /// For the next request that changes something. Reads in between are not affected.
     pub fn next_write(&mut self, fault: Fault) {
         self.next_write.push(fault);
+    }
+
+    /// For the next request for the content of a file. Others in between are not affected.
+    pub fn next_download(&mut self, fault: Fault) {
+        self.next_download.push(fault);
     }
 
     /// For the request with this number.
@@ -155,15 +165,19 @@ impl Faults {
         self.script.clear();
         self.next.clear();
         self.next_write.clear();
+        self.next_download.clear();
     }
 
-    pub(crate) fn pick(&mut self, request: u64, is_write: bool) -> Option<Fault> {
+    pub(crate) fn pick(&mut self, no: u64, request: &Request) -> Option<Fault> {
+        use Request::{DownloadAttachment, DownloadPreview};
+        let is_download = matches!(request, DownloadAttachment { .. } | DownloadPreview { .. });
         let by_chance = self.rates.pick(&mut self.rng);
         let first = |faults: &mut Vec<Fault>| (!faults.is_empty()).then(|| faults.remove(0));
         self.script
-            .remove(&request)
+            .remove(&no)
             .or_else(|| first(&mut self.next))
-            .or_else(|| if is_write { first(&mut self.next_write) } else { None })
+            .or_else(|| if is_write(request) { first(&mut self.next_write) } else { None })
+            .or_else(|| if is_download { first(&mut self.next_download) } else { None })
             .or(by_chance)
     }
 }

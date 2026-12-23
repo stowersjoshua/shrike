@@ -322,13 +322,19 @@ impl FakeKeyring {
     }
 }
 
-struct Network(u32);
+/// The state, and whether it is metered.
+struct Network(u32, u32);
 
 #[interface(name = "org.freedesktop.NetworkManager")]
 impl Network {
     #[zbus(property)]
     fn state(&self) -> u32 {
         self.0
+    }
+
+    #[zbus(property)]
+    fn metered(&self) -> u32 {
+        self.1
     }
 }
 
@@ -350,7 +356,7 @@ impl FakeSystem {
     pub fn start(bus: &PrivateBus) -> Self {
         let connection = bus.connect();
         bus.runtime.block_on(async {
-            connection.object_server().at(NETWORK, Network(70)).await.unwrap();
+            connection.object_server().at(NETWORK, Network(70, 0)).await.unwrap();
             connection.object_server().at(LOGIN, Login).await.unwrap();
             connection.request_name("org.freedesktop.NetworkManager").await.unwrap();
             connection.request_name("org.freedesktop.login1").await.unwrap();
@@ -363,6 +369,14 @@ impl FakeSystem {
             let network = self.0.object_server().interface::<_, Network>(NETWORK).await.unwrap();
             network.get_mut().await.0 = state;
             network.get().await.state_changed(network.signal_emitter()).await.unwrap();
+        });
+    }
+
+    pub fn metered(&self, bus: &PrivateBus, metered: u32) {
+        bus.runtime.block_on(async {
+            let network = self.0.object_server().interface::<_, Network>(NETWORK).await.unwrap();
+            network.get_mut().await.1 = metered;
+            network.get().await.metered_changed(network.signal_emitter()).await.unwrap();
         });
     }
 
@@ -380,7 +394,7 @@ fn network_and_sleep_are_passed_on() {
     let bus = PrivateBus::new();
     let system = FakeSystem::start(&bus);
     let (sender, receiver) = async_channel::unbounded();
-    let listening = bus.runtime.spawn(crate::signals::listen(bus.bus(), move |input| {
+    let tell = move |input| {
         let what = match input {
             Input::Network(true) => "network",
             Input::Network(false) => "no network",
@@ -389,7 +403,8 @@ fn network_and_sleep_are_passed_on() {
             other => panic!("{other:?}"),
         };
         sender.try_send(what).unwrap();
-    }));
+    };
+    let listening = bus.runtime.spawn(crate::signals::listen(bus.bus(), tell, |_| {}));
     // It may not listen yet, so repeat the first one.
     let first = loop {
         system.sleep(&bus, true);

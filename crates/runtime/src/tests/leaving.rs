@@ -79,6 +79,11 @@ fn a_download_does_not_go_on_after_signing_out() {
     let (_, file) = super::files::notes(&backend, &bench);
     wait(accounts.close()).unwrap();
     drop((accounts, backend));
+    // It may have been fetched ahead, unless closing was sooner.
+    let cache = bench.dir.path().join("cache");
+    if cache.exists() {
+        fs::remove_dir_all(cache).unwrap();
+    }
 
     // The name is not known yet, so it is asked first. That takes long enough to sign out.
     let (accounts, backend) = bench.synced();

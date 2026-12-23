@@ -5,6 +5,8 @@
 //! Without these services nothing is lost but time: the engine tries again by itself, and a jump
 //! of the clock tells that the computer slept.
 
+use std::time::Duration;
+
 use futures_util::StreamExt;
 use zbus::connection::Builder;
 
@@ -19,6 +21,9 @@ use crate::settings::Bus;
 trait NetworkManager {
     #[zbus(property)]
     fn state(&self) -> zbus::Result<u32>;
+
+    #[zbus(property)]
+    fn metered(&self) -> zbus::Result<u32>;
 }
 
 #[zbus::proxy(
@@ -43,24 +48,46 @@ fn is_connected(state: u32) -> Option<bool> {
     }
 }
 
-/// Passes on what happens until it is aborted or the bus goes away.
-pub(crate) async fn listen(bus: Bus, tell: impl Fn(Input)) {
+/// Whether the connection costs money: 1 is "yes" and 3 is "probably", as for a telephone. 0 is
+/// "unknown", which counts as not, like everything that NetworkManager cannot tell.
+fn is_metered(metered: zbus::Result<u32>) -> bool {
+    matches!(metered, Ok(1 | 3))
+}
+
+/// How long to wait for the first answer about that.
+const ANSWER: Duration = Duration::from_secs(10);
+
+/// Passes on what happens until it is aborted or the bus goes away. `tell_metered` hears something
+/// in any case.
+pub(crate) async fn listen(bus: Bus, tell: impl Fn(Input), tell_metered: impl Fn(bool)) {
+    listen_to(bus, tell, &tell_metered).await;
+    tell_metered(false);
+}
+
+async fn listen_to(bus: Bus, tell: impl Fn(Input), tell_metered: &impl Fn(bool)) {
     let builder = match &bus {
         Bus::Usual => Builder::system(),
         Bus::At(address) => Builder::address(address.as_str()),
         Bus::None => return,
     };
-    if let Err(error) = follow(builder, tell).await {
+    if let Err(error) = follow(builder, tell, tell_metered).await {
         tracing::info!(%error, "no news about network and sleep from the system");
     }
 }
 
-async fn follow(builder: Builder<'_>, tell: impl Fn(Input)) -> zbus::Result<()> {
+async fn follow(
+    builder: Builder<'_>,
+    tell: impl Fn(Input),
+    tell_metered: &impl Fn(bool),
+) -> zbus::Result<()> {
     let connection = builder.build().await?;
     let login = LoginProxy::new(&connection).await?;
     let mut sleep = login.receive_prepare_for_sleep().await?.fuse();
     let network = NetworkManagerProxy::new(&connection).await?;
     let mut states = network.receive_state_changed().await.fuse();
+    let mut costs = network.receive_metered_changed().await.fuse();
+    let first = tokio::time::timeout(ANSWER, network.metered()).await;
+    tell_metered(first.is_ok_and(is_metered));
     let mut connected = None;
     loop {
         tokio::select! {
@@ -81,6 +108,7 @@ async fn follow(builder: Builder<'_>, tell: impl Fn(Input)) -> zbus::Result<()> 
                     connected = now;
                 }
             }
+            Some(change) = costs.next() => tell_metered(is_metered(change.get().await)),
             else => return Ok(()),
         }
     }

@@ -5,11 +5,11 @@
 
 use std::fmt;
 
-use api::{NetError, Reply, Request};
+use api::{NetError, Reply};
 use jiff::Timestamp;
 use model::{Scope, SyncPhase, SyncStatus, TaskId};
 use store::{ChangeSet, RequestNo, Store, StoreError};
-use sync::{Activity, Moment};
+use sync::{Activity, Moment, Start};
 
 /// Something that happened.
 #[derive(Debug)]
@@ -38,7 +38,7 @@ pub(crate) enum Input {
 #[derive(Debug)]
 pub(crate) struct Step {
     /// To send now, in any order. Each gets exactly one [`Input::Answer`].
-    pub send: Vec<(RequestNo, Request)>,
+    pub send: Vec<Start>,
     /// What the writes of this step changed, in their order.
     pub changes: Vec<ChangeSet>,
     /// When to wake it if nothing happens before.
@@ -139,7 +139,7 @@ impl Engine for Syncing {
         for input in inputs {
             let is_choice = matches!(input, sync::Input::SetSynced(_));
             let output = engine.step(store, input, now)?;
-            send.extend(output.start.into_iter().map(|start| (start.no, start.request)));
+            send.extend(output.start);
             changes.push(output.changes);
             wake_at = output.wake_at;
             self.status = output.status.unwrap_or_else(|| self.status.clone());

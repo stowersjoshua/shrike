@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use api::request::*;
-use api::{Client, ErrorCode, Host, NetError, Reply, Request, SetupError, Timeouts, Token};
+use api::{
+    Client, ErrorCode, Host, NetError, Progress, Reply, Request, SetupError, Timeouts, Token,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -203,6 +205,29 @@ async fn a_download_follows_redirects_without_the_token() {
     assert!(second.starts_with("GET /file?signature=1 HTTP/1.1\r\n"));
     assert!(!second.contains(TOKEN), "{second}");
     assert_eq!(header(&second, "authorization"), None);
+}
+
+#[tokio::test]
+async fn a_download_tells_how_far_it_is() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = folder.path().join("plan.txt");
+    let plan = "a line of the plan\n".repeat(20_000);
+    let size = plan.len() as u64;
+    // Without a length, the end of the connection is the end of the file.
+    let unknown = format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{plan}");
+    for (script, total) in
+        [(answer("200 OK", "", &plan), Some(size)), (Script::Answer(unknown), None)]
+    {
+        let (address, _server) = serve(vec![script]).await;
+        let told = Mutex::new(Vec::new());
+        let tell = |now: Progress| told.lock().unwrap().push(now);
+        let reply = client(&address).send_and_tell(&download(&target), &tell).await;
+        assert_eq!(reply, Ok(Reply::Saved { size }));
+        let told = told.into_inner().unwrap();
+        assert_eq!(told[0], Progress { done: 0, total });
+        assert_eq!(told.last(), Some(&Progress { done: size, total }));
+        assert!(told.is_sorted_by_key(|now| now.done), "{told:?}");
+    }
 }
 
 #[tokio::test]

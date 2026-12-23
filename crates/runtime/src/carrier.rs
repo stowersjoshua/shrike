@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use api::{Client, NetError, Reply, Request};
+use api::{Client, NetError, Reply};
 use store::RequestNo;
+use sync::{Priority, Start};
 use tokio::runtime::Handle;
 use tokio::task::AbortHandle;
 
@@ -17,7 +18,7 @@ pub(crate) struct Carrier {
     queue: Arc<Queue<Command>>,
     /// Answers to requests of an earlier engine have an older number and are ignored.
     epoch: u64,
-    flying: HashMap<RequestNo, AbortHandle>,
+    flying: HashMap<RequestNo, (Priority, AbortHandle)>,
 }
 
 impl Carrier {
@@ -26,20 +27,27 @@ impl Carrier {
     }
 
     /// Without a client, the answer is that nothing was sent. The engine waits for one.
-    pub(crate) fn send(&mut self, client: Option<Client>, no: RequestNo, request: Request) {
+    pub(crate) fn send(&mut self, client: Option<Client>, start: Start) {
+        let Start { no, request, priority } = start;
         let work = self.tokio.spawn(async move {
             match client {
                 Some(client) => client.send(&request).await,
                 None => Err(NetError::NotSent { reason: "no client could be made".to_owned() }),
             }
         });
-        self.flying.insert(no, work.abort_handle());
+        self.flying.insert(no, (priority, work.abort_handle()));
         let (queue, epoch) = (self.queue.clone(), self.epoch);
         self.tokio.spawn(async move {
             // A panic in there says as little about the outcome as a lost connection.
             let result = work.await.unwrap_or_else(|_| Err(lost("the request was given up")));
             queue.add(Lane::Rest, Command::Answer { epoch, no, result: Box::new(result) });
         });
+    }
+
+    /// Whether something is on its way that matters now. What the engine loads in the background
+    /// can go on for hours.
+    pub(crate) fn is_busy(&self) -> bool {
+        self.flying.values().any(|(priority, _)| *priority != Priority::Background)
     }
 
     /// Whether the engine still waits for this answer.
@@ -52,7 +60,7 @@ impl Carrier {
     pub(crate) fn recall(&mut self) -> Vec<RequestNo> {
         let mut numbers: Vec<_> = self.flying.keys().copied().collect();
         numbers.sort_unstable();
-        self.flying.drain().for_each(|(_, work)| work.abort());
+        self.flying.drain().for_each(|(_, (_, work))| work.abort());
         numbers
     }
 
