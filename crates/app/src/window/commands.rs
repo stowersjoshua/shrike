@@ -149,7 +149,10 @@ impl Shell {
                 "focus-view",
                 "Go to the content",
                 Navigation,
-                self.call(|s| s.focus_view()),
+                self.call(|s| {
+                    s.fill_with_detail(false);
+                    s.focus_view();
+                }),
             ),
             Command::new(
                 "star",
@@ -177,7 +180,10 @@ impl Shell {
                 "saved-views",
                 "Saved views",
                 ViewGroup,
-                self.call(|s| s.saved_views.open()),
+                self.call(|s| {
+                    s.fill_with_detail(false);
+                    s.saved_views.open();
+                }),
             )
             .keys(&["v"])
             .also("keep arrangement")
@@ -202,6 +208,7 @@ impl Shell {
                 "Filter this view",
                 ViewGroup,
                 self.call(|s| {
+                    s.fill_with_detail(false);
                     s.filter_bar.focus_text();
                 }),
             )
@@ -271,6 +278,7 @@ impl Shell {
             (ViewKind::Gantt, "view-gantt", "<Control>4"),
             (ViewKind::Calendar, "view-calendar", "<Control>5"),
         ];
+        all.extend(self.pane_commands());
         all.extend(self.folder_commands());
         all.extend(self.account_commands());
         for (kind, id, key) in views {

@@ -1,6 +1,7 @@
 //! The main window: puts the parts together and moves between pages.
 
 mod commands;
+mod detail_pane;
 mod folders;
 mod keys;
 mod navigator;
@@ -19,10 +20,11 @@ use model::{FolderId, Scope, Task, TaskId, ViewSettings};
 use ui_kit::{
     Command, CommandGroup, Density, DetailView, Draft, Edits, FilterBar, LiveData, Notice,
     Position, Prefs, Selection, Signal, ThemeFile, Toasts, View, ViewContext, ViewKind,
-    ViewOptions, icon_button, max_width, places, pop_at,
+    ViewOptions, places, pop_at,
 };
 use ui_viewer::Viewer;
 
+use self::detail_pane::DetailPane;
 use self::navigator::Navigator;
 use crate::account::Account;
 use crate::commands::{Registry, SIDEBAR, TASK, VIEW};
@@ -37,12 +39,7 @@ use crate::sidebar::{Action, Sidebar, Target};
 use crate::updates::Updates;
 use crate::{sync_button, views};
 
-/// Below these widths, in units that grow with the text size, panes start to overlap.
-/// They avoid a third, half and two thirds of common screens, which tiling compositors use.
-const DETAIL_OVERLAPS: f64 = 1199.0;
-const SIDEBAR_OVERLAPS: f64 = 859.0;
-const ONE_PANE: f64 = 599.0;
-/// In the same units. With text of one and a half times the size, it still fits into 360 pixels.
+/// In units that grow with the text size. With text of one and a half times the size, it still fits into 360 pixels.
 const SIDEBAR_WIDTH: f64 = 236.0;
 
 /// The main window. Clones refer to the same one.
@@ -64,7 +61,7 @@ struct Shell {
     views: RefCell<HashMap<ViewKind, Rc<dyn View>>>,
     shown: Cell<Option<ViewKind>>,
     detail: Rc<dyn DetailView>,
-    detail_title: gtk::Label,
+    pane: DetailPane,
     open_task: Cell<Option<TaskId>>,
     /// The options of another folder are being put in place.
     loading: Cell<bool>,
@@ -150,11 +147,7 @@ impl Window {
             views: RefCell::default(),
             shown: Cell::new(None),
             detail: views::detail(context.clone()),
-            detail_title: gtk::Label::builder()
-                .css_classes(["dimmed"])
-                .ellipsize(gtk::pango::EllipsizeMode::Middle)
-                .xalign(0.0)
-                .build(),
+            pane: DetailPane::new(session.detail_width),
             open_task: Cell::new(None),
             loading: Cell::new(false),
             header: Header::new(&folder_views, data.clock()),
@@ -176,9 +169,6 @@ impl Window {
                 .build(),
             inner: adw::OverlaySplitView::builder()
                 .sidebar_position(gtk::PackType::End)
-                .min_sidebar_width(340.0)
-                .max_sidebar_width(372.0)
-                .sidebar_width_fraction(0.36)
                 .pin_sidebar(true)
                 .show_sidebar(false)
                 .enable_show_gesture(false)
@@ -347,11 +337,12 @@ impl Shell {
             .height_request(200)
             .build();
         self.header.adapt(&content, &self.bottom_bar, self.saved_views.button());
-        overlay.set_child(Some(&content));
+        self.inner.set_content(Some(&content));
 
-        self.inner.set_content(Some(overlay));
         self.inner.set_sidebar(Some(&self.build_detail()));
-        self.outer.set_content(Some(&self.inner));
+        // Around both, so that messages are also seen when the task lies over the content.
+        overlay.set_child(Some(&self.inner));
+        self.outer.set_content(Some(overlay));
         let root = gtk::Overlay::builder().child(&self.outer).build();
         root.add_overlay(self.viewer.widget());
         root.add_overlay(self.palette.widget());
@@ -381,52 +372,6 @@ impl Shell {
         page.add_bottom_bar(&new_folder_button());
         page.set_widget_name("sidebar");
         page.upcast()
-    }
-
-    fn build_detail(&self) -> gtk::Widget {
-        let close = icon_button("pane-end-symbolic", "Hide the detail pane");
-        close.set_action_name(Some("win.toggle-detail"));
-        close.set_widget_name("close-detail");
-        let open = icon_button("adw-external-link-symbolic", "Open in Wrike");
-        // Not the command, which is about the selection. There is no doubt which task this shows.
-        let open_page = self.call(|s| {
-            s.with_permalink(s.open_task.get().map(Item::Task), Self::open_link);
-        });
-        open.connect_clicked(move |_| open_page());
-        let bar =
-            adw::HeaderBar::builder().show_title(false).show_start_title_buttons(false).build();
-        bar.add_css_class("main");
-        bar.pack_start(&self.detail_title);
-        bar.pack_end(&close);
-        bar.pack_end(&open);
-        let page = adw::ToolbarView::builder()
-            .content(&self.detail.widget())
-            .top_bar_style(adw::ToolbarStyle::RaisedBorder)
-            .css_classes(["detail-pane"])
-            .build();
-        page.add_top_bar(&bar);
-        page.set_widget_name("detail");
-        page.upcast()
-    }
-
-    fn window_breakpoints(&self) {
-        for width in [DETAIL_OVERLAPS, SIDEBAR_OVERLAPS, ONE_PANE] {
-            let breakpoint = max_width(&self.window, width);
-            breakpoint.add_setter(&self.inner, "collapsed", Some(&true.to_value()));
-            if width <= SIDEBAR_OVERLAPS {
-                breakpoint.add_setter(&self.outer, "collapsed", Some(&true.to_value()));
-            }
-            if width <= ONE_PANE {
-                let all = 10_000.0_f64.to_value();
-                breakpoint.add_setter(&self.inner, "max-sidebar-width", Some(&all));
-                let whole = 1.0_f64.to_value();
-                breakpoint.add_setter(&self.inner, "sidebar-width-fraction", Some(&whole));
-                // It grows with the text, and with large text it would be wider than the window.
-                let least = SIDEBAR_WIDTH.to_value();
-                breakpoint.add_setter(&self.inner, "min-sidebar-width", Some(&least));
-            }
-            self.window.add_breakpoint(breakpoint);
-        }
     }
 
     /// A callback on the shell that does nothing after the window is gone.
@@ -638,7 +583,7 @@ impl Shell {
             let location: Vec<_> = place.into_iter().chain(above).collect();
             let location = location.join(" / ");
             if this.open_task.get() == Some(task) {
-                this.detail_title.set_text(&location);
+                this.pane.title.set_text(&location);
             }
             if is_visit {
                 let title = detail.task.title;

@@ -1,0 +1,7 @@
+# The task fills the window, and a message about an edit is seen over it.
+style dark
+size 1440x900
+open "Estuary Mapper" table
+task "Survey plan for the spring campaign"
+key ctrl+F9
+key ctrl+d

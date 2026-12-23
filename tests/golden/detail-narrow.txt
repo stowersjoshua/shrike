@@ -371,9 +371,12 @@ window 0,0 640x900
         label "Open in Wrike" 285,1223 87x22
       scrollbar 616,46 24x854
     label "Harbor Drone / Navigation" 280,0 162x46
-    button "Open in Wrike" [focused] 511,8 36x30
-      presentation "adw-external-link-symbolic" 521,15 16x16
+    button "Open in Wrike" [focused] 469,8 36x30
+      presentation "adw-external-link-symbolic" 479,15 16x16
+    button "Fill the window with the task" #fill-detail 511,8 36x30
+      presentation "view-fullscreen-symbolic" 521,15 16x16
     button "Hide the detail pane" #close-detail 553,8 36x30
       presentation "pane-end-symbolic" 563,15 16x16
     button 595,0 34x46
       presentation "window-close-symbolic" 600,11 24x24
+  generic #detail-border 268,0 8x900

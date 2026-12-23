@@ -1,0 +1,5 @@
+# The border was dragged to the left, and the pointer is still on it.
+size 1440x900
+open "Estuary Mapper" table
+task "Survey plan for the spring campaign"
+drag detail-border detail-border+-300,0

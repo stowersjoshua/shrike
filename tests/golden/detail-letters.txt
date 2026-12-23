@@ -254,12 +254,6 @@ window 0,0 1440x900
   button "New task" #new-task 950,8 101x30
     img "list-add-symbolic" 960,10 16x26
     label "New task" 982,10 59x26
-  alert 437,830 429x46
-    label "Renamed to “zyxwvutsrqponmlkjihgfedcba”" 455,836 285x34
-    button 752,836 68x34
-      label "Undo" 769,841 34x24
-    button 826,836 34x34
-      presentation "window-close-symbolic" 826,845 34x16
   group #detail 1068,0 372x900
     generic #detail-pane 1069,46 371x854
       textbox "Title" #detail-title 1079,60 347x28
@@ -348,12 +342,21 @@ window 0,0 1440x900
         label "Open in Wrike" 1085,890 87x22
       scrollbar 1429,46 11x854
     label "Harbor Drone / Airframe" 1080,0 149x46
-    button "Open in Wrike" 1311,8 36x30
-      presentation "adw-external-link-symbolic" 1321,15 16x16
+    button "Open in Wrike" 1269,8 36x30
+      presentation "adw-external-link-symbolic" 1279,15 16x16
+    button "Fill the window with the task" #fill-detail 1311,8 36x30
+      presentation "view-fullscreen-symbolic" 1321,15 16x16
     button "Hide the detail pane" #close-detail 1353,8 36x30
       presentation "pane-end-symbolic" 1363,15 16x16
     button 1395,0 34x46
       presentation "window-close-symbolic" 1400,11 24x24
+  generic #detail-border 1068,0 8x900
+  alert 623,830 429x46
+    label "Renamed to “zyxwvutsrqponmlkjihgfedcba”" 641,836 285x34
+    button 938,836 68x34
+      label "Undo" 955,841 34x24
+    button 1012,836 34x34
+      presentation "window-close-symbolic" 1012,845 34x16
   group #sidebar 0,0 236x900
     list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28

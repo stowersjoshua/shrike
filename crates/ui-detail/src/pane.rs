@@ -80,7 +80,7 @@ impl Pane {
             .css_classes(["flat", "detail-more"])
             .build();
         // A pane that fills a narrow window still has lines of a readable length.
-        let clamp = adw::Clamp::builder().maximum_size(680).child(&content).build();
+        let clamp = adw::Clamp::builder().maximum_size(860).child(&content).build();
         let nothing = adw::Bin::new();
         let stack = gtk::Stack::builder().vhomogeneous(false).build();
         stack.add_child(&clamp);
