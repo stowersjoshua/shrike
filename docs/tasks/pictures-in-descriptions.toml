@@ -1,0 +1,11 @@
+goal = "Descriptions show their pictures"
+capabilities = ["task_detail"]
+owns = [
+    "crates/api/**", "crates/model/**", "crates/demo/**", "crates/runtime/**", "crates/markup/**", "crates/ui-kit/**",
+    "crates/ui-detail/**", "crates/ui-viewer/**", "crates/app/**", "tests/golden/**",
+    "crates/sim/src/server.rs", "crates/sim/src/numbers.rs",
+]
+needs = []
+out_of_scope = ["Putting new pictures into a description", "Pictures on other servers", "Descriptions of folders"]
+context = ["docs/adr/2026-12-23-pictures-are-files-of-the-task.md", "docs/adr/2026-12-22-files-stay-while-they-are-used.md", "docs/guides/ui-views.md"]
+review = true
