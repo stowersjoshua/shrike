@@ -1,6 +1,6 @@
 goal = "A bar in the window tells that a new version can be installed"
 capabilities = ["updates"]
-owns = ["crates/model/**", "crates/demo/**", "crates/runtime/**", "crates/app/**", "tests/golden/**", "dev/copr", "README.md"]
+owns = ["crates/model/**", "crates/demo/**", "crates/api/**", "crates/runtime/**", "crates/app/**", "tests/golden/**", "dev/copr", "README.md"]
 needs = []
 out_of_scope = ["Installing it", "Telling what was new after an update"]
 context = ["docs/adr/2026-12-22-new-versions-are-announced-by-github.md"]
