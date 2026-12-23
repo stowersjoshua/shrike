@@ -43,6 +43,8 @@ pub struct Session {
     pub size: Option<(i32, i32)>,
     pub maximized: bool,
     pub sidebar_hidden: bool,
+    /// The width of the detail pane if the user chose one, in units that grow with the text.
+    pub detail_width: Option<f64>,
     /// The view last used for each folder.
     pub views: Vec<(FolderId, ViewKind)>,
     /// Open folders in the sidebar, each as the path from its space.

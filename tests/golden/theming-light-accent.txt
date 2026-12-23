@@ -504,12 +504,15 @@ window 0,0 1180x900
         label "Open in Wrike" 825,1317 87x22
       scrollbar 1156,46 24x854
     label "Estuary Mapper / Hull refit" 820,0 163x46
-    button "Open in Wrike" [focused] 1051,8 36x30
-      presentation "adw-external-link-symbolic" 1061,15 16x16
+    button "Open in Wrike" [focused] 1009,8 36x30
+      presentation "adw-external-link-symbolic" 1019,15 16x16
+    button "Fill the window with the task" #fill-detail 1051,8 36x30
+      presentation "view-fullscreen-symbolic" 1061,15 16x16
     button "Hide the detail pane" #close-detail 1093,8 36x30
       presentation "pane-end-symbolic" 1103,15 16x16
     button 1135,0 34x46
       presentation "window-close-symbolic" 1140,11 24x24
+  generic #detail-border 808,0 8x900
   group #sidebar 0,0 236x900
     list "Places" #sidebar-list 0,46 236x814
       listitem 6,46 224x28

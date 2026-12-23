@@ -1,7 +1,0 @@
-goal = "The detail pane can be made wider, or fill the window, to read long descriptions"
-capabilities = ["task_detail", "adaptive"]
-owns = ["crates/app/**", "crates/ui-kit/**", "crates/ui-detail/**"]
-needs = []
-out_of_scope = ["The width of the sidebar", "A second window for a task: two editors for one text could overwrite each other"]
-context = ["docs/guides/ui-views.md"]
-review = true

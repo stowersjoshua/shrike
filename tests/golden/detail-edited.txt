@@ -267,12 +267,6 @@ window 0,0 1180x1300
     label "New task" 1054,10 59x26
   button 1135,0 34x46
     presentation "window-close-symbolic" 1140,11 24x24
-  alert 495,1230 426x46
-    label "Reply added" 513,1236 80x34
-    button 807,1236 68x34
-      label "Undo" 824,1241 34x24
-    button 881,1236 34x34
-      presentation "window-close-symbolic" 881,1245 34x16
   group #detail 808,0 372x1300
     generic #detail-pane 809,46 371x1254
       textbox "Title" #detail-title 819,60 347x28
@@ -402,12 +396,21 @@ window 0,0 1180x1300
         label "Open in Wrike" 825,1302 87x22
       scrollbar 1169,46 11x1254
     label "Harbor Drone / Navigation" 820,0 162x46
-    button "Open in Wrike" 1051,8 36x30
-      presentation "adw-external-link-symbolic" 1061,15 16x16
+    button "Open in Wrike" 1009,8 36x30
+      presentation "adw-external-link-symbolic" 1019,15 16x16
+    button "Fill the window with the task" #fill-detail 1051,8 36x30
+      presentation "view-fullscreen-symbolic" 1061,15 16x16
     button "Hide the detail pane" #close-detail 1093,8 36x30
       presentation "pane-end-symbolic" 1103,15 16x16
     button 1135,0 34x46
       presentation "window-close-symbolic" 1140,11 24x24
+  generic #detail-border 808,0 8x1300
+  alert 495,1230 426x46
+    label "Reply added" 513,1236 80x34
+    button 807,1236 68x34
+      label "Undo" 824,1241 34x24
+    button 881,1236 34x34
+      presentation "window-close-symbolic" 881,1245 34x16
   group #sidebar 0,0 236x1300
     list "Places" #sidebar-list 0,46 236x1214
       listitem 6,46 224x28

@@ -49,6 +49,8 @@ impl Shell {
     }
 
     pub(super) fn show(&self, place: Place) {
+        // It would hide what was asked for.
+        self.fill_with_detail(false);
         let page = place.page;
         let scope_changed = page.scope().is_some() && page.scope() != self.context.data.scope();
         if scope_changed {

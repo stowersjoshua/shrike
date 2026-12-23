@@ -48,6 +48,8 @@ button.new-folder image { -gtk-icon-size: 14px; }
 /* Detail pane */
 .detail-pane { background: var(--window-bg-color); border-left: 1px solid var(--line-color); }
 .detail { padding: 14px 16px; }
+.detail-border { transition: background 150ms; }
+.detail-border:hover, .detail-border:active { background: linear-gradient(to right, var(--accent-bg-color) 2px, transparent 2px); }
 
 /* Command palette */
 .palette-shade { background: alpha(black, 0.12); }

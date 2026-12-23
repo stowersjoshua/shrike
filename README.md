@@ -77,6 +77,7 @@ Open windows change at once. Any other CSS file with libadwaita's color variable
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | Alt+Left, Alt+Right, Alt+Up | Back, forward, the folder above |
 | F9, Shift+F9, F6 | Detail pane, sidebar, next pane |
+| Ctrl+F9, Shift+Alt+←/→ | Fill the window with the task, move the border of its pane |
 | Left, Right, Escape | In a file: previous file, next file, close it |
 | +, -, 0 | In a picture: larger, smaller, all of it or its real size |
 | Ctrl+O, Ctrl+S | In a file: open with another application, save as |
