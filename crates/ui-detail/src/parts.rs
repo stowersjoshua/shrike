@@ -2,7 +2,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gdk, glib, pango};
@@ -409,13 +408,23 @@ pub(crate) fn ask_text(
 /// is not thrown away: the explanation is there, and Escape gives it up.
 pub(crate) fn come_back(popover: &gtk::Popover) {
     let Some(parent) = popover.parent() else { return };
-    let popover = popover.clone();
-    // After the popover that just closed was taken off its parent.
-    glib::timeout_add_local_once(Duration::from_millis(30), move || {
-        if parent.is_mapped() && popover.parent().is_none() {
-            pop_at(&popover, &parent, None);
+    let handler = Rc::new(Cell::new(None));
+    let own = handler.clone();
+    // It is taken off its parent when it has closed, however long that takes on a busy computer.
+    handler.set(Some(popover.connect_parent_notify(move |popover| {
+        if popover.parent().is_some() {
+            return;
         }
-    });
+        if let Some(own) = own.take() {
+            popover.disconnect(own);
+        }
+        let (popover, parent) = (popover.clone(), parent.clone());
+        glib::idle_add_local_once(move || {
+            if parent.is_mapped() && popover.parent().is_none() {
+                pop_at(&popover, &parent, None);
+            }
+        });
+    })));
 }
 
 pub(crate) fn all_text(buffer: &gtk::TextBuffer) -> String {
