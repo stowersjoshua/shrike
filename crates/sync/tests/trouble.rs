@@ -44,6 +44,33 @@ fn an_edit_of_a_task_that_wrike_cannot_show_is_given_back_with_a_reason() {
     assert_eq!(run.sim.world().task(&ids.beans).unwrap().title.unwrap(), "Plant peas");
 }
 
+/// The request with an edit is lost, and Wrike cannot show the task for long, so the edit is given
+/// back. By then the user has made another one, and a colleague has changed the same thing. The user
+/// has not seen that, so nothing may replace it without asking.
+#[test]
+fn an_edit_that_is_given_back_does_not_let_the_next_one_replace_what_a_colleague_wrote() {
+    let (mut run, ids) = Run::small();
+    run.pass(120);
+    let beans = run.id(&ids.beans);
+    run.sim.faults().next_write(Fault::RequestLost);
+    run.submit(Edit::SetTitle(beans, "Plant peas".into()));
+    run.pass_until(60, |run| run.edits()[0].state == store::IntentState::Uncertain);
+    break_task(&mut run, &ids.beans);
+    run.submit(Edit::SetTitle(beans, "Plant leeks".into()));
+    run.sim.outside().set_title(&ids.beans, "Plant kale").unwrap();
+    run.pass_until(3 * 3600, |run| !run.attention().is_empty());
+    run.disturb = None;
+    run.pass(3600);
+    assert_eq!(run.sim.world().task(&ids.beans).unwrap().title.unwrap(), "Plant kale");
+    let waiting = run.attention();
+    let theirs = |item: &model::AttentionItem| matches!(item.problem, Problem::Conflict { .. });
+    assert!(waiting.iter().any(theirs), "{waiting:?}");
+    let last = waiting.iter().find(|item| theirs(item)).unwrap().id;
+    assert!(run.resolve(last, Resolution::UseMine));
+    run.pass(60);
+    assert_eq!(run.sim.world().task(&ids.beans).unwrap().title.unwrap(), "Plant leeks");
+}
+
 /// Wrike as a whole does not answer for hours. That is no reason to give up on an edit.
 #[test]
 fn an_edit_waits_as_long_as_wrike_does_not_answer_at_all() {

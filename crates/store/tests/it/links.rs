@@ -1165,3 +1165,115 @@ fn cap_undo__links_that_wait_and_were_changed_do_not_stop_the_next_undo() {
     assert_eq!(shown(&world), [changed, SECOND], "as the user has changed it");
     world.check();
 }
+
+/// The user goes back and forth, and a colleague restores the task at some point. Not every step gets
+/// out before the next one. In the end the deletion is undone, whichever edit has cut the links.
+#[test]
+fn cap_undo__links_come_back_however_often_the_user_goes_back_and_forth() {
+    for (steps, colleague) in [(3, 0), (3, 1), (3, 2), (5, 0), (5, 1), (5, 2), (5, 3), (5, 4)] {
+        for sent in 0..1 << (steps - 1) {
+            let mut world = chain();
+            let mut last = delete(&mut world, &["T2"]);
+            sync_tasks(&mut world);
+            for step in 0..steps {
+                if step == colleague && world.see(world.id("T2")).is_none() {
+                    a_colleague_restores(&mut world, "T2");
+                }
+                last = world.undo(&last);
+                if step % 2 == 1 {
+                    assert!(new_links(&world).is_empty(), "nothing is to come back after a redo");
+                }
+                if sent >> step & 1 == 1 {
+                    sync_tasks(&mut world);
+                }
+                world.check();
+            }
+            assert_eq!(shown(&world), [FIRST, SECOND], "{steps} {colleague} {sent:b}");
+        }
+    }
+}
+
+/// A colleague was faster with restoring the task, so the undo has nothing to do. The user deletes the
+/// task once more and then takes everything back, in a roundabout way.
+#[test]
+fn cap_undo__links_of_two_deletions_come_back_after_a_redo_of_the_first() {
+    let mut world = chain();
+    let first = delete(&mut world, &["T2"]);
+    sync_tasks(&mut world);
+    a_colleague_restores(&mut world, "T2");
+    let undone = world.undo(&first);
+    // The colleague has removed the links, or Wrike never brought them back.
+    for edit in new_links(&world) {
+        world.store.write(|tx| tx.drop_links(&[edit.id], false)).unwrap();
+    }
+    let second = delete(&mut world, &["T2"]);
+    sync_tasks(&mut world);
+    let redone = world.undo(&undone);
+    world.undo(&redone);
+    world.undo(&second);
+    sync_tasks(&mut world);
+    assert_eq!(shown(&world), [FIRST, SECOND]);
+    world.check();
+}
+
+/// The same if the task comes back because of a question, after a redo has deleted it again.
+#[test]
+fn cap_undo__links_come_back_if_a_question_restores_the_task_after_a_redo() {
+    let mut world = chain();
+    world.rename("T2", "Another title");
+    let renaming = world.only().id;
+    let refused = Trouble::Rejected("no".into());
+    world.store.write(|tx| tx.set_aside(&[renaming], &refused)).unwrap();
+    let receipt = delete(&mut world, &["T2"]);
+    sync_tasks(&mut world);
+    a_colleague_restores(&mut world, "T2");
+    let undone = world.undo(&receipt);
+    world.undo(&undone);
+    sync_tasks(&mut world);
+    assert_eq!(shown(&world), []);
+    world.store.write(|tx| tx.resolve(renaming, model::Resolution::UseMine)).unwrap();
+    world.store.write(|tx| tx.set_aside(&[renaming], &Trouble::TaskGone)).unwrap();
+    world.store.write(|tx| tx.resolve(renaming, model::Resolution::UseMine)).unwrap();
+    assert_eq!(shown(&world), [FIRST, SECOND]);
+    world.check();
+}
+
+/// The user has brought back one task of a link, which waits for the other one since. Undoing the
+/// deletion of that one and making it again changes nothing about it.
+#[test]
+fn cap_undo__links_still_wait_after_a_redo_for_the_task_that_was_brought_back_first() {
+    let mut world = chain();
+    let deletion = delete(&mut world, &["T2"]);
+    sync_tasks(&mut world);
+    is_gone(&mut world, "L12");
+    let other = delete(&mut world, &["T1"]);
+    sync_tasks(&mut world);
+    world.undo(&other);
+    sync_tasks(&mut world);
+    let undone = world.undo(&deletion);
+    world.undo(&undone);
+    assert_eq!(shown(&world), []);
+    a_colleague_restores(&mut world, "T2");
+    assert_eq!(shown(&world), [FIRST], "nobody has asked for the second one");
+    assert_eq!(comebacks(&world), [Comeback::Ask]);
+    world.check();
+}
+
+/// The clock is set while a link waits. How long ago the task came back is what counts.
+#[test]
+fn cap_undo__links_are_not_made_silently_because_the_clock_was_set() {
+    for hours in [-3, 3] {
+        let mut world = chain();
+        let receipt = delete(&mut world, &["T2"]);
+        sync_tasks(&mut world);
+        world.undo(&receipt);
+        sync_tasks(&mut world);
+        let by = SignedDuration::from_hours(hours);
+        world.now += by;
+        assert_eq!(comebacks(&world), [Comeback::Ask; 2], "nobody knows that it was set");
+        world.store.write(|tx| tx.move_answers(by)).unwrap();
+        assert_eq!(comebacks(&world), [Comeback::Make; 2]);
+        world.now += SignedDuration::from_hours(1);
+        assert_eq!(comebacks(&world), [Comeback::Ask; 2]);
+    }
+}

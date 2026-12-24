@@ -53,7 +53,8 @@ impl View<'_> {
     /// - Nobody else was seen to restore one of the tasks or to link them, see [`Tx::doubt_links`].
     /// - Whenever both tasks were there since, it was only for a moment: until the user deleted one of
     ///   them again, or until now. A link does not tell when it was made or removed, so in a longer
-    ///   time somebody can have done both unseen.
+    ///   time somebody can have done both unseen. A look from before the user brought the task back
+    ///   says that somebody has set the clock while the application was closed.
     pub fn comeback(&self, link: EditId, looked: Timestamp) -> Result<Comeback> {
         let edit = entry(self.conn, link)?;
         if edit.returns != Returns::Yes {
@@ -82,9 +83,9 @@ impl View<'_> {
                              AND x.answered BETWEEN back.answered AND back.answered + ?3))
                      AND EXISTS (
                        SELECT 1 FROM back WHERE back.entity IN (d.predecessor, d.successor)
-                         AND ?2 <= back.answered + ?3)";
+                         AND ?2 BETWEEN back.answered - ?4 AND back.answered + ?3)";
         let lid = edit.entity.code().1;
-        if exists(self.conn, sql, [lid, looked.as_second(), A_MOMENT])? {
+        if exists(self.conn, sql, [lid, looked.as_second(), A_MOMENT, CORRECTED])? {
             return Ok(Comeback::Make);
         }
         let sql = "SELECT 1 FROM cut_link c JOIN outbox d ON d.seq = c.deletion
@@ -121,6 +122,8 @@ impl View<'_> {
 
 /// In seconds. See [`View::comeback`].
 const A_MOMENT: i64 = 10 * 60;
+/// In seconds. The engine takes smaller steps of the clock for corrections, and moves no times.
+const CORRECTED: i64 = 10;
 
 impl Tx<'_> {
     /// Notes which links a deletion cuts: those of the task and of all that goes along with it. This
@@ -147,14 +150,21 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// The user brings a task back, and so the links that went with it the last time. Also those to
-    /// it that went with another task, if that one is still away: they come back when it does.
+    /// The user brings a task back, and so the links that went with it the last time. If that was a
+    /// redo, the ones that did not come back in between count as well. Also those to it that went with
+    /// another task, if that one is still away: they come back when it does.
     pub(super) fn want_links_back(&mut self, restore: &Entry) -> Result<()> {
         let Edit::RestoreTask(task) = restore.edit else { return Ok(()) };
         let sql = format!(
-            "UPDATE cut_link SET undo = ?2 WHERE deletion IN (
-               SELECT max(seq) FROM outbox
+            "WITH RECURSIVE chain(id) AS (
+               SELECT * FROM (SELECT batch FROM outbox
                  WHERE {IS_DELETION} AND entity = ?1 AND state IN (1, 2, 5)
+                 ORDER BY seq DESC LIMIT 1)
+               UNION ALL SELECT b.id FROM batch b JOIN chain ON b.undone_by = chain.id)
+             UPDATE cut_link SET undo = ?2 WHERE deletion IN (
+               SELECT seq FROM outbox
+                 WHERE {IS_DELETION} AND entity = ?1 AND state IN (1, 2, 5)
+                   AND batch IN (SELECT id FROM chain)
                UNION ALL SELECT seq FROM outbox
                  WHERE {IS_DELETION} AND entity != ?1 AND state IN (1, 2, 5)
                    AND link IN {ITS_LINKS}
@@ -166,23 +176,45 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// The user takes a deletion back, also if somebody else has brought the task back already. One
-    /// that was to be sent once more can have arrived before that, and was undone by somebody else.
-    pub(super) fn want_back_what_it_cut(&mut self, deletion: i64, batch: i64) -> Result<()> {
-        let sql = "UPDATE cut_link SET undo = ?2 WHERE deletion = ?1 AND EXISTS (
-                     SELECT 1 FROM outbox WHERE seq = deletion AND (
-                       state IN (1, 2, 5) OR is_doubtful AND sent_upto IS NOT NULL))
-                   RETURNING link";
-        self.work.links_back.extend(column::<i64>(self.conn, sql, [deletion, batch])?);
+    /// The user undoes `token` with `batch`, and so takes deletions back, also if somebody else has
+    /// brought the tasks back already. One that was to be sent once more can have arrived before
+    /// that, and was undone by somebody else.
+    ///
+    /// If `token` is an undo or a redo itself, this can be about a deletion further down. Each redo
+    /// deletes the task anew, but a link that had not come back in between was cut by an earlier one.
+    pub(super) fn want_back_what_they_cut(&mut self, token: i64, batch: i64) -> Result<()> {
+        let sql = format!(
+            "WITH RECURSIVE down(id, undone) AS (
+               VALUES (?1, 1)
+               UNION ALL SELECT b.id, NOT undone FROM batch b JOIN down ON b.undone_by = down.id)
+             UPDATE cut_link SET undo = ?2 WHERE deletion IN (
+               SELECT seq FROM outbox JOIN down ON batch = down.id
+               WHERE undone AND {IS_DELETION}
+                 AND (state IN (1, 2, 5) OR is_doubtful AND sent_upto IS NOT NULL))
+             RETURNING link"
+        );
+        self.work.links_back.extend(column::<i64>(self.conn, &sql, [token, batch])?);
         Ok(())
     }
 
     /// The user takes back bringing a task back, and Wrike had not heard of it yet. So the task stays
-    /// deleted, and if somebody else restores it, nobody asked for its links.
+    /// deleted, and if somebody else restores it, nobody asked for its links. Unless the user has
+    /// brought back the other task of a link and not taken that back: that one still waits.
     pub(super) fn want_no_links_back(&mut self, batch: i64) -> Result<()> {
         // Links that were about to be made are put away first, as long as it is known what they are.
         self.settle_links_back()?;
-        let sql = "UPDATE cut_link SET undo = NULL WHERE undo = ?1 AND deletion IN (
+        let sql = "UPDATE cut_link SET undo = (
+                     SELECT max(o.batch) FROM link_base l JOIN outbox o
+                       ON o.entity_kind = 0 AND o.entity IN (l.predecessor, l.successor)
+                     WHERE l.lid = link AND o.seq > deletion AND o.state NOT IN (8, 9)
+                       AND o.edit ->> '$.RestoreTask' IS NOT NULL
+                       AND o.entity != (SELECT entity FROM outbox WHERE seq = deletion)
+                       AND 0 = (
+                         WITH RECURSIVE up(id) AS (
+                           SELECT undone_by FROM batch WHERE id = o.batch
+                           UNION ALL SELECT b.undone_by FROM batch b JOIN up ON b.id = up.id)
+                         SELECT count(id) % 2 FROM up))
+                   WHERE undo = ?1 AND deletion IN (
                      SELECT d.seq FROM outbox r JOIN outbox d ON d.entity = r.entity
                      WHERE r.batch = ?1 AND r.state = 8 AND r.edit ->> '$.RestoreTask' IS NOT NULL
                        AND d.entity_kind = 0 AND d.edit ->> '$.DeleteTask' IS NOT NULL)";

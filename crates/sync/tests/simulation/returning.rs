@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use api::request::{Item, OtherEnd};
+use api::request::{Item, OtherEnd, TaskScope};
 use api::{Id, InstantRange, Request};
 use model::{Edit, TaskId};
 use sim::{Call, Effect, Entity, Entry, What};
@@ -104,8 +104,9 @@ impl Scenario {
         if last <= made.at.as_second() + self.lag || self.was_unreadable(cut) {
             return true;
         }
-        let ends = ends(cut);
-        let is_own = |id: &Id| ends.as_ref().is_some_and(|ends| has(ends, id));
+        let own = ends(cut).map(|ends| [ends.0, ends.1]).into_iter().flatten();
+        let own: Vec<Id> = own.collect();
+        let is_own = |id: &Id| own.contains(id);
         let is_of_subtask =
             matches!(self.request(cut.no), Some(Request::DeleteTask { id }) if !is_own(id));
         // A link does not count as a change of its tasks. A list of what has changed only names them
@@ -122,8 +123,16 @@ impl Scenario {
             entry.result.is_ok()
                 && match &entry.call {
                     Call::Client(Request::GetTasks { ids, .. }) => ids.iter().any(is_own),
-                    Call::Client(Request::ListTasks { query, .. }) => {
-                        query.updated_date.as_ref().is_none_or(|range| has_changed(range, entry))
+                    Call::Client(Request::ListTasks { scope, query }) => {
+                        // The list of a folder says nothing about a task that is not in it.
+                        let in_folder = match scope {
+                            TaskScope::Account => true,
+                            TaskScope::Space { id, .. } | TaskScope::Folder { id, .. } => {
+                                own.iter().any(|end| self.was_ever_in(end, id))
+                            }
+                        };
+                        let range = query.updated_date.as_ref();
+                        in_folder && range.is_none_or(|range| has_changed(range, entry))
                     }
                     _ => false,
                 }
@@ -131,6 +140,35 @@ impl Scenario {
         let known = made.at.as_second() + self.list_lag..=last;
         let mut looks = log.entries().iter().filter(|look| known.contains(&look.at.as_second()));
         is_of_subtask && !looks.any(has_told)
+    }
+
+    /// Whether a task can have been in a folder or below it at any time, by itself or with a parent
+    /// task. When something was moved is not looked at, so this rather says yes.
+    fn was_ever_in(&self, task: &Id, folder: &Id) -> bool {
+        let world = self.run.sim.world();
+        let mut above = vec![task.clone()];
+        let mut next = 0;
+        while let Some(id) = above.get(next).cloned() {
+            next += 1;
+            let mut found: Vec<Id> = Vec::new();
+            if let Some(task) = world.task(&id) {
+                found.extend(task.parent_ids.into_iter().chain(task.super_task_ids).flatten());
+            }
+            found.extend(world.folders().into_iter().filter_map(|row| {
+                row.child_ids.is_some_and(|below| below.contains(&id)).then_some(row.id)
+            }));
+            for effect in self.run.sim.log().effects().iter().filter(|effect| effect.id == id) {
+                let places = ["parentIds", "superTaskIds"];
+                for change in effect.changes.iter().filter(|c| places.contains(&&*c.field)) {
+                    let all = [&change.from, &change.to].into_iter().filter_map(|v| v.as_array());
+                    found.extend(all.flatten().filter_map(|id| id.as_str()).map(Id::from));
+                }
+            }
+            found.retain(|id| !above.contains(id));
+            found.dedup();
+            above.extend(found);
+        }
+        above.contains(folder)
     }
 
     /// Whether Wrike has only given errors for a link until it was cut. A deletion does not wait
@@ -211,15 +249,18 @@ impl Scenario {
             return;
         };
         // If a colleague deletes and restores the other task while this one is away, nothing becomes
-        // of the link.
+        // of the link. The same if it had gone along with a parent task that the user deleted: Wrike
+        // has no links to a task that is away, so there was none that anybody could have removed.
         let was_ours = |back: &Effect| {
             let before = &before[..place(back).unwrap()];
             let gone = before.iter().rfind(|e| e.id == back.id && e.what == What::Deleted);
             gone.is_some_and(|gone| gone.by_client)
         };
+        let away = of_task(What::Restored, task).next().and_then(place).unwrap();
         for id in [&ends.0, &ends.1] {
             for other in of_task(What::Restored, id).filter(|other| was_ours(other)) {
-                if !is_ours(other) && other.at.as_second() + quick < left {
+                let was_away = id != task && place(other).unwrap() < away;
+                if !is_ours(other) && !was_away && other.at.as_second() + quick < left {
                     fail("a colleague has restored one of its tasks");
                 }
             }

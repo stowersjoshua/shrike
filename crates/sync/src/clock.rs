@@ -79,6 +79,8 @@ impl Engine {
         self.clock.ahead = ahead;
         self.marks.move_times(set_by);
         self.last_success = self.last_success.map(|at| moved(at, set_by));
+        let by = SignedDuration::from_millis(set_by);
+        self.write(store, |_, tx| tx.move_answers(by))?;
         // Their times were noted by the old clock.
         self.release_edits(store, |_| true)
     }

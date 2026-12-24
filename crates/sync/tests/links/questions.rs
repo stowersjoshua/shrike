@@ -366,6 +366,59 @@ fn cap_undo__links_are_a_question_if_nobody_could_look_for_long() {
     }
 }
 
+/// Deletes a task, undoes that, and stops when Wrike has said that the task is back.
+fn back_without_its_links() -> (Run, SmallWorld) {
+    let (mut run, ids) = at_rest();
+    let receipt = delete(&mut run, &[&ids.sand]);
+    run.pass(60);
+    run.sent.clear();
+    assert!(run.undo(receipt.undo));
+    let restores =
+        |edit: &store::Intent| matches!(edit.edit, Edit::RestoreTask(_)) && edit.state.is_live();
+    while run.edits().iter().any(restores) {
+        run.pass_for(SignedDuration::from_millis(50));
+    }
+    assert_eq!(count(&run, makes_link), 0);
+    (run, ids)
+}
+
+/// Hours after the restore the clock says that it is earlier than that. Somebody has set it, while the
+/// application was running or closed. Meanwhile a colleague has made the link and removed it.
+#[test]
+fn cap_undo__links_are_a_question_after_hours_although_the_clock_was_set_back() {
+    for is_closed in [false, true] {
+        let (mut run, ids) = back_without_its_links();
+        run.offline = true;
+        run.pass(3 * 3600);
+        let link = run.sim.outside().link(&ids.sand, &ids.paint).unwrap();
+        run.sim.outside().unlink(&link).unwrap();
+        let back = SignedDuration::from_hours(-33);
+        if is_closed {
+            run.clock_ahead = back;
+            run.crash();
+        } else {
+            run.set_clock(back);
+        }
+        run.offline = false;
+        run.step(Input::Network(true));
+        run.pass(600);
+        assert_eq!(count(&run, makes_link), 0, "{is_closed}");
+        assert_eq!(questions(&run).len(), 1, "{is_closed}");
+    }
+}
+
+/// The clock is set right after the restore. That is no reason to ask.
+#[test]
+fn cap_undo__links_need_no_question_because_the_clock_was_set() {
+    for minutes in [-90, 90] {
+        let (mut run, ids) = back_without_its_links();
+        run.set_clock(SignedDuration::from_mins(minutes));
+        run.pass(180);
+        assert!(run.attention().is_empty(), "{minutes}: {:?}", questions(&run));
+        assert_eq!(in_wrike(&run), [first(&ids), second(&ids)], "{minutes}");
+    }
+}
+
 /// Wrike's answer to the restore names the link. A moment later a colleague removes it.
 #[test]
 fn cap_undo__links_that_wrike_brought_back_and_somebody_removed_are_a_question() {

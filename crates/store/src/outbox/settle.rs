@@ -2,7 +2,7 @@
 //! trouble.
 
 use api::wire;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use model::{Edit, EditId, FieldValue, FolderId, Resolution, TaskId};
 use rusqlite::params;
 
@@ -130,6 +130,16 @@ impl Tx<'_> {
             Edit::RestoreTask(task) if has_links => self.doubt_links(task.0),
             _ => Ok(()),
         }
+    }
+
+    /// The clock on the wall was set. The times of Wrike's answers keep their distance from now, or
+    /// else hours would look like a moment. See [`crate::View::comeback`].
+    pub fn move_answers(&mut self, by: SignedDuration) -> Result<()> {
+        self.step(|tx| {
+            // 0 is no time.
+            let sql = "UPDATE outbox SET answered = max(answered + ?1, 1) WHERE answered > 0";
+            run(tx.conn, sql, [by.as_secs()]).map(|_| ())
+        })
     }
 
     /// The user has given a value once more while there was a question about the last time, and it
@@ -277,11 +287,16 @@ impl Tx<'_> {
                     // Most likely it was gone before, so somebody else deletes or restores it.
                     tx.doubt_links(task.0)?;
                 }
-                if !matches!(trouble, Trouble::Conflict) {
-                    // In a conflict, the user does not know yet what is there instead. So later
-                    // edits, which were made on top of this one, still expect what it wanted.
+                // In a conflict, the user does not know yet what is there instead. So later edits,
+                // which were made on top of this one, still expect what it wanted. The same if
+                // somebody else has changed it before anybody compared the two, as when Wrike did
+                // not show the task for long.
+                let server = tx.server_value(entry.entity, entry.slot)?;
+                let is_known = entry.creates()
+                    || entry.slot == Slot::Place
+                    || [&entry.expected, &tx.wanted(&entry)].contains(&&server);
+                if is_known && !matches!(trouble, Trouble::Conflict) {
                     tx.rebase(&entry, true)?;
-                    let server = tx.server_value(entry.entity, entry.slot)?;
                     tx.now_seen(&entry, &server)?;
                 }
             }

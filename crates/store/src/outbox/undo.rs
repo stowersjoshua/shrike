@@ -102,11 +102,10 @@ impl Tx<'_> {
             for old in deleted {
                 tx.make_again(old, &again, batch, now, &mut new)?;
             }
-            for deletion in made.iter().filter(|old| matches!(old.edit, Edit::DeleteTask(_))) {
-                tx.want_back_what_it_cut(deletion.id.0, batch)?;
-            }
-            tx.want_no_links_back(token.0)?;
             tx.settle_redo(token.0, &touched, batch, now)?;
+            // Only now it is certain whether the tasks are to go again.
+            tx.want_no_links_back(token.0)?;
+            tx.want_back_what_they_cut(token.0, batch)?;
             tx.check_places(&places)?;
             Ok(new.receipt(batch))
         })

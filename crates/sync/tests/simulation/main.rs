@@ -290,6 +290,17 @@ fn regression_only_links_that_the_undone_deletion_cut_come_back() {
     );
 }
 
+/// A redo had deleted the task once more, and the links of the first deletion were forgotten. The clock
+/// was set, so hours looked like a moment. An edit that failed let the next one replace the dates of
+/// a colleague that nobody had seen. In the others the judge asked for what nobody could know.
+#[test]
+fn regression_links_come_back_while_a_colleague_works_on_their_tasks() {
+    simulate_all(
+        linked_with_meddling,
+        &[1_800_074, 1_800_079, 1_800_286, 1_800_308, 1_800_335, 1_800_544, 1_800_798, 1_801_034],
+    );
+}
+
 /// While Wrike did not show a link, the task that was to be deleted was read again every few seconds.
 #[test]
 fn regression_a_deletion_does_not_read_its_task_over_and_over() {

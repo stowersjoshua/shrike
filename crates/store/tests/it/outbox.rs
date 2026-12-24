@@ -472,6 +472,41 @@ fn a_refused_edit_leaves_the_view_and_later_ones_go_on() {
     w.check();
 }
 
+/// Wrike did not show the task for long, so nobody knows if the first edit has arrived. Meanwhile a
+/// colleague has changed the same thing. The user has not seen that, so nothing replaces it unasked.
+#[test]
+fn an_edit_that_failed_does_not_let_a_later_one_replace_what_the_user_has_not_seen() {
+    for deletes in [false, true] {
+        let mut w = World::with_tasks(1);
+        w.rename("T1", "Oak");
+        let first = w.only().id;
+        w.send(first);
+        w.store.write(|tx| tx.mark_uncertain(&[first])).unwrap();
+        if deletes {
+            w.edit(Edit::DeleteTask(w.id("T1")));
+        } else {
+            w.rename("T1", "Beech");
+        }
+        let mut newer = task("T1", 20);
+        newer.title = Some("Elm".into());
+        w.fetch(&newer);
+        let why = Trouble::Rejected("It may have arrived.".into());
+        w.store.write(|tx| tx.set_aside(&[first], &why)).unwrap();
+        let later = w.unsettled().into_iter().find(|edit| edit.id != first).unwrap();
+        let view = w.store.view();
+        if deletes {
+            let changes = view.changes_since_seen(later.id).unwrap().unwrap();
+            assert!(
+                changes.contains(&(store::Slot::Title, text("Oak"), text("Elm"))),
+                "{changes:?}"
+            );
+        } else {
+            assert_eq!(later.expected, text("Oak"), "the user has not compared it with Elm");
+        }
+        w.check();
+    }
+}
+
 #[test]
 fn a_refused_create_stays_as_a_draft() {
     let mut w = World::with_tasks(0);

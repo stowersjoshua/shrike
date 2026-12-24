@@ -11,18 +11,23 @@ also adds an edit for every link that this deletion has cut, with its kind and l
   - Nobody else was seen to delete, restore or link one of the tasks since. A deletion that Wrike has refused
     counts as that.
   - Whenever both tasks were there since, it was for at most ten minutes. A link does not tell when it was made
-    or removed, so in a longer time somebody can have done both unseen.
+    or removed, so in a longer time somebody can have done both unseen. If the clock of the computer is set,
+    the times of Wrike's answers move along with it. A look that seems to be from before the restore counts as
+    unknown, because then somebody has set the clock while the application was closed.
   - The dates fit the link at the moment of sending. Otherwise Wrike would move the second task, and the
     question says so. An answer to a question that did not say so does not cover it: then there is a second one.
 - **A deletion that never reached Wrike has cut nothing**, so nothing is made. That is only believed if the
   request did not get out, or if the task was read afterward and is unchanged.
 - **Each deletion has a list of the links that it cuts**, with those of subtasks that go along. Undoing it
-  wants just those back, also if a colleague was faster with restoring the task.
+  wants just those back, also if a colleague was faster with restoring the task. A redo deletes the task anew,
+  but a link that had not come back in between is still on the list of the earlier deletion. So an undo looks
+  through the whole chain of undos and redos below it, and wants back what every deletion in it that no longer
+  counts has cut.
 - **Links of subtasks are always a question.** Wrike does not say which subtasks went with a deleted task, or
   came back with it. If the user deletes subtasks together with their parent task, they leave before it, so
   that Wrike confirms each of them.
-- **A link whose other task is still away waits for that one**, whoever brings it back. If a link has taken
-  its place by then, it is not made.
+- **A link whose other task is still away waits for that one**, whoever brings it back. Undoing the deletion
+  of that one and redoing it does not end this. If a link has taken its place by then, it is not made.
 - **The deletion waits until the links are known.** If the task names a link that nobody has read yet, or no
   longer names one that was there, that is read first. The same goes for its subtasks.
 - **A link that comes back is an ordinary new link** with the local id of the old one. It is on the screen as
@@ -34,6 +39,11 @@ also adds an edit for every link that this deletion has cut, with its kind and l
 
 **Also decided: answers of the user have an order.** Two answers without an edit between them had the same
 rank, and the engine had to guess which was the last. Now they are counted.
+
+**Also decided: what the user has not seen is not replaced after a failure either.** If an edit is given back
+to the user, the next edit of the same thing used to go on from what Wrike has. That is only right if nobody
+else has changed it. Otherwise the next edit now gives a question, as after a conflict. This is about every edit
+and not only about links.
 
 **Why.** The task without its links looks complete, so nobody would notice that the plan has lost its order.
 Making the links blindly is worse: they move tasks that a colleague has placed meanwhile. Earlier versions of
@@ -57,6 +67,11 @@ task stays with its two actions until the task is back or erased.
 - If a colleague links the tasks and removes that link again within ten minutes after the restore, and nothing
   was read in between, the old link is made. The same goes for a link that Wrike itself brings back without
   saying so. In the one live test Wrike brought none back.
+- After a restart only the clock on the wall is left. If somebody sets it back while the application is closed,
+  by as long as that has been, give or take ten minutes, a longer time looks like a moment, and the link is made
+  without a question.
+- If a colleague restores the other task while the user's own is still away, and that is never seen here, there
+  is no question. Wrike has no links to a deleted task, so nobody can have removed this one in between.
 - If the user can no longer see the task at the other end, the link waits, and nobody is told. Once the user
   can see that task again, there is a question.
 - Wrike does not make a link whose kind does not fit the tasks, such as the end of one task before a milestone.
