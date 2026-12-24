@@ -155,3 +155,30 @@ fn an_answer_says_what_it_has_in_the_slot_of_an_edit() {
     let expected = [Some(Value::Text("Elm".into())), Some(Value::Exists(false)), None, None];
     assert_eq!(told, expected);
 }
+
+/// A colleague deletes the task before the user's own deletion gets there, and that one is refused.
+/// Taking it back restores the task, and that can be taken back as well.
+#[test]
+fn a_deletion_that_somebody_else_was_faster_with_can_be_made_again() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    let edits = vec![Edit::DeleteTask(id)];
+    let batch = EditBatch { label: "Delete".into(), edits };
+    let (receipt, _) = w.store.submit(&batch, w.now).unwrap();
+    let deletion = w.unsettled()[0].id;
+    w.send(deletion);
+    let mut told = crate::support::task("T1", 5000);
+    told.scope = serde_json::from_value("RbTask".into()).ok();
+    w.fetch(&told);
+    let refused = Trouble::Rejected("The task is in the Recycle Bin".into());
+    w.store.write(|tx| tx.set_aside(&[deletion], &refused)).unwrap();
+    let undo = w.undo(&receipt);
+    let restore = w.unsettled()[0].id;
+    w.send(restore);
+    w.confirm(restore, Confirmed::Task(&crate::support::task("T1", 9000)));
+    assert!(w.store.view().task(id).unwrap().is_some());
+    w.undo(&undo);
+    assert!(w.store.view().task(id).unwrap().is_none());
+    assert_eq!(w.unsettled().len(), 1);
+    w.check();
+}

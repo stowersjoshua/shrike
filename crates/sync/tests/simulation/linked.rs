@@ -36,6 +36,7 @@ impl Scenario {
             if !is_calm {
                 self.go_wrong(&mut rng);
             }
+            self.act_on_deletions();
             match rng.below(100) {
                 0..12 => self.link_two(&mut rng),
                 12..40 => self.move_together(&mut rng),
@@ -46,6 +47,7 @@ impl Scenario {
             }
             self.run.pass([0, 0, 1, 2, 5, 30, 90, 700][rng.below(8)]);
         }
+        self.bring_most_back();
         self.run.step(Input::Activity(Activity::Active));
     }
 
@@ -87,7 +89,7 @@ impl Scenario {
     }
 
     /// Up to eight tasks that hang together, in both directions.
-    fn linked_with(&self, first: TaskId) -> Vec<TaskId> {
+    pub fn linked_with(&self, first: TaskId) -> Vec<TaskId> {
         let view = self.run.view();
         let mut found = vec![first];
         let mut next = 0;

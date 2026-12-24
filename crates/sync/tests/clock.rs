@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use common::{Run, new_task};
 use jiff::SignedDuration;
-use model::Edit;
+use jiff::civil::date;
+use model::{Edit, Schedule};
 use sim::{Entity, Fault, Sim};
 use sync::Options;
 
@@ -79,4 +80,34 @@ fn cap_offline_edits__no_duplicates_although_the_clock_jumped() {
     run.set_clock(SignedDuration::from_mins(5));
     run.pass(600);
     assert_eq!(run.sim.log().created(Entity::Task).len(), 1);
+}
+
+/// The user moves two linked tasks and deletes the second one. Its dates are looked after as long as
+/// it can come back, but the history of the edits goes after a month.
+#[test]
+fn a_task_that_comes_back_after_a_month_does_not_stop_the_engine() {
+    let (mut run, ids) = Run::small();
+    run.pass(120);
+    let (sand, paint) = (run.id(&ids.sand), run.id(&ids.paint));
+    let day = |day| Schedule::Planned {
+        start: date(2026, 3, day).at(9, 0, 0, 0),
+        due: date(2026, 3, day).at(17, 0, 0, 0),
+        duration: 480,
+        work_on_weekends: false,
+    };
+    run.submit(Edit::SetSchedule(sand, day(10)));
+    run.submit(Edit::SetSchedule(paint, day(12)));
+    run.pass_until(30, |run| run.pending() == 0);
+    run.submit(Edit::DeleteTask(paint));
+    run.pass(60);
+    let later = run.sim.now().checked_add(SignedDuration::from_hours(31 * 24)).unwrap();
+    run.sim.advance_to(later);
+    run.crash();
+    run.pass(600);
+    run.sim.outside().restore_task(&ids.paint).unwrap();
+    run.pass(2 * 3600);
+    run.submit(Edit::SetTitle(sand, "Sand the boat".into()));
+    run.pass(60);
+    assert_eq!(run.pending(), 0, "edits still leave");
+    run.check();
 }

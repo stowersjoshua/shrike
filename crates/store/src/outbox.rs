@@ -1,6 +1,7 @@
 //! Accepting, combining and settling the user's edits.
 
 mod chain;
+pub(crate) mod links;
 mod order;
 pub(crate) mod place;
 pub(crate) mod retarget;
@@ -24,6 +25,7 @@ use crate::intent::{
 };
 use crate::record::{self, Record, column, exists, run, value};
 use crate::tx::Tx;
+use subject::Subject;
 
 /// Why an edit has to wait for the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,6 +38,8 @@ pub enum Trouble {
     FolderGone,
     /// Wrike refused the edit. The text explains why, for the user.
     Rejected(String),
+    /// The same if the text says that the edit moves a task. An answer to it covers that.
+    WouldMove(String),
     /// A comment that may or may not have arrived.
     MaybeSent,
 }
@@ -47,6 +51,7 @@ impl From<Trouble> for StoredProblem {
             Trouble::TaskGone => Self::TaskGone,
             Trouble::FolderGone => Self::FolderGone,
             Trouble::Rejected(message) => Self::Rejected(message),
+            Trouble::WouldMove(message) => Self::WouldMove(message),
             Trouble::MaybeSent => Self::MaybeSent,
         }
     }
@@ -110,8 +115,19 @@ impl Tx<'_> {
         let edit = tidy(edit);
         replay::check(&edit)?;
         let subject = self.subject(&edit, entity)?;
-        let (rank, status) = self.provisional(&edit)?;
-        let slot = target(&edit, None).0;
+        self.write_entry(&edit, &subject, batch, now, expected)
+    }
+
+    fn write_entry(
+        &mut self,
+        edit: &Edit,
+        subject: &Subject,
+        batch: i64,
+        now: Timestamp,
+        expected: Option<Value>,
+    ) -> Result<Entry> {
+        let (rank, status) = self.provisional(edit)?;
+        let slot = target(edit, None).0;
         let seen = self.shown_value(subject.entity, slot)?;
         let (kind, lid) = subject.entity.code();
         run(
@@ -124,7 +140,7 @@ impl Tx<'_> {
                 kind,
                 lid,
                 slot.key(),
-                serde_json::to_string(&edit)?,
+                serde_json::to_string(edit)?,
                 serde_json::to_string(&seen)?,
                 serde_json::to_string(expected.as_ref().unwrap_or(&seen))?,
                 rank,
@@ -148,6 +164,8 @@ impl Tx<'_> {
         }
         let new = entry(self.conn, id)?;
         self.note_seen(&new)?;
+        self.note_links_that_go(&new)?;
+        self.want_links_back(&new)?;
         Ok(new)
     }
 
@@ -429,6 +447,7 @@ impl Tx<'_> {
     /// Forgets settled edits of batches made before `before`. They can then no longer be undone.
     pub fn prune_history(&mut self, before: Timestamp) -> Result<()> {
         self.step(|tx| {
+            tx.prune_links(before)?;
             // A batch goes as a whole, and not while anything unsettled still builds on it.
             // An undo is only known as one by the batch that it undid, so that one stays as long.
             let old = "SELECT b.id FROM batch b WHERE b.created < ?1
@@ -439,7 +458,11 @@ impl Tx<'_> {
                  WHERE o.batch = b.id AND o.state = 6 AND (c.state <= 4 OR c.batch != b.id))
                AND NOT EXISTS (
                  SELECT 1 FROM outbox o JOIN outbox r ON r.replaced_by = o.seq
-                 WHERE o.batch = b.id AND r.batch != b.id)";
+                 WHERE o.batch = b.id AND r.batch != b.id)
+               AND b.id NOT IN (
+                 SELECT undo FROM cut_link WHERE undo IS NOT NULL UNION
+                 SELECT o.batch FROM cut_link c JOIN outbox o ON o.seq = c.deletion
+                 WHERE c.undo IS NOT NULL)";
             for batch in column::<i64>(tx.conn, old, [before.as_second()])? {
                 run(
                     tx.conn,
@@ -447,6 +470,9 @@ impl Tx<'_> {
                        (SELECT seq FROM outbox WHERE batch = ?1)",
                     [batch],
                 )?;
+                let sql = "DELETE FROM cut_link WHERE deletion IN
+                             (SELECT seq FROM outbox WHERE batch = ?1)";
+                run(tx.conn, sql, [batch])?;
                 run(tx.conn, "DELETE FROM outbox WHERE batch = ?1", [batch])?;
                 run(tx.conn, "DELETE FROM batch WHERE id = ?1", [batch])?;
             }

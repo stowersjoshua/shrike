@@ -82,6 +82,8 @@ pub(crate) struct Push {
     pub slow_at: Option<Ms>,
     /// When a task was last brought back from the recycle bin.
     pub restored_at: Option<Ms>,
+    /// When Wrike last took in an edit of the user that can move other tasks.
+    pub pushed_at: Option<Ms>,
     /// Tasks that came back and name links that were not read since. Those can have come back with
     /// them, and until they are read, nobody knows which tasks move them.
     pub restored: BTreeSet<TaskId>,
@@ -164,7 +166,8 @@ impl Engine {
                 continue;
             }
             let edit = [intent.id];
-            let is_settled = !matches!(outcome, Outcome::Again | Outcome::Aside(_));
+            let is_settled =
+                !matches!(outcome, Outcome::Again | Outcome::Aside(_) | Outcome::Drop { .. });
             let attempts = intent.attempts.max(1);
             let wait = backoff(&mut self.rng, attempts, SECOND, LONGEST_WAIT);
             let next = self.wall.checked_add(jiff::SignedDuration::from_millis(wait)).ok();
@@ -186,6 +189,7 @@ impl Engine {
                         tx.requeue(&edit, next, true)?;
                     }
                     Outcome::Aside(trouble) => tx.set_aside(&edit, trouble)?,
+                    Outcome::Drop { is_replaced } => tx.drop_links(&edit, *is_replaced)?,
                 }
                 if is_settled { engine.has_dates(&tx.view()?, &intent, None) } else { Ok(()) }
             })?;
@@ -208,6 +212,11 @@ impl Engine {
         self.push.settled_at.insert(intent.id, self.now);
         self.push.lost.remove(&intent.id);
         self.push.alone.remove(&intent.id);
+        // Links that come back wait after such an edit, but not if no other task depends on it.
+        let mut moves = self.push.notes.moves.iter();
+        if !intent.comes_back && moves.any(|open| open.by == intent.id && !open.before.is_empty()) {
+            self.push.pushed_at = Some(self.now);
+        }
         if let Some(subject) = subject(intent).filter(|s| !matches!(s, Subject::Task(_))) {
             self.push.looks.remove(&subject);
             if creates(&intent.edit) {
@@ -556,7 +565,7 @@ impl Engine {
                 Confirmed::Link(told) if ids.is_empty() => {
                     tx.apply_links(std::slice::from_ref(told), asked)?;
                 }
-                _ => tx.acknowledge(&ids, &confirmed, Some(asked))?,
+                _ => tx.acknowledge(&ids, &confirmed, Some((asked, engine.wall)))?,
             }
             for intent in &taken {
                 engine.has_dates(&tx.view()?, intent, changed)?;

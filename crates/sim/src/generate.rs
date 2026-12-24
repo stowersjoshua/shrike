@@ -291,7 +291,7 @@ impl Generator {
             }
             if let (Some(DatesType::Planned), Some(due)) = (kind, due) {
                 if let Some((before, _)) = after {
-                    self.world.link(&before, &id);
+                    self.world.link(&before, &id, wire::RelationType::FinishToStart);
                 }
                 last_planned = Some((id.clone(), due));
             }

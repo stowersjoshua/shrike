@@ -231,9 +231,10 @@ impl Scenario {
                 happened(folder, What::Created)
             }
             (Edit::RenameFolder(folder, title), _) => {
-                // A title that came back was there before.
+                // A title that came back was there before. Wrike has no commas in them.
+                let title = title.replace(',', " ");
                 !title.starts_with("User's folder")
-                    || log.values(&remote(*folder), "title").iter().any(|to| *to == title)
+                    || log.values(&remote(*folder), "title").iter().any(|to| **to == title)
             }
             (Edit::DeleteFolder(folder), _) => happened(*folder, What::Deleted),
             // If a question kept the deletion back, the folder has always been there.

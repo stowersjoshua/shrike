@@ -1,5 +1,6 @@
 //! The comments of a task, with replies that Wrike may leave out of the list.
 
+#![allow(non_snake_case, clippy::allow_attributes, reason = "the names of capability tests")]
 #![expect(clippy::unwrap_used, reason = "a failed unwrap is a failed test")]
 
 mod common;
@@ -172,4 +173,31 @@ fn replies_come_back_with_a_task_that_was_deleted_for_a_while() {
         let have = comments(&run, &ids.sand);
         assert!(have.contains(&"Answer".to_owned()), "{age}: {have:?}");
     }
+}
+
+/// The comments of the open task are read while a deletion that still waits hides it.
+#[test]
+fn cap_undo__unsent_deletion_does_not_cost_replies() {
+    let (mut sim, ids) = Sim::small();
+    sim.quirks().replies_in_item_comments = false;
+    let root = sim.outside().comment(&ids.sand, "Question").unwrap();
+    reply(&mut sim, &root, "Answer");
+    let mut run = Run::new(sim, Options::new(1));
+    run.pass(120);
+    run.open(&ids.sand);
+    run.pass(60);
+    let before = comments(&run, &ids.sand);
+    assert!(before.contains(&"Answer".to_owned()), "{before:?}");
+    // Nobody can look at the task, so its deletion waits.
+    run.disturb = Some(Box::new(|r| {
+        let looks = matches!(r, Request::GetTasks { .. } | Request::ListDependencies { .. });
+        looks.then_some(BROKEN)
+    }));
+    let deletion = run.submit(Edit::DeleteTask(run.id(&ids.sand)));
+    run.pass(60);
+    assert_eq!(count(&run, |r| matches!(r, Request::DeleteTask { .. })), 0);
+    assert!(run.undo(deletion.undo));
+    run.disturb = None;
+    run.pass(300);
+    assert_eq!(comments(&run, &ids.sand), before);
 }

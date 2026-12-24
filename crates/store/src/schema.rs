@@ -11,12 +11,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("schema/0002_news.sql"),
     include_str!("schema/0003_what_the_user_knew.sql"),
     include_str!("schema/0004_folders_of_our_own.sql"),
+    include_str!("schema/0005_links_come_back.sql"),
 ];
 
 const DERIVED: &str = include_str!("schema/derived.sql");
 
 /// Increase it when the derived tables, or the way they are computed, change.
-pub(crate) const DERIVED_VERSION: i64 = 3;
+pub(crate) const DERIVED_VERSION: i64 = 4;
 
 const DERIVED_TABLES: &[&str] = &[
     "task",
@@ -134,7 +135,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let id = fill(dir.path());
         let mut store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 5);
+        assert_eq!(version(&store.conn).unwrap(), 6);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
         assert_eq!(store.view().unsettled().unwrap().len(), 1);
@@ -212,6 +213,70 @@ mod tests {
         assert_eq!(store.verify().unwrap(), Vec::<String>::new());
     }
 
+    /// The user had deleted three tasks. One deletion still waits, one is on its way, and one has
+    /// arrived, whose link is not known any more. The links of the first two come back with an undo.
+    #[test]
+    fn links_of_deletions_on_their_way_survive_the_update() {
+        let dir = old_version(
+            4,
+            r#"INSERT INTO task_base(lid, remote_id, state, json) VALUES
+                 (1, 'T1', 1, '{"id":"T1","title":"Oak"}'), (2, 'T2', 1, '{"id":"T2","title":"Elm"}'),
+                 (3, 'T3', 1, '{"id":"T3","title":"Fir"}'), (4, 'T4', 2, '{"id":"T4","title":"Ash"}');
+               INSERT INTO link_base(lid, remote_id, state, predecessor, successor, kind, lag) VALUES
+                 (1, 'L1', 1, 1, 3, 0, 0), (2, 'L2', 1, 2, 3, 0, 480), (3, 'L3', 3, 4, 3, 0, 0);
+               INSERT INTO batch(id, label, created) VALUES (1, 'A', 9), (2, 'B', 9), (3, 'C', 9);
+               INSERT INTO outbox(seq, batch, entity_kind, entity, slot, edit, seen, expected,
+                   state, attempts, created) VALUES
+                 (1, 1, 0, 1, 'exists', '{"DeleteTask":1}', '{"Exists":true}', '{"Exists":true}', 0, 0, 9),
+                 (2, 2, 0, 2, 'exists', '{"DeleteTask":2}', '{"Exists":true}', '{"Exists":true}', 2, 1, 9),
+                 (3, 3, 0, 4, 'exists', '{"DeleteTask":4}', '{"Exists":true}', '{"Exists":true}', 5, 1, 9);
+               INSERT INTO outbox_target(kind, lid, seq, own) VALUES
+                 (0, 1, 1, 1), (0, 2, 2, 1), (0, 4, 3, 1);"#,
+        );
+        let mut store = Store::open(dir.path()).unwrap();
+        assert_eq!(store.verify().unwrap(), Vec::<String>::new());
+        for action in 1..=3 {
+            store.undo(model::UndoToken(action), Timestamp::UNIX_EPOCH).unwrap();
+        }
+        let links = store.view().detail(TaskId(3)).unwrap().unwrap().links;
+        let mut from: Vec<_> =
+            links.iter().map(|(link, _)| (link.predecessor.0, link.lag)).collect();
+        from.sort_unstable();
+        assert_eq!(from, [(1, 0), (2, 480)]);
+        let edits = store.view().unsettled().unwrap();
+        let made = edits.iter().find(|edit| edit.comes_back).unwrap();
+        let known = store.view().comeback(made.id, Timestamp::UNIX_EPOCH).unwrap();
+        assert_eq!(known, crate::Comeback::Ask, "nobody has looked right before it left");
+        assert_eq!(store.verify().unwrap(), Vec::<String>::new());
+    }
+
+    /// These tables cannot be computed again, so a fault in them would stay.
+    #[test]
+    fn a_fault_in_what_belongs_to_cut_links_is_found() {
+        for (fault, text) in [
+            ("INSERT INTO subtask VALUES (1, 'T9')", "the parent tasks of 1 are wrong"),
+            ("INSERT INTO cut_link VALUES (9, 1, 0, NULL)", "cut_link refers to no link_base"),
+            (
+                "INSERT INTO task_base(lid, remote_id, state, json)
+                   VALUES (2, 'T2', 1, '{\"id\":\"T2\",\"title\":\"Elm\"}');
+                 INSERT INTO link_base(lid, remote_id, state, predecessor, successor, kind, lag)
+                   VALUES (1, 'L1', 3, 1, 2, 0, 0);
+                 INSERT INTO cut_link VALUES (1, 1, 0, 1)",
+                "nothing makes",
+            ),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            fill(dir.path());
+            let conn = Connection::open(&Store::files(dir.path())[0]).unwrap();
+            conn.pragma_update(None, "foreign_keys", false).unwrap();
+            conn.execute_batch(fault).unwrap();
+            view::set_meta(&conn, "derived_version", 0).unwrap();
+            drop(conn);
+            let wrong = Store::open(dir.path()).unwrap().verify().unwrap();
+            assert!(wrong.len() == 1 && wrong[0].contains(text), "{wrong:?}");
+        }
+    }
+
     /// Otherwise every task that the user already had would be news when it changes next.
     #[test]
     fn an_older_database_knows_which_tasks_the_user_already_had() {
@@ -240,7 +305,7 @@ mod tests {
         assert!(Store::open_with(dir.path(), &broken).is_err());
         // The first of the two steps was finished, so a version with only that one can go on.
         let store = Store::open_with(dir.path(), &later()).unwrap();
-        assert_eq!(version(&store.conn).unwrap(), 5);
+        assert_eq!(version(&store.conn).unwrap(), 6);
         assert_eq!(store.view().load_local("stars").unwrap().as_deref(), Some("1!"));
         assert_eq!(store.view().task(id).unwrap().unwrap().title, "Elm");
     }
@@ -251,7 +316,7 @@ mod tests {
         fill(dir.path());
         drop(Store::open_with(dir.path(), &later()).unwrap());
         let error = Store::open(dir.path()).unwrap_err();
-        assert!(matches!(error, StoreError::TooNew { found: 5, known: 4 }), "{error}");
+        assert!(matches!(error, StoreError::TooNew { found: 6, known: 5 }), "{error}");
         assert!(Store::open_with(dir.path(), &later()).is_ok());
     }
 

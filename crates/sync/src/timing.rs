@@ -120,7 +120,13 @@ impl Engine {
         }
         self.finish(What::Tidy);
         if let Ok(before) = self.wall.checked_sub(HISTORY) {
-            self.write(store, |_, tx| tx.prune_history(before))?;
+            self.write(store, |engine, tx| {
+                tx.prune_history(before)?;
+                // A task in the recycle bin can outlast the edits that its dates are compared with.
+                let (view, watched) = (tx.view()?, &mut engine.push.notes.watched);
+                watched.retain(|_, watched| watched.edits().all(|edit| view.intent(edit).is_ok()));
+                Ok(())
+            })?;
         }
         store.maintain()
     }

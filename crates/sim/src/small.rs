@@ -148,8 +148,9 @@ impl World {
             })
             .collect();
         let [sand, paint, buy_paint, launch, oar_rack, beans, old_plan] = array(ids);
-        let sand_then_paint = world.link(&sand, &paint);
-        let paint_then_launch = world.link(&paint, &launch);
+        let sand_then_paint = world.link(&sand, &paint, wire::RelationType::FinishToStart);
+        // Wrike does not let a milestone start after another task.
+        let paint_then_launch = world.link(&paint, &launch, wire::RelationType::FinishToFinish);
         for (author, words) in [(&me, "Grit 80 first?"), (&kim, "Yes, then <b>120</b>.")] {
             let at = whole(days_before(START, 3));
             let id = world.new_id(Kind::Comment).0;
@@ -210,13 +211,13 @@ impl World {
     }
 
     /// The second task starts when the first is finished.
-    pub(crate) fn link(&mut self, first: &Id, second: &Id) -> Id {
+    pub(crate) fn link(&mut self, first: &Id, second: &Id, kind: wire::RelationType) -> Id {
         let id = self.new_id(Kind::Dependency).0;
         self.add_dependency(wire::Dependency {
             id: id.clone(),
             predecessor_id: Some(first.clone()),
             successor_id: Some(second.clone()),
-            relation_type: Some(wire::RelationType::FinishToStart),
+            relation_type: Some(kind),
             lag_time: Some(0),
         });
         id

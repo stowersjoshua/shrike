@@ -169,8 +169,13 @@ impl Engine {
     ) -> Result<()> {
         self.saw(Subject::Comments(task), flight.at, Found::Comments(comments.clone()));
         let view = store.view();
+        let Some(detail) = view.detail(task)? else {
+            // A deletion that waits hides the task, so nobody can tell which replies are missing.
+            self.part_done(task, What::OpenComments);
+            return Ok(());
+        };
         let mut missing = Vec::new();
-        for known in view.detail(task)?.into_iter().flat_map(|detail| detail.comments) {
+        for known in detail.comments {
             if let Some(id) = view.remote_id(Entity::Comment(known.id))?
                 && comments.iter().all(|comment| comment.id != id)
             {
