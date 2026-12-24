@@ -565,6 +565,40 @@ fn a_deleted_task_that_wrike_moved_late_does_not_come_back_somewhere_else_unnoti
     assert!(unnoticed.is_empty(), "moved, and nobody was told, with a delay of {unnoticed:?} ms");
 }
 
+/// The user moves a whole chain and deletes its last task. Wrike takes its time, and what it does late
+/// to the tasks in between moves the last one farther than any of the user's moves would. So the user
+/// is asked about the deletion, deletes the task anyway, and takes that back after a while. Coming back
+/// changes the task as well, so its time no longer tells when it was moved.
+#[test]
+fn a_task_that_was_deleted_anyway_does_not_come_back_somewhere_else_unnoticed() {
+    let (mut run, ids) = at_rest();
+    let chain = chain(&mut run, &ids, 4);
+    run.sim.quirks().cascade_delay = Duration::from_secs(15);
+    // With tasks that go on over a weekend, the steps of the chain do not add up in working days.
+    let also_weekends = |from, to| match span(from, to) {
+        Schedule::Planned { start, due, .. } => {
+            Schedule::Planned { start, due, duration: 480, work_on_weekends: true }
+        }
+        other => other,
+    };
+    let wanted = [(9, 10), (11, 13), (13, 13), (15, 16)].map(|(from, to)| also_weekends(from, to));
+    let tasks: Vec<_> = chain.iter().map(|id| run.id(id)).collect();
+    let moves = tasks.iter().zip(wanted).map(|(task, to)| Edit::SetSchedule(*task, to));
+    run.try_submit_all(moves.collect()).unwrap();
+    run.pass_until(60, |run| run.pending() == 0);
+    run.pass(10);
+    let deletion = run.submit(Edit::DeleteTask(tasks[3]));
+    run.pass(600);
+    assert_ne!(start_of(&run, &chain[3]), date(2026, 3, 15), "Wrike moves it");
+    let asked = run.attention();
+    let asked = asked.iter().find(|item| matches!(item.edit, Edit::DeleteTask(_))).unwrap().id;
+    run.resolve(asked, Resolution::UseMine);
+    run.pass(600);
+    assert!(run.undo(deletion.undo));
+    run.pass(900);
+    assert!(asks_about(&run, &chain[3]), "at {}, and nobody is told", start_of(&run, &chain[3]));
+}
+
 /// The user moves both linked tasks, and `gap` seconds later the first one by one more day. Wrike
 /// takes `delay` seconds to move the second one along, also with the first of these moves. It may stay
 /// where the user put it or follow the last move, or else there has to be a question.
