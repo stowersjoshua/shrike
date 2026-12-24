@@ -22,10 +22,12 @@ impl Scenario {
 
     /// Whether the user saw a title before typing another one, perhaps with some in between.
     fn had_seen(&self, typed: &str, title: &str) -> bool {
+        // Wrike has no commas in the names of folders, but the user may still see the own one.
+        let is_same = |seen: &str| seen.replace(',', " ") == title.replace(',', " ");
         let mut at = typed;
         while !self.typed.insisted.contains(at) {
             match self.typed.titles.get(at) {
-                Some(seen) if seen == title => return true,
+                Some(seen) if is_same(seen) => return true,
                 Some(seen) => at = seen,
                 // Not a title of the user, or one that was undone.
                 None => return at == typed,
