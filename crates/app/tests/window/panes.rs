@@ -120,3 +120,21 @@ fn the_sidebar_button_says_what_it_does_now() {
         sidebar_button(&stage, Some("Show the sidebar")).await
     });
 }
+
+fn typed(stage: &Stage) -> Option<String> {
+    Some(stage.named("palette-entry")?.downcast::<gtk::Text>().ok()?.text().into())
+}
+
+/// A layout that changes below the palette can take the focus. Letters are commands elsewhere, "x"
+/// completes a task for example.
+#[test]
+fn cap_navigation__palette_takes_the_keyboard_back() {
+    at("panes::cap_navigation__palette_takes_the_keyboard_back", (1280, 800), async |stage| {
+        stage.key("ctrl+k").await?;
+        stage.type_text("wa").await?;
+        stage.named("table").ok_or("no table")?.child_focus(gtk::DirectionType::TabForward);
+        stage.type_text("x").await?;
+        stage.until("nothing was lost", || typed(&stage).as_deref() == Some("wax")).await?;
+        goes_to(&stage, "escape", "table").await
+    });
+}

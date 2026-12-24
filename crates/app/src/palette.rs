@@ -146,6 +146,15 @@ impl Inner {
             }
         });
         shade.add_controller(click);
+        self.root.connect_root_notify({
+            let weak = weak.clone();
+            move |root| {
+                let window = root.root().and_downcast::<gtk::Window>();
+                if let (Some(this), Some(window)) = (weak.upgrade(), window) {
+                    this.keep_focus(&window);
+                }
+            }
+        });
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         keys.connect_key_pressed(move |_, key, _, _| {
@@ -161,6 +170,49 @@ impl Inner {
             }
         });
         self.root.add_controller(keys);
+    }
+
+    /// A layout that changes below the palette moves the focus, a moment after a task was opened for
+    /// example. Without the focus in the entry, the letters typed there would be commands.
+    fn keep_focus(self: &Rc<Self>, window: &gtk::Window) {
+        let weak = Rc::downgrade(self);
+        let take_back = move || {
+            if let Some(this) = weak.upgrade()
+                && this.has_lost_focus()
+            {
+                this.list.entry().grab_focus_without_selecting();
+            }
+        };
+        // While the layout changes, the entry can be hidden for a frame and cannot have the focus.
+        self.list.entry().connect_map({
+            let take_back = take_back.clone();
+            move |_| take_back()
+        });
+        window.connect_focus_widget_notify(move |_| take_back());
+
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(self);
+        keys.connect_key_pressed(move |keys, key, _, _| {
+            let Some(this) = weak.upgrade().filter(|this| this.has_lost_focus()) else {
+                return glib::Propagation::Proceed;
+            };
+            if key == gdk::Key::Escape {
+                this.close();
+            } else {
+                keys.forward(this.list.entry());
+            }
+            glib::Propagation::Stop
+        });
+        window.add_controller(keys);
+    }
+
+    /// Whether the palette is open and the focus is neither in it nor in a dialog above it.
+    fn has_lost_focus(&self) -> bool {
+        let Some(root) = self.root.root().filter(|_| self.root.is_visible()) else { return false };
+        root.focus().is_none_or(|focus| {
+            !focus.is_ancestor(&self.root) && focus.ancestor(adw::Dialog::static_type()).is_none()
+        })
     }
 
     fn show(self: &Rc<Self>, mode: Mode) {
