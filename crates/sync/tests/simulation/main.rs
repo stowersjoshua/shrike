@@ -292,12 +292,17 @@ fn regression_only_links_that_the_undone_deletion_cut_come_back() {
 
 /// A redo had deleted the task once more, and the links of the first deletion were forgotten. The clock
 /// was set, so hours looked like a moment. An edit that failed let the next one replace the dates of
-/// a colleague that nobody had seen. In the others the judge asked for what nobody could know.
+/// a colleague that nobody had seen. A link that was long gone came back in place of the one that was
+/// there. A link moved a task, because somebody works on Saturdays. In the others the judge asked for
+/// what nobody could know.
 #[test]
 fn regression_links_come_back_while_a_colleague_works_on_their_tasks() {
     simulate_all(
         linked_with_meddling,
-        &[1_800_074, 1_800_079, 1_800_286, 1_800_308, 1_800_335, 1_800_544, 1_800_798, 1_801_034],
+        &[
+            1_800_074, 1_800_079, 1_800_286, 1_800_308, 1_800_335, 1_800_544, 1_800_798, 1_801_034,
+            1_900_371, 1_900_504,
+        ],
     );
 }
 

@@ -40,7 +40,9 @@ fn moves_successor(
     // Without these dates, Wrike does not accept the link at all, and says so.
     let (Some(from), Some(to)) = (from, to) else { return false };
     let weekends = matches!(second, Schedule::Planned { work_on_weekends: true, .. });
-    calendar.days(weekends).minutes_between(from, to) < lag
+    // Whoever does the second task can work on days that are off for others, and we do not know that.
+    // So what is too early on the calendar never fits, even if there is no working time in between.
+    calendar.days(weekends).minutes_between(from, to) < lag || lag >= 0 && to < from
 }
 
 /// The one question about a link that comes back. It says all that speaks against making it.
@@ -196,5 +198,12 @@ mod tests {
         assert!(!moves(days(5, 6), days(3, 5), LinkKind::StartToFinish, 0));
         assert!(moves(days(5, 6), days(3, 4), LinkKind::StartToFinish, day));
         assert!(!moves(days(5, 6), Schedule::UNSCHEDULED, start, 0), "refused anyway");
+        // From Saturday to Monday, somebody may work.
+        assert!(moves(days(9, 10), days(7, 10), LinkKind::StartToStart, 0));
+        assert!(!moves(days(7, 10), days(9, 10), LinkKind::StartToStart, 0));
+        assert!(
+            !moves(days(9, 10), days(6, 10), LinkKind::StartToStart, -day),
+            "it may be earlier"
+        );
     }
 }

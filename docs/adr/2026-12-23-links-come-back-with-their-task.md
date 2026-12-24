@@ -16,6 +16,8 @@ also adds an edit for every link that this deletion has cut, with its kind and l
     unknown, because then somebody has set the clock while the application was closed.
   - The dates fit the link at the moment of sending. Otherwise Wrike would move the second task, and the
     question says so. An answer to a question that did not say so does not cover it: then there is a second one.
+    The second task never fits if it is too early on the plain calendar, whether or not there is working time in
+    between: somebody can work on days that are off for the others.
 - **A deletion that never reached Wrike has cut nothing**, so nothing is made. That is only believed if the
   request did not get out, or if the task was read afterward and is unchanged.
 - **Each deletion has a list of the links that it cuts**, with those of subtasks that go along. Undoing it
@@ -27,7 +29,8 @@ also adds an edit for every link that this deletion has cut, with its kind and l
   came back with it. If the user deletes subtasks together with their parent task, they leave before it, so
   that Wrike confirms each of them.
 - **A link whose other task is still away waits for that one**, whoever brings it back. Undoing the deletion
-  of that one and redoing it does not end this. If a link has taken its place by then, it is not made.
+  of that one and redoing it does not end this. If a link has taken its place by then, it is not made. If two
+  links between the same tasks wait, the one that was certainly there comes back.
 - **The deletion waits until the links are known.** If the task names a link that nobody has read yet, or no
   longer names one that was there, that is read first. The same goes for its subtasks.
 - **A link that comes back is an ordinary new link** with the local id of the old one. It is on the screen as
@@ -72,6 +75,8 @@ task stays with its two actions until the task is back or erased.
   without a question.
 - If a colleague restores the other task while the user's own is still away, and that is never seen here, there
   is no question. Wrike has no links to a deleted task, so nobody can have removed this one in between.
+- The work schedules of single people are not read. If one of them has other days off than the account, a link
+  with a lag can still move a task without a question.
 - If the user can no longer see the task at the other end, the link waits, and nobody is told. Once the user
   can see that task again, there is a question.
 - Wrike does not make a link whose kind does not fit the tasks, such as the end of one task before a milestone.

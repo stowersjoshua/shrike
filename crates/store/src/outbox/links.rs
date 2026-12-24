@@ -456,12 +456,18 @@ impl Tx<'_> {
     }
 }
 
-/// The links that wait to be made again, and the action that wants each of them. The one that was
-/// cut last is first: of two between the same tasks, that is the one that was there.
+/// The links that wait to be made again, and the action that wants each of them. Those that were cut
+/// last are first. Of two between the same tasks, it is the one that was there: the last one that was
+/// certainly cut. The other one can be on the list of the same deletion, or of a later one, if nobody
+/// knew yet that it was gone.
 fn waiting(conn: &Connection) -> Result<Vec<(Link, i64)>> {
     let sql = "SELECT l.lid, l.predecessor, l.successor, l.kind, l.lag, max(c.undo)
                FROM cut_link c JOIN link_base l ON l.lid = c.link
-               WHERE c.undo IS NOT NULL GROUP BY l.lid ORDER BY max(c.deletion) DESC";
+               WHERE c.undo IS NOT NULL GROUP BY l.lid
+               WINDOW pair AS (
+                 PARTITION BY min(l.predecessor, l.successor), max(l.predecessor, l.successor))
+               ORDER BY max(max(c.deletion)) OVER pair DESC, min(l.lid) OVER pair,
+                 max(iif(c.is_doubtful, 0, c.deletion)) DESC, max(c.deletion) DESC";
     collect(conn, sql, [], |row| Ok((record::read_link(row)?, row.get(5)?)))
 }
 

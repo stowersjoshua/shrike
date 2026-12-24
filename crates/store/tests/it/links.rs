@@ -1277,3 +1277,26 @@ fn cap_undo__links_are_not_made_silently_because_the_clock_was_set() {
         assert_eq!(comebacks(&world), [Comeback::Ask; 2]);
     }
 }
+
+/// A colleague has replaced a link by one in the other direction, and nobody has looked yet what has
+/// become of the old one. The deletion lists both, but only the new one was really there.
+#[test]
+fn cap_undo__links_that_were_there_come_back_and_not_those_in_doubt() {
+    let mut world = chain();
+    tell_links(&mut world, &[link("OTHER", "T2", "T1")]);
+    world.now += SignedDuration::from_secs(1);
+    for (remote, links) in [("T1", &["OTHER"][..]), ("T2", &["OTHER", "L23"])] {
+        let told = answer(&world, remote, false, links);
+        world.fetch(&told);
+    }
+    let there = shown(&world);
+    assert_eq!(there, [(2, 1, SECOND.2, SECOND.3), SECOND]);
+    for tasks in [&["T2"][..], &["T1"], &["T1", "T2"]] {
+        let receipt = delete(&mut world, tasks);
+        sync_tasks(&mut world);
+        world.undo(&receipt);
+        sync_tasks(&mut world);
+        assert_eq!(shown(&world), there, "{tasks:?}");
+        world.check();
+    }
+}
