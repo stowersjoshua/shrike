@@ -4,6 +4,9 @@
 #[path = "../../examples/shot/input.rs"]
 mod input;
 
+#[path = "../../examples/shot/agent.rs"]
+pub mod agent;
+
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -215,12 +218,16 @@ impl Desktop {
         settings.set_gtk_decoration_layout(Some("appmenu:close"));
         settings.set_gtk_font_name(Some("Adwaita Sans 11"));
         settings.set_gtk_xft_dpi((96.0 * 1024.0 * self.look.text_scale).round() as i32);
+        let (backend, clock) = (Arc::new(demo.clone()), Clock::fixed(demo.clock().now()));
+        let agents = agent::agents(backend.clone(), clock.clone());
+        agents.start();
         let options = app::Options {
-            backend: Arc::new(demo.clone()),
-            clock: Clock::fixed(demo.clock().now()),
+            backend,
+            clock,
             theme: theme.map(Path::to_owned),
             preferences: Some(Preferences { style: self.look.style, ..Preferences::default() }),
             account: None,
+            agents: agents.clone(),
         };
         let window = app::open(&self.application, options).await;
         let frames = Rc::new(Cell::new(0));
@@ -234,7 +241,8 @@ impl Desktop {
             }
         });
         window.window().present();
-        let stage = Stage { demo, window, input: self.input.clone(), frames, size: self.look.size };
+        let stage =
+            Stage { demo, agents, window, input: self.input.clone(), frames, size: self.look.size };
         let active = || stage.window.window().is_active();
         stage.until("the window is active", active).await?;
         stage.settle().await;
@@ -245,6 +253,7 @@ impl Desktop {
 /// The main window.
 pub struct Stage {
     pub demo: DemoBackend,
+    pub agents: app::Agents,
     pub window: app::Window,
     input: Rc<RefCell<Input>>,
     frames: Rc<Cell<u64>>,
@@ -356,6 +365,18 @@ impl Stage {
         visit(&self.root(), &mut |widget| {
             if widget.widget_name() == name {
                 found.get_or_insert_with(|| widget.clone());
+            }
+        });
+        found
+    }
+
+    /// A button on screen, by what it says.
+    pub fn button(&self, text: &str) -> Option<gtk::Button> {
+        let mut found = None;
+        visit(&self.root(), &mut |widget| {
+            let button = widget.downcast_ref::<gtk::Button>();
+            if let Some(button) = button.filter(|b| b.label().as_deref() == Some(text)) {
+                found.get_or_insert_with(|| button.clone());
             }
         });
         found

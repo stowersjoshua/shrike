@@ -3,6 +3,7 @@
 //! Use it as `cargo xtask shot` and `cargo xtask golden`. It starts a headless compositor for each
 //! scene, runs the real window in it, sends real pointer and key events, and takes a picture.
 
+mod agent;
 mod golden;
 mod input;
 mod run;

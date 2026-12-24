@@ -331,47 +331,50 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    list 358,217 563x164
-      listitem 358,217 563x55
-        label "Name" 372,227 535x14
-        label "Mara Okafor" 372,244 535x16
-      listitem 358,272 563x55
-        label "Company" 372,282 535x14
-        label "Tidewater Robotics" 372,299 535x16
-      listitem 358,327 563x54
-        label "Address" 372,337 535x14
-        label "app-eu.wrike.com" 372,354 535x16
-    label "The token is in your keyring. You can revoke it in Wrike at any time." 358,405 563x19
-    list 358,436 563x44
-      button 358,436 563x44
+    list 352,217 575x164
+      listitem 352,217 575x55
+        label "Name" 366,227 547x14
+        label "Mara Okafor" 366,244 547x16
+      listitem 352,272 575x55
+        label "Company" 366,282 547x14
+        label "Tidewater Robotics" 366,299 547x16
+      listitem 352,327 575x54
+        label "Address" 366,337 547x14
+        label "app-eu.wrike.com" 366,354 547x16
+    label "The token is in your keyring. You can revoke it in Wrike at any time." 352,405 575x19
+    list 352,436 575x44
+      button 352,436 575x44
         label "Enter a new access token" 557,438 164x40
-    label "Removes the token and all data of this account from this computer." 358,504 563x19
-    list 358,535 563x44
-      button 358,535 563x44
+    label "Removes the token and all data of this account from this computer." 352,504 575x19
+    list 352,535 575x44
+      button 352,535 575x44
         label "Sign out…" 606,537 66x40
-    label "Old data that could not be opened. It can have edits that Wrike does not have. Delete the folder yourself if you do not need it." 358,603 563x37
-    list 358,652 563x54
-      listitem 358,652 563x54
-        label "1 copy" 372,662 395x16
-        label "~/data/shrike/set-aside" 372,681 395x14
-        button 773,662 134x34
-          label "Open the folder" 790,667 100x24
-    scrollbar 1009,216 11x514
-    tablist 311,176 657x34
-      tab [focused] 311,176 129x34
-        presentation "applications-graphics-symbolic" 325,185 16x16
-        label "Appearance" 347,185 78x16
-      tab 443,176 129x34
-        presentation "preferences-system-notifications-symbolic" 455,185 16x16
-        label "Notifications" 477,185 83x16
-      tab 575,176 129x34
-        presentation "space-symbolic" 604,185 16x16
-        label "Spaces" 626,185 48x16
-      tab 707,176 129x34
-        presentation "mail-attachment-symbolic" 745,185 16x16
-        label "Files" 767,185 31x16
-      tab [checked] 839,176 129x34
-        presentation "avatar-default-symbolic" 865,185 16x16
-        label "Account" 887,185 54x16
-    button 980,176 34x34
-      presentation "window-close-symbolic" 985,181 24x24
+    label "Old data that could not be opened. It can have edits that Wrike does not have. Delete the folder yourself if you do not need it." 352,603 575x37
+    list 352,652 575x54
+      listitem 352,652 575x54
+        label "1 copy" 366,662 407x16
+        label "~/data/shrike/set-aside" 366,681 407x14
+        button 779,662 134x34
+          label "Open the folder" 796,667 100x24
+    scrollbar 1079,216 11x514
+    tablist 245,176 789x34
+      tab [focused] 245,176 129x34
+        presentation "applications-graphics-symbolic" 259,185 16x16
+        label "Appearance" 281,185 78x16
+      tab 377,176 129x34
+        presentation "preferences-system-notifications-symbolic" 389,185 16x16
+        label "Notifications" 411,185 83x16
+      tab 509,176 129x34
+        presentation "space-symbolic" 538,185 16x16
+        label "Spaces" 560,185 48x16
+      tab 641,176 129x34
+        presentation "mail-attachment-symbolic" 679,185 16x16
+        label "Files" 701,185 31x16
+      tab 773,176 129x34
+        presentation "command-symbolic" 803,185 16x16
+        label "Agents" 825,185 46x16
+      tab [checked] 905,176 129x34
+        presentation "avatar-default-symbolic" 931,185 16x16
+        label "Account" 953,185 54x16
+    button 1050,176 34x34
+      presentation "window-close-symbolic" 1055,181 24x24

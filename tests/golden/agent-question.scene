@@ -1,0 +1,5 @@
+size 1280x900
+open "Harbor Drone" table
+agent "Claude Code" asking
+agent-status "Shoreline drift model" "Done"
+expect "Do not allow"

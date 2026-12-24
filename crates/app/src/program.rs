@@ -10,12 +10,14 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use demo::{DemoBackend, Script};
 use gtk::{gio, glib};
+use mcp::Data;
 use model::{Backend, TaskId};
 use runtime::{AccountError, Later, Settings, Start};
 use tracing_subscriber::EnvFilter;
 use ui_kit::Clock;
 
 use crate::account::{Account, LocalAccount};
+use crate::agents::Agents;
 use crate::history::Page;
 use crate::notify::{self, Notifier};
 use crate::trouble::{self, Trouble};
@@ -28,16 +30,35 @@ const SLOW: Duration = Duration::from_secs(1);
 const TRIES: u32 = 10;
 const BETWEEN_TRIES: Duration = Duration::from_millis(200);
 /// The simulator has data of its own, so that it can never touch the user's.
-const SIMULATOR: &str = "SHRIKE_SIM";
+pub(crate) const SIMULATOR: &str = "SHRIKE_SIM";
 /// In the demo, colleagues do things that concern the user, each after so many milliseconds, such
 /// as "500,0,3000". Without it, nobody does.
 const DEMO_NEWS: &str = "SHRIKE_DEMO_NEWS";
 /// How many milliseconds every answer takes in the demo.
 const DEMO_LATENCY: &str = "SHRIKE_DEMO_LATENCY";
 
+/// For an agent that has started this program: passes on what it wants to the one with the window,
+/// until the agent ends. `demo` is for one that shows invented data.
+pub fn talk_to_agent(demo: bool) -> std::io::Result<()> {
+    mcp::bridge::run(whose_data(demo, simulator().is_some()))
+}
+
+/// Each has a door of its own, so that no agent reaches the wrong tasks.
+fn whose_data(is_demo: bool, is_simulator: bool) -> Data {
+    match (is_demo, is_simulator) {
+        (true, _) => Data::Demo,
+        (false, true) => Data::Simulator,
+        (false, false) => Data::Account,
+    }
+}
+
+fn simulator() -> Option<String> {
+    std::env::var(SIMULATOR).ok().filter(|address| !address.is_empty())
+}
+
 /// Runs until the last window is closed and everything is saved. `demo` shows invented data.
 pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
-    let simulator = std::env::var(SIMULATOR).ok().filter(|address| !address.is_empty());
+    let simulator = simulator();
     // Both run next to the real thing instead of raising its window.
     let flags = match demo || simulator.is_some() {
         true => gio::ApplicationFlags::NON_UNIQUE,
@@ -56,6 +77,7 @@ pub fn run(demo: bool, started: Instant) -> glib::ExitCode {
         news: RefCell::default(),
         again: Cell::new(false),
         notifier: Notifier::new(&app),
+        agents: RefCell::default(),
         wanted: Cell::new(None),
     }));
     program.follow_clicks();
@@ -129,6 +151,8 @@ struct Inner {
     /// The user started the program again while it was ending.
     again: Cell<bool>,
     notifier: Notifier,
+    /// Those that work with the data of the open window.
+    agents: RefCell<Option<Agents>>,
     /// What the user clicked on while there was no window that could show it.
     wanted: Cell<Option<Wanted>>,
 }
@@ -338,12 +362,15 @@ impl Program {
 
     async fn show_window(&self, backend: Arc<dyn Backend>, account: Option<Rc<dyn Account>>) {
         let (watched, opened) = self.0.notifier.watch(backend.clone());
+        let data = whose_data(self.0.settings.is_none(), self.0.simulator.is_some());
+        let agents = Agents::new(backend.clone(), data);
         let options = Options {
             backend: watched,
             clock: Clock::system(),
             theme: Some(ui_kit::theme_path()),
             preferences: None,
             account: account.clone(),
+            agents: agents.clone(),
         };
         let is_start = matches!(*self.0.state.borrow(), State::Starting(_));
         let window = crate::open(&self.0.app, options).await;
@@ -373,6 +400,8 @@ impl Program {
             window.tell(&news);
         }
         self.0.notifier.start(&window, backend, opened);
+        agents.start();
+        self.0.agents.replace(Some(agents));
         self.replace(State::Open(window, account));
     }
 
@@ -382,6 +411,8 @@ impl Program {
         self.0.news.take();
         // The next account has other tasks.
         self.0.notifier.stop();
+        let this = self.clone();
+        glib::spawn_future_local(async move { this.send_agents_away().await });
         self.0.wanted.take();
         let done = {
             let (this, account) = (self.clone(), account.clone());
@@ -488,6 +519,8 @@ impl Program {
                 drop(hold);
                 return;
             }
+            // What they are writing has to be on disk before the data is closed.
+            this.send_agents_away().await;
             this.close_account(account).await;
             this.0.notifier.end().await;
             tracing::info!(ms = asked.elapsed().as_millis(), "everything is saved");
@@ -497,6 +530,13 @@ impl Program {
             this.ended();
             drop(hold);
         });
+    }
+
+    async fn send_agents_away(&self) {
+        let agents = self.0.agents.take();
+        if let Some(agents) = agents {
+            agents.host.end().await;
+        }
     }
 
     async fn close_account(&self, account: Option<Rc<dyn Account>>) {

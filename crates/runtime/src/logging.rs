@@ -27,10 +27,11 @@ const OLD: u32 = 3;
 const WAITING: usize = 4096;
 /// The crates whose lines are written. The interface and the application log through these names
 /// too.
-const OURS: [&str; 16] = [
+const OURS: [&str; 17] = [
     "app",
     "api",
     "markup",
+    "mcp",
     "model",
     "runtime",
     "store",

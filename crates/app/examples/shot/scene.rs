@@ -34,6 +34,8 @@
 //! key ctrl+k                 # GTK names: Return, Escape, Left, F9, space, comma
 //! sync offline               # or: idle, syncing 40, slow, sign-in, failed "what happened"
 //! colleague "Shoreline drift model" start 2027-02-01  # changes it: also title, due, status
+//! agent "Claude Code" asking  # the user has added it: reading, asking or trusted
+//! agent-status "Shoreline drift model" "Done"  # the agent wants to change this
 //! restart                    # after the window was closed, as by ctrl+q: starts again
 //! wait 200                   # milliseconds; rarely needed, every step waits until all is drawn
 //! theme FILE                 # replaces the theme file while the window is open, by renaming
@@ -52,6 +54,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use mcp::Access;
 use model::{DownloadProgress, NewVersion, SyncPhase};
 
 use crate::stage::{FirstSync, Page};
@@ -98,6 +101,10 @@ pub enum Step {
     Sync(SyncPhase),
     /// Somebody else changes this task: which value, and the new one.
     Colleague(String, String, String),
+    /// An agent of this name comes in.
+    Agent(String, Access),
+    /// It wants a task to have a status.
+    AgentStatus(String, String),
     Restart,
 }
 
@@ -309,6 +316,19 @@ impl Scene {
             "colleague" => {
                 let word = |at: usize| rest.get(at).cloned().context("write: task, value, new one");
                 Step::Colleague(word(0)?, word(1)?, word(2)?)
+            }
+            "agent" => {
+                let access = match rest.get(1).map(String::as_str) {
+                    Some("reading") => Access::default(),
+                    Some("asking") => Access::asking(),
+                    Some("trusted") => Access::trusted(),
+                    _ => bail!("write what it may do: reading, asking or trusted"),
+                };
+                Step::Agent(first()?.to_owned(), access)
+            }
+            "agent-status" => {
+                let status = rest.get(1).context("which status?")?;
+                Step::AgentStatus(first()?.to_owned(), status.clone())
             }
             "restart" => Step::Restart,
             "wait" => Step::Wait(first()?.parse()?),

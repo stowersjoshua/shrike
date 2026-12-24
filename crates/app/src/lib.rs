@@ -4,6 +4,7 @@
 //! screenshots.
 
 mod account;
+mod agents;
 mod commands;
 mod folder_dialog;
 mod folder_edits;
@@ -39,9 +40,10 @@ use model::Backend;
 use ui_kit::{Clock, LiveData, Load, Preferences, Prefs, Style, ThemeFile};
 
 pub use account::{Account, Person};
+pub use agents::Agents;
 pub use history::Page;
 pub use palette::Mode;
-pub use program::run;
+pub use program::{run, talk_to_agent};
 pub use sign_in::window as sign_in_window;
 pub use trouble::{Trouble, already_running, patience, window as trouble_window};
 pub use window::Window;
@@ -63,6 +65,8 @@ pub struct Options {
     pub preferences: Option<Preferences>,
     /// Whose data it is. Without it, as in the demo, nobody can sign in or out.
     pub account: Option<Rc<dyn Account>>,
+    /// Who else may work with the data. Whoever opens the window decides when they can come in.
+    pub agents: Agents,
 }
 
 impl std::fmt::Debug for Options {
@@ -86,8 +90,11 @@ pub async fn open(app: &adw::Application, options: Options) -> Window {
     // Before any widget exists, or all of them are styled twice.
     apply_style(prefs.get().style);
     tracing::debug!(ms = ms(started), "startup: local state read");
-    let window = Window::new(app, data.clone(), local, prefs, theme, options.account);
+    let agents = options.agents;
+    let window =
+        Window::new(app, data.clone(), local, prefs, theme, options.account, agents.clone());
     window.restore();
+    agents::show_questions(window.window(), &agents.host);
     tracing::debug!(ms = ms(started), "startup: window built");
     if data.load() == Load::Loading {
         wait_for_data(&data).await;

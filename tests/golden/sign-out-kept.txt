@@ -330,50 +330,53 @@ window 0,0 1440x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1440x900
-    list 438,240 563x164
-      listitem 438,240 563x55
-        label "Name" 452,250 535x14
-        label "Mara Okafor" 452,267 535x16
-      listitem 438,295 563x55
-        label "Company" 452,305 535x14
-        label "Tidewater Robotics" 452,322 535x16
-      listitem 438,350 563x54
-        label "Address" 452,360 535x14
-        label "app-eu.wrike.com" 452,377 535x16
-    label "The token is in your keyring. You can revoke it in Wrike at any time." 438,428 563x19
-    list 438,459 563x44
-      button 438,459 563x44
+    list 432,240 575x164
+      listitem 432,240 575x55
+        label "Name" 446,250 547x14
+        label "Mara Okafor" 446,267 547x16
+      listitem 432,295 575x55
+        label "Company" 446,305 547x14
+        label "Tidewater Robotics" 446,322 547x16
+      listitem 432,350 575x54
+        label "Address" 446,360 547x14
+        label "app-eu.wrike.com" 446,377 547x16
+    label "The token is in your keyring. You can revoke it in Wrike at any time." 432,428 575x19
+    list 432,459 575x44
+      button 432,459 575x44
         label "Enter a new access token" 637,461 164x40
-    label "Removes the token and all data of this account from this computer, also 3 edits that Wrike does not have yet." 438,527 563x37
-    list 438,576 563x44
-      button 438,576 563x44
+    label "Removes the token and all data of this account from this computer, also 3 edits that Wrike does not have yet." 432,527 575x37
+    list 432,576 575x44
+      button 432,576 575x44
         label "Sign out…" 686,578 66x40
-    label "Old data that could not be opened. It can have edits that Wrike does not have. Delete the folder yourself if you do not need it." 438,644 563x37
-    list 438,693 563x54
-      listitem 438,693 563x54
-        label "2 copies" 452,703 395x16
-        label "~/data/shrike/set-aside" 452,722 395x14
-        button 853,703 134x34
-          label "Open the folder" 870,708 100x24
-    scrollbar 1089,216 11x514
-    tablist 391,176 657x34
-      tab 391,176 129x34
-        presentation "applications-graphics-symbolic" 405,185 16x16
-        label "Appearance" 427,185 78x16
-      tab 523,176 129x34
-        presentation "preferences-system-notifications-symbolic" 535,185 16x16
-        label "Notifications" 557,185 83x16
-      tab 655,176 129x34
-        presentation "space-symbolic" 684,185 16x16
-        label "Spaces" 706,185 48x16
-      tab 787,176 129x34
-        presentation "mail-attachment-symbolic" 825,185 16x16
-        label "Files" 847,185 31x16
-      tab [checked] 919,176 129x34
-        presentation "avatar-default-symbolic" 945,185 16x16
-        label "Account" 967,185 54x16
-    button 1060,176 34x34
-      presentation "window-close-symbolic" 1065,181 24x24
+    label "Old data that could not be opened. It can have edits that Wrike does not have. Delete the folder yourself if you do not need it." 432,644 575x37
+    list 432,693 575x54
+      listitem 432,693 575x54
+        label "2 copies" 446,703 407x16
+        label "~/data/shrike/set-aside" 446,722 407x14
+        button 859,703 134x34
+          label "Open the folder" 876,708 100x24
+    scrollbar 1159,216 11x514
+    tablist 325,176 789x34
+      tab 325,176 129x34
+        presentation "applications-graphics-symbolic" 339,185 16x16
+        label "Appearance" 361,185 78x16
+      tab 457,176 129x34
+        presentation "preferences-system-notifications-symbolic" 469,185 16x16
+        label "Notifications" 491,185 83x16
+      tab 589,176 129x34
+        presentation "space-symbolic" 618,185 16x16
+        label "Spaces" 640,185 48x16
+      tab 721,176 129x34
+        presentation "mail-attachment-symbolic" 759,185 16x16
+        label "Files" 781,185 31x16
+      tab 853,176 129x34
+        presentation "command-symbolic" 883,185 16x16
+        label "Agents" 905,185 46x16
+      tab [checked] 985,176 129x34
+        presentation "avatar-default-symbolic" 1011,185 16x16
+        label "Account" 1033,185 54x16
+    button 1130,176 34x34
+      presentation "window-close-symbolic" 1135,181 24x24
   alertdialog #sign-out 0,0 1440x900
     label "Sign out and lose 3 edits?" 594,198 252x22
     label "3 edits are not in Wrike yet. They would be lost.\n\nAll data of this account is removed from this computer, with comments and descriptions that you have not finished. The token is removed from the keyring. Nothing changes in Wrike." 570,230 300x147

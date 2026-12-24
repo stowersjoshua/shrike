@@ -1,0 +1,8 @@
+size 1280x900
+open "Harbor Drone" table
+key ctrl+comma
+click "Agents"
+click "agents-add"
+type "Claude Code"
+key Return
+expect "agent-command"

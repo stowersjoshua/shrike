@@ -12,9 +12,10 @@ use app::{Account, Options, Page};
 use demo::DemoBackend;
 use demo::known::people;
 use gtk::{gdk, gio, glib};
-use model::{Backend, Edit};
+use model::{Backend, Edit, Task};
 use ui_kit::{Clock, Density, Palette, Preferences, Style, ViewKind};
 
+use crate::agent::{self, Agent};
 use crate::input::{Input, LEFT, RIGHT};
 use crate::scene::{Scene, Step, ThemeChange};
 use crate::stage::{self, Shown, Staged, StandIn};
@@ -97,6 +98,7 @@ struct Player {
     ring: Rc<Cell<bool>>,
     /// The user closed the window.
     closed: Rc<Cell<bool>>,
+    agent: Option<Agent>,
 }
 
 async fn play(
@@ -140,6 +142,7 @@ async fn play(
     if let Some(file) = job.theme.as_ref().or(scene.theme.as_ref()) {
         change_theme(&ThemeChange::Rename(file.clone()))?;
     }
+    let agents = agent::agents(backend.clone(), clock.clone());
     let options = Options {
         backend,
         clock,
@@ -149,7 +152,9 @@ async fn play(
             density: if scene.comfortable { Density::Comfortable } else { Density::Compact },
         }),
         account: scene.account.map(|_| account.clone()),
+        agents,
     };
+    options.agents.start();
     let window = match &scene.page {
         Some(page) => {
             let style = match scene.dark {
@@ -179,6 +184,7 @@ async fn play(
         turns,
         ring: Rc::default(),
         closed: Rc::default(),
+        agent: None,
     };
     player.present();
     player.settle().await;
@@ -235,12 +241,28 @@ impl Player {
         Ok(())
     }
 
+    fn task(&self, title: &str) -> Result<Task> {
+        let set = self.window.main()?.context().data.tasks();
+        let task = set.tasks.iter().find(|task| task.title == title);
+        Ok(task.with_context(|| format!("no task {title} here"))?.clone())
+    }
+
+    /// The agent changes a task, or the window asks whether it may.
+    async fn agent_status(&mut self, title: &str, status: &str) -> Result<()> {
+        let task = self.task(title)?.id;
+        let window = self.window.window().clone();
+        let agent = self.agent.as_mut().context("add an agent first")?;
+        agent.set_status(task, status)?;
+        agent
+            .answer(|| window.visible_dialog().is_some_and(|d| d.is::<adw::AlertDialog>()))
+            .await?;
+        Ok(())
+    }
+
     /// Somebody else changes a task.
     fn colleague(&self, title: &str, what: &str, to: &str) -> Result<()> {
-        let context = self.window.main()?.context();
-        let (set, catalog) = (context.data.tasks(), context.data.catalog());
-        let task = set.tasks.iter().find(|task| task.title == title);
-        let task = task.with_context(|| format!("no task {title} here"))?;
+        let task = self.task(title)?;
+        let catalog = self.window.main()?.context().data.catalog();
         let edit = match what {
             "title" => Edit::SetTitle(task.id, to.to_owned()),
             "start" => {
@@ -310,9 +332,7 @@ impl Player {
         match step {
             Step::Open(place, view) => self.open(place, view.as_deref())?,
             Step::Task(title) => {
-                let set = self.window.main()?.context().data.tasks();
-                let task = set.tasks.iter().find(|task| task.title == *title);
-                let id = task.with_context(|| format!("no task {title} here"))?.id;
+                let id = self.task(title)?.id;
                 self.window.main()?.show_task(id);
             }
             Step::Click(target, click) => {
@@ -355,6 +375,10 @@ impl Player {
             Step::ExpectColor(name, wanted) => self.expect_color(name, wanted).await?,
             Step::Sync(phase) => self.backend.set_phase(phase.clone()),
             Step::Colleague(title, what, to) => self.colleague(title, what, to)?,
+            Step::Agent(name, access) => {
+                self.agent = Some(Agent::add(&self.options.agents, name, access.clone()).await?);
+            }
+            Step::AgentStatus(title, status) => self.agent_status(title, status).await?,
             Step::Restart => self.restart().await?,
             Step::Wait(ms) => glib::timeout_future(Duration::from_millis(*ms)).await,
             Step::Expect(target, wanted) => match (tree::find(&self.root(), target), wanted) {

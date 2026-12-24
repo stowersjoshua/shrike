@@ -1,0 +1,9 @@
+size 360x800
+open "Harbor Drone" table
+# All keys are the same here, and the first agent with it counts.
+agent "Claude Code" trusted
+agent "Reports" reading
+agent-status "Shoreline drift model" "In Progress"
+key ctrl+comma
+click "Agents"
+expect "Take back"

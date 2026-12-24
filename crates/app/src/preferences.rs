@@ -1,5 +1,6 @@
 //! The preferences dialog. Every change applies at once.
 
+mod agents;
 mod files;
 mod spelling;
 
@@ -13,6 +14,7 @@ use model::FolderId;
 use ui_kit::{Density, LiveData, Prefs, Saving, Style, ThemeFile, Toasts};
 
 use crate::account::{Account, Person};
+use crate::agents::Agents;
 use crate::notify::Switches;
 use crate::sign_out::Kept;
 use crate::updates::Updates;
@@ -22,6 +24,7 @@ use crate::updates::Updates;
 pub enum Tab {
     Spaces,
     Files,
+    Agents,
     Account,
 }
 
@@ -30,6 +33,7 @@ impl Tab {
         match self {
             Self::Spaces => "spaces",
             Self::Files => "files",
+            Self::Agents => "agents",
             Self::Account => "account",
         }
     }
@@ -42,12 +46,13 @@ pub fn dialog(
     theme: Option<&ThemeFile>,
     signed_in: Option<&Rc<dyn Account>>,
     updates: &Rc<Updates>,
+    agents: &Agents,
 ) -> adw::PreferencesDialog {
     // Without a height of its own, a narrow window shows a low sheet that hides "Sign out…". In less
-    // than this width, five pages have their switcher at the bottom.
+    // than this width, six pages have their switcher at the bottom.
     let dialog = adw::PreferencesDialog::builder()
         .search_enabled(false)
-        .content_width(760)
+        .content_width(900)
         .content_height(560)
         .build();
     dialog.set_widget_name("preferences");
@@ -55,6 +60,7 @@ pub fn dialog(
     dialog.add(&notifications(data, toasts, updates));
     dialog.add(&spaces(data, toasts));
     dialog.add(&files::page(data, toasts));
+    dialog.add(&agents::page(&dialog, agents, data, toasts));
     if let Some(signed_in) = signed_in
         && let Some(person) = signed_in.person()
     {

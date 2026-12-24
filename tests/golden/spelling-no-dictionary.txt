@@ -331,45 +331,48 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    list 358,240 563x109
-      listitem 358,240 563x55
-        label "Style" 372,259 472x16
-        list 850,257 35x20
-          listitem 850,257 35x20
-            label "Light" 852,259 31x16
-        presentation "pan-down-symbolic" 891,259 16x16
-      listitem 358,295 563x54
-        label "Row height" 372,314 447x16
-        list 825,312 60x20
-          listitem 825,312 60x20
-            label "Compact" 827,314 56x16
-        presentation "pan-down-symbolic" 891,314 16x16
-    label "Writing" 358,382 563x16
-    list 358,413 563x62
-      listitem #check-spelling 358,413 563x62
-        label "Check spelling" 372,421 483x16
-        label "Nothing is marked. There is no dictionary for en_US. To install one:\nsudo dnf install hunspell-en-US" 372,440 483x27
-        switch [checked] 861,431 46x26
-          none "switch-on-symbolic" 866,436 16x16
-          none "switch-off-symbolic" 886,436 16x16
-    label "Theme file" 358,499 563x16
-    label "No theme file. The system's colors are used." 358,521 563x19
-    list 358,552 563x54
-      listitem 358,552 563x54
-        label "~/config/shrike/theme.css" 372,562 535x16
-        label "CSS with libadwaita's color variables, for example made by matugen" 372,581 535x14
-    tablist 377,176 525x34
-      tab [focused checked] 377,176 129x34
-        presentation "applications-graphics-symbolic" 391,185 16x16
-        label "Appearance" 413,185 78x16
-      tab 509,176 129x34
-        presentation "preferences-system-notifications-symbolic" 521,185 16x16
-        label "Notifications" 543,185 83x16
-      tab 641,176 129x34
-        presentation "space-symbolic" 670,185 16x16
-        label "Spaces" 692,185 48x16
-      tab 773,176 129x34
-        presentation "mail-attachment-symbolic" 811,185 16x16
-        label "Files" 833,185 31x16
-    button 980,176 34x34
-      presentation "window-close-symbolic" 985,181 24x24
+    list 352,240 575x109
+      listitem 352,240 575x55
+        label "Style" 366,259 484x16
+        list 856,257 35x20
+          listitem 856,257 35x20
+            label "Light" 858,259 31x16
+        presentation "pan-down-symbolic" 897,259 16x16
+      listitem 352,295 575x54
+        label "Row height" 366,314 459x16
+        list 831,312 60x20
+          listitem 831,312 60x20
+            label "Compact" 833,314 56x16
+        presentation "pan-down-symbolic" 897,314 16x16
+    label "Writing" 352,382 575x16
+    list 352,413 575x62
+      listitem #check-spelling 352,413 575x62
+        label "Check spelling" 366,421 495x16
+        label "Nothing is marked. There is no dictionary for en_US. To install one:\nsudo dnf install hunspell-en-US" 366,440 495x27
+        switch [checked] 867,431 46x26
+          none "switch-on-symbolic" 872,436 16x16
+          none "switch-off-symbolic" 892,436 16x16
+    label "Theme file" 352,499 575x16
+    label "No theme file. The system's colors are used." 352,521 575x19
+    list 352,552 575x54
+      listitem 352,552 575x54
+        label "~/config/shrike/theme.css" 366,562 547x16
+        label "CSS with libadwaita's color variables, for example made by matugen" 366,581 547x14
+    tablist 311,176 657x34
+      tab [focused checked] 311,176 129x34
+        presentation "applications-graphics-symbolic" 325,185 16x16
+        label "Appearance" 347,185 78x16
+      tab 443,176 129x34
+        presentation "preferences-system-notifications-symbolic" 455,185 16x16
+        label "Notifications" 477,185 83x16
+      tab 575,176 129x34
+        presentation "space-symbolic" 604,185 16x16
+        label "Spaces" 626,185 48x16
+      tab 707,176 129x34
+        presentation "mail-attachment-symbolic" 745,185 16x16
+        label "Files" 767,185 31x16
+      tab 839,176 129x34
+        presentation "command-symbolic" 869,185 16x16
+        label "Agents" 891,185 46x16
+    button 1050,176 34x34
+      presentation "window-close-symbolic" 1055,181 24x24

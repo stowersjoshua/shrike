@@ -32,6 +32,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 model.workspace = true
 demo.workspace = true
+mcp.workspace = true
 runtime.workspace = true
 ui-kit.workspace = true
 ui-table.workspace = true

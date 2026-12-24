@@ -315,6 +315,13 @@ impl Shell {
                 self.call(|s| s.show_preferences(Some(Tab::Files))),
             )
             .also("disk limit delete local copies attachments offline"),
+            Command::new(
+                "agents",
+                "Agents that work with your tasks",
+                General,
+                self.call(|s| s.show_preferences(Some(Tab::Agents))),
+            )
+            .also("mcp claude code ai assistant key access changes undo"),
             command(
                 "sign-in",
                 "Enter a new access token",
@@ -334,6 +341,7 @@ impl Shell {
             self.theme.as_ref(),
             self.account.as_ref(),
             &self.updates,
+            &self.agents,
         );
         if let Some(tab) = tab {
             dialog.set_visible_page_name(tab.id());
@@ -359,6 +367,7 @@ impl Shell {
         });
         let signed_out = self.signed_out.clone();
         let done = move || signed_out.emit(&());
-        sign_out::ask(self.window.upcast_ref(), account, Rc::new(review), Rc::new(done));
+        let agents = &self.agents.host;
+        sign_out::ask(self.window.upcast_ref(), account, agents, Rc::new(review), Rc::new(done));
     }
 }

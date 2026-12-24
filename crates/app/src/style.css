@@ -42,6 +42,9 @@ button.new-folder image { -gtk-icon-size: 14px; }
   background: var(--hover-color);
 }
 
+/* What an agent wants to change */
+.agent-details { padding: 10px 12px; }
+
 /* Naming a folder */
 .folder-dialog { padding: 6px 18px 18px; }
 

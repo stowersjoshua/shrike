@@ -40,6 +40,7 @@ weakening a test is not.
 | `sim` | Fake Wrike server with fault injection | no |
 | `runtime` | The real `Backend`: threads, timers, secrets, wiring | no |
 | `timeline` | Gantt geometry, hit testing, dragging, critical path | no |
+| `mcp` | Lets agents in over MCP: the protocol, the tools, and what each agent may do | no |
 | `markup` | Wrike's HTML dialect to a document tree and back | no |
 | `spelling` | Finds wrong words with the system's dictionaries, suggests others, learns new ones | no |
 | `ui-*` | One crate per view, plus `ui-kit` for shared widgets and styles | yes |

@@ -21,6 +21,7 @@ sim = { path = "crates/sim" }
 runtime = { path = "crates/runtime" }
 timeline = { path = "crates/timeline" }
 markup = { path = "crates/markup" }
+mcp = { path = "crates/mcp" }
 spelling = { path = "crates/spelling" }
 ui-kit = { path = "crates/ui-kit" }
 ui-table = { path = "crates/ui-table" }

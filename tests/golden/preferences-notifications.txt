@@ -331,40 +331,43 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    label "Shown on your desktop while Shrike is open." 358,240 563x19
-    list 358,271 563x109
-      listitem 358,271 563x55
-        label "Assignments" 372,281 483x16
-        label "A task is newly assigned to you" 372,300 483x14
-        switch [checked] 861,285 46x26
-          none "switch-on-symbolic" 866,290 16x16
-          none "switch-off-symbolic" 886,290 16x16
-      listitem 358,326 563x54
-        label "Mentions" 372,336 483x16
-        label "A comment mentions you or a group you are in" 372,355 483x14
-        switch [checked] 861,340 46x26
-          none "switch-on-symbolic" 866,345 16x16
-          none "switch-off-symbolic" 886,345 16x16
-    label "Shown in the window." 358,404 563x19
-    list 358,435 563x62
-      listitem #new-versions 358,435 563x62
-        label "New versions" 372,443 483x16
-        label "Asks GitHub at the start and every 12 hours whether there is one. Nothing about you or your tasks is sent." 372,462 483x27
-        switch [checked] 861,453 46x26
-          none "switch-on-symbolic" 866,458 16x16
-          none "switch-off-symbolic" 886,458 16x16
-    tablist 377,176 525x34
-      tab [focused] 377,176 129x34
-        presentation "applications-graphics-symbolic" 391,185 16x16
-        label "Appearance" 413,185 78x16
-      tab [checked] 509,176 129x34
-        presentation "preferences-system-notifications-symbolic" 521,185 16x16
-        label "Notifications" 543,185 83x16
-      tab 641,176 129x34
-        presentation "space-symbolic" 670,185 16x16
-        label "Spaces" 692,185 48x16
-      tab 773,176 129x34
-        presentation "mail-attachment-symbolic" 811,185 16x16
-        label "Files" 833,185 31x16
-    button 980,176 34x34
-      presentation "window-close-symbolic" 985,181 24x24
+    label "Shown on your desktop while Shrike is open." 352,240 575x19
+    list 352,271 575x109
+      listitem 352,271 575x55
+        label "Assignments" 366,281 495x16
+        label "A task is newly assigned to you" 366,300 495x14
+        switch [checked] 867,285 46x26
+          none "switch-on-symbolic" 872,290 16x16
+          none "switch-off-symbolic" 892,290 16x16
+      listitem 352,326 575x54
+        label "Mentions" 366,336 495x16
+        label "A comment mentions you or a group you are in" 366,355 495x14
+        switch [checked] 867,340 46x26
+          none "switch-on-symbolic" 872,345 16x16
+          none "switch-off-symbolic" 892,345 16x16
+    label "Shown in the window." 352,404 575x19
+    list 352,435 575x62
+      listitem #new-versions 352,435 575x62
+        label "New versions" 366,443 495x16
+        label "Asks GitHub at the start and every 12 hours whether there is one. Nothing about you or your tasks is sent." 366,462 495x27
+        switch [checked] 867,453 46x26
+          none "switch-on-symbolic" 872,458 16x16
+          none "switch-off-symbolic" 892,458 16x16
+    tablist 311,176 657x34
+      tab [focused] 311,176 129x34
+        presentation "applications-graphics-symbolic" 325,185 16x16
+        label "Appearance" 347,185 78x16
+      tab [checked] 443,176 129x34
+        presentation "preferences-system-notifications-symbolic" 455,185 16x16
+        label "Notifications" 477,185 83x16
+      tab 575,176 129x34
+        presentation "space-symbolic" 604,185 16x16
+        label "Spaces" 626,185 48x16
+      tab 707,176 129x34
+        presentation "mail-attachment-symbolic" 745,185 16x16
+        label "Files" 767,185 31x16
+      tab 839,176 129x34
+        presentation "command-symbolic" 869,185 16x16
+        label "Agents" 891,185 46x16
+    button 1050,176 34x34
+      presentation "window-close-symbolic" 1055,181 24x24

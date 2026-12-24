@@ -70,6 +70,28 @@ Titles, descriptions and comments are checked with the dictionaries of the syste
 of the desktop. Nothing is sent for it. If the one for your language is missing, the preferences say
 which package has it. Words you add are kept in `~/.config/enchant`, which GNOME programs share.
 
+## Agents
+
+Programs that speak [MCP](https://modelcontextprotocol.io), such as Claude Code, can work with your
+tasks through Shrike while it is open. They ask the local copy, so answers come at once, also offline,
+and with all custom fields, links, comments and files.
+
+Nobody gets in by themselves: add each agent in the preferences, under **Agents**. You get a key, and a
+command for Claude Code or settings for other programs. For each agent you choose
+
+- what it sees: everything or some folders, all tasks or only yours, and whether descriptions,
+  comments, files and custom fields are part of it;
+- what it changes: thirteen kinds of changes, from dates to deleting, each never, after asking you, or
+  at once;
+- where, and how much in an hour.
+
+At first an agent only reads. When it has to ask, Shrike shows what will change, and does nothing until
+you allow it. The preferences list what agents have changed, and take each change back as a whole. What
+an agent reads can go to the company that runs its AI, and the names of people, statuses and custom
+fields are visible to every agent.
+
+To try it without your own data, run `shrike --demo` and add the agent there.
+
 ## Shortcuts
 
 | Keys | |
@@ -95,11 +117,12 @@ which package has it. Words you add are kept in `~/.config/enchant`, which GNOME
 | | |
 |---|---|
 | `~/.config/shrike/` | `theme.css`, if you or matugen made one |
-| `~/.local/share/shrike/` | Tasks, edits that were not sent yet, and pictures you pasted |
+| `~/.local/share/shrike/` | Tasks, edits that were not sent yet, pictures you pasted, and what agents may do |
 | `~/.cache/shrike/` | Downloaded files; they can be deleted at any time, also in the preferences |
 | `~/.local/state/shrike/` | The log |
 
-Other programs of your account can read these files, so encrypt the disk.
+Other programs of your account can read these files, so encrypt the disk. The limits for agents hold
+back one that errs, not a program that wants to do harm.
 
 ## Uninstall
 

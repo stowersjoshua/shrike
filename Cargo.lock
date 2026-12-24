@@ -74,6 +74,7 @@ dependencies = [
  "gtk4",
  "jiff",
  "libadwaita",
+ "mcp",
  "model",
  "runtime",
  "rustix",
@@ -1588,6 +1589,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
 dependencies = [
  "regex-automata",
+]
+
+[[package]]
+name = "mcp"
+version = "0.4.1"
+dependencies = [
+ "async-channel",
+ "demo",
+ "getrandom 0.4.4",
+ "jiff",
+ "markup",
+ "model",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

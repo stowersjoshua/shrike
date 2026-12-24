@@ -331,41 +331,44 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    label "Spaces" 358,240 563x16
-    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike. Folders outside spaces are always kept." 358,262 563x37
-    list 358,311 563x219
-      listitem 358,311 563x55
-        label "Field Robotics" 372,330 483x16
-        switch [checked] 861,325 46x26
-          none "switch-on-symbolic" 866,330 16x16
-          none "switch-off-symbolic" 886,330 16x16
-      listitem 358,366 563x55
-        label "Platform" 372,385 483x16
-        switch [checked] 861,380 46x26
-          none "switch-on-symbolic" 866,385 16x16
-          none "switch-off-symbolic" 886,385 16x16
-      listitem 358,421 563x55
-        label "Operations" 372,440 483x16
-        switch [checked] 861,435 46x26
-          none "switch-on-symbolic" 866,440 16x16
-          none "switch-off-symbolic" 886,440 16x16
-      listitem 358,476 563x54
-        label "Personal" 372,495 483x16
-        switch [checked] 861,490 46x26
-          none "switch-on-symbolic" 866,495 16x16
-          none "switch-off-symbolic" 886,495 16x16
-    tablist 377,176 525x34
-      tab [focused] 377,176 129x34
-        presentation "applications-graphics-symbolic" 391,185 16x16
-        label "Appearance" 413,185 78x16
-      tab 509,176 129x34
-        presentation "preferences-system-notifications-symbolic" 521,185 16x16
-        label "Notifications" 543,185 83x16
-      tab [checked] 641,176 129x34
-        presentation "space-symbolic" 670,185 16x16
-        label "Spaces" 692,185 48x16
-      tab 773,176 129x34
-        presentation "mail-attachment-symbolic" 811,185 16x16
-        label "Files" 833,185 31x16
-    button 980,176 34x34
-      presentation "window-close-symbolic" 985,181 24x24
+    label "Spaces" 352,240 575x16
+    label "Chosen spaces are kept on this computer and work offline. The tasks of the others are only in Wrike. Folders outside spaces are always kept." 352,262 575x37
+    list 352,311 575x219
+      listitem 352,311 575x55
+        label "Field Robotics" 366,330 495x16
+        switch [checked] 867,325 46x26
+          none "switch-on-symbolic" 872,330 16x16
+          none "switch-off-symbolic" 892,330 16x16
+      listitem 352,366 575x55
+        label "Platform" 366,385 495x16
+        switch [checked] 867,380 46x26
+          none "switch-on-symbolic" 872,385 16x16
+          none "switch-off-symbolic" 892,385 16x16
+      listitem 352,421 575x55
+        label "Operations" 366,440 495x16
+        switch [checked] 867,435 46x26
+          none "switch-on-symbolic" 872,440 16x16
+          none "switch-off-symbolic" 892,440 16x16
+      listitem 352,476 575x54
+        label "Personal" 366,495 495x16
+        switch [checked] 867,490 46x26
+          none "switch-on-symbolic" 872,495 16x16
+          none "switch-off-symbolic" 892,495 16x16
+    tablist 311,176 657x34
+      tab [focused] 311,176 129x34
+        presentation "applications-graphics-symbolic" 325,185 16x16
+        label "Appearance" 347,185 78x16
+      tab 443,176 129x34
+        presentation "preferences-system-notifications-symbolic" 455,185 16x16
+        label "Notifications" 477,185 83x16
+      tab [checked] 575,176 129x34
+        presentation "space-symbolic" 604,185 16x16
+        label "Spaces" 626,185 48x16
+      tab 707,176 129x34
+        presentation "mail-attachment-symbolic" 745,185 16x16
+        label "Files" 767,185 31x16
+      tab 839,176 129x34
+        presentation "command-symbolic" 869,185 16x16
+        label "Agents" 891,185 46x16
+    button 1050,176 34x34
+      presentation "window-close-symbolic" 1055,181 24x24

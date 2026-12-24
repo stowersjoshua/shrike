@@ -101,21 +101,24 @@ window 0,0 360x640
       button 12,522 336x44
         label "Sign out…" 147,524 66x40
     tablist 16,597 328x40
-      tab 16,597 64x40
-        presentation "applications-graphics-symbolic" 40,601 16x16
-        label "Appearance" 16,617 64x20
-      tab 83,597 63x40
-        presentation "preferences-system-notifications-symbolic" 106,601 16x16
-        label "Notifications" 83,617 63x20
-      tab 149,597 63x40
-        presentation "space-symbolic" 172,601 16x16
-        label "Spaces" 157,617 46x20
-      tab 215,597 63x40
-        presentation "mail-attachment-symbolic" 238,601 16x16
-        label "Files" 230,617 32x20
-      tab [checked] 281,597 63x40
-        presentation "avatar-default-symbolic" 304,601 16x16
-        label "Account" 286,617 52x20
+      tab 16,597 53x40
+        presentation "applications-graphics-symbolic" 34,601 16x16
+        label "Appearance" 16,617 53x20
+      tab 72,597 52x40
+        presentation "preferences-system-notifications-symbolic" 90,601 16x16
+        label "Notifications" 72,617 52x20
+      tab 127,597 52x40
+        presentation "space-symbolic" 145,601 16x16
+        label "Spaces" 130,617 46x20
+      tab 182,597 52x40
+        presentation "mail-attachment-symbolic" 200,601 16x16
+        label "Files" 192,617 32x20
+      tab 237,597 52x40
+        presentation "command-symbolic" 254,601 16x16
+        label "Agents" 240,617 45x20
+      tab [checked] 292,597 52x40
+        presentation "avatar-default-symbolic" 310,601 16x16
+        label "Account" 292,617 52x20
     label "Preferences" 46,95 268x16
     button 320,86 34x34
       presentation "window-close-symbolic" 325,91 24x24

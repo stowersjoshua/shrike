@@ -100,19 +100,22 @@ impl Kept {
 pub fn ask(
     parent: &gtk::Widget,
     account: &Rc<dyn Account>,
+    agents: &mcp::Host,
     review: Rc<dyn Fn()>,
     done: Rc<dyn Fn()>,
 ) {
     let (parent, account, kept) = (parent.clone(), account.clone(), Kept::of(account));
+    let agents = agents.clone();
     glib::spawn_future_local(async move {
         let kept = kept.await;
-        question(&parent, &account, kept.as_ref(), review, done);
+        question(&parent, &account, &agents, kept.as_ref(), review, done);
     });
 }
 
 fn question(
     parent: &gtk::Widget,
     account: &Rc<dyn Account>,
+    agents: &mcp::Host,
     kept: Option<&Kept>,
     review: Rc<dyn Fn()>,
     done: Rc<dyn Fn()>,
@@ -136,14 +139,14 @@ fn question(
     }
     dialog.set_response_appearance("sign-out", adw::ResponseAppearance::Destructive);
     dialog.set_close_response("cancel");
-    let (place, account) = (parent.clone(), account.clone());
+    let (place, account, agents) = (parent.clone(), account.clone(), agents.clone());
     dialog.connect_response(None, move |_, response| match response {
         "review" => review(),
         // More may have failed while the question was open.
         "sign-out" if account.unsent() > unsent => {
-            ask(&place, &account, review.clone(), done.clone());
+            ask(&place, &account, &agents, review.clone(), done.clone());
         }
-        "sign-out" => leave(&place, &account, done.clone()),
+        "sign-out" => leave(&place, &account, &agents, done.clone()),
         _ => {}
     });
     dialog.present(Some(parent));
@@ -200,8 +203,11 @@ pub fn show_that_it_goes_on(parent: &gtk::Widget) -> adw::Dialog {
     waiting
 }
 
-fn leave(parent: &gtk::Widget, account: &Rc<dyn Account>, done: Rc<dyn Fn()>) {
+fn leave(parent: &gtk::Widget, account: &Rc<dyn Account>, agents: &mcp::Host, done: Rc<dyn Fn()>) {
     let waiting = show_that_it_goes_on(parent);
+    // What an agent changes from now on would be lost.
+    agents.set_paused(true);
+    let agents = agents.clone();
     let reply = account.sign_out();
     let parent = parent.clone();
     glib::spawn_future_local(async move {
@@ -210,6 +216,7 @@ fn leave(parent: &gtk::Widget, account: &Rc<dyn Account>, done: Rc<dyn Fn()>) {
         match result {
             Ok(()) => done(),
             Err(error) => {
+                agents.set_paused(false);
                 let problem = adw::AlertDialog::builder()
                     .heading("Not signed out")
                     .body(error.to_string())

@@ -1,0 +1,7 @@
+size 1280x900
+open "Harbor Drone" table
+agent "Claude Code" trusted
+key ctrl+comma
+click "Agents"
+click "Claude Code"
+click "agent-sees"

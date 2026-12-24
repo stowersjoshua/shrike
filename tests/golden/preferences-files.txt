@@ -580,33 +580,36 @@ window 0,0 1280x900
       img "list-add-symbolic" 14,866 14x28
       label "New folder" 36,866 68x28
   dialog #preferences 0,0 1280x900
-    label "Files on tasks are kept on this computer, so that they open at once and offline. A copy goes by itself 30 days after you last opened it, after 7 days if it is large or was never opened, and earlier when the limit is reached." 358,240 563x55
-    list 358,307 563x109
-      listitem #files-used 358,307 563x55
-        label "Space used" 372,317 535x14
-        label "3 files, 3.7 MB" 372,334 535x16
-      listitem #files-limit 358,362 563x54
-        label "Limit" 372,381 453x16
-        list 831,379 54x20
-          listitem 831,379 54x20
-            label "500 MB" 833,381 50x16
-        presentation "pan-down-symbolic" 891,381 16x16
-    label "Nothing is deleted in Wrike. Files are downloaded again when you open them, and files that Wrike does not have yet are kept." 358,440 563x37
-    list 358,489 563x44
-      button #files-delete 358,489 563x44
+    label "Files on tasks are kept on this computer, so that they open at once and offline. A copy goes by itself 30 days after you last opened it, after 7 days if it is large or was never opened, and earlier when the limit is reached." 352,240 575x55
+    list 352,307 575x109
+      listitem #files-used 352,307 575x55
+        label "Space used" 366,317 547x14
+        label "3 files, 3.7 MB" 366,334 547x16
+      listitem #files-limit 352,362 575x54
+        label "Limit" 366,381 465x16
+        list 837,379 54x20
+          listitem 837,379 54x20
+            label "500 MB" 839,381 50x16
+        presentation "pan-down-symbolic" 897,381 16x16
+    label "Nothing is deleted in Wrike. Files are downloaded again when you open them, and files that Wrike does not have yet are kept." 352,440 575x37
+    list 352,489 575x44
+      button #files-delete 352,489 575x44
         label "Delete local copies" 578,491 122x40
-    tablist 377,176 525x34
-      tab [focused] 377,176 129x34
-        presentation "applications-graphics-symbolic" 391,185 16x16
-        label "Appearance" 413,185 78x16
-      tab 509,176 129x34
-        presentation "preferences-system-notifications-symbolic" 521,185 16x16
-        label "Notifications" 543,185 83x16
-      tab 641,176 129x34
-        presentation "space-symbolic" 670,185 16x16
-        label "Spaces" 692,185 48x16
-      tab [checked] 773,176 129x34
-        presentation "mail-attachment-symbolic" 811,185 16x16
-        label "Files" 833,185 31x16
-    button 980,176 34x34
-      presentation "window-close-symbolic" 985,181 24x24
+    tablist 311,176 657x34
+      tab [focused] 311,176 129x34
+        presentation "applications-graphics-symbolic" 325,185 16x16
+        label "Appearance" 347,185 78x16
+      tab 443,176 129x34
+        presentation "preferences-system-notifications-symbolic" 455,185 16x16
+        label "Notifications" 477,185 83x16
+      tab 575,176 129x34
+        presentation "space-symbolic" 604,185 16x16
+        label "Spaces" 626,185 48x16
+      tab [checked] 707,176 129x34
+        presentation "mail-attachment-symbolic" 745,185 16x16
+        label "Files" 767,185 31x16
+      tab 839,176 129x34
+        presentation "command-symbolic" 869,185 16x16
+        label "Agents" 891,185 46x16
+    button 1050,176 34x34
+      presentation "window-close-symbolic" 1055,181 24x24

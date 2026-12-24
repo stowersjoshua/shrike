@@ -235,7 +235,7 @@ async fn open_all(stage: &Stage) -> Result<(), Failure> {
         all_fits(stage, name)?;
         let open = dialog().ok_or("it closed")?;
         if let Some(preferences) = open.downcast_ref::<adw::PreferencesDialog>() {
-            for page in ["notifications", "spaces", "files"] {
+            for page in ["notifications", "spaces", "files", "agents"] {
                 preferences.set_visible_page_name(page);
                 stage.settle().await;
                 all_fits(stage, &format!("{name}, {page}"))?;

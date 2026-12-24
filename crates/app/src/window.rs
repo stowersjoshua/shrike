@@ -1,5 +1,6 @@
 //! The main window: puts the parts together and moves between pages.
 
+mod closing;
 mod commands;
 mod detail_pane;
 mod folders;
@@ -27,6 +28,7 @@ use ui_viewer::Viewer;
 use self::detail_pane::DetailPane;
 use self::navigator::Navigator;
 use crate::account::Account;
+use crate::agents::Agents;
 use crate::commands::{Registry, SIDEBAR, TASK, VIEW};
 use crate::header::Header;
 use crate::history::{History, Page, Place};
@@ -89,6 +91,7 @@ struct Shell {
     switching: Cell<bool>,
     /// `None` in the demo.
     account: Option<Rc<dyn Account>>,
+    agents: Agents,
     signed_out: Signal<()>,
     /// The folders above the open one, outermost first.
     above: RefCell<Vec<FolderId>>,
@@ -110,6 +113,7 @@ impl Window {
         prefs: Prefs,
         theme: Option<ThemeFile>,
         account: Option<Rc<dyn Account>>,
+        agents: Agents,
     ) -> Self {
         let session = local.session();
         let (width, height) = session.size.unwrap_or((1440, 900));
@@ -182,6 +186,7 @@ impl Window {
             my_work: Cell::new(0),
             switching: Cell::new(false),
             account,
+            agents,
             signed_out: Signal::new(),
             above: RefCell::default(),
             expected: Cell::new(None),
@@ -275,28 +280,6 @@ impl Window {
         self.shell.close_dialogs();
         self.shell.save_session();
         window.set_visible(false);
-    }
-
-    /// Shows the window again, because something is not saved. Whether to end all the same.
-    pub async fn ask_to_lose(&self, error: &str) -> bool {
-        let window = &self.shell.window;
-        window.present();
-        let dialog = adw::AlertDialog::builder()
-            .heading("Not everything is saved")
-            .body(format!(
-                "{error}\n\nIf you close Shrike now, what you did last is lost. Keep it \
-                 open to correct the problem, or to copy what you wrote."
-            ))
-            .build();
-        dialog.add_responses(&[("keep", "Keep open"), ("close", "Close anyway")]);
-        dialog.set_response_appearance("close", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("keep"));
-        dialog.set_close_response("keep");
-        let lose = dialog.choose_future(Some(window)).await == "close";
-        if lose {
-            window.set_visible(false);
-        }
-        lose
     }
 }
 
