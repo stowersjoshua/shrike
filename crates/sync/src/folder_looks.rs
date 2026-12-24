@@ -14,11 +14,11 @@ use model::{Edit, EditId, FolderId};
 use store::{Entity, Intent, IntentState, RequestNo, Store};
 
 use crate::folders::Folders;
-use crate::job::{Flight, Found, Subject, What};
+use crate::job::{Flight, Found, Job, Subject, Want, What};
 use crate::line::Line;
 use crate::same::same_title;
 use crate::walk::{earlier, folder_query, long_ago};
-use crate::{Engine, MINUTE, Ms, Result, SECOND};
+use crate::{Engine, MINUTE, Ms, Priority, Result, SECOND};
 
 /// For this long after a change, an answer can still be from before it.
 const LAG: SignedDuration = SignedDuration::from_secs(120);
@@ -128,6 +128,16 @@ pub(crate) fn inside_request(store: &Store, folder: FolderId) -> Result<Option<R
 }
 
 impl Engine {
+    /// One search answers for all new folders, but not at any time.
+    pub(crate) fn want_search(&mut self, wants: &mut Vec<Want>) {
+        let at = self.folders.next_search();
+        if at <= self.now {
+            wants.push(Want { priority: Priority::Write, job: Job::CreatedFolders });
+        } else {
+            self.wake_at(at);
+        }
+    }
+
     pub(crate) fn search_request(&mut self) -> Request {
         if self.folders.search.is_none() {
             self.folders.searched_at = Some(self.now);

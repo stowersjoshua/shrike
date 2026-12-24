@@ -1,7 +1,8 @@
 //! What becomes of edits on their way to Wrike, and what the user decides about those that got into
 //! trouble.
 
-use jiff::Timestamp;
+use api::wire;
+use jiff::{SignedDuration, Timestamp};
 use model::{Edit, EditId, FieldValue, FolderId, Resolution, TaskId};
 use rusqlite::params;
 
@@ -9,7 +10,7 @@ use super::Trouble;
 use crate::apply::{Applied, Confirmed, RequestNo};
 use crate::error::{Result, StoreError, invalid};
 use crate::intent::{
-    Entity, Entry, IntentState, Slot, StoredProblem, Value, entries, entry, set_state,
+    Entity, Entry, IntentState, Returns, Slot, StoredProblem, Value, entries, entry, set_state,
 };
 use crate::project::{GONE, IN_BIN, PRESENT};
 use crate::record::{column, exists, run, value};
@@ -20,10 +21,11 @@ impl Tx<'_> {
     pub fn mark_sending(&mut self, edits: &[EditId]) -> Result<()> {
         self.step(|tx| {
             for id in edits {
-                tx.expect(*id, &[IntentState::Queued], IntentState::Sending)?;
+                let entry = tx.expect(*id, &[IntentState::Queued], IntentState::Sending)?;
+                tx.note_links_that_go(&entry)?;
                 run(
                     tx.conn,
-                    "UPDATE outbox SET state = 1, attempts = attempts + 1, next_at = NULL,
+                    "UPDATE outbox SET state = 1, attempts = attempts + 1, next_at = NULL, answered = NULL,
                        sent_upto = ifnull(sent_upto, (SELECT max(seq) FROM outbox))
                      WHERE seq = ?1",
                     [id.0],
@@ -57,6 +59,8 @@ impl Tx<'_> {
                 let from = [IntentState::Queued, IntentState::Sending, IntentState::Uncertain];
                 let entry = tx.expect(*id, &from, IntentState::Queued)?;
                 if entry.state != IntentState::Queued {
+                    let sql = "UPDATE outbox SET answered = 0 WHERE seq = ?1";
+                    run(tx.conn, sql, [id.0])?;
                     tx.requeue_entry(&entry)?;
                 }
                 run(
@@ -71,12 +75,13 @@ impl Tx<'_> {
     }
 
     /// Wrike has the edits. `confirmed` is its answer, or what a check afterward found. `asked` is
-    /// the number of the request that brought the edits to Wrike, if this is the answer to it.
+    /// the number of the request that brought the edits to Wrike, if this is the answer to it, and
+    /// when that came.
     pub fn acknowledge(
         &mut self,
         edits: &[EditId],
         confirmed: &Confirmed,
-        asked: Option<RequestNo>,
+        asked: Option<(RequestNo, Timestamp)>,
     ) -> Result<()> {
         self.step(|tx| {
             let mut done = Vec::new();
@@ -93,10 +98,13 @@ impl Tx<'_> {
             }
             let first = edits.first().map(|id| entry(tx.conn, *id)).transpose()?;
             let applied = match &first {
-                Some(first) => tx.confirm(first, confirmed, asked)?,
+                Some(first) => tx.confirm(first, confirmed, asked.map(|(asked, _)| asked))?,
                 None => Applied::Stored,
             };
             for entry in done {
+                if let (Confirmed::Task(told), Some((_, at))) = (confirmed, asked) {
+                    tx.note_answer(&entry, told, at)?;
+                }
                 tx.settle_acknowledged(&entry)?;
                 tx.answered_by(&entry)?;
                 if applied == Applied::Older {
@@ -107,6 +115,30 @@ impl Tx<'_> {
                 }
             }
             Ok(())
+        })
+    }
+
+    /// Wrike itself says that an edit has deleted or restored a task. That says nothing if somebody
+    /// else has changed the task since.
+    fn note_answer(&self, entry: &Entry, told: &wire::Task, at: Timestamp) -> Result<()> {
+        let sql = "UPDATE outbox SET answered = ?2 WHERE seq = ?1 AND slot = 'exists'
+                   AND (SELECT updated FROM task_base WHERE lid = entity) = ?3";
+        let updated = told.updated_date.map(|at| at.as_second());
+        run(self.conn, sql, params![entry.id.0, at.as_second(), updated])?;
+        let has_links = told.dependency_ids.as_ref().is_some_and(|links| !links.is_empty());
+        match entry.edit {
+            Edit::RestoreTask(task) if has_links => self.doubt_links(task.0),
+            _ => Ok(()),
+        }
+    }
+
+    /// The clock on the wall was set. The times of Wrike's answers keep their distance from now, or
+    /// else hours would look like a moment. See [`crate::View::comeback`].
+    pub fn move_answers(&mut self, by: SignedDuration) -> Result<()> {
+        self.step(|tx| {
+            // 0 is no time.
+            let sql = "UPDATE outbox SET answered = max(answered + ?1, 1) WHERE answered > 0";
+            run(tx.conn, sql, [by.as_secs()]).map(|_| ())
         })
     }
 
@@ -249,11 +281,22 @@ impl Tx<'_> {
                 )?;
                 tx.move_to(&entry, to)?;
                 tx.undo_to_server(&entry)?;
-                if !matches!(trouble, Trouble::Conflict) {
-                    // In a conflict, the user does not know yet what is there instead. So later
-                    // edits, which were made on top of this one, still expect what it wanted.
+                if let (Edit::DeleteTask(task), Trouble::Rejected(_)) = (&entry.edit, trouble)
+                    && entry.sent_upto.is_some()
+                {
+                    // Most likely it was gone before, so somebody else deletes or restores it.
+                    tx.doubt_links(task.0)?;
+                }
+                // In a conflict, the user does not know yet what is there instead. So later edits,
+                // which were made on top of this one, still expect what it wanted. The same if
+                // somebody else has changed it before anybody compared the two, as when Wrike did
+                // not show the task for long.
+                let server = tx.server_value(entry.entity, entry.slot)?;
+                let is_known = entry.creates()
+                    || entry.slot == Slot::Place
+                    || [&entry.expected, &tx.wanted(&entry)].contains(&&server);
+                if is_known && !matches!(trouble, Trouble::Conflict) {
                     tx.rebase(&entry, true)?;
-                    let server = tx.server_value(entry.entity, entry.slot)?;
                     tx.now_seen(&entry, &server)?;
                 }
             }
@@ -323,16 +366,8 @@ impl Tx<'_> {
                 if let Entity::Folder(folder) = entry.entity {
                     self.empty_for_discard(entry, folder)?;
                 }
-                // Giving up a move can bring back an earlier one.
-                loop {
-                    let others = self.dependents(entry.entity, None)?;
-                    if others.is_empty() {
-                        return Ok(());
-                    }
-                    for other in others {
-                        self.discard(&other)?;
-                    }
-                }
+                self.forget_cut(entry.entity)?;
+                self.discard_new(entry.entity)
             }
             Resolution::Discard => self.discard(entry),
             Resolution::UseMine => {
@@ -343,8 +378,15 @@ impl Tx<'_> {
                     self.check_folder(&entry.edit)?;
                 }
                 self.insist(entry.id)?;
-                let sql = "UPDATE outbox SET attempts = 0 WHERE seq = ?1";
-                run(self.conn, sql, [entry.id.0])?;
+                // The user wants a link that comes back, even if nobody knows who removed it. But
+                // that it moves a task is only fine if the question said so.
+                let returns = match entry.problem {
+                    Some(StoredProblem::WouldMove(_)) => Returns::Anyway,
+                    _ => Returns::Wanted,
+                };
+                let sql = "UPDATE outbox SET attempts = 0,
+                             returns = iif(returns, max(returns, ?2), 0) WHERE seq = ?1";
+                run(self.conn, sql, [entry.id.0, returns.code()])?;
                 if matches!(
                     entry.problem,
                     Some(StoredProblem::TaskGone | StoredProblem::FolderGone)
@@ -365,6 +407,20 @@ impl Tx<'_> {
                 }
                 self.note_seen(entry)?;
                 self.requeue_entry(entry)
+            }
+        }
+    }
+
+    /// Gives up something new, with everything that was done to it.
+    pub(super) fn discard_new(&mut self, entity: Entity) -> Result<()> {
+        // Giving up a move can bring back an earlier one.
+        loop {
+            let others = self.dependents(entity, None)?;
+            if others.is_empty() {
+                return Ok(());
+            }
+            for other in others {
+                self.discard(&other)?;
             }
         }
     }

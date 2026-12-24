@@ -4,6 +4,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use api::{Id, wire};
+use jiff::Timestamp;
 use model::{CommentId, Edit, EditId, FolderId, LinkId, TaskId};
 use store::{Entity, Intent, Slot, Trouble, Value, View};
 
@@ -38,11 +39,11 @@ pub(crate) fn about(entity: Entity, text: &str) -> String {
 
 pub(crate) const NOT_CONFIRMED: &str = "Wrike did not confirm this change after several attempts. \
     Compare the task with Wrike, then try again or discard the change.";
-const LINKED_OTHERWISE: &str =
+pub(crate) const LINKED_OTHERWISE: &str =
     "These tasks are already linked in another way. Change that link instead.";
 pub(crate) const COMMENT_GONE: &str = "The comment that this answers was deleted in Wrike. \
     Copy your text if you need it, then discard the reply.";
-const UNREADABLE: &str = "Wrike has not been able to show this task for more than half an hour, so \
+pub(crate) const UNREADABLE: &str = "Wrike has not been able to show this task for more than half an hour, so \
     the change was not sent. Look at the task in Wrike, then try again or discard the change.";
 pub(crate) const ERASED: &str = "The task was erased in Wrike and cannot be brought back.";
 
@@ -73,6 +74,10 @@ pub(crate) enum Outcome {
     /// Wrike does not have it. Send it again.
     Again,
     Aside(Trouble),
+    /// It is not needed any more, and nobody has to know. For good if something else is there.
+    Drop {
+        is_replaced: bool,
+    },
 }
 
 pub(crate) fn aside(reason: &str) -> Verdict {
@@ -83,6 +88,8 @@ pub(crate) const GONE: Verdict = Verdict::Do(Outcome::Aside(Trouble::TaskGone));
 
 pub(crate) struct Judge<'a> {
     pub now: Ms,
+    /// The same moment on the clock on the wall.
+    pub wall: Timestamp,
     pub view: &'a View<'a>,
     pub push: &'a Push,
     pub reads: &'a Reads,
@@ -108,6 +115,9 @@ impl Judge<'_> {
         let since = refused.map_or(0, |(at, _)| *at).max(known).max(self.now - FRESH);
         let verdict = match (&intent.edit, intent.entity) {
             (Edit::CreateTask(_) | Edit::CreateFolder(_), _) => self.new_thing(intent, known)?,
+            (Edit::AddLink { .. }, _) if intent.comes_back => {
+                self.returning_link(intent, since, is_quick)?
+            }
             (Edit::AddLink { predecessor, .. }, _) => match refused {
                 None => Verdict::Send,
                 Some(_) => self.new_link(intent, *predecessor, since),
@@ -182,8 +192,14 @@ impl Judge<'_> {
             return Ok(Verdict::Wait);
         }
         let subject = Subject::Task(task);
+        let is_deletion = matches!(intent.edit, Edit::DeleteTask(_));
         let Some(found) = self.just_read(subject, since) else {
-            return Ok(Verdict::Look(subject, since));
+            // While Wrike does not show one of its links, there is no use in reading the task again.
+            let links = match is_deletion && self.look(subject, since).is_some() {
+                true => self.links_first(task, since)?,
+                false => None,
+            };
+            return Ok(links.unwrap_or(Verdict::Look(subject, since)));
         };
         if is_quick {
             return Ok(Verdict::Unsure);
@@ -195,7 +211,10 @@ impl Judge<'_> {
                 return Ok(Verdict::Do(Outcome::Seen));
             }
             (Edit::RestoreTask(_), false) if is_gone => return Ok(aside(ERASED)),
-            (Edit::DeleteTask(_), true) => return self.deletion(intent),
+            (Edit::DeleteTask(_), true) => {
+                let links = self.links_first(task, since)?;
+                return links.map_or_else(|| self.deletion(intent), Ok);
+            }
             (Edit::RestoreTask(_), false) => return Ok(Verdict::Send),
             (_, true) => {}
             (_, false) => {
@@ -212,6 +231,39 @@ impl Judge<'_> {
             }
         }
         self.compare(intent)
+    }
+
+    /// What to do before a task is deleted. The user may want it back, so it has to be known which
+    /// links go with it.
+    fn links_first(&self, task: TaskId, since: Ms) -> Result<Option<Verdict>> {
+        let family = self.view.goes_along(task)?;
+        if self.has_unknown_links(task) || family.len() > 1 && self.has_unread_links()? {
+            return Ok(Some(Verdict::Wait));
+        }
+        let link = self.doubtful_link(&family)?;
+        Ok(link.map(|link| Verdict::Look(Subject::Link(link), since)))
+    }
+
+    /// Whether a task names links that nobody has read yet, as when a colleague has just made them.
+    fn has_unknown_links(&self, task: TaskId) -> bool {
+        let unknown = self.push.unknown_links.get(&task).into_iter().flatten();
+        unknown.into_iter().any(|link| !self.reads.is_bad(link))
+    }
+
+    /// The same for any task. Subtasks are not read before their parent task is deleted.
+    fn has_unread_links(&self) -> Result<bool> {
+        let hopeless = |link| self.reads.is_bad(link) || self.reads.gave_up(link, self.now);
+        Ok(self.view.links_to_fetch()?.iter().any(|link| !hopeless(link)))
+    }
+
+    /// A link that a task no longer names. Right after it was made, the answer can be older.
+    fn doubtful_link(&self, tasks: &[TaskId]) -> Result<Option<LinkId>> {
+        for link in self.view.doubtful_links(tasks)? {
+            if !self.is_hopeless(Subject::Link(link))? {
+                return Ok(Some(link));
+            }
+        }
+        Ok(None)
     }
 
     /// A task that could not be read once may be gone. A second look tells, but not at once.
@@ -317,6 +369,13 @@ impl Judge<'_> {
         let Edit::AddLink { predecessor, successor, kind, lag } = &intent.edit else {
             return None;
         };
+        if intent.comes_back {
+            // Back in line, a closer look tells the rest.
+            let is_gone = matches!(found, Found::Gone);
+            let known =
+                self.linked_already(intent, [*predecessor, *successor], found).ok().flatten();
+            return known.or(is_gone.then_some(Verdict::Do(Outcome::Again)));
+        }
         let Found::Links(links) = found else { return Some(GONE) };
         let id = |task: &TaskId| self.view.remote_id(Entity::Task(*task)).ok().flatten();
         let ends = (id(predecessor), id(successor));

@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::Id;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use model::Edit;
 use sim::{Entity, What};
 use store::IntentState;
@@ -18,6 +18,32 @@ impl Scenario {
         self.check_confirmed();
         self.check_overwritten();
         self.check_folders();
+    }
+
+    /// By then the actions of the user can no longer be undone, and what belongs to them goes.
+    pub fn check_a_month_later(&mut self) {
+        let edits = self.run.edits();
+        // The clock of the computer can have been more than a day ahead when they were made.
+        self.come_back_after(33);
+        let is_kept = |scenario: &Self| {
+            let view = scenario.run.view();
+            edits.iter().all(|edit| view.intent(edit.id).is_ok())
+        };
+        // What was undone goes a day after its undo. If the user undid everything, no edit can be
+        // gone yet. The newest edit goes on the second day, because its undo made none.
+        if is_kept(self) && edits.iter().all(|edit| edit.state == IntentState::Canceled) {
+            self.come_back_after(1);
+        }
+        assert!(!is_kept(self), "all of {} edits are still there", edits.len());
+    }
+
+    /// Starts the application again after so many days, and lets it run for two hours.
+    fn come_back_after(&mut self, days: i64) {
+        let later = self.run.sim.now().checked_add(SignedDuration::from_hours(days * 24)).unwrap();
+        self.run.sim.advance_to(later);
+        self.run.crash();
+        self.run.pass(2 * 3600);
+        self.run.check();
     }
 
     /// Whether the user saw a title before typing another one, perhaps with some in between.

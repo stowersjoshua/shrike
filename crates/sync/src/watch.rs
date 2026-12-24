@@ -145,6 +145,11 @@ enum Cause {
 }
 
 impl Watched {
+    /// The edits that this names.
+    pub fn edits(&self) -> impl Iterator<Item = EditId> {
+        [self.edit, self.waiting, self.last].into_iter().flatten()
+    }
+
     fn new(before: Schedule, after: Schedule) -> Self {
         Self {
             edit: None,
@@ -320,9 +325,7 @@ impl Engine {
                 for (edit, _) in own {
                     if self.is_in_place(view, Some(edit), &before)? {
                         there = Some(edit);
-                    } else if view.intent(edit)?.state == IntentState::Acknowledged
-                        && (there.is_none() || self.push.notes.latest.get(&task) != there.as_ref())
-                    {
+                    } else if view.intent(edit)?.state == IntentState::Acknowledged {
                         // It replaced the ones before it. If the task is where one of those put it,
                         // somebody else did that.
                         there = None;
@@ -374,11 +377,6 @@ impl Engine {
         arrived: Option<Timestamp>,
     ) -> Result<()> {
         let Edit::SetSchedule(task, wanted) = intent.edit else { return Ok(()) };
-        if view.last_dates(task)? == Some(intent.id) {
-            self.push.notes.latest.remove(&task);
-        } else {
-            self.push.notes.latest.insert(task, intent.id);
-        }
         let is_watched = self.push.notes.watched.contains_key(&task);
         let mover = self.push.notes.unmoved.remove(&task).filter(|_| !is_watched);
         if mover.is_none() && !is_watched {

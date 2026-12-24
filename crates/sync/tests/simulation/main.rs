@@ -14,10 +14,12 @@
 
 #[path = "../common/mod.rs"]
 mod common;
+mod deletions;
 mod folders;
 mod judge;
 mod linked;
 mod record;
+mod returning;
 mod scenario;
 mod trouble;
 
@@ -83,6 +85,28 @@ fn linked_with_folders(seed: u64) {
     scenario.check_record();
 }
 
+/// The same, while the user also deletes linked tasks and brings them back.
+fn linked_with_deletions(seed: u64) {
+    let mut scenario = Scenario::linked(seed).with_folders(seed).with_deletions(seed);
+    scenario.play_linked(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.check_record();
+    scenario.check_links();
+}
+
+/// The same, while a colleague works on just those tasks. A month later all of that is forgotten.
+fn linked_with_meddling(seed: u64) {
+    let scenario = Scenario::linked(seed).with_folders(seed).with_deletions(seed);
+    let mut scenario = scenario.with_meddling(seed);
+    scenario.play_linked(seed);
+    scenario.settle_quietly();
+    scenario.check();
+    scenario.check_record();
+    scenario.check_links();
+    scenario.check_a_month_later();
+}
+
 /// Runs seeds on several threads and names all that failed.
 #[expect(clippy::print_stdout, reason = "belongs to the panic above it")]
 fn simulate_all(simulate: fn(u64), seeds: &[u64]) {
@@ -114,7 +138,7 @@ fn cap_offline_edits__converges_under_random_faults() {
 
 #[test]
 fn cap_offline_edits__converges_under_random_faults_with_linked_tasks() {
-    simulate_all(linked_with_folders, &wanted(CASES));
+    simulate_all(linked_with_meddling, &wanted(CASES));
 }
 
 // Seeds that failed once. What they found also has a test of its own in another file,
@@ -234,12 +258,67 @@ fn regression_nothing_counts_as_seen_that_nobody_showed() {
     simulate_all(linked_with_folders, &[4281, 4296]);
 }
 
+/// Links of deleted tasks did not come back: two deletions left at the same time and one had to be
+/// sent again; a task came back because of a question, with its parent task or after a redo; a
+/// subtask was to be deleted along with its parent; a link was so new that reads did not show it
+/// yet; an old answer showed a subtask that was gone; the user had deleted a subtask as well that
+/// went with its parent. And links that came back were judged by dates that were about to change.
+#[test]
+fn regression_links_come_back_with_their_tasks() {
+    simulate_all(
+        linked_with_deletions,
+        &[
+            19, 730_001, 730_014, 730_016, 730_022, 730_024, 730_027, 730_030, 730_037, 730_038,
+            730_060, 730_075, 730_097, 730_102, 730_121, 730_127, 730_128, 730_167, 730_180,
+            730_182, 750_034, 750_256, 750_387, 750_392, 750_699, 750_703, 750_948, 751_118,
+            751_218, 751_322, 780_048, 780_063, 780_076, 780_725, 780_732, 780_976, 782_065,
+            782_115,
+        ],
+    );
+}
+
+/// Links came back that a colleague had removed, others were lost: a deletion was sent twice, an old
+/// answer or a folder had brought the task back, or a parent task had been deleted before.
+#[test]
+fn regression_only_links_that_the_undone_deletion_cut_come_back() {
+    simulate_all(
+        linked_with_deletions,
+        &[
+            14, 30, 900_460, 900_554, 900_665, 900_693, 900_734, 900_747, 900_842, 900_982,
+            910_409, 910_863,
+        ],
+    );
+}
+
+/// A redo had deleted the task once more, and the links of the first deletion were forgotten. The clock
+/// was set, so hours looked like a moment. An edit that failed let the next one replace the dates of
+/// a colleague that nobody had seen. A link that was long gone came back in place of the one that was
+/// there. A link moved a task, because somebody works on Saturdays. In the others the judge asked for
+/// what nobody could know.
+#[test]
+fn regression_links_come_back_while_a_colleague_works_on_their_tasks() {
+    simulate_all(
+        linked_with_meddling,
+        &[
+            1_800_074, 1_800_079, 1_800_286, 1_800_308, 1_800_335, 1_800_544, 1_800_798, 1_801_034,
+            1_900_371, 1_900_504, 2_001_439,
+        ],
+    );
+}
+
+/// While Wrike did not show a link, the task that was to be deleted was read again every few seconds.
+#[test]
+fn regression_a_deletion_does_not_read_its_task_over_and_over() {
+    simulate_all(harsh_with_folders, &[770_418]);
+}
+
 #[test]
 fn the_same_seed_gives_the_same_run() {
     let record = |seed, is_linked: bool| {
         let scenario = if is_linked { Scenario::linked(seed) } else { Scenario::harsh(seed) };
         let mut scenario = scenario.with_folders(seed);
         if is_linked {
+            scenario = scenario.with_deletions(seed);
             scenario.play_linked(seed)
         } else {
             scenario.play_harshly(seed)

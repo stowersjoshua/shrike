@@ -35,7 +35,7 @@ pub(crate) struct Line {
     /// When the engine first knew that an edit wants to go to Wrike, or that the user wants it
     /// again. Reads from before that say nothing about what the user has seen.
     since: BTreeMap<EditId, Ms>,
-    /// Ids never change, so each is looked up once.
+    /// An id never changes, so each is looked up once. Only a link that is made again gets another.
     remotes: RefCell<BTreeMap<Entity, Id>>,
 }
 
@@ -130,6 +130,7 @@ impl Line {
         }
         if creates(&intent.edit) {
             self.makers.insert(intent.entity, id);
+            self.remotes.get_mut().remove(&intent.entity);
         }
         for name in &intent.names {
             self.naming.entry(*name).or_default().insert(id);

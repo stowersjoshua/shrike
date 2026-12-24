@@ -12,6 +12,7 @@ use sim::{Fault, Quirks, Rates, Rng, Sim};
 use sync::{Activity, Input, Options};
 
 use crate::common::Run;
+use crate::deletions::Deletions;
 use crate::record::{Record, every_task};
 use crate::trouble::AllBroken;
 
@@ -40,6 +41,10 @@ pub struct Scenario {
     pub list_lag: i64,
     /// Decides what is done with folders, if anything.
     pub folder_rng: Option<Rng>,
+    /// The deletions that the user may undo, if linked tasks are deleted.
+    pub deletions: Option<Deletions>,
+    /// Actions of the user that were undone, each with the action that did it.
+    pub undone: BTreeMap<i64, i64>,
     /// Only kept where linked tasks are moved.
     pub record: Option<Record>,
 }
@@ -74,6 +79,8 @@ impl Scenario {
             lag,
             list_lag,
             folder_rng: None,
+            deletions: None,
+            undone: BTreeMap::new(),
             record: None,
         }
     }
@@ -141,7 +148,7 @@ impl Scenario {
 
     pub fn undo(&mut self) {
         if let Some(token) = self.typed.undo.pop() {
-            self.as_user(|own| own.run.undo(token));
+            self.undo_this(token);
         }
     }
 
@@ -342,7 +349,7 @@ impl Scenario {
     fn answer(&mut self, item: &AttentionItem, how: Resolution) {
         self.as_user(|own| {
             if let Some(record) = &mut own.record {
-                record.decide(item, &own.run);
+                record.decide(item, how, &own.run);
             }
             if !own.run.resolve(item.id, how) && how == Resolution::Discard {
                 own.empty_and_discard(item);

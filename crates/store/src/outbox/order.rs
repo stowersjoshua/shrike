@@ -15,6 +15,7 @@ use super::Trouble;
 use crate::error::{Result, StoreError};
 use crate::intent::{Entry, IntentState, entries, entry};
 use crate::record::{column, run, value};
+use crate::tree::goes_along;
 use crate::tx::Tx;
 
 fn moved(edit: &Edit) -> Option<TaskId> {
@@ -49,6 +50,9 @@ impl Tx<'_> {
         // Whether a task is there matters to the edits around it, so those stay as they are.
         let exists = |edit: &Edit| matches!(edit, Edit::DeleteTask(_) | Edit::RestoreTask(_));
         if edits.iter().any(exists) {
+            if edits.iter().all(|edit| matches!(edit, Edit::DeleteTask(_))) {
+                self.subtasks_first(&mut sorted)?;
+            }
             return Ok(sorted);
         }
         let new_links: Vec<(TaskId, TaskId)> = edits
@@ -61,6 +65,20 @@ impl Tx<'_> {
         let tasks: Vec<TaskId> = edits.iter().filter_map(moved).collect();
         rearrange(&mut sorted, &self.first_ones_first(&tasks, &new_links)?, moved);
         Ok(sorted)
+    }
+
+    /// Wrike never confirms what goes along with a deleted task, and then nobody knows for certain what
+    /// has cut its links. So what is deleted together with its parent task is deleted before it.
+    fn subtasks_first(&self, deletions: &mut [Edit]) -> Result<()> {
+        let tasks: Vec<TaskId> = deletions.iter().filter_map(Edit::task).collect();
+        let mut depth: HashMap<TaskId, usize> = tasks.iter().map(|task| (*task, 0)).collect();
+        for task in &tasks {
+            for below in goes_along(self.conn, *task)?.iter().skip(1) {
+                depth.entry(*below).and_modify(|above| *above += 1);
+            }
+        }
+        deletions.sort_by_key(|edit| Reverse(edit.task().and_then(|t| depth.get(&t).copied())));
+        Ok(())
     }
 
     /// The same for edits that are taken back or made again.
@@ -155,8 +173,9 @@ impl Tx<'_> {
                 match tx.push(&old.edit, old.batch, now, None, None) {
                     Ok(_) => {
                         let new = newest(tx.conn)?;
-                        let sql = "UPDATE outbox SET insisted =
-                                     (SELECT insisted FROM outbox WHERE seq = ?2) WHERE seq = ?1";
+                        let sql = "UPDATE outbox SET (insisted, insisted_no) =
+                                     (SELECT insisted, insisted_no FROM outbox WHERE seq = ?2)
+                                   WHERE seq = ?1";
                         run(tx.conn, sql, [new.0, old.id.0])?;
                         made.push(new);
                     }

@@ -9,7 +9,7 @@ use rusqlite::{Connection, params};
 
 use super::{Made, same_value};
 use crate::error::{Result, StoreError, invalid};
-use crate::intent::{Entity, Entry, IntentState, Slot, Value, entries, entry, inverse};
+use crate::intent::{Entity, Entry, IntentState, Returns, Slot, Value, entries, entry, inverse};
 use crate::record::{self, exists, run, value};
 use crate::tx::Tx;
 
@@ -43,6 +43,8 @@ impl Tx<'_> {
 
             let mut made = entries(tx.conn, "WHERE o.batch = ?1", [token.0])?;
             let again = entries(tx.conn, "WHERE o.canceled_by = ?1", [token.0])?;
+            // Links go and come back with their tasks.
+            made.retain(|e| e.returns == Returns::No);
             let touched: Vec<(Entity, Slot)> =
                 made.iter().chain(&again).map(|e| (e.entity, e.slot)).collect();
             made.reverse();
@@ -77,6 +79,14 @@ impl Tx<'_> {
             let deletes = |old: &&Entry| matches!(old.edit, Edit::DeleteFolder(_));
             let (mut deleted, rest): (Vec<_>, Vec<_>) = later.into_iter().partition(deletes);
             for old in rest {
+                // Somebody else was faster with this deletion, so the undo has restored the task.
+                // That was reversed just now.
+                let restores = |other: &Entry| matches!(other.edit, Edit::RestoreTask(_));
+                if matches!(old.edit, Edit::DeleteTask(_))
+                    && made.iter().any(|other| other.entity == old.entity && restores(other))
+                {
+                    continue;
+                }
                 tx.make_again(old, &again, batch, now, &mut new)?;
             }
             // Folders can be in each other. The last one that is not empty stops all of it.
@@ -93,6 +103,9 @@ impl Tx<'_> {
                 tx.make_again(old, &again, batch, now, &mut new)?;
             }
             tx.settle_redo(token.0, &touched, batch, now)?;
+            // Only now it is certain whether the tasks are to go again.
+            tx.want_no_links_back(token.0)?;
+            tx.want_back_what_they_cut(token.0, batch)?;
             tx.check_places(&places)?;
             Ok(new.receipt(batch))
         })
@@ -316,7 +329,7 @@ impl Tx<'_> {
 
     /// Takes an unsent edit out, and brings back what it had replaced. Returns true if that is an
     /// old reversal that no longer goes back far enough.
-    fn cancel(&mut self, entry: &Entry, batch: i64) -> Result<bool> {
+    pub(super) fn cancel(&mut self, entry: &Entry, batch: i64) -> Result<bool> {
         let carried = self.carried(entry.id)?;
         run(
             self.conn,
@@ -444,7 +457,8 @@ impl Tx<'_> {
     /// Notes that an edit counts again because of what the user has done now. Other moves of this
     /// action must not push the task away from the dates that come back with it.
     pub(super) fn insist(&self, id: EditId) -> Result<()> {
-        let sql = "UPDATE outbox SET insisted = (SELECT max(id) FROM batch) WHERE seq = ?1";
+        let sql = "UPDATE outbox SET insisted = (SELECT max(id) FROM batch),
+                     insisted_no = 1 + (SELECT max(insisted_no) FROM outbox) WHERE seq = ?1";
         run(self.conn, sql, [id.0]).map(|_| ())
     }
 

@@ -218,13 +218,15 @@ fn doubt(edit: &Edit) -> (&'static str, &'static str, &'static str, &'static str
     }
 }
 
-/// The title of an edit that Wrike said no to. The reason that it gave comes below.
+/// The title of an edit that Wrike said no to. The reason that it gave comes below. A link can also
+/// wait for the user before anything was sent.
 fn refused(edit: &Edit) -> &'static str {
     match edit {
         Edit::CreateFolder(_) => "Wrike did not create this folder",
         Edit::RenameFolder(..) => "Wrike did not rename this folder",
         Edit::DeleteFolder(_) => "Wrike did not delete this folder",
         Edit::RestoreFolder(_) => "Wrike did not bring this folder back",
+        Edit::AddLink { .. } => "This link was not made",
         _ => "Wrike refused this edit",
     }
 }

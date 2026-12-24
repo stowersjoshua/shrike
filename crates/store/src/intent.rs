@@ -224,6 +224,7 @@ pub(crate) enum StoredProblem {
     TaskGone,
     FolderGone,
     Rejected(String),
+    WouldMove(String),
     MaybeSent,
 }
 
@@ -232,7 +233,7 @@ impl StoredProblem {
     pub fn state(&self) -> IntentState {
         match self {
             Self::Conflict | Self::TaskGone | Self::FolderGone => IntentState::Parked,
-            Self::Rejected(_) | Self::MaybeSent => IntentState::Failed,
+            Self::Rejected(_) | Self::WouldMove(_) | Self::MaybeSent => IntentState::Failed,
         }
     }
 
@@ -242,7 +243,7 @@ impl StoredProblem {
             Self::Conflict => Problem::Conflict { mine, theirs },
             Self::TaskGone => Problem::TaskGone,
             Self::FolderGone => Problem::FolderGone { title: folder },
-            Self::Rejected(message) => Problem::Rejected { message },
+            Self::Rejected(message) | Self::WouldMove(message) => Problem::Rejected { message },
             Self::MaybeSent => Problem::MaybeSent,
         }
     }
@@ -277,6 +278,10 @@ pub struct Intent {
     pub names: Vec<Entity>,
     /// The task that a new one was put next to, also if Wrike does not have that one yet.
     pub beside: Option<TaskId>,
+    /// A link that comes back with a task whose deletion was undone. Unlike a link that the user
+    /// makes, it needs a look first: it can be there already, and it must not move any task. Not
+    /// set any more once the user has agreed to that.
+    pub comes_back: bool,
 }
 
 /// One outbox row.
@@ -301,6 +306,29 @@ pub(crate) struct Entry {
     pub next_at: Option<Timestamp>,
     pub created: Timestamp,
     pub problem: Option<StoredProblem>,
+    pub returns: Returns,
+}
+
+/// Whether an edit makes a link again that went with a deleted task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Returns {
+    No,
+    Yes,
+    /// The user was asked and wants it, whoever has removed it.
+    Wanted,
+    /// They also know that Wrike moves a task to make it fit.
+    Anyway,
+}
+
+impl Returns {
+    pub fn code(self) -> i64 {
+        match self {
+            Self::No => 0,
+            Self::Yes => 1,
+            Self::Wanted => 2,
+            Self::Anyway => 3,
+        }
+    }
 }
 
 impl Entry {
@@ -448,7 +476,8 @@ pub(crate) fn fold(into: &mut Edit, later: &Edit) {
 }
 
 const ENTRY_COLUMNS: &str = "o.seq, o.entity_kind, o.entity, o.edit, o.seen, o.expected, o.rank, \
-    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status, o.batch";
+    o.state, o.replaced_by, o.sent_upto, o.attempts, o.next_at, o.created, o.problem, o.status, o.batch, \
+    o.returns";
 
 fn read_entry(row: &Row<'_>) -> Result<Entry> {
     fn json<T: serde::de::DeserializeOwned>(row: &Row<'_>, index: usize) -> Result<T> {
@@ -476,6 +505,12 @@ fn read_entry(row: &Row<'_>) -> Result<Entry> {
         problem: problem.map(|text| serde_json::from_str(&text)).transpose()?,
         status: row.get::<_, Option<i64>>(14)?.map(StatusId),
         batch: row.get(15)?,
+        returns: match row.get(16)? {
+            0 => Returns::No,
+            1 => Returns::Yes,
+            2 => Returns::Wanted,
+            _ => Returns::Anyway,
+        },
     })
 }
 
