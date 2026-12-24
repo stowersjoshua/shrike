@@ -365,9 +365,10 @@ impl Tx<'_> {
         for other in &same {
             self.replace(other, top.id)?;
         }
-        if !entry.state.needs_attention() {
-            top.expected = entry.expected.clone();
-            self.set_expected(top.id, &top.expected)?;
+        let known = (!entry.state.needs_attention()).then(|| entry.expected.clone());
+        if let Some(known) = &known {
+            top.expected = known.clone();
+            self.set_expected(top.id, known)?;
         }
         let later = self.later_of(&top)?;
         if next.is_none() && !top.creates() && top.problem.is_none() {
@@ -382,7 +383,7 @@ impl Tx<'_> {
         if next.is_some() || later.is_empty() || top.creates() || top.problem.is_some() {
             self.bring_back(&top)?;
         } else {
-            self.bring_forward(&top)?;
+            self.bring_forward(&top, known)?;
         }
         Ok(outdated)
     }
@@ -447,11 +448,15 @@ impl Tx<'_> {
         run(self.conn, sql, [id.0]).map(|_| ())
     }
 
-    /// Makes an edit again, after the later ones of its slot that were undone.
-    fn bring_forward(&mut self, entry: &Entry) -> Result<()> {
+    /// Makes an edit again, after the later ones of its slot that were undone. `known` is what the user
+    /// knows of Wrike's value. It can have changed since, hidden by the edit that was taken back.
+    fn bring_forward(&mut self, entry: &Entry, known: Option<Value>) -> Result<()> {
         self.settle()?;
-        let shown = self.shown_value(entry.entity, entry.slot)?;
-        let new = match self.insert(&entry.edit, entry.batch, entry.created, None, Some(shown)) {
+        let expected = match known {
+            Some(known) => known,
+            None => self.shown_value(entry.entity, entry.slot)?,
+        };
+        let new = match self.insert(&entry.edit, entry.batch, entry.created, None, Some(expected)) {
             // The task is gone, so its order does not matter.
             Err(StoreError::NotFound) => return self.bring_back(entry),
             other => other?,

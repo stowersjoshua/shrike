@@ -1737,3 +1737,41 @@ fn an_answer_to_a_write_does_not_replace_a_newer_one_from_the_same_second() {
     assert_eq!(w.title("T1"), "Elm");
     assert_eq!(w.store.view().to_refetch().unwrap().len(), 1, "one more look tells for certain");
 }
+
+/// An older edit waits and a newer one hides it. What a colleague changes meanwhile is hidden as well,
+/// also from the user, who then takes the newer edit back.
+#[test]
+fn an_edit_that_an_undo_uncovers_does_not_count_as_made_on_what_nobody_saw() {
+    let mut w = World::with_tasks(1);
+    let id = w.id("T1");
+    let told = |text: &str, at: i64| {
+        let mut told = task("T1", at);
+        told.description = Some(text.into());
+        told
+    };
+    w.fetch(&told("Pine", 10));
+    w.edit(Edit::SetDescription(id, "Oak".into()));
+    let first = w.only().id;
+    w.fetch(&told("Elm", 20));
+    w.store.write(|tx| tx.set_aside(&[first], &Trouble::Conflict)).unwrap();
+    // The question stays open, because the user may still need the text in it.
+    let send = |w: &mut World, answer: &str, at: i64| {
+        let id = w.sendable()[0].id;
+        w.send(id);
+        w.confirm(id, Confirmed::Task(&told(answer, at)));
+    };
+    let second = w.edit(Edit::SetDescription(id, "Birch".into()));
+    send(&mut w, "Birch", 30);
+    w.undo(&second);
+    send(&mut w, "Elm", 31);
+    w.store.write(|tx| tx.resolve(first, Resolution::UseMine)).unwrap();
+    assert_eq!(w.only().expected, text("Elm"), "what the question has shown");
+
+    let third = w.edit(Edit::SetDescription(id, "Ash".into()));
+    w.fetch(&told("Yew", 40));
+    w.undo(&third);
+    let left = w.only();
+    assert_eq!(left.wanted, text("Oak"));
+    assert_eq!(left.expected, text("Elm"), "the user has never seen the other text");
+    w.check();
+}
