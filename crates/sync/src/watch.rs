@@ -82,6 +82,8 @@ pub(crate) struct Pull(BTreeSet<i64>);
 
 /// More combinations than this are not kept. The moves themselves are.
 const MOST_PULLS: usize = 100;
+/// In minutes.
+const WORKING_DAY: i64 = 480;
 
 impl Pull {
     /// Counts one more move of the user. A link follows the start or the end of the moved task.
@@ -94,6 +96,19 @@ impl Pull {
         }
         self.0.extend(new);
         self.0.remove(&0);
+    }
+
+    /// Whether a task went the other way than all these moves, so that none of them can have taken it
+    /// along. How far it went says nothing here: weekends add up in a long chain. Wrike may round,
+    /// so neither does a working day.
+    pub fn rules_out(&self, from: &Schedule, to: &Schedule, calendar: &WorkCalendar) -> bool {
+        let is_complete = !self.0.is_empty() && self.0.len() < MOST_PULLS;
+        let is_back = self.0.iter().any(|known| *known < 0);
+        let is_forward = self.0.iter().any(|known| *known > 0);
+        let can_be = |shift: &i64| {
+            shift.abs() <= WORKING_DAY || *shift < 0 && is_back || *shift > 0 && is_forward
+        };
+        is_complete && !shifts(from, to, calendar).iter().any(can_be)
     }
 
     /// Whether a task that went from here to there can have followed them.
