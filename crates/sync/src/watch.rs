@@ -406,6 +406,18 @@ impl Engine {
         Ok(())
     }
 
+    /// The user gave a watched task dates that it had in Wrike already, so nothing was sent. Where it
+    /// was before that no longer tells who moves it.
+    fn found_there(&self, view: &View<'_>, task: TaskId, watched: &mut Watched) -> Result<()> {
+        let Some(now) = view.server_task(task)?.map(|task| task.schedule) else { return Ok(()) };
+        if self.is_in_place(view, watched.edit, &now)? {
+            (watched.before, watched.after) = (now, now);
+            watched.updated = view.changed_at(task)?;
+            watched.others = view.all_but_dates(task)?;
+        }
+        Ok(())
+    }
+
     /// Whether a watched task rests, so that it is time to look where it is.
     fn rests(&self, task: TaskId, watched: &Watched) -> bool {
         let mut open = self.push.notes.moves.iter().flat_map(|note| &note.before);
@@ -452,6 +464,12 @@ impl Engine {
                 }
                 if last.is_some() {
                     (watched.edit, watched.last) = (last, last);
+                    self.found_there(&view, task, &mut watched)?;
+                } else if let Some(edit) = watched.edit
+                    && view.intent(edit)?.state == IntentState::Canceled
+                {
+                    // The user took back the dates that Wrike had already. No others count.
+                    continue;
                 }
             }
             let until = *self.push.watch_until.entry(task).or_insert(self.now + LATE);
