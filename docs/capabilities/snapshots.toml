@@ -1,0 +1,57 @@
+id = "snapshots"
+priority = "P1"
+outcome = "What an agent breaks can be put back from a copy of the local data"
+
+[[criteria]]
+id = "take"
+given = "local data, also with edits that were not sent yet"
+when = "a snapshot is taken in the preferences or by an agent"
+then = "everything that is shown at that moment is kept on this computer, while work goes on"
+
+[[criteria]]
+id = "first"
+given = "an agent that has changed nothing for a day"
+when = "it makes its next change"
+then = "a snapshot is taken before that, without being asked for"
+
+[[criteria]]
+id = "look"
+given = "a snapshot, and tasks that were changed or deleted since"
+when = "an agent asks the snapshot for them"
+then = "it gets them as they were, with the ids that they have now"
+
+[[criteria]]
+id = "compare"
+given = "a snapshot, and changes after it"
+when = "an agent asks what is different"
+then = "it gets the tasks that were changed, added and removed, with both values, and what cannot be known is not taken for a difference"
+
+[[criteria]]
+id = "repair"
+given = "tasks that an agent has changed, moved and deleted"
+when = "an agent puts them back with what a snapshot says"
+then = "they are as they were"
+
+[[criteria]]
+id = "sight"
+given = "an agent that may not see everything"
+when = "it looks at a snapshot"
+then = "it sees no more than in the current data"
+
+[[criteria]]
+id = "room"
+given = "more snapshots than are to be kept"
+when = "another one is taken by itself"
+then = "the oldest that was taken by itself goes, and never one that the user took"
+
+[[criteria]]
+id = "damaged"
+given = "a snapshot whose file is damaged"
+when = "it is used"
+then = "the message says so, and the current data is not touched"
+
+[[criteria]]
+id = "sign_out"
+given = "snapshots"
+when = "the user signs out"
+then = "they are gone with the other data"

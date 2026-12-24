@@ -1,0 +1,57 @@
+id = "agents"
+priority = "P1"
+outcome = "Agents read and change tasks through the local data, and only as far as the user lets them"
+
+[[criteria]]
+id = "register"
+given = "a program that speaks MCP"
+when = "it connects without a key from the preferences, or with one that was taken back"
+then = "it learns nothing and changes nothing, and is told what to do"
+
+[[criteria]]
+id = "read"
+given = "an agent that was added, and no network"
+when = "it asks for tasks by folder, person, status, date or custom field, or for everything about some tasks"
+then = "it gets them from the local data, with custom fields, links, comments and edits that were not sent yet"
+
+[[criteria]]
+id = "sight"
+given = "an agent that may see only some folders, only tasks of the user, or no comments, descriptions, files or custom fields"
+when = "it uses any tool"
+then = "nothing in the answer tells what it may not see"
+
+[[criteria]]
+id = "rules"
+given = "an agent that may make some kinds of changes, in some folders"
+when = "it tries another one"
+then = "nothing is changed, and the answer says what is not allowed"
+
+[[criteria]]
+id = "ask"
+given = "a kind of change that the user wants to be asked about"
+when = "an agent makes it"
+then = "nothing happens before the user allows it, and closing the question means no"
+
+[[criteria]]
+id = "brake"
+given = "a limit for changes in an hour"
+when = "an agent reaches it"
+then = "further changes are refused until the hour is over"
+
+[[criteria]]
+id = "undo"
+given = "changes that an agent made"
+when = "the user looks at the preferences, or the agent is told to take one back"
+then = "each is listed and can be taken back as a whole, also after a restart"
+
+[[criteria]]
+id = "stale"
+given = "a description that was changed after an agent read it"
+when = "the agent replaces it"
+then = "it is refused, and the agent has to read it again"
+
+[[criteria]]
+id = "closed"
+given = "Shrike is not open"
+when = "an agent starts, or uses a tool"
+then = "it is told to ask for Shrike to be opened, and goes on by itself once it is"
