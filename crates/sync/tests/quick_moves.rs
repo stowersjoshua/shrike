@@ -564,3 +564,29 @@ fn a_deleted_task_that_wrike_moved_late_does_not_come_back_somewhere_else_unnoti
     assert!(moved > 0, "Wrike never moved it, so this has tested nothing");
     assert!(unnoticed.is_empty(), "moved, and nobody was told, with a delay of {unnoticed:?} ms");
 }
+
+/// The user moves both linked tasks, and `gap` seconds later the first one by one more day. Wrike
+/// takes `delay` seconds to move the second one along, also with the first of these moves. It may stay
+/// where the user put it or follow the last move, or else there has to be a question.
+#[test]
+fn what_an_earlier_move_does_late_is_not_taken_for_an_effect_of_the_next_one() {
+    let mut unnoticed = Vec::new();
+    for (delay, gap) in
+        [1, 2, 5, 7, 10, 15].into_iter().flat_map(|d| (1..20).step_by(2).map(move |g| (d, g)))
+    {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        run.sim.quirks().cascade_delay = Duration::from_secs(delay);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        let moves = [(first, span(9, 9)), (second, span(17, 17))];
+        run.try_submit_all(moves.map(|(task, to)| Edit::SetSchedule(task, to)).to_vec()).unwrap();
+        run.pass(gap);
+        run.submit(Edit::SetSchedule(first, span(10, 10)));
+        run.pass(900);
+        let start = start_of(&run, &chain[1]).day();
+        if ![17, 18].contains(&start) && !asks_about(&run, &chain[1]) {
+            unnoticed.push((delay, gap, start));
+        }
+    }
+    assert!(unnoticed.is_empty(), "moved, and nobody was told (delay, gap, day): {unnoticed:?}");
+}

@@ -191,6 +191,15 @@ impl Watched {
         known.is_some_and(|last| changed.as_second() - last.as_second() > LATE / SECOND)
     }
 
+    /// Whether an earlier move is not so long ago that all that came of it has been seen.
+    fn has_recent_mover(&self, changed: Option<Timestamp>) -> bool {
+        let is_near = |mover: &Timestamp| {
+            let apart = changed.map(|changed| changed.as_second() - mover.as_second());
+            apart.is_none_or(|apart| apart.abs() <= LATE / SECOND)
+        };
+        self.movers.iter().any(is_near)
+    }
+
     /// The same when a later edit of the user has just arrived that can have moved it as well.
     /// `before` and `updated` are the dates and the time of the last change from before that.
     fn cause_after(
@@ -207,6 +216,12 @@ impl Watched {
         let is_alone = same_schedule(&self.after, before);
         let by_later = if is_alone { Cause::Follows } else { Cause::Unknown };
         match (earlier, arrived) {
+            // It moved before the later edit was there, so an earlier one did it, only late.
+            (None, Some(arrived))
+                if !self.movers.is_empty() && changed.as_second() < arrived.as_second() =>
+            {
+                Cause::Unknown
+            }
             (None, _) => by_later,
             // It had moved before the later edit was there.
             (Some(_), Some(arrived)) if changed.as_second() < arrived.as_second() => Cause::Wrike,
@@ -218,6 +233,17 @@ impl Watched {
             (Some(_), None) => Cause::Unknown,
         }
     }
+}
+
+/// Whether this move is enough to explain that a task after it went from here to there. If it is not
+/// known how far the move went, it counts as enough.
+fn follows_alone(view: &View<'_>, note: &Move, from: &Schedule, to: &Schedule) -> Result<bool> {
+    let Some(was) = &note.from else { return Ok(true) };
+    let Edit::SetSchedule(_, is) = &view.intent(note.by)?.edit else { return Ok(true) };
+    let calendar = &view.catalog()?.calendar;
+    let mut pull = Pull::default();
+    pull.add(was, is, calendar);
+    Ok(pull.fits(from, to, calendar))
 }
 
 impl Engine {
@@ -246,7 +272,16 @@ impl Engine {
                     && !same_schedule(&before, &after)
                     && self.is_in_place(view, known.edit, &before)?
                 {
-                    match known.cause_after(&before, arrived, view.changed_at(task)?, updated) {
+                    let changed = view.changed_at(task)?;
+                    let mut cause = known.cause_after(&before, arrived, changed, updated);
+                    // An earlier move can still have an effect. How far the task went tells.
+                    if matches!(cause, Cause::Follows)
+                        && known.has_recent_mover(changed)
+                        && !follows_alone(view, note, &before, &after)?
+                    {
+                        cause = Cause::Unknown;
+                    }
+                    match cause {
                         Cause::Follows if known.waiting.is_none() => return Ok(()),
                         // Only the edit that waits can still count. If the user takes it back, the
                         // task stays where it went with the other one.
