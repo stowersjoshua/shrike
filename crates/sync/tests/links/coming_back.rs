@@ -567,3 +567,62 @@ fn cap_undo__links_do_not_stop_the_engine_after_a_month() {
         run.check();
     }
 }
+
+/// Wrike confirms only the deletions that it was asked for, not what goes along with them. So the
+/// subtasks go first, whatever order the user has selected them in.
+#[test]
+fn cap_undo__links_of_subtasks_deleted_with_their_parent_come_back_without_a_question() {
+    let (mut run, ids) = Run::small();
+    let mut tasks = vec![ids.oar_rack.clone()];
+    for step in 0..5 {
+        let id = run.sim.outside().create_task(&ids.dinghy, &format!("Step {step}")).unwrap();
+        let day = date(2026, 4, 1 + 7 * step);
+        run.sim.outside().set_dates(&id, Dates::span(day, day)).unwrap();
+        if step > 0 {
+            run.sim.outside().link(tasks.last().unwrap(), &id).unwrap();
+        }
+        tasks.push(id);
+    }
+    run.pass(4000);
+    let parent = run.id(&ids.oar_rack);
+    let folder = run.view().folder_by_remote(&ids.dinghy).unwrap().unwrap();
+    for sub in &tasks[1..] {
+        let task = run.id(sub);
+        let edits = vec![Edit::AddParent(task, parent), Edit::RemoveFolder(task, folder)];
+        run.try_submit_all(edits).unwrap();
+    }
+    run.pass(600);
+    let before = in_wrike(&run).len();
+    let receipt = delete(&mut run, &tasks.iter().collect::<Vec<_>>());
+    run.pass(60);
+    assert_eq!(in_wrike(&run).len(), before - 4);
+    assert!(run.undo(receipt.undo));
+    run.pass(900);
+    assert!(run.attention().is_empty(), "{:?}", questions(&run));
+    assert_eq!(in_wrike(&run).len(), before);
+}
+
+/// Moving a task that has no links has nothing to do with links that come back, so they do not wait
+/// for that, and neither do the dates of their tasks.
+#[test]
+fn cap_undo__links_do_not_wait_while_the_user_plans_other_tasks() {
+    let (mut run, ids) = at_rest();
+    let (beans, launch) = (run.id(&ids.beans), run.id(&ids.launch));
+    let on = |month, day: i8| Schedule::Planned {
+        start: date(2026, month, day).at(9, 0, 0, 0),
+        due: date(2026, month, day).at(17, 0, 0, 0),
+        duration: 480,
+        work_on_weekends: true,
+    };
+    let receipt = delete(&mut run, &[&ids.sand]);
+    run.pass(5);
+    assert!(run.undo(receipt.undo));
+    run.submit(Edit::SetSchedule(launch, on(3, 13)));
+    for day in 1..10 {
+        run.submit(Edit::SetSchedule(beans, on(5, day)));
+        run.pass(20);
+    }
+    assert_eq!(in_wrike(&run), [first(&ids), second(&ids)]);
+    assert_eq!(start_of(&run, &ids.launch), date(2026, 3, 13));
+    assert!(run.attention().is_empty(), "{:?}", questions(&run));
+}

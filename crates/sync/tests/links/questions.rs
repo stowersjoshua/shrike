@@ -131,7 +131,7 @@ fn cap_undo__links_are_a_question_if_a_colleague_deleted_the_task_first() {
         let [item] = run.attention().try_into().unwrap();
         assert!(matches!(&item.edit, Edit::AddLink { lag: 480, .. }), "{item:?}");
         let Problem::Rejected { message } = &item.problem else { panic!("{item:?}") };
-        assert!(message.contains("somebody else may have removed it"), "{message}");
+        assert!(message.contains("it is not certain that nobody else has removed it"), "{message}");
         assert!(run.resolve(item.id, Resolution::UseMine));
         run.pass(180);
         assert_eq!(in_wrike(&run), [first(&ids), second(&ids)]);
@@ -419,4 +419,63 @@ fn cap_undo__links_are_a_question_if_the_deletion_arrived_in_spite_of_an_error()
         assert_eq!(count(&run, makes_link), 0);
         assert_eq!(questions(&run).len(), 1, "{:#?}", run.edits());
     }
+}
+
+/// The deletion never arrives and is taken back, and the user changes the link. Meanwhile a colleague
+/// has removed it. What the user has changed is not thrown away without a word.
+#[test]
+fn cap_undo__links_that_the_user_changed_since_are_a_question_if_they_are_gone() {
+    let (mut run, ids) = at_rest();
+    run.disturb = Some(Box::new(|request| {
+        matches!(request, Request::DeleteTask { .. }).then_some(Fault::RequestLost)
+    }));
+    let link = links_of(&run, &ids.sand)[0].0;
+    let receipt = delete(&mut run, &[&ids.sand]);
+    while !run.sent.iter().any(|sent| matches!(sent.request, Request::DeleteTask { .. })) {
+        run.pass_for(SignedDuration::from_millis(100));
+    }
+    run.offline = true;
+    run.disturb = None;
+    run.pass(60);
+    assert!(run.undo(receipt.undo));
+    run.submit(Edit::ChangeLink { link, kind: LinkKind::StartToStart, lag: 960 });
+    run.sim.outside().unlink(&ids.sand_then_paint).unwrap();
+    run.offline = false;
+    run.step(Input::Network(true));
+    run.pass(900);
+    assert_eq!(questions(&run).len(), 1);
+    assert_eq!(in_wrike(&run), [second(&ids)], "not without the user");
+}
+
+/// The user takes a deletion back and makes it again before Wrike has heard of that. Later a colleague
+/// restores the task. Nobody has asked for the links then.
+#[test]
+fn cap_undo__links_that_nobody_wants_back_any_more_are_no_question() {
+    let (mut run, ids) = at_rest();
+    let receipt = delete(&mut run, &[&ids.sand]);
+    run.pass(60);
+    run.offline = true;
+    let undone = take_back(&mut run, &receipt);
+    take_back(&mut run, &undone);
+    run.offline = false;
+    run.step(Input::Network(true));
+    run.pass(60);
+    run.sim.outside().restore_task(&ids.sand).unwrap();
+    run.pass(1800);
+    assert!(run.attention().is_empty(), "{:?}", run.attention());
+    assert_eq!(in_wrike(&run), [second(&ids)]);
+
+    // But they come back if the user changes their mind once more.
+    let (mut run, ids) = at_rest();
+    let receipt = delete(&mut run, &[&ids.sand]);
+    run.pass(60);
+    run.offline = true;
+    let undone = take_back(&mut run, &receipt);
+    let again = take_back(&mut run, &undone);
+    take_back(&mut run, &again);
+    run.offline = false;
+    run.step(Input::Network(true));
+    run.pass(180);
+    assert!(run.attention().is_empty(), "{:?}", run.attention());
+    assert_eq!(in_wrike(&run), [first(&ids), second(&ids)]);
 }

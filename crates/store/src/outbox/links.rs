@@ -177,6 +177,18 @@ impl Tx<'_> {
         Ok(())
     }
 
+    /// The user takes back bringing a task back, and Wrike had not heard of it yet. So the task stays
+    /// deleted, and if somebody else restores it, nobody asked for its links.
+    pub(super) fn want_no_links_back(&mut self, batch: i64) -> Result<()> {
+        // Links that were about to be made are put away first, as long as it is known what they are.
+        self.settle_links_back()?;
+        let sql = "UPDATE cut_link SET undo = NULL WHERE undo = ?1 AND deletion IN (
+                     SELECT d.seq FROM outbox r JOIN outbox d ON d.entity = r.entity
+                     WHERE r.batch = ?1 AND r.state = 8 AND r.edit ->> '$.RestoreTask' IS NOT NULL
+                       AND d.entity_kind = 0 AND d.edit ->> '$.DeleteTask' IS NOT NULL)";
+        run(self.conn, sql, [batch]).map(|_| ())
+    }
+
     /// This link is not to come back any more.
     pub(super) fn forget_cut(&self, entity: Entity) -> Result<()> {
         if let Entity::Link(link) = entity {

@@ -14,7 +14,7 @@ use api::{Id, Request};
 use common::{Run, count};
 use jiff::SignedDuration;
 use jiff::civil::{Date, date};
-use model::{Edit, EditBatch, LinkKind, Problem, Receipt, Resolution};
+use model::{Edit, EditBatch, LinkKind, Problem, Receipt, Resolution, Schedule};
 use sim::{Fault, SmallWorld};
 use sync::Input;
 

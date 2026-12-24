@@ -18,7 +18,7 @@ use crate::decide::{JUST_READ, Outcome, about, creates, subject};
 use crate::job::{Flight, Found, Job, Look, Subject, Want, What};
 use crate::line::Line;
 use crate::marks::Notes;
-use crate::moves::{Chains, can_move_others};
+use crate::moves::Chains;
 use crate::plan::Plan;
 use crate::rng::backoff;
 use crate::same::{kept_the_old, kept_the_old_dates, same_schedule};
@@ -212,7 +212,9 @@ impl Engine {
         self.push.settled_at.insert(intent.id, self.now);
         self.push.lost.remove(&intent.id);
         self.push.alone.remove(&intent.id);
-        if can_move_others(&intent.edit) && !intent.comes_back {
+        // Links that come back wait after such an edit, but not if no other task depends on it.
+        let mut moves = self.push.notes.moves.iter();
+        if !intent.comes_back && moves.any(|open| open.by == intent.id && !open.before.is_empty()) {
             self.push.pushed_at = Some(self.now);
         }
         if let Some(subject) = subject(intent).filter(|s| !matches!(s, Subject::Task(_))) {

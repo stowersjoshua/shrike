@@ -105,6 +105,7 @@ impl Tx<'_> {
             for deletion in made.iter().filter(|old| matches!(old.edit, Edit::DeleteTask(_))) {
                 tx.want_back_what_it_cut(deletion.id.0, batch)?;
             }
+            tx.want_no_links_back(token.0)?;
             tx.settle_redo(token.0, &touched, batch, now)?;
             tx.check_places(&places)?;
             Ok(new.receipt(batch))

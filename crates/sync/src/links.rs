@@ -46,7 +46,7 @@ fn moves_successor(
 /// The one question about a link that comes back. It says all that speaks against making it.
 fn question(ends: [&Task; 2], is_doubtful: bool, moves: bool) -> Verdict {
     let [first, second] = ends.map(|task| task.title.as_str());
-    let somebody = "somebody else may have removed it";
+    let somebody = "it is not certain that nobody else has removed it";
     let would_move = format!("Wrike would move “{second}” to make it fit");
     let why = match (is_doubtful, moves) {
         (true, true) => format!("{somebody}, and {would_move}"),
@@ -122,9 +122,13 @@ impl Judge<'_> {
         let looked = self.push.looks.get(&subject).map_or(self.now, |look| look.at);
         let looked = self.wall - SignedDuration::from_millis(self.now - looked);
         Ok(match self.view.comeback(intent.id, looked)? {
-            Comeback::Forget => Verdict::Do(Outcome::Drop { is_replaced: true }),
+            // It is gone, so somebody else has removed it. What the user changed about it since is
+            // not thrown away without a word.
+            Comeback::Forget if !self.view.is_changed(intent.id)? => {
+                Verdict::Do(Outcome::Drop { is_replaced: true })
+            }
             Comeback::Make if !moves => Verdict::Send,
-            known => question([&first, &second], known == Comeback::Ask, moves),
+            known => question([&first, &second], known != Comeback::Make, moves),
         })
     }
 

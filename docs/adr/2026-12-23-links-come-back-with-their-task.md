@@ -19,7 +19,8 @@ also adds an edit for every link that this deletion has cut, with its kind and l
 - **Each deletion has a list of the links that it cuts**, with those of subtasks that go along. Undoing it
   wants just those back, also if a colleague was faster with restoring the task.
 - **Links of subtasks are always a question.** Wrike does not say which subtasks went with a deleted task, or
-  came back with it.
+  came back with it. If the user deletes subtasks together with their parent task, they leave before it, so
+  that Wrike confirms each of them.
 - **A link whose other task is still away waits for that one**, whoever brings it back. If a link has taken
   its place by then, it is not made.
 - **The deletion waits until the links are known.** If the task names a link that nobody has read yet, or no
@@ -56,6 +57,8 @@ task stays with its two actions until the task is back or erased.
 - If a colleague links the tasks and removes that link again within ten minutes after the restore, and nothing
   was read in between, the old link is made. The same goes for a link that Wrike itself brings back without
   saying so. In the one live test Wrike brought none back.
+- If the user can no longer see the task at the other end, the link waits, and nobody is told. Once the user
+  can see that task again, there is a question.
 - Wrike does not make a link whose kind does not fit the tasks, such as the end of one task before a milestone.
   If such a link existed, the user gets it back as a question.
 - A change of kind or lag by a colleague that was never read before the deletion is not known. A link that a
