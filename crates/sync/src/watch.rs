@@ -49,6 +49,9 @@ pub(crate) struct Watched {
     pub is_doubtful: bool,
     /// When the task was last changed, as far as we knew then.
     updated: Option<Timestamp>,
+    /// It was in the recycle bin since, and coming back changes its time.
+    #[serde(default)]
+    was_away: bool,
     /// What it was like then, apart from its dates. See [`View::all_but_dates`].
     #[serde(default)]
     others: Option<u64>,
@@ -153,6 +156,7 @@ impl Watched {
             has_timeless: false,
             is_doubtful: false,
             updated: None,
+            was_away: false,
             others: None,
             waiting: None,
             last: None,
@@ -396,7 +400,7 @@ impl Engine {
         if let Some(watched) = self.push.notes.watched.get_mut(&task) {
             watched.edit = Some(intent.id);
             (watched.before, watched.after) = (there, there);
-            watched.is_doubtful = false;
+            (watched.is_doubtful, watched.was_away) = (false, false);
             watched.updated = if is_there { view.changed_at(task)? } else { arrived };
             watched.others = view.all_but_dates(task)?;
             watched.last = view.last_dates(task)?;
@@ -472,12 +476,14 @@ impl Engine {
                     continue;
                 }
             }
+            let is_away = view.is_in_bin(task)?;
+            watched.was_away |= is_away;
             let until = *self.push.watch_until.entry(task).or_insert(self.now + LATE);
             if !self.rests(task, &watched) {
                 kept.insert(task, watched);
                 continue;
             }
-            if view.is_in_bin(task)? {
+            if is_away {
                 // Wrike can still have moved it, and it can come back.
                 kept.insert(task, watched);
                 continue;
@@ -505,7 +511,9 @@ impl Engine {
                 let is_pulled = pull.is_some_and(|pull| pull.fits(&watched.after, &now, calendar));
                 if matches!(cause, Cause::Later)
                     && is_shifted(&watched.after, &now)
-                    && (is_pulled || view.all_but_dates(task)? != watched.others)
+                    && (is_pulled
+                        || watched.was_away
+                        || view.all_but_dates(task)? != watched.others)
                 {
                     cause = Cause::Unknown;
                 }
