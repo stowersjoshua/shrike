@@ -269,6 +269,18 @@ impl Scenario {
         let last = [&ends.0, &ends.1].into_iter().flat_map(|id| of_task(What::Restored, id));
         let last = last.map(|back| back.at.as_second()).max().unwrap_or(back.at.as_second());
         for link in since.iter().filter(is_link).filter(|link| !link.by_client) {
+            // How long both tasks were there when the colleague did that, not only the last time.
+            let near = |what: What| {
+                let all = [&ends.0, &ends.1].into_iter().flat_map(move |id| of_task(what, id));
+                all.map(|effect| effect.at.as_second()).collect::<Vec<_>>()
+            };
+            let at = link.at.as_second();
+            let begin = near(What::Restored).into_iter().filter(|time| *time <= at).max();
+            let end = near(What::Deleted).into_iter().filter(|time| *time >= at).min();
+            let stay = end.unwrap_or(left) - begin.unwrap_or(at);
+            if stay > UNSEEN + quick {
+                fail("a colleague has touched it while both tasks were there for long");
+            }
             if left - last > UNSEEN + quick || link.at < back.at {
                 fail("a colleague has touched it");
             }

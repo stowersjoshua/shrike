@@ -532,3 +532,83 @@ fn cap_undo__links_that_nobody_wants_back_any_more_are_no_question() {
     assert!(run.attention().is_empty(), "{:?}", run.attention());
     assert_eq!(in_wrike(&run), [first(&ids), second(&ids)]);
 }
+
+fn until_nothing_is_live(run: &mut Run, is_it: impl Fn(&Edit) -> bool) {
+    while run.edits().iter().any(|edit| is_it(&edit.edit) && edit.state.is_live()) {
+        run.pass_for(SignedDuration::from_millis(50));
+    }
+}
+
+/// Whether the application has asked Wrike to link the first two tasks.
+fn made_first(run: &Run, ids: &SmallWorld) -> bool {
+    in_wrike(run).iter().any(|link| link.0 == ids.sand && link.1 == ids.paint)
+}
+
+/// There is a question whether a link is still wanted, because both tasks were there for an hour that
+/// nobody saw, and in it a colleague has linked the tasks and removed that again. The user does not
+/// answer, but deletes one task and takes that back, and then the other one.
+#[test]
+fn cap_undo__links_stay_a_question_if_both_tasks_are_deleted_in_turn() {
+    let (mut run, ids) = at_rest();
+    let receipt = delete(&mut run, &[&ids.sand]);
+    run.pass(60);
+    assert!(run.undo(receipt.undo));
+    until_nothing_is_live(&mut run, |edit| matches!(edit, Edit::RestoreTask(_)));
+    run.offline = true;
+    run.pass(3600);
+    let link = run.sim.outside().link(&ids.sand, &ids.paint).unwrap();
+    run.sim.outside().unlink(&link).unwrap();
+    run.offline = false;
+    run.step(Input::Network(true));
+    run.pass(600);
+    assert_eq!(questions(&run).len(), 1);
+    assert!(!made_first(&run, &ids));
+    for (task, name) in [(&ids.paint, "the second task"), (&ids.sand, "the first task")] {
+        let receipt = delete(&mut run, &[task]);
+        run.pass(60);
+        assert!(run.undo(receipt.undo));
+        run.pass(180);
+        assert!(!made_first(&run, &ids), "made without an answer after {name}");
+        assert_eq!(questions(&run).len(), 1, "after {name}");
+    }
+}
+
+/// The deletion of the second task cannot leave for a while, because Wrike does not show one of its
+/// links. Meanwhile the first task is back, so that both are there in Wrike, and a colleague links them
+/// and removes that again.
+#[test]
+fn cap_undo__links_are_a_question_if_a_deletion_left_late_and_both_tasks_were_there() {
+    let (mut run, ids) = at_rest();
+    let first = delete(&mut run, &[&ids.sand]);
+    run.pass(60);
+    let other = links_of(&run, &ids.launch)[0].0;
+    let other = run.view().remote_id(store::Entity::Link(other)).unwrap().unwrap();
+    run.disturb = Some(Box::new(|request| {
+        matches!(request, Request::GetDependencies { .. })
+            .then_some(Fault::ServerError { code: 500, applied: false })
+    }));
+    run.sim.outside().unlink(&other).unwrap();
+    run.open(&ids.paint);
+    run.pass(20);
+    let second = delete(&mut run, &[&ids.paint]);
+    run.pass(5);
+    assert!(run.undo(first.undo));
+    run.pass(900);
+    let is_there =
+        |run: &Run, id: &Id| !run.sim.world().task(id).unwrap().scope.unwrap().is_deleted();
+    assert!(is_there(&run, &ids.sand) && is_there(&run, &ids.paint), "both are there");
+    let link = run.sim.outside().link(&ids.sand, &ids.paint).unwrap();
+    run.sim.outside().unlink(&link).unwrap();
+    let mut waited = 900;
+    while is_there(&run, &ids.paint) {
+        run.pass(60);
+        waited += 60;
+        assert!(waited < 3 * 3600, "never deleted");
+    }
+    run.disturb = None;
+    run.pass(60);
+    assert!(run.undo(second.undo));
+    run.pass(300);
+    assert!(!made_first(&run, &ids), "made without a question, both were there for {waited} s");
+    assert!(questions(&run).iter().any(|text| text.contains("from “Sand the hull”")));
+}

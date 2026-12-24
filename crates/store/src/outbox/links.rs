@@ -52,7 +52,8 @@ impl View<'_> {
     /// - Wrike itself has answered that the user brought this task back after that.
     /// - Nobody else was seen to restore one of the tasks or to link them, see [`Tx::doubt_links`].
     /// - Whenever both tasks were there since, it was only for a moment: until the user deleted one of
-    ///   them again, or until now. A link does not tell when it was made or removed, so in a longer
+    ///   them again, or until now. When a deletion of the other task was made says nothing about
+    ///   that, because it can leave much later, so it is Wrike's answer that counts. A link does not tell when it was made or removed, so in a longer
     ///   time somebody can have done both unseen. A look from before the user brought the task back
     ///   says that somebody has set the clock while the application was closed.
     pub fn comeback(&self, link: EditId, looked: Timestamp) -> Result<Comeback> {
@@ -77,7 +78,10 @@ impl View<'_> {
                        WHERE x.entity_kind = 0 AND x.entity IN (d.predecessor, d.successor)
                          AND x.slot = 'exists' AND x.state IN (1, 2, 5)
                          AND x.edit ->> '$.DeleteTask' IS NOT NULL
-                         AND x.seq > iif(x.entity = d.entity, d.seq, r.seq)
+                         AND iif(x.entity = d.entity, x.seq > d.seq,
+                           x.answered IS NULL OR x.answered > (
+                             SELECT min(f.answered) FROM back f
+                             WHERE f.entity = d.entity AND f.seq > d.seq))
                          AND NOT EXISTS (
                            SELECT 1 FROM back WHERE back.entity IN (d.predecessor, d.successor)
                              AND x.answered BETWEEN back.answered AND back.answered + ?3))

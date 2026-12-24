@@ -27,9 +27,10 @@ ALTER TABLE outbox ADD COLUMN answered INTEGER;
 -- With `insisted`: counts up each time, because several edits can count again after one action.
 ALTER TABLE outbox ADD COLUMN insisted_no INTEGER NOT NULL DEFAULT 0;
 UPDATE outbox SET insisted_no = 1 WHERE insisted IS NOT NULL;
--- Deletions that are on their way have cut links that are still known here. Nobody has looked at
--- those right before, so the user is asked.
+-- Deletions that are not settled may cut links, or have cut them already. Those that are still to
+-- leave note them once more when they do. Nobody has looked at the others right before, so the user
+-- is asked. A link that is in doubt can have been cut by a deletion that is on its way.
 INSERT INTO cut_link(link, deletion, is_doubtful)
   SELECT l.lid, o.seq, 1 FROM outbox o
-  JOIN link_base l ON l.state = 1 AND o.entity IN (l.predecessor, l.successor)
-  WHERE o.state IN (1, 2) AND o.entity_kind = 0 AND o.edit ->> '$.DeleteTask' IS NOT NULL;
+  JOIN link_base l ON (l.state = 1 OR l.refetch = 1) AND o.entity IN (l.predecessor, l.successor)
+  WHERE o.state <= 4 AND o.entity_kind = 0 AND o.edit ->> '$.DeleteTask' IS NOT NULL;

@@ -250,6 +250,77 @@ mod tests {
         assert_eq!(store.verify().unwrap(), Vec::<String>::new());
     }
 
+    /// The deletion is on its way when the application is updated. A list from right after it no longer
+    /// names the link at the other task, and nobody has asked for the link itself yet.
+    #[test]
+    fn a_link_in_doubt_of_a_deletion_on_its_way_survives_the_update() {
+        for (state, refetch) in [(1, 0), (3, 1)] {
+            let dir = old_version(
+                4,
+                &format!(
+                    r#"INSERT INTO task_base(lid, remote_id, state, json) VALUES
+                 (2, 'T2', 1, '{{"id":"T2","title":"Elm"}}'), (3, 'T3', 1, '{{"id":"T3","title":"Fir"}}');
+               INSERT INTO link_base(lid, remote_id, state, refetch, predecessor, successor, kind, lag)
+                 VALUES (2, 'L2', {state}, {refetch}, 2, 3, 0, 480);
+               INSERT INTO batch(id, label, created) VALUES (2, 'B', 9);
+               INSERT INTO outbox(seq, batch, entity_kind, entity, slot, edit, seen, expected,
+                   state, attempts, sent_upto, created) VALUES
+                 (2, 2, 0, 2, 'exists', '{{"DeleteTask":2}}', '{{"Exists":true}}', '{{"Exists":true}}', 2, 1, 2, 9);
+               INSERT INTO outbox_target(kind, lid, seq, own) VALUES (0, 2, 2, 1);"#
+                ),
+            );
+            let mut store = Store::open(dir.path()).unwrap();
+            assert_eq!(store.verify().unwrap(), Vec::<String>::new());
+            store.undo(model::UndoToken(2), Timestamp::UNIX_EPOCH).unwrap();
+            let links = store.view().detail(TaskId(3)).unwrap().unwrap().links;
+            assert_eq!(links.len(), 1, "state {state}, refetch {refetch}");
+        }
+    }
+
+    /// A deletion waits when the application is updated, and a colleague was faster with it. One that
+    /// was made with the new version gives a question about the link then. So does the old one.
+    #[test]
+    fn a_deletion_that_waited_during_the_update_behaves_like_a_new_one() {
+        for is_new in [true, false] {
+            let dir = old_version(
+                4,
+                r#"INSERT INTO task_base(lid, remote_id, state, updated, json) VALUES
+                     (2, 'T2', 1, 5, '{"id":"T2","title":"Elm"}'), (3, 'T3', 1, 5, '{"id":"T3","title":"Fir"}');
+                   INSERT INTO link_base(lid, remote_id, state, predecessor, successor, kind, lag)
+                     VALUES (2, 'L2', 1, 2, 3, 0, 480);"#,
+            );
+            if !is_new {
+                let conn = Connection::open(&Store::files(dir.path())[0]).unwrap();
+                conn.execute_batch(
+                    r#"INSERT INTO batch(id, label, created) VALUES (1, 'B', 9);
+                       INSERT INTO outbox(seq, batch, entity_kind, entity, slot, edit, seen, expected,
+                           state, attempts, created) VALUES
+                         (1, 1, 0, 2, 'exists', '{"DeleteTask":2}', '{"Exists":true}', '{"Exists":true}', 0, 0, 9);
+                       INSERT INTO outbox_target(kind, lid, seq, own) VALUES (0, 2, 1, 1);"#,
+                )
+                .unwrap();
+            }
+            let mut store = Store::open(dir.path()).unwrap();
+            if is_new {
+                let batch = EditBatch::one("Delete", Edit::DeleteTask(TaskId(2)));
+                store.submit(&batch, Timestamp::UNIX_EPOCH).unwrap();
+            }
+            let [waits] = store.view().unsettled().unwrap().try_into().unwrap();
+            let told = serde_json::from_value(json!({
+                "id": "T2", "title": "Elm", "scope": "RbTask", "dependencyIds": [],
+                "updatedDate": "2026-03-02T10:00:00Z",
+            }));
+            let asked = store.next_request();
+            store.write(|tx| tx.apply_task(&told.unwrap(), asked)).unwrap();
+            store.write(|tx| tx.acknowledge(&[waits.id], &crate::Confirmed::Seen, None)).unwrap();
+            store.undo(model::UndoToken(1), Timestamp::UNIX_EPOCH).unwrap();
+            assert_eq!(store.verify().unwrap(), Vec::<String>::new());
+            assert!(store.view().task(TaskId(2)).unwrap().is_some(), "the task is back");
+            let links = store.view().detail(TaskId(3)).unwrap().unwrap().links;
+            assert_eq!(links.len(), 1, "made with the new version: {is_new}");
+        }
+    }
+
     /// These tables cannot be computed again, so a fault in them would stay.
     #[test]
     fn a_fault_in_what_belongs_to_cut_links_is_found() {
