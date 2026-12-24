@@ -414,6 +414,32 @@ impl Engine {
         Ok(matches!((look, left), (Some(look), Some(left)) if look.at - left <= AT_ONCE))
     }
 
+    /// Whether somebody else must have moved a task, although it was in the same second: the moves of
+    /// the user cannot have taken it there.
+    fn went_elsewhere(
+        &self,
+        view: &View<'_>,
+        note: &Move,
+        task: TaskId,
+        before: &Schedule,
+        after: &Schedule,
+    ) -> Result<bool> {
+        let calendar = &view.catalog()?.calendar;
+        let mut pull = self.push.notes.pulls.get(&task).cloned().unwrap_or_default();
+        // The others that are on their way can have moved it already.
+        for open in std::iter::once(note).chain(&self.push.notes.moves) {
+            let edit = view.intent(open.by)?.edit;
+            let (Some(from), Edit::SetSchedule(_, to)) = (&open.from, &edit) else {
+                // How far a new link takes a task is not known.
+                return Ok(false);
+            };
+            if open.by != note.by {
+                pull.add(from, to, calendar);
+            }
+        }
+        Ok(pull.rules_out(before, after, calendar))
+    }
+
     /// Compares the dates before and after.
     fn close_move(&mut self, view: &View<'_>, note: &Move) -> Result<()> {
         self.push.moved_at = self.now;
@@ -453,7 +479,9 @@ impl Engine {
             let Some(after) = view.server_task(*task)?.map(|task| task.schedule) else { continue };
             let is_moved = !same_schedule(before, &after);
             let is_by_wrike = !is_moved
-                || is_shifted(before, &after) && self.is_by_wrike(view, note, by, *task)?;
+                || is_shifted(before, &after)
+                    && self.is_by_wrike(view, note, by, *task)?
+                    && !self.went_elsewhere(view, note, *task, before, &after)?;
             seen.push((task, before, after, is_moved, is_by_wrike));
         }
         // Wrike also moves what comes after a task that somebody else has changed. By its time and

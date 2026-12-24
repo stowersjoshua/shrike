@@ -590,3 +590,40 @@ fn what_an_earlier_move_does_late_is_not_taken_for_an_effect_of_the_next_one() {
     }
     assert!(unnoticed.is_empty(), "moved, and nobody was told (delay, gap, day): {unnoticed:?}");
 }
+
+/// The user moves both linked tasks to later days while a colleague takes the second one to an earlier
+/// day, in the same second in which the move of the first one arrives. The move of the second one
+/// leaves much later. Wrike did not do this, because it would have moved the task the same way.
+#[test]
+fn dates_of_a_colleague_from_the_second_of_a_move_are_not_replaced() {
+    let mut replaced = Vec::new();
+    let mut stayed = 0;
+    for after in (0..1500).step_by(100) {
+        let (mut run, ids) = at_rest();
+        let chain = chain(&mut run, &ids, 2);
+        let (first, second) = (run.id(&chain[0]), run.id(&chain[1]));
+        let id = chain[1].clone();
+        let is_first = std::cell::Cell::new(true);
+        run.disturb = Some(Box::new(move |request| {
+            let is_late = changes(request, &id) && is_first.replace(false);
+            is_late.then_some(Fault::TooManyRequests { retry_after: Some(Duration::from_secs(50)) })
+        }));
+        let moves = [(first, span(9, 9)), (second, span(17, 17))];
+        run.try_submit_all(moves.map(|(task, to)| Edit::SetSchedule(task, to)).to_vec()).unwrap();
+        let is_sent = |run: &Run| run.sent.iter().any(|sent| changes(&sent.request, &chain[0]));
+        while !is_sent(&run) {
+            run.pass_for(jiff::SignedDuration::from_millis(50));
+        }
+        run.pass_for(jiff::SignedDuration::from_millis(after));
+        let day = date(2026, 2, 16);
+        run.sim.outside().set_dates(&chain[1], Dates::span(day, day)).unwrap();
+        run.pass(900);
+        if start_of(&run, &chain[1]) == day {
+            stayed += 1;
+        } else if !asks_about(&run, &chain[1]) {
+            replaced.push(after);
+        }
+    }
+    assert!(stayed > 0, "nothing was tested");
+    assert!(replaced.is_empty(), "replaced, and nobody was asked, after {replaced:?} ms");
+}
