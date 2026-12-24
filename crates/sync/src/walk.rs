@@ -283,7 +283,7 @@ impl Engine {
             Job::RecentComments => self.walks.comments = None,
             Job::Folders => self.folders.restart(false),
             Job::AllFolders => self.folders.restart(true),
-            Job::CreatedFolder(edit) => self.folders.forget_search(*edit),
+            Job::CreatedFolders => self.folders.forget_search(),
             _ => {}
         }
     }

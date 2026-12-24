@@ -207,8 +207,8 @@ pub struct Engine {
     done: BTreeMap<What, Ms>,
     /// When the first request left of the last round of each list that was read to its end.
     rounds: BTreeMap<What, Ms>,
-    /// When somebody last wanted something to be done again.
-    wished_at: BTreeMap<What, Ms>,
+    /// When somebody last wanted something to be done again, and how long after the last time.
+    wished_at: BTreeMap<(What, Ms), Ms>,
     last_success: Option<Timestamp>,
     /// The same in the engine's time.
     succeeded: Option<Ms>,

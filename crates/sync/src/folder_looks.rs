@@ -4,13 +4,14 @@
 //! answer is searched for in the list of all folders, where the store recognizes the mark. If the
 //! list does not tell the marks, the folders that could be ours are read by id.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use api::request::{FolderScope, MAX_PAGE_SIZE, TaskListField, TaskQuery, TaskScope};
 use api::{Id, Page, Request, wire};
 use jiff::{SignedDuration, Timestamp};
 use model::{Edit, EditId, FolderId};
-use store::{Entity, Intent, RequestNo, Store};
+use store::{Entity, Intent, IntentState, RequestNo, Store};
 
 use crate::folders::Folders;
 use crate::job::{Flight, Found, Subject, What};
@@ -26,41 +27,57 @@ const LAG: SignedDuration = SignedDuration::from_secs(120);
 /// somebody may have set the clock of the computer in between.
 const CLOCK_ERROR: SignedDuration = SignedDuration::from_hours(24);
 
+/// New folders leave one after the other, so without a network their answers are lost one after the
+/// other as well. This gives the next search more of them to look for.
+const BETWEEN_SEARCHES: Ms = 20 * SECOND;
+
 /// A folder that Wrike does not show may only seem to be gone. It counts after a second look, not
 /// earlier than this after the first one.
 const SECOND_LOOK: Ms = MINUTE;
 /// After this long, the look counts as a first one again.
 const FORGOTTEN: Ms = 30 * MINUTE;
 
-/// The search for a folder that may have been created.
+/// The search for folders that may have been created. One reading of the list answers for all of
+/// them, or else a few lost answers would make us read the whole list again and again.
 #[derive(Debug, Default)]
 pub(crate) struct Search {
     /// When the first request left. The answer counts from then.
     began: Ms,
+    /// The edits that had no answer at that time. Later ones need another search.
+    edits: BTreeSet<EditId>,
     token: Option<String>,
     pages: u32,
     is_second: bool,
-    /// Folders without any marks that could be the one.
-    alike: Vec<Id>,
+    /// Folders without any marks, each with the edits that could have made it.
+    alike: Vec<(Id, BTreeSet<EditId>)>,
     /// The list was read to its end, and those are read by id now.
     is_reading: bool,
-    /// Even alone, Wrike does not tell the marks of one of them.
-    is_unclear: bool,
+    /// Even alone, Wrike does not tell the marks of a folder that could be from these.
+    unclear: BTreeSet<EditId>,
 }
 
 impl Folders {
-    pub fn forget_search(&mut self, edit: EditId) {
-        self.searches.remove(&edit);
+    /// When a search can begin or go on.
+    pub fn next_search(&self) -> Ms {
+        let last = self.searched_at.filter(|_| self.search.is_none());
+        last.map_or(0, |last| last + BETWEEN_SEARCHES)
+    }
+
+    pub fn forget_search(&mut self) {
+        self.search = None;
     }
 
     pub fn forget_settled(&mut self, line: &Line) {
-        self.searches.retain(|edit, _| line.contains(*edit));
+        if let Some(search) = &mut self.search {
+            search.edits.retain(|edit| line.contains(*edit));
+        }
+        self.search.take_if(|search| search.edits.is_empty());
     }
 
     /// Goes on with the next folder if the one that was read by id is gone. Returns false if the
     /// search was not that far.
-    pub fn skip_unreadable(&mut self, edit: EditId) -> bool {
-        match self.searches.get_mut(&edit) {
+    pub fn skip_unreadable(&mut self) -> bool {
+        match &mut self.search {
             Some(search) if search.is_reading => {
                 search.alike.pop();
                 true
@@ -88,10 +105,24 @@ pub(crate) fn inside_request(store: &Store, folder: FolderId) -> Result<Option<R
 }
 
 impl Engine {
-    pub(crate) fn search_request(&mut self, edit: EditId) -> Request {
-        let start = Search { began: self.now, ..Search::default() };
-        let search = self.folders.searches.entry(edit).or_insert(start);
-        if let Some(id) = search.alike.last().filter(|_| search.is_reading) {
+    pub(crate) fn search_request(&mut self) -> Request {
+        if self.folders.search.is_none() {
+            self.folders.searched_at = Some(self.now);
+        }
+        let search = self.folders.search.get_or_insert_with(|| {
+            // One that waits can have been away before, if the user tries again. One that is on its
+            // way can arrive after the list was read, so it does not count yet.
+            let is_lost = |edit: &&Arc<Intent>| match edit.state {
+                IntentState::Uncertain => true,
+                IntentState::Queued => self.push.notes.sent.contains_key(&edit.id),
+                _ => false,
+            };
+            let all = self.push.line.all();
+            let new = all.filter(|edit| matches!(edit.edit, Edit::CreateFolder(_)));
+            let edits = new.filter(is_lost).map(|edit| edit.id).collect();
+            Search { began: self.now, edits, ..Search::default() }
+        });
+        if let Some((id, _)) = search.alike.last().filter(|_| search.is_reading) {
             return Request::GetFolders { ids: vec![id.clone()], fields: Vec::new() };
         }
         let query = folder_query(long_ago(), search.token.clone(), self.options.page_size);
@@ -101,43 +132,62 @@ impl Engine {
     pub(crate) fn take_search(
         &mut self,
         store: &mut Store,
-        edit: EditId,
         page: Page<wire::Folder>,
         (asked, no): (Ms, RequestNo),
     ) -> Result<()> {
-        let Some(mut search) = self.folders.searches.remove(&edit) else { return Ok(()) };
-        // The store recognizes the mark and settles the edit.
+        let Some(mut search) = self.folders.search.take() else { return Ok(()) };
+        // The store recognizes the marks and settles the edits.
         let rows: Vec<_> = page.items.iter().map(|folder| (folder, no)).collect();
         self.take_folders(store, &rows, None)?;
-        let intent = store.view().intent(edit)?;
-        if !intent.state.is_live() {
+        if search.is_reading
+            && let Some((_, makers)) = search.alike.pop()
+            && page.items.iter().any(|folder| folder.metadata.is_none())
+        {
+            search.unclear.extend(makers);
+        }
+        let mut intents = Vec::new();
+        for edit in &search.edits {
+            intents.push(store.view().intent(*edit)?);
+        }
+        intents.retain(|intent| intent.state.is_live());
+        search.edits = intents.iter().map(|intent| intent.id).collect();
+        search.alike.retain(|(_, makers)| !makers.is_disjoint(&search.edits));
+        if search.edits.is_empty() {
             return Ok(());
         }
-        if search.is_reading {
-            search.alike.pop();
-            search.is_unclear |= page.items.iter().any(|folder| folder.metadata.is_none());
-        } else {
+        if !search.is_reading {
             search.pages += 1;
             search.token = page.next_page_token;
             for folder in page.items.into_iter().filter(|folder| folder.metadata.is_none()) {
-                if self.can_be(store, &intent, &folder)? && !search.alike.contains(&folder.id) {
-                    search.alike.push(folder.id);
+                let mut makers = BTreeSet::new();
+                for intent in &intents {
+                    if self.can_be(store, intent, &folder)? {
+                        makers.insert(intent.id);
+                    }
+                }
+                match search.alike.iter_mut().find(|(id, _)| *id == folder.id) {
+                    Some((_, known)) => known.extend(makers),
+                    None if makers.is_empty() => {}
+                    None => search.alike.push((folder.id, makers)),
                 }
             }
             if search.token.is_none() && search.pages > 1 && !search.is_second {
                 // Pages are offsets into a living list, so a folder can slip through once.
                 (search.pages, search.is_second) = (0, true);
-                self.folders.searches.insert(edit, search);
+                self.folders.search = Some(search);
                 return Ok(());
             }
             search.is_reading = search.token.is_none();
         }
         if !search.is_reading || !search.alike.is_empty() {
-            self.folders.searches.insert(edit, search);
+            self.folders.search = Some(search);
             return Ok(());
         }
-        let found = if search.is_unclear { Found::Unclear } else { Found::Gone };
-        self.saw(Subject::Created(edit), search.began.min(asked), found);
+        for edit in search.edits {
+            let is_unclear = search.unclear.contains(&edit);
+            let found = if is_unclear { Found::Unclear } else { Found::Gone };
+            self.saw(Subject::Created(edit), search.began.min(asked), found);
+        }
         Ok(())
     }
 
@@ -264,5 +314,3 @@ impl Engine {
         Ok(())
     }
 }
-
-pub(crate) type Searches = BTreeMap<EditId, Search>;

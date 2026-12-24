@@ -80,7 +80,7 @@ impl Engine {
                 return Ok(request);
             }
             Job::Created(edit, bin) => return self.created_request(store, *edit, *bin),
-            Job::CreatedFolder(edit) => self.search_request(*edit),
+            Job::CreatedFolders => self.search_request(),
             Job::OneFolder(folder) => return folder_request(store, *folder),
             Job::Inside(folder) => return inside_request(store, *folder),
             Job::First => self.descent_request(false),
@@ -248,8 +248,8 @@ impl Engine {
             (Job::AllFolders, Reply::Folders(page)) => {
                 self.take_all_folders(store, page, (flight.at, no))?;
             }
-            (Job::CreatedFolder(edit), Reply::Folders(page)) => {
-                self.take_search(store, *edit, page, (flight.at, no))?;
+            (Job::CreatedFolders, Reply::Folders(page)) => {
+                self.take_search(store, page, (flight.at, no))?;
             }
             (Job::OneFolder(id), Reply::Folders(page)) => {
                 self.take_one_folder(store, *id, page.items, (flight.at, no))?;
@@ -302,7 +302,7 @@ impl Engine {
                 *self.folders.refusals.entry(*folder).or_default() += 1;
                 self.saw(Subject::Inside(*folder), flight.at, Found::Gone);
             }
-            Job::CreatedFolder(edit) if self.folders.skip_unreadable(*edit) => {}
+            Job::CreatedFolders if self.folders.skip_unreadable() => {}
             Job::Scan(folder) => self.scan_refused(&store.view(), folder)?,
             Job::Created(edit, true) => self.not_created(*edit, true, flight.at),
             Job::LinksOf(_)

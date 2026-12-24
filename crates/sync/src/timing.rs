@@ -60,11 +60,11 @@ impl Engine {
         self.finish(what);
         self.rounds.insert(what, began);
         // What was wished for later can be missing in the answers.
-        let is_open = self.wished_at.get(&what).is_some_and(|at| *at >= began);
-        if !is_open {
-            self.wished_at.remove(&what);
-            self.marks.wishes.retain(|(wished, _)| *wished != what);
-        }
+        // The others are settled, also if they were in more of a hurry.
+        self.wished_at.retain(|(wished, _), at| *wished != what || *at >= began);
+        self.marks.wishes.retain(|(wished, _)| *wished != what);
+        let open = self.wished_at.keys().filter(|(wished, _)| *wished == what);
+        self.marks.wishes.extend(open.min());
     }
 
     /// Makes things due now.
@@ -74,7 +74,7 @@ impl Engine {
 
     /// Makes something due, but not before it was finished for this long.
     pub(crate) fn hurry(&mut self, what: What, not_within: Ms) {
-        self.wished_at.insert(what, self.now);
+        self.wished_at.insert((what, not_within), self.now);
         let wishes = &mut self.marks.wishes;
         match wishes.iter_mut().find(|(wished, _)| *wished == what) {
             Some((_, wait)) => *wait = not_within.min(*wait),
