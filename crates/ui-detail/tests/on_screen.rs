@@ -413,6 +413,31 @@ fn cap_task_detail__fields_dates_outside_of_wrikes_limits_say_what_is_allowed() 
     });
 }
 
+/// The computer is busy at the moment in which the form closes, so all that was to happen next is due
+/// at the same time.
+#[test]
+fn cap_task_detail__fields_refused_dates_stay_on_a_busy_computer() {
+    let name = "cap_task_detail__fields_refused_dates_stay_on_a_busy_computer";
+    on_screen(name, |stage| async move {
+        stage.open(tasks::SHORELINE_DRIFT).await;
+        stage.click("detail-dates");
+        stage.get::<gtk::Entry>("dates-due").set_text("2100-01-01");
+        for _ in 0..3 {
+            close_popover(&stage, "detail-dates");
+            let closed = Instant::now();
+            while closed.elapsed() < Duration::from_millis(100) {
+                std::hint::spin_loop();
+            }
+            until("the form is back with its text", || {
+                stage.has("dates-due", |entry: &gtk::Entry| {
+                    entry.is_mapped() && entry.text() == "2100-01-01"
+                })
+            })
+            .await;
+        }
+    });
+}
+
 #[test]
 fn cap_task_detail__fields_choices_keep_what_a_colleague_chose() {
     on_screen("cap_task_detail__fields_choices_keep_what_a_colleague_chose", |stage| async move {
