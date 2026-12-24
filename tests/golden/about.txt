@@ -332,7 +332,7 @@ window 0,0 960x700
     label "Shrike" 312,317 336x29
     label "Joshua Stowers" 312,352 336x16
     button [focused] 445,377 69x30
-      label "0.4.0" 463,380 33x24
+      label "0.4.1" 463,380 33x24
     list 312,431 336x54
       listitem 312,431 336x54
         label "Details" 326,450 286x16

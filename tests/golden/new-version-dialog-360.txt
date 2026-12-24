@@ -217,7 +217,7 @@ window 0,0 360x640
   alertdialog #new-version-dialog 0,0 360x640
     label "Shrike 9.8.7 is available" 54,115 252x22
     label "The calendar shows weeks, and tasks can be dragged from one day to another." 30,147 300x37
-    label "You have 0.4.0. This command in a terminal installs the new version. Then close Shrike and start it again." 54,202 252x48
+    label "You have 0.4.1. This command in a terminal installs the new version. Then close Shrike and start it again." 54,202 252x48
     label "sudo dnf upgrade --refresh shrike" 54,262 252x49
     link 94,323 172x34
       label "All changes on GitHub" 111,328 138x24
