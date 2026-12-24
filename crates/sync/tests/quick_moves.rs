@@ -13,7 +13,7 @@ use api::{Id, Request};
 use common::{Run, count};
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
-use model::{Edit, LinkKind, Schedule};
+use model::{Edit, LinkKind, Resolution, Schedule};
 use sim::Fault;
 use sync::Input;
 
@@ -626,4 +626,52 @@ fn dates_of_a_colleague_from_the_second_of_a_move_are_not_replaced() {
     }
     assert!(stayed > 0, "nothing was tested");
     assert!(replaced.is_empty(), "replaced, and nobody was asked, after {replaced:?} ms");
+}
+
+/// The user moves both linked tasks and is asked about the second one, which Wrike has meanwhile moved
+/// along with the first. Then a colleague gives it just the dates that the user wants, so the answer
+/// "mine" has nothing left to send. After that, the colleague puts it back to where Wrike had moved it.
+/// That is no effect of the user's move, also if the user took the edit back.
+fn dates_given_back_by_a_colleague(is_undone: bool) {
+    let (mut run, ids) = at_rest();
+    let chain = chain(&mut run, &ids, 2);
+    run.offline = true;
+    run.submit(Edit::SetSchedule(run.id(&chain[0]), span(9, 9)));
+    let own = run.submit(Edit::SetSchedule(run.id(&chain[1]), span(17, 17)));
+    let day = date(2026, 2, 16);
+    run.sim.outside().set_dates(&chain[1], Dates::span(day, day)).unwrap();
+    go_online(&mut run);
+    run.pass(60);
+    let moved = start_of(&run, &chain[1]);
+    assert_ne!(moved, day, "Wrike moves it along");
+    let question = run.attention().first().unwrap().id;
+
+    let wanted = date(2026, 3, 17);
+    run.sim.outside().set_dates(&chain[1], Dates::span(wanted, wanted)).unwrap();
+    run.step(Input::SyncNow);
+    run.pass_until(600, |run| run.task(&chain[1]).unwrap().schedule == span(17, 17));
+    run.offline = true;
+    run.resolve(question, Resolution::UseMine);
+    if is_undone {
+        run.undo(own.undo);
+    }
+    run.pass(300);
+    run.sim.outside().set_dates(&chain[1], Dates::span(moved, moved)).unwrap();
+    go_online(&mut run);
+    run.pass(900);
+    assert!(
+        start_of(&run, &chain[1]) == moved || asks_about(&run, &chain[1]),
+        "replaced by {}, and nobody was asked",
+        start_of(&run, &chain[1])
+    );
+}
+
+#[test]
+fn dates_that_a_colleague_gives_back_are_not_replaced() {
+    dates_given_back_by_a_colleague(false);
+}
+
+#[test]
+fn dates_that_a_colleague_gives_back_after_an_undo_are_not_replaced() {
+    dates_given_back_by_a_colleague(true);
 }
