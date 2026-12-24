@@ -301,7 +301,7 @@ fn regression_links_come_back_while_a_colleague_works_on_their_tasks() {
         linked_with_meddling,
         &[
             1_800_074, 1_800_079, 1_800_286, 1_800_308, 1_800_335, 1_800_544, 1_800_798, 1_801_034,
-            1_900_371, 1_900_504,
+            1_900_371, 1_900_504, 2_001_439,
         ],
     );
 }
