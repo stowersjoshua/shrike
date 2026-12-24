@@ -151,7 +151,12 @@ impl Run {
     pub fn set_clock(&mut self, ahead: SignedDuration) {
         self.clock_ahead = ahead;
         self.clock.push((self.sim.now(), ahead));
+        let life = self.life;
         for delivery in std::mem::take(&mut self.on_their_way) {
+            // It can crash over one of them. The next life uses the same numbers for its own.
+            if self.life != life {
+                break;
+            }
             let lost = Err(NetError::Ambiguous { reason: "the computer slept".into() });
             self.step(Input::Reply(delivery.no, lost));
         }
