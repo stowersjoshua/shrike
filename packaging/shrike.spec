@@ -8,7 +8,7 @@
 %global app_id io.github.stowersjoshua.Shrike
 
 Name:           shrike
-Version:        0.4.0%{?snapshot:~%{snapshot}}
+Version:        0.4.1%{?snapshot:~%{snapshot}}
 Release:        1%{?dist}
 Summary:        Unofficial desktop client for Wrike
 
