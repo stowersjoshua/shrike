@@ -208,7 +208,9 @@ impl Engine {
         }
         for folder in told.parent_ids.iter().flatten().filter(|id| Some(*id) != root) {
             let known = view.folder_by_remote(folder)?;
-            if known.is_none_or(|id| !catalog.folders.contains_key(&id)) {
+            let is_shown = known.is_some_and(|id| catalog.folders.contains_key(&id));
+            // The user may have deleted it, and Wrike does not know that yet.
+            if !is_shown && !known.map_or(Ok(false), |id| view.is_folder_here(id))? {
                 self.hurry(What::Folders, 10 * SECOND);
                 self.hurry(What::AllFolders, 10 * MINUTE);
             }

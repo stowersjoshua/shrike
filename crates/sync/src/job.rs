@@ -28,8 +28,8 @@ pub(crate) enum Job {
     Approvals(TaskId),
     /// Look for a task that may have been created, in the recycle bin or outside.
     Created(EditId, bool),
-    /// Look for a folder that may have been created.
-    CreatedFolder(EditId),
+    /// Look for all folders that may have been created.
+    CreatedFolders,
     /// Read one folder by id.
     OneFolder(FolderId),
     /// The tasks in one folder, to know whether it is empty.

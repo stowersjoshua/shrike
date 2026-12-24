@@ -6,13 +6,13 @@ use api::request::FolderScope;
 use api::wire;
 use api::{Id, Page, Request};
 use jiff::{SignedDuration, Timestamp};
-use model::{FolderId, Scope};
+use model::{EditId, FolderId, Scope};
 use store::{Entity, RequestNo, Store};
 
-use crate::folder_looks::Searches;
+use crate::folder_looks::Search;
 use crate::job::What;
 use crate::walk::{earlier, folder_query, long_ago};
-use crate::{Engine, MINUTE, Ms, Result, SECOND};
+use crate::{Engine, MINUTE, Ms, Result, SECOND, Setback};
 
 const OVERLAP: SignedDuration = SignedDuration::from_secs(120);
 /// How long after a change a list can still lack it.
@@ -25,7 +25,11 @@ pub(crate) struct Folders {
     /// Rows of the last checks. They come again because of the overlap, and a list of all folders
     /// that is on its way may be older.
     seen: BTreeMap<Id, Seen>,
-    pub searches: Searches,
+    pub search: Option<Search>,
+    /// When the last one began.
+    pub searched_at: Option<Ms>,
+    /// How often the search failed for each edit.
+    pub failures: BTreeMap<EditId, Setback>,
     /// When Wrike last confirmed an edit of a folder. The clock on the wall has no say in this.
     pub written: BTreeMap<FolderId, Ms>,
     /// Folders that Wrike did not show when asked for them, and when that was first.
@@ -99,8 +103,10 @@ impl Engine {
     pub(crate) fn folders_request(&mut self, all: bool) -> Request {
         if all && self.folders.walk.is_none() {
             // This list answers what was wished for so far, also at this very moment.
-            if let Some(at) = self.wished_at.get_mut(&What::AllFolders) {
-                *at = (*at).min(self.now - 1);
+            for ((what, _), at) in &mut self.wished_at {
+                if *what == What::AllFolders {
+                    *at = (*at).min(self.now - 1);
+                }
             }
         }
         let (since, token) = if all {
@@ -257,7 +263,9 @@ impl Engine {
             }
             alive.extend(known);
             let is_real = !matches!(folder.scope, Some(wire::ItemScope::WsRoot));
-            if shown.is_none() && is_real {
+            // One that the user has deleted is not shown, but if that is not done yet, we know it.
+            let is_known = known.map_or(Ok(false), |id| view.is_folder_here(id))?;
+            if shown.is_none() && is_real && !is_known {
                 new.insert(folder.id.clone());
             }
             let is_new_space =

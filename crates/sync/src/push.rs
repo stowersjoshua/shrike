@@ -117,14 +117,14 @@ impl Push {
             Subject::Files(task) => Job::Files(task),
             Subject::Folder(folder) => Job::OneFolder(folder),
             Subject::Inside(folder) => Job::Inside(folder),
-            Subject::Created(edit) if self.makes_folder(edit) => Job::CreatedFolder(edit),
+            Subject::Created(edit) if self.makes_folder(edit) => Job::CreatedFolders,
             Subject::Created(edit) => {
                 Job::Created(edit, self.not_alive.get(&edit).is_some_and(|at| *at >= since))
             }
         })
     }
 
-    fn makes_folder(&self, edit: EditId) -> bool {
+    pub fn makes_folder(&self, edit: EditId) -> bool {
         self.line.get(edit).is_some_and(|edit| matches!(edit.entity, Entity::Folder(_)))
     }
 
@@ -279,10 +279,22 @@ impl Engine {
     }
 
     /// Reads that edits wait for, other than tasks and links by id.
-    pub(crate) fn want_looks(&self, wants: &mut Vec<Want>) {
+    pub(crate) fn want_looks(&mut self, wants: &mut Vec<Want>) {
+        let mut is_searching = false;
         for (subject, since) in &self.push.needs {
-            if let Some(job) = self.push.job_for(*subject, *since) {
-                wants.push(Want { priority: Priority::Write, job });
+            match self.push.job_for(*subject, *since) {
+                // One search answers for all new folders.
+                Some(Job::CreatedFolders) => is_searching = true,
+                Some(job) => wants.push(Want { priority: Priority::Write, job }),
+                None => {}
+            }
+        }
+        if is_searching {
+            let at = self.folders.next_search();
+            if at <= self.now {
+                wants.push(Want { priority: Priority::Write, job: Job::CreatedFolders });
+            } else {
+                self.wake_at(at);
             }
         }
     }

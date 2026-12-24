@@ -12,7 +12,7 @@ use api::request::TaskScope;
 use api::wire::{self, ItemScope};
 use api::{Id, Reply, Request};
 use common::{Run, changes_folder, count, new_task_in};
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 use model::{Edit, FolderId, NewFolder, Problem, Receipt, Resolution, TaskId};
 use sim::{Access, Entity, Fault, SmallWorld, What};
 use sync::Input;
@@ -981,4 +981,78 @@ fn a_new_folder_that_a_list_lacks_is_deleted_after_all() {
     run.pass(300);
     assert!(!is_live(&there(&run, &made.id)));
     done(&mut run);
+}
+
+fn starts_with_all_folders(request: &Request) -> bool {
+    let year_2000 = Timestamp::from_second(946_684_800).ok();
+    matches!(request, Request::ListFolders { query, .. } if query.next_page_token.is_none()
+        && query.updated_date.as_ref().and_then(|range| range.start) == year_2000)
+}
+
+/// The user moves all tasks of a folder into a new one and deletes the old one. Wrike refuses the new
+/// one, so both changes wait for the user. Every list still names the old folder, which is not
+/// shown any more, but that is nothing new.
+#[test]
+fn a_deletion_that_waits_does_not_make_us_read_everything_again_and_again() {
+    let (sim, ids) = sim::Sim::small();
+    let mut options = sync::Options::new(1);
+    // It takes a while to read all folders, and other answers come in the meantime.
+    options.page_size = 2;
+    let mut run = Run::new(sim, options);
+    let target = run.sim.outside().create_folder(&ids.boatyard, "Rigging").unwrap();
+    let jib = run.sim.outside().create_task(&target, "Sew the jib").unwrap();
+    run.pass(300);
+    let (task, from, parent) = (run.id(&jib), lid(&run, &target), lid(&run, &ids.garden));
+    run.offline = true;
+    collect(&mut run, &[task], from, parent);
+    run.submit(Edit::DeleteFolder(from));
+    run.sim.outside().set_access(&ids.garden, Some(Access::Read)).unwrap();
+    run.sim.outside().create_folder(&ids.boatyard, "Sheets").unwrap();
+    run.sent.clear();
+    go_online(&mut run);
+    run.pass(600);
+
+    assert_eq!(run.attention().len(), 1, "only the new folder");
+    assert_eq!(title_here(&run, from), None);
+    assert!(is_live(&there(&run, &target)));
+    let readings = count(&run, starts_with_all_folders);
+    assert!(readings <= 2, "{readings} readings of all folders");
+    let looks = count(&run, |request| matches!(request, Request::ListFolders { .. }));
+    assert!(looks <= 20, "{looks} pages of folders");
+    let looks = count(&run, |request| matches!(request, Request::GetTasks { .. }));
+    assert!(looks <= 15, "{looks} looks at the task");
+}
+
+/// Every lost answer would otherwise lead to its own readings of the whole list.
+#[test]
+fn many_lost_folders_are_looked_for_together() {
+    for tells_marks in [true, false] {
+        let (sim, ids) = sim::Sim::small();
+        let mut options = sync::Options::new(1);
+        options.page_size = 2;
+        let mut run = Run::new(sim, options);
+        run.pass(300);
+        run.offline = true;
+        run.sim.quirks().folder_lists_tell_metadata = tells_marks;
+        let parent = lid(&run, &ids.boatyard);
+        let titles = ["Rigging", "Sails", "Ropes", "Anchors", "Oars", "Paint"];
+        for title in titles {
+            make(&mut run, parent, title);
+        }
+        // Every second one arrives.
+        for lost in [Fault::AnswerLost, Fault::RequestLost].into_iter().cycle().take(6) {
+            run.sim.faults().next_write(lost);
+        }
+        run.sent.clear();
+        go_online(&mut run);
+        run.pass(400);
+
+        for title in titles {
+            assert_eq!(folders_with(&run, title).len(), 1, "{title}, {tells_marks}");
+        }
+        assert_eq!(count(&run, is_new_folder), 9, "only what was lost is sent again");
+        let readings = count(&run, starts_with_all_folders);
+        assert!(readings <= 12, "{readings} readings of all folders");
+        done(&mut run);
+    }
 }
