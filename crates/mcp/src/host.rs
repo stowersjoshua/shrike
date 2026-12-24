@@ -498,7 +498,9 @@ impl Host {
         }
     }
 
-    fn tell(&self) {
+    /// Makes everybody look again who has [subscribed](Self::subscribe). Snapshots are not kept
+    /// here, but they are shown beside what is.
+    pub fn tell(&self) {
         // A full one has been told and did not look yet.
         self.state().told.retain(|told| {
             !told.is_closed() && {

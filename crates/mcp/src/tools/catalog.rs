@@ -3,8 +3,9 @@
 use serde_json::{Value, json};
 
 use super::schemas::{
-    FLAG, ID, NAME, NOTHING, TEXT, count, create_schema, ids, links_schema, may, mention_part,
-    object, query_schema, texts, update_schema, words,
+    FLAG, ID, NAME, NOTHING, TEXT, compare_schema, count, create_schema, ids, links_schema, may,
+    mention_part, object, put_back_schema, query_schema, snapshot_part, texts, update_schema,
+    words,
 };
 
 use crate::access::{Access, Kind};
@@ -28,7 +29,15 @@ Durations of tasks are working time, such as 3d, 4h or 1d 4h, and a day has 8 ho
 Before you replace a description, read it with get_tasks in the format html. One call is one \
 change: put what belongs together into one call, so that the user is asked once and can take it \
 back as a whole. If the user has to be asked, the call waits; an answer with a request number means \
-that they have not answered yet. undo_change takes back a change of yours.";
+that they have not answered yet. undo_change takes back a change of yours.
+
+Snapshots are copies of the local data from earlier. Shrike takes one before your first change on a \
+day. If things are broken and undo_change is not enough: list_snapshots, then compare_snapshot tells \
+what is different, and put_back makes tasks as they were. Colleagues have gone on working since, so \
+put back only what is broken, and ask the user if you cannot tell.";
+
+/// The tools that can look into a snapshot instead of the current data.
+pub(super) const LOOK_BACK: [&str; 4] = ["query_tasks", "get_tasks", "search", "list_folders"];
 
 pub(super) struct Tool {
     pub name: &'static str,
@@ -103,6 +112,7 @@ pub(super) const TOOLS: &[Tool] = &[
                         ),
                     ),
                     ("comments", count("The latest this many comments of each task, usually 50.")),
+                    snapshot_part(),
                 ],
                 &["ids"],
             )
@@ -119,6 +129,7 @@ pub(super) const TOOLS: &[Tool] = &[
                 vec![
                     ("text", TEXT("Words, or how they begin.")),
                     ("limit", count("Usually 30, at most 200.")),
+                    snapshot_part(),
                 ],
                 &["text"],
             )
@@ -137,6 +148,7 @@ pub(super) const TOOLS: &[Tool] = &[
                     ("text", TEXT("Only those with this in their name.")),
                     ("limit", count("Usually 200, at most 1000.")),
                     ("offset", count("Skip this many.")),
+                    snapshot_part(),
                 ],
                 &[],
             )
@@ -328,6 +340,43 @@ pub(super) const TOOLS: &[Tool] = &[
         about: "Brings a folder back that you have deleted, with its old id.",
         use_: Use::Change(&[Kind::Delete], Effect::Adds),
         schema: |_| object(vec![("folder", ID("Id of the deleted folder."))], &["folder"]),
+    },
+    Tool {
+        name: "list_snapshots",
+        title: "List snapshots",
+        about: "The copies of the local data from earlier, latest first, with who took them and \
+                when.",
+        use_: Use::Look,
+        schema: NOTHING,
+    },
+    Tool {
+        name: "take_snapshot",
+        title: "Take a snapshot",
+        about: "Keeps a copy of the local data as it is now. Do this before a large change. The \
+                latest ten of agents are kept. Changes nothing in Wrike.",
+        use_: Use::Changes,
+        schema: |_| object(vec![("label", TEXT("What it is for."))], &[]),
+    },
+    Tool {
+        name: "compare_snapshot",
+        title: "Compare with a snapshot",
+        about: "What is different since a snapshot: tasks that were changed, with both values, \
+                added, deleted (in the recycle bin) or are gone (deleted for good, not shared any \
+                more, or moved out of what Shrike keeps), and folders. Changes of colleagues are among them. Comments, files, \
+                calculated fields and the manual order are not compared.",
+        use_: Use::Look,
+        schema: compare_schema,
+    },
+    Tool {
+        name: "put_back",
+        title: "Put back from a snapshot",
+        about: "Makes up to 100 tasks as they were in a snapshot, restores tasks and folders from \
+                the recycle bin, and gives folders their old names. Overwrites what anybody has \
+                changed since in these parts, so look with compare_snapshot first. A description is \
+                only replaced with its version from there. Tasks that were added since stay, and \
+                folders are not moved. The notes in the answer say what was not put back.",
+        use_: Use::Change(&Kind::ALL, Effect::Replaces),
+        schema: put_back_schema,
     },
     Tool {
         name: "list_changes",

@@ -1,7 +1,8 @@
-//! Which agents may use Shrike, and what they have changed.
+//! Which agents may use Shrike, what they have changed, and the snapshots from before that.
 
 mod client;
 mod connect;
+mod snapshots;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,6 +13,7 @@ use mcp::{Change, ChangeId, Client, ClientId, Loaded};
 use model::Reply;
 use ui_kit::{LiveData, Saving, Toasts, format};
 
+use self::snapshots::Snapshots;
 use super::Tab;
 use crate::agents::Agents;
 
@@ -61,6 +63,13 @@ pub(super) fn page(
     button.set_widget_name("agents-add");
     add.add(&button);
     page.add(&add);
+    let around = Around {
+        dialog: dialog.downgrade(),
+        agents: agents.clone(),
+        data: data.clone(),
+        toasts: toasts.clone(),
+    };
+    let snapshots = Snapshots::add_to(&page, &around);
     let changes = adw::PreferencesGroup::builder()
         .title("Recent changes")
         .description("Taking one back restores what was there before, also in Wrike.")
@@ -68,12 +77,6 @@ pub(super) fn page(
         .build();
     page.add(&changes);
 
-    let around = Around {
-        dialog: dialog.downgrade(),
-        agents: agents.clone(),
-        data: data.clone(),
-        toasts: toasts.clone(),
-    };
     button.connect_activated({
         let around = around.clone();
         move |_| around.push(&connect::add(&around))
@@ -84,6 +87,7 @@ pub(super) fn page(
         add: button,
         agents: Rows::new(&group),
         changes: Rows::new(&changes),
+        snapshots,
     });
     list.update();
     around.follow(&page, move || list.update());
@@ -158,6 +162,7 @@ struct List {
     add: adw::ButtonRow,
     agents: Rows<ClientId, adw::ActionRow>,
     changes: Rows<ChangeId, ChangeRow>,
+    snapshots: Rc<Snapshots>,
 }
 
 struct ChangeRow {
@@ -198,6 +203,7 @@ impl List {
         for (change, row) in changes.iter().zip(self.changes.shown.borrow().iter()) {
             row.1.describe(change, &format::ago(change.at, now));
         }
+        self.snapshots.update();
     }
 
     fn agent_row(&self, id: ClientId) -> adw::ActionRow {

@@ -6,11 +6,11 @@ use adw::prelude::*;
 use demo::known::{folders, tasks};
 use gtk::gio;
 use mcp::{Access, Kind, Rule};
-use model::{Backend, StatusId};
+use model::{Backend, StatusId, TakenBy};
 use ui_kit::ViewKind;
 
 use super::stage::agent::Agent;
-use super::stage::{Desktop, Failure, Look, Stage, play};
+use super::stage::{Desktop, Failure, Look, Stage, play, visit};
 
 fn at(name: &str, act: impl AsyncFn(Desktop) -> Result<(), Failure> + 'static) {
     play(name, &[Look::default()], async move |_, desktop| act(desktop).await);
@@ -154,6 +154,62 @@ fn cap_agents__register_in_the_preferences_and_set_the_rules() {
         press(&stage, "agent-remove").await?;
         assert_eq!(stage.agents.host.clients(), Vec::new());
         Ok(())
+    });
+}
+
+#[test]
+fn cap_snapshots__take_and_delete_in_the_preferences() {
+    let name = "agents::cap_snapshots__take_and_delete_in_the_preferences";
+    at(name, async |desktop| {
+        let stage = desktop.open(None).await?;
+        stage.go(ViewKind::Table, folders::HARBOR_DRONE).await?;
+        open_agents(&stage).await?;
+        press(&stage, "snapshot-take").await?;
+        let taken = stage.demo.snapshots().await?;
+        assert_eq!(taken.iter().map(|one| one.by).collect::<Vec<_>>(), [TakenBy::User]);
+        // One that comes by itself is there at once.
+        let mut agent = Agent::add(&stage.agents, "Agent", Access::trusted()).await?;
+        agent.set_status(tasks::SHORELINE_DRIFT, "Done")?;
+        agent.answer(|| false).await?;
+        let is_listed = |title: &str| {
+            let mut found = false;
+            visit(&stage.root(), &mut |widget| {
+                let row = widget.downcast_ref::<adw::ActionRow>();
+                found |= row.is_some_and(|row| row.title() == title);
+            });
+            found
+        };
+        let both = || is_listed("Taken by you") && is_listed("Before a change by Agent");
+        stage.until("both are listed", both).await?;
+
+        // The latest is first.
+        let bin = || {
+            let mut found = None;
+            visit(&stage.root(), &mut |widget| {
+                let button = widget.downcast_ref::<gtk::Button>();
+                let is_it =
+                    |b: &&gtk::Button| b.tooltip_text().as_deref() == Some("Delete this snapshot");
+                if let Some(button) = button.filter(is_it) {
+                    found.get_or_insert_with(|| button.clone());
+                }
+            });
+            found
+        };
+        for (answer, left) in [("cancel", 2), ("delete", 1)] {
+            bin().ok_or("no button")?.emit_clicked();
+            let question =
+                || stage.window.window().visible_dialog().and_downcast::<adw::AlertDialog>();
+            stage.until("it asks", || question().is_some()).await?;
+            stage.settle().await;
+            let dialog = question().ok_or("it closed by itself")?;
+            dialog.set_close_response(answer);
+            dialog.close();
+            stage.until("the question is gone", || question().is_none()).await?;
+            stage.settle().await;
+            assert_eq!(stage.demo.snapshots().await?.len(), left);
+        }
+        assert_eq!(stage.demo.snapshots().await?[0].by, TakenBy::User);
+        stage.until("it is not listed", || !both()).await
     });
 }
 

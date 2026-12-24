@@ -17,6 +17,7 @@ mod apply;
 mod approvals;
 mod catalog;
 mod compare;
+mod copy;
 mod display;
 mod error;
 mod folder_counts;

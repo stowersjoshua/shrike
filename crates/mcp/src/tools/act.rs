@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use model::{BackendError, Edit, EditBatch, FolderId, Receipt, Schedule, TaskId};
+use jiff::Timestamp;
+use model::{BackendError, Edit, EditBatch, FolderId, Receipt, Schedule, TakenBy, TaskId};
 use serde_json::{Map, Value, json};
 use tokio::sync::{OwnedMutexGuard, oneshot};
 
@@ -25,6 +26,8 @@ const HELD: Duration = Duration::from_secs(45);
 const EXPIRES: Duration = Duration::from_mins(10);
 /// Questions of one agent that are open at the same time.
 const QUESTIONS: usize = 5;
+/// In seconds. Before the first change of an agent on a day, a snapshot is taken.
+const DAY: i64 = 24 * 3600;
 /// Tasks that are shown as they are after the change.
 const SHOWN: usize = 20;
 
@@ -169,28 +172,79 @@ async fn attempt(
     let host = host.clone();
     let work = tokio::spawn(async move {
         let _turn = turn;
-        let sight = Sight::new(&host, host.client(client).ok_or(GONE)?);
-        let plan = plan(&sight, tool, Args::new(args)).await?;
-        if plan.action == Action::Submit(Vec::new()) {
-            let text = "Nothing was changed, because everything is already like that.";
-            return Ok(Outcome::Done(text.to_owned()));
-        }
-        let verdict = judge(&sight, &plan).await?;
-        let now = Agreed { action: plan.action, shown: verdict.shown.clone() };
-        match agreed {
-            Some(agreed) if agreed != now => Err("Something has changed while the user was \
-                                                  asked, so this was not done. Look again before \
-                                                  you try again."
-                .to_owned()),
-            None if verdict.rule != Rule::Allow => Ok(Outcome::Ask(now)),
-            _ => {
-                // Planning takes a moment, and the user may have closed the door meanwhile.
-                sight.host.client(client).ok_or(GONE)?;
-                carry_out(&sight, now.action, &plan.known, verdict).await.map(Outcome::Done)
+        let mut is_kept = false;
+        loop {
+            let sight = Sight::new(&host, host.client(client).ok_or(GONE)?);
+            let plan = plan(&sight, tool, Args::new(args.clone())).await?;
+            if plan.action == Action::Submit(Vec::new()) {
+                return Ok(Outcome::Done(nothing(&plan.known)));
             }
+            let verdict = judge(&sight, &plan).await?;
+            let now = Agreed { action: plan.action, shown: verdict.shown.clone() };
+            match &agreed {
+                Some(agreed) if *agreed != now => {
+                    return Err("Something has changed while the user was asked, so this was not \
+                                done. Look again before you try again."
+                        .to_owned());
+                }
+                None if verdict.rule != Rule::Allow => return Ok(Outcome::Ask(now)),
+                _ => {}
+            }
+            if !is_kept && needs_snapshot(&sight).await? {
+                keep(&sight).await?;
+                // That takes a moment, in which others go on working. So decide anew.
+                is_kept = true;
+                continue;
+            }
+            // Planning takes a moment as well, and the user may have closed the door meanwhile.
+            sight.host.client(client).ok_or(GONE)?;
+            return carry_out(&sight, now.action, &plan.known, verdict).await.map(Outcome::Done);
         }
     });
     work.await.unwrap_or_else(|_| Err(broken()))
+}
+
+fn nothing(known: &Known) -> String {
+    let text = "Nothing was changed, because everything is already like that.";
+    if known.notes.is_empty() {
+        return text.to_owned();
+    }
+    json!({ "done": "Nothing was changed.", "notes": known.notes }).to_string()
+}
+
+/// Whether to keep how things are now, before this agent changes something. It is enough to have
+/// that once a day, whether or not something came of it: many would push out the ones from before.
+/// There is nothing to keep before the first sync is over.
+async fn needs_snapshot(sight: &Sight) -> Said<bool> {
+    if !sight.was_synced().await? {
+        return Ok(false);
+    }
+    let now = sight.now.timestamp();
+    // One from the future was taken while the clock was wrong, and nobody knows when.
+    let is_recent = |at: Timestamp| (0..DAY).contains(&(now.as_second() - at.as_second()));
+    let client = sight.host.client(sight.client.id).ok_or(GONE)?;
+    if !client.kept.is_some_and(is_recent) {
+        return Ok(true);
+    }
+    let snapshots = sight.backend().snapshots().await.map_err(|error| sorry(&error))?;
+    Ok(!snapshots.first().is_some_and(|snapshot| is_recent(snapshot.taken)))
+}
+
+async fn keep(sight: &Sight) -> Said<()> {
+    let label = format!("Before a change by {}", sight.client.name);
+    match sight.backend().take_snapshot(label, TakenBy::Itself).await {
+        Ok(taken) => {
+            let note = sight.host.change(sight.client.id, |client| client.kept = Some(taken.taken));
+            if note.await.is_err() {
+                tracing::warn!("when a snapshot was taken for an agent could not be saved");
+            }
+            Ok(())
+        }
+        Err(error) => Err(format!(
+            "Shrike keeps a snapshot before an agent changes something, and that did not work now, \
+             so nothing was changed. Tell the user: {error}"
+        )),
+    }
 }
 
 async fn carry_out(sight: &Sight, action: Action, known: &Known, verdict: Verdict) -> Said<String> {
@@ -219,7 +273,7 @@ async fn carry_out(sight: &Sight, action: Action, known: &Known, verdict: Verdic
     receipt.created = created.into_iter().map(|(_, id)| id).collect();
     let change = note(sight, &edits, known, &receipt, &verdict).await;
     tracing::info!(edits = edits.len(), "an agent has changed something");
-    Ok(report(sight, &edits, &receipt, &verdict, change.ok()).await)
+    Ok(report(sight, &edits, &receipt, &verdict, change.ok(), &known.notes).await)
 }
 
 fn refused(sight: &Sight, error: &BackendError, edits: &[Edit]) -> String {
@@ -253,7 +307,11 @@ async fn note(
 ) -> Result<ChangeId, BackendError> {
     let mut deleted: Vec<(TaskId, String)> = Vec::new();
     let mut deleted_folders: Vec<(FolderId, String)> = Vec::new();
-    let (mut restored, mut moved) = (Vec::new(), Vec::new());
+    let (mut restored, mut restored_folders, mut moved) = (Vec::new(), Vec::new(), Vec::new());
+    let mut renamed_folders = Vec::new();
+    let folder_title = |id: &FolderId| {
+        sight.catalog.folders.get(id).map(|folder| folder.title.clone()).unwrap_or_default()
+    };
     for edit in edits {
         match edit {
             Edit::DeleteTask(id) => {
@@ -261,16 +319,15 @@ async fn note(
                 deleted.push((*id, title.unwrap_or_default()));
             }
             Edit::RestoreTask(id) => restored.push(*id),
+            Edit::RestoreFolder(id) => restored_folders.push(*id),
             Edit::SetSchedule(id, _) => {
                 let before = known.tasks.get(id).map(|task| task.schedule);
                 if !matches!(before, Some(Schedule::Backlog { .. })) {
                     moved.push(*id);
                 }
             }
-            Edit::DeleteFolder(id) => {
-                let title = sight.catalog.folders.get(id).map(|folder| folder.title.clone());
-                deleted_folders.push((*id, title.unwrap_or_default()));
-            }
+            Edit::DeleteFolder(id) => deleted_folders.push((*id, folder_title(id))),
+            Edit::RenameFolder(id, _) => renamed_folders.push((*id, folder_title(id))),
             _ => {}
         }
     }
@@ -288,9 +345,12 @@ async fn note(
         tasks: verdict.tasks.clone(),
         into: verdict.folders.clone(),
         restored,
+        restored_folders,
+        renamed_folders,
         moved,
         deleted,
         deleted_folders,
+        went_along: verdict.along.clone(),
         reach: sight.access().reach(),
         is_taken_back: false,
     });
@@ -308,6 +368,7 @@ async fn report(
     receipt: &Receipt,
     verdict: &Verdict,
     change: Option<ChangeId>,
+    notes: &[String],
 ) -> String {
     let mut ids = receipt.created.clone();
     for id in edits.iter().filter_map(Edit::task) {
@@ -331,6 +392,7 @@ async fn report(
         "created": receipt.created.iter().map(|id| id.0).collect::<Vec<_>>(),
         "created_folders": receipt.folders.iter().map(|id| id.0).collect::<Vec<_>>(),
         "tasks_now": rows,
+        "notes": notes,
         "folders": writer.folders(),
     }))
     .to_string()

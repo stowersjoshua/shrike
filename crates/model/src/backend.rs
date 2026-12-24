@@ -10,8 +10,9 @@ use std::sync::Arc;
 use jiff::Timestamp;
 
 use crate::{
-    AttachmentId, AttentionItem, Catalog, ContactId, EditBatch, EditId, FolderId, Receipt,
-    Resolution, Scope, SearchHit, SearchQuery, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Catalog, ContactId, EditBatch, EditId, FolderId, InBin, Receipt,
+    Resolution, Scope, SearchHit, SearchQuery, Snapshot, SnapshotId, TakenBy, TaskDetail, TaskId,
+    TaskPatch, TaskSet, UndoToken,
 };
 
 /// Open tasks in each folder; see [`Backend::folder_counts`].
@@ -202,6 +203,58 @@ pub trait Backend: Send + Sync {
     /// Which dictionaries there are. Looks again for those that were missing before.
     fn dictionaries(&self) -> Reply<Dictionaries> {
         Box::pin(std::future::ready(Ok(Dictionaries::default())))
+    }
+
+    /// The copies of the local data that can be opened, latest first.
+    fn snapshots(&self) -> Reply<Vec<Snapshot>> {
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
+
+    /// Copies everything that is shown now, also edits that were not sent yet. Work goes on
+    /// meanwhile. Drafts, saved views and other local values are left out.
+    ///
+    /// Of those that the user did not take, the oldest go; see [`crate::superfluous_snapshots`].
+    ///
+    /// The checks are in [`crate::conformance_snapshot_tests`]. A backend without snapshots
+    /// refuses.
+    fn take_snapshot(&self, label: String, by: TakenBy) -> Reply<Snapshot> {
+        let _ = (label, by);
+        let refusal = "Snapshots cannot be taken here.";
+        Box::pin(std::future::ready(Err(BackendError::Invalid(refusal.to_owned()))))
+    }
+
+    /// It is fine if there is none.
+    fn delete_snapshot(&self, id: SnapshotId) -> Reply<()> {
+        let _ = id;
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// The data as it was then. The answer reads like this backend and refuses every edit. What is
+    /// in both has the same id. [`BackendError::Invalid`] says what is wrong with one that is
+    /// damaged.
+    fn open_snapshot(&self, id: SnapshotId) -> Reply<Arc<dyn Backend>> {
+        let _ = id;
+        Box::pin(std::future::ready(Err(BackendError::NotFound)))
+    }
+
+    /// Those of the tasks whose description was not read from Wrike yet. An empty one means nothing
+    /// there.
+    fn unread(&self, tasks: Vec<TaskId>) -> Reply<Vec<TaskId>> {
+        let _ = tasks;
+        Box::pin(std::future::ready(Ok(Vec::new())))
+    }
+
+    /// Those of the tasks and folders that are in Wrike's recycle bin, so that
+    /// [`crate::Edit::RestoreTask`] and [`crate::Edit::RestoreFolder`] bring them back.
+    fn in_bin(&self, tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin> {
+        let _ = (tasks, folders);
+        Box::pin(std::future::ready(Ok(InBin::default())))
+    }
+
+    /// Whether everything was loaded from Wrike at least once. Until then, what is missing means
+    /// nothing. Unlike [`SyncStatus::last_success`], this is known before there is a connection.
+    fn was_synced(&self) -> Reply<bool> {
+        Box::pin(std::future::ready(Ok(self.sync_status().last_success.is_some())))
     }
 
     /// Small local state that never leaves this computer: stars, recent items, saved views.

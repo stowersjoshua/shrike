@@ -11,10 +11,10 @@ use std::time::Duration;
 use async_channel::{Receiver, Sender};
 use jiff::Timestamp;
 use model::{
-    AttachmentId, AttentionItem, Backend, BackendError, Catalog, Changes, ContactId, Dictionaries,
-    DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, NewVersion,
-    News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, SyncPhase, SyncStatus,
-    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    AttachmentId, AttentionItem, Backend, BackendError, Catalog, ContactId, Dictionaries,
+    DownloadProgress, Edit, EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, InBin,
+    NewVersion, News, Receipt, Reply, Resolution, Scope, SearchHit, SearchQuery, Snapshot,
+    SnapshotId, SyncPhase, SyncStatus, TakenBy, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
 use crate::clock::Clock;
@@ -23,6 +23,8 @@ use crate::downloads::Downloads;
 use crate::files::Files;
 use crate::script::{Script, Step};
 use crate::search;
+use crate::shared::Shared;
+use crate::snapshots::Snapshots;
 use crate::timer::Timer;
 use crate::typos::{self, Typos};
 use crate::world::{Touched, World};
@@ -65,22 +67,6 @@ struct Inner {
     timer: Arc<Timer>,
     files: Files,
     downloads: Arc<Downloads>,
-}
-
-struct Shared {
-    world: World,
-    phase: SyncPhase,
-    last_success: Timestamp,
-    /// What subscribers were last told, to report only changes.
-    told: (usize, usize),
-    told_catalog: Arc<Catalog>,
-    subscribers: Vec<Sender<Event>>,
-    viewing: (Option<Scope>, Option<TaskId>),
-    local: HashMap<String, String>,
-    typos: Typos,
-    /// The latest version, and who waits for one other than the one they name.
-    latest: Option<NewVersion>,
-    waiting: Vec<(String, Sender<Result<NewVersion, BackendError>>)>,
 }
 
 impl Default for DemoBackend {
@@ -126,6 +112,7 @@ impl DemoBackend {
             viewing: (None, None),
             local: HashMap::new(),
             typos: Typos::default(),
+            snapshots: Snapshots::default(),
             latest: None,
             waiting: Vec::new(),
         });
@@ -306,48 +293,6 @@ impl Inner {
             let touched = state.world.send(self.now(), held_too);
             state.changed(touched);
         }
-    }
-}
-
-impl Shared {
-    fn connected(&self) -> bool {
-        matches!(self.phase, SyncPhase::Idle | SyncPhase::Syncing { .. })
-    }
-
-    fn status(&self) -> SyncStatus {
-        SyncStatus {
-            phase: self.phase.clone(),
-            last_success: Some(self.last_success),
-            pending: self.world.pending(),
-        }
-    }
-
-    /// Announces new content, then new counts, in one go so that events keep their order.
-    fn changed(&mut self, touched: Touched) {
-        if !Arc::ptr_eq(self.world.catalog(), &self.told_catalog) {
-            self.told_catalog = Arc::clone(self.world.catalog());
-            self.tell(&Event::CatalogChanged);
-        }
-        if !touched.is_empty() {
-            self.world.generation += 1;
-            let generation = self.world.generation;
-            let tasks = touched.into_iter().collect();
-            self.tell(&Event::Changed(Changes { generation, tasks, reset: false }));
-        }
-        let now = (self.world.pending(), self.world.attention().len());
-        let before = std::mem::replace(&mut self.told, now);
-        if before.0 != now.0 {
-            let status = self.status();
-            self.tell(&Event::Sync(status));
-        }
-        if before.1 != now.1 {
-            self.tell(&Event::Attention(now.1));
-        }
-    }
-
-    fn tell(&mut self, event: &Event) {
-        // The channels have no limit, so sending fails only when the receiver is gone.
-        self.subscribers.retain(|subscriber| subscriber.try_send(event.clone()).is_ok());
     }
 }
 
@@ -545,6 +490,36 @@ impl Backend for DemoBackend {
 
     fn dictionaries(&self) -> Reply<Dictionaries> {
         self.reply(|_| Ok(typos::dictionaries()))
+    }
+
+    fn snapshots(&self) -> Reply<Vec<Snapshot>> {
+        self.reply(|inner| Ok(inner.lock().snapshots.list()))
+    }
+
+    fn take_snapshot(&self, label: String, by: TakenBy) -> Reply<Snapshot> {
+        self.reply(move |inner| {
+            let state = &mut *inner.lock();
+            Ok(state.snapshots.take(&state.world, label, by, inner.now()))
+        })
+    }
+
+    fn delete_snapshot(&self, id: SnapshotId) -> Reply<()> {
+        self.reply(move |inner| {
+            inner.lock().snapshots.delete(id);
+            Ok(())
+        })
+    }
+
+    fn open_snapshot(&self, id: SnapshotId) -> Reply<Arc<dyn Backend>> {
+        self.reply(move |inner| inner.lock().snapshots.open(id))
+    }
+
+    fn unread(&self, tasks: Vec<TaskId>) -> Reply<Vec<TaskId>> {
+        self.reply(move |inner| Ok(inner.lock().world.view().unread(tasks)))
+    }
+
+    fn in_bin(&self, tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin> {
+        self.reply(move |inner| Ok(inner.lock().world.view().in_bin(tasks, folders)))
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

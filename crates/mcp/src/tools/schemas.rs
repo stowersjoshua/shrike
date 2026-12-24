@@ -48,6 +48,11 @@ pub(super) fn list_of(item: Value, about: &str) -> Value {
     json!({ "type": "array", "items": item, "minItems": 1, "maxItems": 100, "description": about })
 }
 
+/// For the tools in [`super::catalog::LOOK_BACK`].
+pub(super) fn snapshot_part() -> (&'static str, Value) {
+    ("snapshot", ID("Look into this snapshot and not at the current data."))
+}
+
 pub(super) const NOTHING: fn(&Access) -> Value = |_| object(vec![], &[]);
 
 pub(super) fn may(access: &Access, kind: Kind) -> bool {
@@ -105,6 +110,7 @@ pub(super) fn query_schema(access: &Access) -> Value {
         ("group_by", TEXT("Count the tasks for each value of this instead of listing them.")),
         ("limit", count("Usually 50, at most 500.")),
         ("offset", count("Skip this many. next_offset in an answer is where to go on.")),
+        snapshot_part(),
     ];
     if access.fields {
         parts.push((
@@ -212,6 +218,46 @@ pub(super) fn update_schema(access: &Access) -> Value {
     }
     let task = object(parts, &["id"]);
     object(vec![("tasks", list_of(task, "The tasks, each with what changes."))], &["tasks"])
+}
+
+const PARTS: &str = "title, status, dates, importance, assignees, fields, folders, parents, \
+                     description and links";
+
+pub(super) fn compare_schema(_: &Access) -> Value {
+    object(
+        vec![
+            ("snapshot", ID("Its number, from list_snapshots.")),
+            ("ids", ids("Only these tasks.")),
+            ("folder", NAME("Only what was or is in this folder, and below it.")),
+            ("only", texts("Only these: changed, added, deleted, or gone.")),
+            ("limit", count("Usually 50, at most 500.")),
+            ("offset", count("Skip this many. next_offset in an answer is where to go on.")),
+        ],
+        &["snapshot"],
+    )
+}
+
+pub(super) fn put_back_schema(_: &Access) -> Value {
+    let parts = format!("Only these parts of tasks: {PARTS}. All that you may change without it.");
+    object(
+        vec![
+            ("snapshot", ID("Its number, from list_snapshots.")),
+            ("ids", ids("Ids of tasks.")),
+            ("folders", ids("Ids of folders, to restore them or to give them their old names.")),
+            ("parts", texts(&parts)),
+            (
+                "description_versions",
+                json!({
+                    "type": "object",
+                    "description": "For tasks whose description is to be replaced: by the id of \
+                                    the task, the description_version of how it is now, from \
+                                    compare_snapshot or get_tasks. The others stay.",
+                    "additionalProperties": { "type": "string" },
+                }),
+            ),
+        ],
+        &["snapshot"],
+    )
 }
 
 pub(super) fn links_schema(_: &Access) -> Value {

@@ -205,6 +205,11 @@ impl Tx<'_> {
     }
 }
 
+/// Whether everything was loaded once; see [`Store::synced_at`].
+pub(crate) fn is_watched(conn: &Connection) -> Result<bool> {
+    watched(conn, ACCOUNT)
+}
+
 fn watched(conn: &Connection, space: i64) -> Result<bool> {
     exists(conn, "SELECT 1 FROM watched WHERE space = ?1", [space])
 }

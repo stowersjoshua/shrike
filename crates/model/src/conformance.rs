@@ -42,6 +42,7 @@ mod folders;
 mod local;
 mod news;
 mod order;
+mod snapshots;
 mod undo;
 pub use counts::*;
 pub use detail::*;
@@ -50,6 +51,7 @@ pub use folders::*;
 pub use local::*;
 pub use news::*;
 pub use order::*;
+pub use snapshots::*;
 pub use undo::*;
 
 /// Makes one test per check. Takes an expression that is called without arguments and returns an

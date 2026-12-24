@@ -10,6 +10,7 @@ use model::{
 
 use super::Said;
 use super::args::Args;
+use super::deleted::went_along_with;
 use super::draft::Draft;
 use super::query::read_people;
 use super::show::{LINK_KINDS, read_folder, read_word};
@@ -35,6 +36,15 @@ pub(super) fn restore_tasks(draft: &mut Draft<'_>, mut args: Args) -> Said<()> {
         for (id, title) in change.deleted {
             // The latest change comes first.
             draft.known.gone.entry(id).or_insert(title);
+        }
+    }
+    for id in &ids {
+        if let Some(top) = went_along_with(draft.sight, TaskId(*id)) {
+            return Err(format!(
+                "You have deleted task {id} only together with task {}, which it was below. \
+                 Restore that one, and this one comes back too.",
+                top.0
+            ));
         }
     }
     ids.into_iter().try_for_each(|id| draft.push(Edit::RestoreTask(TaskId(id))))

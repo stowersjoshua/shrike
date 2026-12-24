@@ -5,8 +5,9 @@ use std::sync::Arc;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, DownloadProgress, EditBatch, EditId, Event,
-    FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply, Resolution, Scope,
-    SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    FileUse, FolderCounts, FolderId, InBin, NewVersion, News, Receipt, Reply, Resolution, Scope,
+    SearchHit, SearchQuery, Snapshot, SnapshotId, SyncStatus, TakenBy, TaskDetail, TaskId,
+    TaskPatch, TaskSet, UndoToken,
 };
 
 use super::{Bench, wait};
@@ -76,6 +77,13 @@ pass_on! {
     fn forget_files() -> Reply<FileUse>;
     fn keep_file(name: String, bytes: Vec<u8>) -> Reply<std::path::PathBuf>;
     fn newer_version(than: String) -> Reply<NewVersion>;
+    fn snapshots() -> Reply<Vec<Snapshot>>;
+    fn take_snapshot(label: String, by: TakenBy) -> Reply<Snapshot>;
+    fn delete_snapshot(id: SnapshotId) -> Reply<()>;
+    fn open_snapshot(id: SnapshotId) -> Reply<Arc<dyn Backend>>;
+    fn unread(tasks: Vec<TaskId>) -> Reply<Vec<TaskId>>;
+    fn in_bin(tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin>;
+    fn was_synced() -> Reply<bool>;
     fn load_local(key: String) -> Reply<Option<String>>;
     fn save_local(key: String, value: String) -> Reply<()>;
     fn sync_status() -> SyncStatus;
@@ -88,6 +96,10 @@ mod offline {
 
 mod offline_files {
     model::conformance_file_tests!(super::Held::offline);
+}
+
+mod offline_snapshots {
+    model::conformance_snapshot_tests!(super::Held::offline);
 }
 
 /// While the engine sends the edits and fetches everything again and again.

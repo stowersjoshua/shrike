@@ -1,8 +1,9 @@
 //! Collects the edits of one call. Each builds on the ones before it, and those that would change
 //! nothing are left out.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use jiff::Timestamp;
 use model::replay::{self, Effect};
 use model::{Comment, CommentId, Edit, FolderId, Link, LinkId, Task, TaskDetail, TaskId};
 
@@ -17,9 +18,18 @@ pub(super) struct Known {
     pub descriptions: HashMap<TaskId, String>,
     pub links: HashMap<LinkId, Link>,
     pub comments: HashMap<CommentId, (TaskId, Comment)>,
-    /// The titles of what is in the recycle bin, as far as this agent put it there.
+    /// The titles of what is in the recycle bin, as far as this agent put it there or sees it in a
+    /// snapshot.
     pub gone: HashMap<TaskId, String>,
     pub gone_folders: HashMap<FolderId, String>,
+    /// Those of them that the agent sees in a snapshot, where it could have changed them, each with
+    /// the tasks below it or in it that come back too. The titles of all are above.
+    pub was_there: HashMap<TaskId, HashSet<TaskId>>,
+    pub was_there_folders: HashMap<FolderId, HashSet<TaskId>>,
+    /// When that snapshot was taken.
+    pub taken: Option<Timestamp>,
+    /// What the agent should hear about it, besides the outcome.
+    pub notes: Vec<String>,
     /// For each edit, which one it was in the request, if they are in another order.
     pub order: Vec<usize>,
 }

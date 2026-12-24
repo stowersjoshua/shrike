@@ -164,11 +164,9 @@ async fn description(draft: &mut Draft<'_>, id: TaskId, args: &mut Args) -> Said
     if !sight.access().descriptions {
         return Err(hidden("descriptions"));
     }
-    if sight.backend().sync_status().last_success.is_none() {
-        // An empty one may only be one that is not here yet. That can also be so for a while
-        // after this. Then the sync finds the other one before it sends, and asks the user.
-        return Err("Shrike does not have all descriptions yet. Wait until its first \
-                    synchronization is over."
+    if !sight.unread(&[id]).await?.is_empty() {
+        return Err("Shrike has not read its description from Wrike yet. Try again in a few \
+                    minutes."
             .to_owned());
     }
     let before = draft.description(id).await?;

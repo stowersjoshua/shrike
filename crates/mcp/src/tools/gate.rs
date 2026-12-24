@@ -5,18 +5,20 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use model::{Edit, FolderId, Schedule, TaskId};
+use model::{Edit, FolderId, LinkId, Schedule, TaskId};
 
 use super::Said;
+use super::deleted::{self, Deleter, who_deleted, who_deleted_folder};
 use super::draft::{Draft, Known};
+use super::places::below;
 use super::sight::{Sight, no_task, sorry};
 use super::text::new_mentions;
 use super::words;
 use crate::access::{Kind, Rule};
-use crate::book::{Change, ChangeId};
+use crate::book::{Along, Change, ChangeId};
 
 /// Subtasks are followed down to this many tasks. Whoever has more has to delete by hand.
-const MOST_BELOW: usize = 2000;
+pub(super) const MOST_BELOW: usize = 2000;
 
 /// Something that an agent wants to do.
 pub(super) struct Plan {
@@ -39,6 +41,8 @@ pub(super) struct Verdict {
     pub back: BTreeSet<Kind>,
     /// Counts against the limit for an hour.
     pub size: u32,
+    /// What is deleted or comes back with something else.
+    pub along: Along,
     /// What it changes, and still exists afterward.
     pub tasks: Vec<TaskId>,
     pub folders: Vec<FolderId>,
@@ -56,11 +60,17 @@ pub(super) struct Shown {
 /// What a change does besides what its edits say.
 #[derive(Debug, Default)]
 pub(super) struct Besides {
-    /// The tasks below each one that is deleted. They go with it.
+    /// The tasks below each one that is deleted or restored. They go or come back with it.
     pub below: HashMap<TaskId, HashSet<TaskId>>,
+    /// The tasks that come back with each folder.
+    pub inside: HashMap<FolderId, HashSet<TaskId>>,
     /// The titles of tasks that wait for one whose dates change. Wrike moves them as well.
     pub followers: Vec<String>,
     reaches_too_far: bool,
+    /// What comes back although somebody else has deleted it, perhaps for a reason.
+    pub others: Vec<String>,
+    /// This agent has deleted some of it, but may not do everything any more that it could then.
+    has_other_rules: bool,
 }
 
 impl From<Draft<'_>> for Plan {
@@ -87,20 +97,25 @@ pub(super) async fn judge(sight: &Sight, plan: &Plan) -> Said<Verdict> {
         back.extend(kinds_back(sight, &plan.known, edit)?);
     }
     let mut rule = rule_for(sight, &kinds)?;
-    let (tasks, folders) = check_reach(sight, &plan.known, edits).await?;
     let mut besides = Besides::default();
+    let (tasks, folders) = check_reach(sight, &plan.known, edits, &mut besides).await?;
     for edit in edits {
         if let Edit::DeleteTask(id) = edit {
             besides.below.insert(*id, check_below(sight, *id).await?);
         }
     }
+    let deleted = deleted::with_them(sight, &besides.below).await?;
     let moved = edits.iter().filter_map(|edit| match edit {
         Edit::SetSchedule(id, new) if !matches!(new, Schedule::Backlog { .. }) => Some(*id),
         _ => None,
     });
-    follow(sight, moved.collect(), rule, &mut besides).await?;
-    if besides.reaches_too_far {
-        // The agent hears nothing about these tasks, but the user does.
+    follow(sight, moved.collect(), &unlinked(edits), rule, &mut besides).await?;
+    let known = &plan.known;
+    let along = Along { deleted, restored: deleted::back_with_them(sight, known, edits) };
+    besides.below.extend(known.was_there.clone());
+    besides.inside.clone_from(&known.was_there_folders);
+    if besides.reaches_too_far || besides.has_other_rules || !besides.others.is_empty() {
+        // The agent hears nothing about tasks out of reach, but the user does.
         rule = Rule::Ask;
     }
     let size = size(edits, &besides);
@@ -111,6 +126,7 @@ pub(super) async fn judge(sight: &Sight, plan: &Plan) -> Said<Verdict> {
         rule,
         back,
         size,
+        along,
         shown: words::describe(sight, &plan.known, edits, &kinds, &besides),
         tasks: tasks.into_iter().filter(|id| !gone(id)).collect(),
         folders: folders.into_iter().filter(|id| !gone_folder(id)).collect(),
@@ -134,6 +150,17 @@ async fn judge_taking_back(sight: &Sight, id: ChangeId) -> Said<Verdict> {
                     back in the preferences of Shrike, under Agents."
             .to_owned());
     }
+    // It may have come back and be deleted by somebody else by now.
+    let is_own = change.deleted.iter().all(|(id, _)| is_own(who_deleted(sight, *id, None)))
+        && change
+            .deleted_folders
+            .iter()
+            .all(|(id, _)| is_own(who_deleted_folder(sight, *id, None)));
+    if !is_own {
+        let why = "Some of this was restored since, or deleted once more. If it is not there now, \
+                   only the user can restore it.";
+        return Err(why.to_owned());
+    }
     let known = sight.some(&tasks).await?;
     let title = |id: &TaskId| known.get(id).map_or("", |task| task.title.as_str());
     let mut details = Vec::new();
@@ -145,11 +172,12 @@ async fn judge_taking_back(sight: &Sight, id: ChangeId) -> Said<Verdict> {
     for id in tasks.iter().filter(|id| !goes(id)) {
         details.push(words::restoring(title(id)));
     }
+    details.extend(words::taking_back_folders(sight, &change));
     if !change.moved.is_empty() {
         // Somebody may have linked other tasks since.
         let mut besides = Besides::default();
         let moved = change.moved.iter().filter(|id| known.contains_key(id)).copied();
-        follow(sight, moved.collect(), rule, &mut besides).await?;
+        follow(sight, moved.collect(), &HashSet::new(), rule, &mut besides).await?;
         if besides.reaches_too_far {
             rule = Rule::Ask;
         }
@@ -159,6 +187,7 @@ async fn judge_taking_back(sight: &Sight, id: ChangeId) -> Said<Verdict> {
         rule,
         back: BTreeSet::new(),
         size: 0,
+        along: Along::default(),
         tasks: Vec::new(),
         folders: Vec::new(),
         shown: Shown { label: format!("Take back: {}", change.label), details },
@@ -292,29 +321,32 @@ async fn check_reach(
     sight: &Sight,
     known: &Known,
     edits: &[Edit],
+    besides: &mut Besides,
 ) -> Said<(Vec<TaskId>, Vec<FolderId>)> {
     let (mut tasks, mut folders) = (Vec::new(), Vec::new());
     let (mut back, mut folders_back) = (Vec::new(), Vec::new());
+    // What comes back with something that this agent has deleted.
+    let mut along_with: BTreeSet<TaskId> = BTreeSet::new();
     for edit in edits {
         match edit {
             Edit::RestoreTask(id) => {
-                check_restoring(sight, id.0, |change| {
-                    let is_deleted = change.deleted.iter().any(|gone| gone.0 == *id);
-                    let is_named = change.tasks.contains(id) || change.created.contains(id);
-                    match change.is_taken_back {
-                        // Taking back that it came back has deleted it again.
-                        true => change.restored.contains(id).then_some(false),
-                        false => (is_deleted || is_named).then_some(is_deleted),
-                    }
-                })?;
+                let along = known.was_there.get(id);
+                let who = who_deleted(sight, *id, known.taken);
+                besides.bring_back(who, along.is_some(), id.0, || known.gone.get(id).cloned())?;
+                if who != Deleter::SomebodyElse {
+                    along_with.extend(along.into_iter().flatten());
+                }
                 back.push(*id);
             }
             Edit::RestoreFolder(id) => {
-                check_restoring(sight, id.0, |change| {
-                    let is_deleted = change.deleted_folders.iter().any(|gone| gone.0 == *id);
-                    let is_named = change.into.contains(id) || change.folders.contains(id);
-                    (!change.is_taken_back && (is_deleted || is_named)).then_some(is_deleted)
+                let along = known.was_there_folders.get(id);
+                let who = who_deleted_folder(sight, *id, known.taken);
+                besides.bring_back(who, along.is_some(), id.0, || {
+                    known.gone_folders.get(id).cloned()
                 })?;
+                if who != Deleter::SomebodyElse {
+                    along_with.extend(along.into_iter().flatten());
+                }
                 folders_back.push(*id);
             }
             _ => {
@@ -332,6 +364,11 @@ async fn check_reach(
                 new.title
             ));
         }
+    }
+    // Also those that somebody else had deleted before.
+    for id in along_with {
+        let who = who_deleted(sight, id, known.taken);
+        besides.bring_back(who, true, id.0, || known.gone.get(&id).cloned())?;
     }
     let reached = sight.within_reach(&tasks).await?;
     for id in &tasks {
@@ -362,23 +399,37 @@ fn check_folder(sight: &Sight, id: FolderId) -> Said<()> {
     }
 }
 
-/// What was deleted is in no folder that could be looked at, and has no name that the user could be
-/// shown. So an agent restores only what it deleted itself, and only with the limits of then.
-/// `deletes` says whether a change deleted it, or `None` if it has nothing to do with it.
-fn check_restoring(sight: &Sight, id: i64, deletes: impl Fn(&Change) -> Option<bool>) -> Said<()> {
-    let reach = sight.access().reach();
-    // Latest first. If the agent brought it back since, somebody else has deleted it.
-    let mut changes = sight.host.changes_of(sight.client.id).into_iter();
-    match changes.find_map(|change| Some((deletes(&change)?, change.reach == reach))) {
-        Some((true, true)) => Ok(()),
-        _ => Err(format!("You have not deleted {id}, so only the user can restore it.")),
+fn is_own(who: Deleter) -> bool {
+    who == Deleter::ThisAgent
+}
+
+impl Besides {
+    /// What was deleted is in no folder that could be looked at. So an agent restores only what it
+    /// deleted itself, and only with the limits of then, or what it sees in a snapshot; see
+    /// [`Known::was_there`]. There, the user is asked about the rest.
+    fn bring_back(
+        &mut self,
+        who: Deleter,
+        was_seen: bool,
+        id: i64,
+        title: impl FnOnce() -> Option<String>,
+    ) -> Said<()> {
+        match who {
+            Deleter::ThisAgent => {}
+            _ if !was_seen => {
+                return Err(format!("You have not deleted {id}, so only the user can restore it."));
+            }
+            Deleter::ThisAgentWithOtherRules => self.has_other_rules = true,
+            Deleter::SomebodyElse => self.others.push(title().unwrap_or_else(|| id.to_string())),
+        }
+        Ok(())
     }
 }
 
 /// Subtasks go with their task, so they have to be within reach as well, also those that the agent
 /// does not see.
 async fn check_below(sight: &Sight, id: TaskId) -> Said<HashSet<TaskId>> {
-    if let Some(below) = below(sight, id).await? {
+    if let Some(below) = below(sight.backend(), id, MOST_BELOW).await? {
         let reached = sight.within_reach(&below).await?;
         if below.iter().all(|id| reached.contains(id)) {
             return Ok(below.into_iter().collect());
@@ -388,24 +439,14 @@ async fn check_below(sight: &Sight, id: TaskId) -> Said<HashSet<TaskId>> {
     Err(format!("You may not delete task {}. Ask the user to do it.", id.0))
 }
 
-/// `None` if there are too many.
-async fn below(sight: &Sight, id: TaskId) -> Said<Option<Vec<TaskId>>> {
-    let mut seen = HashSet::from([id]);
-    let mut open = vec![id];
-    let mut found = Vec::new();
-    while let Some(id) = open.pop() {
-        let detail = sight.backend().detail(id).await.map_err(|error| sorry(&error))?;
-        for subtask in detail.subtasks {
-            if seen.insert(subtask.id) {
-                found.push(subtask.id);
-                open.push(subtask.id);
-            }
-        }
-        if found.len() > MOST_BELOW {
-            return Ok(None);
-        }
-    }
-    Ok(Some(found))
+/// The links that are gone before the first date changes, so that nothing moves through them.
+fn unlinked(edits: &[Edit]) -> HashSet<LinkId> {
+    let before = edits.iter().take_while(|edit| !matches!(edit, Edit::SetSchedule(..)));
+    let removed = before.filter_map(|edit| match edit {
+        Edit::RemoveLink(id) => Some(*id),
+        _ => None,
+    });
+    removed.collect()
 }
 
 /// Finds the tasks that wait for one of those in `open`, whose dates change, also those that the
@@ -413,6 +454,7 @@ async fn below(sight: &Sight, id: TaskId) -> Said<Option<Vec<TaskId>>> {
 async fn follow(
     sight: &Sight,
     mut open: Vec<TaskId>,
+    unlinked: &HashSet<LinkId>,
     rule: Rule,
     besides: &mut Besides,
 ) -> Said<()> {
@@ -427,7 +469,8 @@ async fn follow(
     while let Some(id) = open.pop() {
         let detail = sight.backend().detail(id).await.map_err(|error| sorry(&error))?;
         for (link, other) in detail.links {
-            if link.predecessor == id && seen.insert(other.id) {
+            let is_followed = link.predecessor == id && !unlinked.contains(&link.id);
+            if is_followed && seen.insert(other.id) {
                 open.push(other.id);
                 found.push(other);
             }
@@ -445,7 +488,8 @@ async fn follow(
 
 /// Changed tasks count once, everything that is new or gone counts each time.
 fn size(edits: &[Edit], besides: &Besides) -> u32 {
-    let mut tasks: HashSet<TaskId> = besides.below.values().flatten().copied().collect();
+    let along = besides.below.values().chain(besides.inside.values());
+    let mut tasks: HashSet<TaskId> = along.flatten().copied().collect();
     let mut others = 0_usize;
     for edit in edits {
         match edit.task() {

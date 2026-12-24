@@ -266,14 +266,26 @@ window 0,0 360x800
       button #agents-add 12,545 336x44
         presentation "list-add-symbolic" 119,559 16x16
         label "Add an agent…" 141,547 99x40
-    label "Recent changes" 12,613 336x16
-    label "Taking one back restores what was there before, also in Wrike." 12,635 336x37
-    list 12,684 336x65
-      listitem 12,684 336x65
-        label "Change the status of “Shoreline drift model”" 26,692 202x32
-        label "Claude Code, just now" 26,727 202x14
-        button 234,699 100x34
-          label "Take back" 251,704 66x24
+    label "Snapshots" 12,613 336x16
+    label "Copies of what Shrike has on this computer. If something is broken, tell an agent to put it back from one. Shrike takes one before the first change of an agent on a day. The last ten of these are kept, and the last ten that agents take. Yours stay until you delete them." 12,635 336x110
+    list 12,757 336x54
+      listitem 12,757 336x54
+        label "Before a change by Claude Code" 26,767 266x16
+        label "576 kB, just now" 26,786 266x14
+        button 298,767 36x34
+          presentation "user-trash-symbolic" 308,776 16x16
+    list 12,835 336x44
+      button #snapshot-take 12,835 336x44
+        presentation "list-add-symbolic" 116,849 16x16
+        label "Take a snapshot" 138,837 105x40
+    label "Recent changes" 12,903 336x16
+    label "Taking one back restores what was there before, also in Wrike." 12,925 336x37
+    list 12,974 336x65
+      listitem 12,974 336x65
+        label "Change the status of “Shoreline drift model”" 26,982 202x32
+        label "Claude Code, just now" 26,1017 202x14
+        button 234,989 100x34
+          label "Take back" 251,994 66x24
     scrollbar 349,286 11x468
     tablist 16,757 328x40
       tab 16,757 64x40

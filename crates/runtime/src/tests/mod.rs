@@ -3,6 +3,7 @@
 //! owner's keyring or message bus.
 
 mod accounts;
+mod agents;
 mod buses;
 mod conformance;
 mod disk;
@@ -13,6 +14,8 @@ mod leaving;
 mod load;
 mod log;
 mod news;
+mod repairs;
+mod snapshots;
 mod speed;
 mod spelling;
 mod stress;

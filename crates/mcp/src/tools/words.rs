@@ -14,11 +14,12 @@ use super::show::{IMPORTANCE, LINK_KINDS, Writer, word};
 use super::sight::Sight;
 use super::text::readable;
 use crate::access::Kind;
+use crate::book::Change;
 
 /// Characters of one text. As many as a comment can have.
 const MOST_SHOWN: usize = 20_000;
-/// Titles of tasks that move along.
-const MOST_FOLLOWERS: usize = 20;
+/// Titles in one line.
+const MOST_TITLES: usize = 20;
 
 pub(super) fn describe(
     sight: &Sight,
@@ -36,28 +37,57 @@ pub(super) fn describe(
     lines.sort_by_key(|(nth, _)| *nth);
     let mut details: Vec<String> = lines.into_iter().flat_map(|(_, lines)| lines).collect();
     details.extend(following(besides));
+    if !known.was_there.is_empty() || !known.was_there_folders.is_empty() {
+        // Nobody here knows what that is.
+        details.push("What was put into these after the snapshot comes back as well".to_owned());
+    }
+    if !besides.others.is_empty() {
+        let line = some(&besides.others);
+        details.push(format!("As far as Shrike knows, somebody else has deleted this: {line}"));
+    }
     Shown { label: words.label(edits, kinds), details }
 }
 
 /// The tasks that Wrike moves with others.
 pub(super) fn following(besides: &Besides) -> Option<String> {
-    let all = besides.followers.len();
-    let some = besides.followers.iter().take(MOST_FOLLOWERS);
-    let mut line = some.map(|title| quoted(title)).collect::<Vec<_>>().join(", ");
-    if all > MOST_FOLLOWERS {
-        line += &format!(" and {} more", all - MOST_FOLLOWERS);
+    let line = some(&besides.followers);
+    (!line.is_empty()).then(|| format!("Wrike also moves what waits for this: {line}"))
+}
+
+fn some(titles: &[String]) -> String {
+    let mut line =
+        titles.iter().take(MOST_TITLES).map(|title| quoted(title)).collect::<Vec<_>>().join(", ");
+    if titles.len() > MOST_TITLES {
+        line += &format!(" and {} more", titles.len() - MOST_TITLES);
     }
-    (all > 0).then(|| format!("Wrike also moves what waits for this: {line}"))
+    line
 }
 
 /// `below` is how many tasks go with it.
 pub(super) fn deleting(title: &str, below: usize) -> String {
+    format!("Delete {}", with_below(title, below))
+}
+
+fn with_below(title: &str, below: usize) -> String {
     let title = quoted(title);
     match below {
-        0 => format!("Delete {title}"),
-        1 => format!("Delete {title} and the task below it"),
-        _ => format!("Delete {title} and the {below} tasks below it"),
+        0 => title,
+        1 => format!("{title} and the task below it"),
+        _ => format!("{title} and the {below} tasks below it"),
     }
+}
+
+/// What becomes of the folders of a change when it is taken back.
+pub(super) fn taking_back_folders(sight: &Sight, change: &Change) -> Vec<String> {
+    let title = |id: &FolderId| {
+        let folder = sight.catalog.folders.get(id);
+        folder.map_or_else(|| format!("folder {}", id.0), |folder| quoted(&folder.title))
+    };
+    let gone = change.folders.iter().chain(&change.restored_folders);
+    let renamed = change.renamed_folders.iter();
+    gone.map(|id| format!("Delete the folder {}", title(id)))
+        .chain(renamed.map(|(id, old)| format!("Rename {} to {}", title(id), quoted(old))))
+        .collect()
 }
 
 pub(super) fn restoring(title: &str) -> String {
@@ -103,7 +133,22 @@ impl Words<'_> {
         let verb = verb(edits, kinds);
         match &subjects[..] {
             [(_, title)] => format!("{verb} “{}”", shorten(&one_line(title), 80)),
-            all => format!("{verb} {} tasks", all.len()),
+            all => {
+                let is_folder = |(subject, _): &&(Subject, String)| match subject {
+                    Subject::Folder(_) => true,
+                    Subject::New(nth) => matches!(edits.get(*nth), Some(Edit::CreateFolder(_))),
+                    Subject::Task(_) => false,
+                };
+                let folders = all.iter().filter(is_folder).count();
+                let count = |n: usize, what: &str| match n {
+                    0 => None,
+                    1 => Some(format!("1 {what}")),
+                    _ => Some(format!("{n} {what}s")),
+                };
+                let what = [count(all.len() - folders, "task"), count(folders, "folder")];
+                let what = what.into_iter().flatten().collect::<Vec<_>>().join(" and ");
+                format!("{} {what}", verb.trim_end_matches(" the folder"))
+            }
         }
     }
 
@@ -150,7 +195,10 @@ impl Words<'_> {
                 let below = besides.below.get(id).map_or(0, |below| below.len());
                 vec![deleting(&self.task_title(*id), below)]
             }
-            Edit::RestoreTask(id) => vec![format!("Restore {}", title(id))],
+            Edit::RestoreTask(id) => {
+                let below = besides.below.get(id).map_or(0, |below| below.len());
+                vec![format!("Restore {}", with_below(&self.task_title(*id), below))]
+            }
             Edit::SetTitle(id, new) => {
                 vec![format!("{}: the title “{}”", title(id), one_line(new))]
             }
@@ -232,7 +280,12 @@ impl Words<'_> {
             }
             Edit::DeleteFolder(id) => vec![format!("Delete the folder {}", folder(id))],
             Edit::RestoreFolder(id) => {
-                vec![format!("Restore the folder {}", quoted(&self.folder_title(*id)))]
+                let title = quoted(&self.folder_title(*id));
+                vec![match besides.inside.get(id).map_or(0, |inside| inside.len()) {
+                    0 => format!("Restore the folder {title}"),
+                    1 => format!("Restore the folder {title} and the task in it"),
+                    all => format!("Restore the folder {title} and the {all} tasks in it"),
+                }]
             }
         };
         let mentions = mentions(self.sight, self.known, edit).unwrap_or_default();

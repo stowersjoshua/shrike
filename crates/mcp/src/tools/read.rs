@@ -76,7 +76,7 @@ pub(super) async fn get_status(sight: &Sight, args: Args) -> Said<Value> {
         "time_zone": sight.now.time_zone().iana_name(),
         "connection": connection,
         "last_in_step_with_wrike": status.last_success.map(|at| writer.time(at)),
-        "first_sync_is_over": status.last_success.is_some(),
+        "first_sync_is_over": sight.was_synced().await?,
         "tasks": by_status(sight, &found.tasks),
         "not_kept_on_this_computer": sight.left_out(),
         "you_see": compact(json!({
@@ -100,7 +100,9 @@ pub(super) async fn list_folders(sight: &Sight, mut args: Args) -> Said<Value> {
     args.done()?;
 
     // The numbers would tell how many tasks there are that are not the user's.
-    let counts = match sight.access().only_mine {
+    // Those of a snapshot would tell how many have moved to where it may not look.
+    let is_hidden = sight.access().only_mine || (sight.is_limited() && sight.taken().is_some());
+    let counts = match is_hidden {
         true => None,
         false => Some(sight.backend().folder_counts().await.map_err(|error| sorry(&error))?),
     };
@@ -287,10 +289,12 @@ pub(super) async fn get_tasks(sight: &Sight, mut args: Args) -> Said<Value> {
 
     let mut writer = Writer::new(sight);
     let (mut rows, mut missing) = (Vec::new(), Vec::new());
+    let unread = sight.unread(&ids.iter().copied().map(TaskId).collect::<Vec<_>>()).await?;
     for id in ids {
         match sight.detail(TaskId(id)).await {
             Ok(detail) => {
-                rows.push(whole_task(sight, &mut writer, &detail, format, comments, &wants));
+                let shape = (format, unread.contains(&detail.task.id));
+                rows.push(whole_task(sight, &mut writer, &detail, shape, comments, &wants));
             }
             Err(_) => missing.push(id),
         }
@@ -312,7 +316,7 @@ fn whole_task(
     sight: &Sight,
     writer: &mut Writer<'_>,
     detail: &TaskDetail,
-    format: Format,
+    (format, is_unread): (Format, bool),
     most_comments: usize,
     wants: &impl Fn(&str) -> bool,
 ) -> Value {
@@ -322,9 +326,8 @@ fn whole_task(
     let mut row = writer.task(&detail.task, &columns, &[]);
     let few = |task: &model::Task| json!({ "id": task.id.0, "title": task.title });
     row["parents"] = json!(detail.parents.iter().map(few).collect::<Vec<_>>());
-    // Descriptions come last after signing in, so an empty one may only be one that is not here.
-    let has_none = detail.description.is_empty() && access.descriptions;
-    let is_unsure = has_none && !detail.complete;
+    // Descriptions come last after signing in. Until then, an empty one means nothing.
+    let is_unread = is_unread && access.descriptions;
     if wants("description") && access.descriptions {
         let text = format.write(&detail.description);
         if text.len() > LONGEST {
@@ -334,7 +337,7 @@ fn whole_task(
             row["description"] = json!(text);
             // Whoever has read only the text would delete links, pictures and tables unseen.
             let version =
-                (format == Format::Html && !is_unsure).then(|| book::version(&detail.description));
+                (format == Format::Html && !is_unread).then(|| book::version(&detail.description));
             row["description_version"] = json!(version);
         }
     }
@@ -381,12 +384,17 @@ fn whole_task(
     }
     let sees_all = !detail.complete && (access.comments || access.files);
     let is_incomplete = sees_all && (wants("comments") || wants("files") || wants("approvals"));
-    if is_incomplete || is_unsure && wants("description") {
-        let what = if is_unsure { "a description, " } else { "" };
-        row["incomplete"] = json!(format!(
-            "Nobody has opened this task in Shrike yet, so {what}older comments, files and \
-             approvals may be missing here. If they matter, ask the user to open it."
-        ));
+    if is_unread && wants("description") {
+        row["description_is_missing"] = json!(
+            "Shrike has not read the description from Wrike yet. That does not mean that there is \
+             none."
+        );
+    }
+    if is_incomplete {
+        row["incomplete"] = json!(
+            "Nobody has opened this task in Shrike yet, so older comments, files and approvals may \
+             be missing here. If they matter, ask the user to open it."
+        );
     }
     compact(row)
 }

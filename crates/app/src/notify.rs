@@ -16,9 +16,9 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, DownloadProgress, EditBatch,
-    EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, NewsKind, Receipt, Reply,
-    Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
-    UndoToken,
+    EditId, Event, FileUse, FolderCounts, FolderId, InBin, NewVersion, News, NewsKind, Receipt,
+    Reply, Resolution, Scope, SearchHit, SearchQuery, Snapshot, SnapshotId, SyncStatus, TakenBy,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use serde::{Deserialize, Serialize};
 use ui_kit::format::count;
@@ -455,6 +455,13 @@ pass_on! {
     fn forget_files() -> Reply<FileUse>;
     fn keep_file(name: String, bytes: Vec<u8>) -> Reply<PathBuf>;
     fn newer_version(than: String) -> Reply<NewVersion>;
+    fn snapshots() -> Reply<Vec<Snapshot>>;
+    fn take_snapshot(label: String, by: TakenBy) -> Reply<Snapshot>;
+    fn delete_snapshot(id: SnapshotId) -> Reply<()>;
+    fn open_snapshot(id: SnapshotId) -> Reply<Arc<dyn Backend>>;
+    fn unread(tasks: Vec<TaskId>) -> Reply<Vec<TaskId>>;
+    fn in_bin(tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin>;
+    fn was_synced() -> Reply<bool>;
     fn load_local(key: String) -> Reply<Option<String>>;
     fn save_local(key: String, value: String) -> Reply<()>;
     fn sync_status() -> SyncStatus;

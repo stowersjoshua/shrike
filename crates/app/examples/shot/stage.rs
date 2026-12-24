@@ -13,9 +13,10 @@ use demo::{Clock, DataSet, DemoBackend};
 use gtk::{gdk, glib};
 use model::{
     AttachmentId, AttentionItem, Backend, Catalog, Dictionaries, DownloadProgress, Edit, EditBatch,
-    EditId, Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, NewTask, NewVersion,
-    NoDictionary, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit, SearchQuery,
-    SyncPhase, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
+    EditId, Event, FileUse, FolderCounts, FolderId, FolderKind, Importance, InBin, NewTask,
+    NewVersion, NoDictionary, Problem, Receipt, Reply, Resolution, Schedule, Scope, SearchHit,
+    SearchQuery, Snapshot, SnapshotId, SyncPhase, SyncStatus, TakenBy, TaskDetail, TaskId,
+    TaskPatch, TaskSet, UndoToken,
 };
 use runtime::{AccountError, Later};
 
@@ -239,6 +240,30 @@ impl Backend for Staged {
             problem: None,
         };
         Box::pin(ready(Ok(Dictionaries { in_use: Vec::new(), missing: vec![missing] })))
+    }
+
+    fn snapshots(&self) -> Reply<Vec<Snapshot>> {
+        self.demo.snapshots()
+    }
+
+    fn take_snapshot(&self, label: String, by: TakenBy) -> Reply<Snapshot> {
+        self.demo.take_snapshot(label, by)
+    }
+
+    fn delete_snapshot(&self, id: SnapshotId) -> Reply<()> {
+        self.demo.delete_snapshot(id)
+    }
+
+    fn open_snapshot(&self, id: SnapshotId) -> Reply<Arc<dyn Backend>> {
+        self.demo.open_snapshot(id)
+    }
+
+    fn unread(&self, tasks: Vec<TaskId>) -> Reply<Vec<TaskId>> {
+        self.demo.unread(tasks)
+    }
+
+    fn in_bin(&self, tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin> {
+        self.demo.in_bin(tasks, folders)
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

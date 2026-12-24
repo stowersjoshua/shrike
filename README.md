@@ -13,8 +13,8 @@ one does that with your tasks.
 
 ![A plan as a timeline, with the details of a task](docs/screenshots/gantt-dark.png)
 
-It is young: so far it was tested against a simulated Wrike that makes every kind of trouble, and once
-against the real one.
+It is young, but it has been used with the real Wrike and works well there. Its tests run against a
+simulated Wrike that makes every kind of trouble.
 `shrike --demo` shows everything with invented data and sends nothing.
 
 ## Install
@@ -90,6 +90,13 @@ you allow it. The preferences list what agents have changed, and take each chang
 an agent reads can go to the company that runs its AI, and the names of people, statuses and custom
 fields are visible to every agent.
 
+If things are broken beyond that, there are **snapshots**: copies of the tasks on this computer. Shrike
+takes one before an agent's first change of a day, and you can take one in the preferences at any time.
+Then tell an agent something like "things are broken, put them back from the snapshot of this morning". It
+can look into the snapshot, compare it with the current data, and put back fields, places, links and
+deleted tasks, as ordinary changes within its limits. Comments, files and the manual order are not
+brought back, and tasks that have left Wrike's recycle bin have to be made anew.
+
 To try it without your own data, run `shrike --demo` and add the agent there.
 
 ## Shortcuts
@@ -117,7 +124,7 @@ To try it without your own data, run `shrike --demo` and add the agent there.
 | | |
 |---|---|
 | `~/.config/shrike/` | `theme.css`, if you or matugen made one |
-| `~/.local/share/shrike/` | Tasks, edits that were not sent yet, pictures you pasted, and what agents may do |
+| `~/.local/share/shrike/` | Tasks, their snapshots, edits that were not sent yet, pictures you pasted, and what agents may do |
 | `~/.cache/shrike/` | Downloaded files; they can be deleted at any time, also in the preferences |
 | `~/.local/state/shrike/` | The log |
 

@@ -19,6 +19,8 @@ mod plan;
 mod rank;
 mod script;
 mod search;
+mod shared;
+mod snapshots;
 mod timer;
 mod typos;
 mod world;

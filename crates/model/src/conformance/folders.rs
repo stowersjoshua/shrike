@@ -236,7 +236,7 @@ fn wait_for_catalog(events: &async_channel::Receiver<Event>, not_yet: Option<Tas
 }
 
 impl Probe {
-    fn create_folder(&self, title: &str, parent: FolderId) -> FolderId {
+    pub(super) fn create_folder(&self, title: &str, parent: FolderId) -> FolderId {
         let receipt = self.submit(vec![new_folder(title, parent)]);
         let [id] = receipt.folders[..] else {
             panic!("the receipt must name the new folder, but has {:?}", receipt.folders);

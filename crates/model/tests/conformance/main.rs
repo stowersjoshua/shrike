@@ -16,8 +16,8 @@ use jiff::Timestamp;
 use model::replay::{self, Effect};
 use model::{
     Attachment, AttachmentId, Backend, BackendError, Catalog, Changes, Comment, CommentId, Edit,
-    Event, FolderId, FolderKind, Link, LinkId, Reply, Scope, StatusGroup, SyncState, Task, TaskId,
-    UndoToken,
+    Event, FolderId, FolderKind, Link, LinkId, Reply, Scope, Snapshot, SnapshotId, StatusGroup,
+    SyncState, Task, TaskId, UndoToken,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +43,10 @@ enum Fault {
     HidesNewsOfFolders,
     NamesNoFolders,
     StoresStandIns,
+    ShowsNowInsteadOfThen,
+    WritesIntoThePast,
+    EmptiesTheBin,
+    ForgetsTheUsersSnapshots,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +87,9 @@ struct Inner {
     local: HashMap<String, String>,
     subscribers: Vec<async_channel::Sender<Event>>,
     kept: usize,
+    snapshots: Vec<(Snapshot, State)>,
+    /// Latest first.
+    opened: Vec<SnapshotId>,
 }
 
 #[derive(Debug)]
@@ -402,6 +409,7 @@ fn put_back<T: PartialEq + Clone>(now: &mut T, before: &T, after: &T) {
 mod correct {
     model::conformance_tests!(|| super::backend(super::Fault::None));
     model::conformance_file_tests!(|| super::backend(super::Fault::None));
+    model::conformance_snapshot_tests!(|| super::backend(super::Fault::None));
 }
 
 /// The suite is only worth something if it fails for a backend that breaks a promise.
@@ -409,7 +417,7 @@ mod correct {
 fn every_fault_is_noticed() {
     use model::conformance as suite;
     type Check = fn(Arc<dyn Backend>);
-    let caught: [(Fault, Check); 22] = [
+    let caught: [(Fault, Check); 26] = [
         (Fault::KeepsPartOfARefusedBatch, suite::a_batch_is_accepted_as_a_whole_or_not_at_all),
         (Fault::AcceptsEverything, suite::senseless_edits_are_refused),
         (Fault::SaysNothing, suite::changes_are_announced_to_every_subscriber),
@@ -432,6 +440,10 @@ fn every_fault_is_noticed() {
         (Fault::NamesNoFolders, suite::new_folders_can_be_used_at_once),
         (Fault::StoresStandIns, suite::a_batch_can_use_the_folders_it_makes),
         (Fault::AcceptsEverything, suite::senseless_folder_edits_are_refused),
+        (Fault::ShowsNowInsteadOfThen, suite::a_snapshot_stays_as_it_was),
+        (Fault::WritesIntoThePast, suite::a_snapshot_accepts_no_edit),
+        (Fault::EmptiesTheBin, suite::what_is_deleted_is_still_in_the_snapshot),
+        (Fault::ForgetsTheUsersSnapshots, suite::snapshots_of_the_user_stay_and_others_give_way),
     ];
     std::thread::scope(|scope| {
         let runs = caught.map(|(fault, check)| (fault, scope.spawn(move || check(backend(fault)))));

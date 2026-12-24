@@ -1,0 +1,10 @@
+size 1280x900
+open "Harbor Drone" table
+agent "Claude Code" trusted
+agent-status "Shoreline drift model" "In Progress"
+key ctrl+comma
+click "Agents"
+click "Take a snapshot"
+expect "Taken by you"
+scroll "Taken by you" 400
+expect "Take back"

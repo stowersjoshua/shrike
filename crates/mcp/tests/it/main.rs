@@ -7,9 +7,13 @@
 mod asking;
 mod changes;
 mod closed;
+mod left_out;
 mod limits;
+mod others;
 mod reading;
 mod register;
+mod repairs;
 mod rules;
+mod snapshots;
 mod support;
 mod taking_back;

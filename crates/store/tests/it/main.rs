@@ -6,6 +6,7 @@
 
 mod changes;
 mod conformance;
+mod copies;
 mod files;
 mod folder_properties;
 mod folders;

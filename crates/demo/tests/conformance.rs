@@ -29,3 +29,7 @@ mod slow_answers {
 mod files {
     model::conformance_file_tests!(|| std::sync::Arc::new(demo::DemoBackend::new()));
 }
+
+mod snapshots {
+    model::conformance_snapshot_tests!(|| std::sync::Arc::new(demo::DemoBackend::new()));
+}

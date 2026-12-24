@@ -71,6 +71,7 @@ mod secrets;
 mod settings;
 mod shared;
 mod signals;
+mod snapshots;
 #[cfg(test)]
 mod tests;
 mod working;

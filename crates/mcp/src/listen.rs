@@ -254,16 +254,24 @@ fn gone<T>(_: T) -> io::Error {
     io::ErrorKind::BrokenPipe.into()
 }
 
-/// Tells the agent when it has other tools than before.
-async fn tell_changes(host: Host, pass: Pass, say: mpsc::Sender<FromHost>) {
-    let tools = || host.look_up(&pass).map(|client| tools::list(&client.access)).ok();
+/// Tells the agent when it has other tools than before. What it has now is looked up at once and
+/// not when the work begins, because until then it may have got a list and the user changed it.
+fn tell_changes(
+    host: Host,
+    pass: Pass,
+    say: mpsc::Sender<FromHost>,
+) -> impl Future<Output = ()> + Send {
+    let tools =
+        move |host: &Host| host.look_up(&pass).map(|client| tools::list(&client.access)).ok();
     let changed = host.subscribe();
-    let mut before = tools();
-    while changed.recv().await.is_ok() {
-        let now = tools();
-        if now != before && say.send(FromHost::ToolsChanged).await.is_err() {
-            return;
+    let mut before = tools(&host);
+    async move {
+        while changed.recv().await.is_ok() {
+            let now = tools(&host);
+            if now != before && say.send(FromHost::ToolsChanged).await.is_err() {
+                return;
+            }
+            before = now;
         }
-        before = now;
     }
 }

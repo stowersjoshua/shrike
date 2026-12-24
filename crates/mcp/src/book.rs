@@ -1,7 +1,7 @@
 //! The agents that the user has added, and what they have changed. Kept with the local data of the
 //! account, so that both are gone when the user signs out.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::fmt::Write;
 
@@ -36,6 +36,9 @@ pub struct Client {
     pub is_paused: bool,
     pub added: Timestamp,
     pub last_used: Option<Timestamp>,
+    /// When a snapshot was last taken before it changed something.
+    #[serde(default)]
+    pub(crate) kept: Option<Timestamp>,
 }
 
 /// What an agent proves with that it was added. Shown once and then forgotten.
@@ -112,6 +115,11 @@ pub struct Change {
     /// Those of `tasks` that it brought back, so that taking it back deletes them again.
     #[serde(default)]
     pub(crate) restored: Vec<TaskId>,
+    #[serde(default)]
+    pub(crate) restored_folders: Vec<FolderId>,
+    /// With the old titles.
+    #[serde(default)]
+    pub(crate) renamed_folders: Vec<(FolderId, String)>,
     /// Those of `tasks` that get other dates when it is taken back. Wrike then moves what waits for
     /// them.
     #[serde(default)]
@@ -119,10 +127,20 @@ pub struct Change {
     /// What it deleted, with the titles, so that the agent may restore it.
     pub(crate) deleted: Vec<(TaskId, String)>,
     pub(crate) deleted_folders: Vec<(FolderId, String)>,
+    /// The tasks that were deleted or came back with others, because of where they are.
+    #[serde(default)]
+    pub(crate) went_along: Along,
     /// Stands for where the agent was allowed to change something then; see [`Access::reach`].
     /// With another reach it could take back what it may not touch any more.
     pub(crate) reach: String,
     pub is_taken_back: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Along {
+    /// What was below each task that was deleted.
+    pub deleted: HashMap<TaskId, HashSet<TaskId>>,
+    pub restored: HashSet<TaskId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -143,6 +161,7 @@ impl Clients {
             is_paused: false,
             added: at,
             last_used: None,
+            kept: None,
         });
         id
     }
@@ -214,9 +233,12 @@ mod tests {
             tasks: Vec::new(),
             into: Vec::new(),
             restored: Vec::new(),
+            restored_folders: Vec::new(),
+            renamed_folders: Vec::new(),
             moved: Vec::new(),
             deleted: Vec::new(),
             deleted_folders: Vec::new(),
+            went_along: Along::default(),
             reach: String::new(),
             is_taken_back: false,
         }

@@ -1,18 +1,21 @@
 //! What an agent sees. Every tool reads through this, so what is hidden cannot slip into an answer.
 
 use std::collections::{HashMap, HashSet};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use jiff::ZonedDateTime;
 use jiff::civil::Date;
+use jiff::{Timestamp, ZonedDateTime};
 use model::query::Context;
 use model::{
-    Backend, BackendError, Catalog, FieldId, FolderId, Link, Scope, Task, TaskDetail, TaskId,
+    Backend, BackendError, Catalog, FieldId, FolderId, Link, Scope, SnapshotId, Task, TaskDetail,
+    TaskId,
 };
 use tokio::sync::OnceCell;
 
 use super::Said;
 use super::args::Named;
+use super::places::{Place, Places};
 use crate::access::Access;
 use crate::book::Client;
 use crate::host::Host;
@@ -23,6 +26,10 @@ pub(super) struct Sight {
     pub client: Client,
     pub catalog: Arc<Catalog>,
     pub now: ZonedDateTime,
+    /// The current data, or that of a snapshot.
+    data: Arc<dyn Backend>,
+    /// Only for a snapshot: the current data, which decides what may be seen.
+    present: Option<Box<Sight>>,
     /// `None` for all.
     folders: Option<HashSet<FolderId>>,
     /// All tasks that this agent sees. Only for one that does not see everything: there, whatever
@@ -42,17 +49,61 @@ pub(super) struct Found {
 
 impl Sight {
     pub fn new(host: &Host, client: Client) -> Self {
-        let catalog = host.backend().catalog();
+        let data = host.backend().clone();
+        let catalog = data.catalog();
         let folders = client.access.folders.as_deref().map(|roots| below(&catalog, roots));
         Self {
             host: host.clone(),
             now: host.now(),
             client,
             catalog,
+            data,
+            present: None,
             folders,
             known: OnceCell::new(),
             besides: Mutex::default(),
         }
+    }
+
+    /// How things were in a snapshot, as far as the agent sees them now. What is not there any
+    /// more is judged by where it was then.
+    pub async fn past(&self, id: i64) -> Said<Self> {
+        let data = self.host.backend().open_snapshot(SnapshotId(id)).await;
+        let data = data.map_err(|error| match error {
+            BackendError::NotFound => {
+                format!("There is no snapshot {id}. list_snapshots tells which there are.")
+            }
+            error => sorry(&error),
+        })?;
+        let present = Self::new(&self.host, self.client.clone());
+        let catalog = data.catalog();
+        let folders = self.access().folders.as_deref().map(|roots| {
+            let mut folders = below(&catalog, roots);
+            folders
+                .retain(|id| present.sees_folder(*id) || !present.catalog.folders.contains_key(id));
+            folders
+        });
+        Ok(Self {
+            host: self.host.clone(),
+            now: self.now.clone(),
+            client: self.client.clone(),
+            catalog,
+            data,
+            present: Some(Box::new(present)),
+            folders,
+            known: OnceCell::new(),
+            besides: Mutex::default(),
+        })
+    }
+
+    /// When the snapshot was taken that this looks at.
+    pub fn taken(&self) -> Option<Timestamp> {
+        self.present.as_ref().and_then(|_| self.data.sync_status().last_success)
+    }
+
+    /// See [`Backend::was_synced`].
+    pub async fn was_synced(&self) -> Said<bool> {
+        self.data.was_synced().await.map_err(|error| sorry(&error))
     }
 
     pub fn access(&self) -> &Access {
@@ -60,7 +111,7 @@ impl Sight {
     }
 
     pub fn backend(&self) -> &Arc<dyn Backend> {
-        self.host.backend()
+        &self.data
     }
 
     pub fn today(&self) -> Date {
@@ -132,19 +183,7 @@ impl Sight {
     /// Whether a folder has no tasks here because it is only in spaces that the user does not keep
     /// on this computer. That is not the same as having none.
     pub fn is_left_out(&self, folder: FolderId) -> bool {
-        let mut seen = HashSet::new();
-        let mut open = vec![folder];
-        let mut is_in_a_space = false;
-        while let Some(id) = open.pop() {
-            if self.catalog.synced.contains(&id) {
-                return false;
-            }
-            is_in_a_space |= self.catalog.spaces.contains(&id);
-            if let Some(folder) = self.catalog.folders.get(&id).filter(|_| seen.insert(id)) {
-                open.extend(&folder.parents);
-            }
-        }
-        is_in_a_space
+        is_left_out(&self.catalog, folder)
     }
 
     /// The spaces that an agent sees but that have no tasks here.
@@ -170,6 +209,29 @@ impl Sight {
             self.known.get_or_try_init(async || self.gather().await.map(by_id)).await?;
         }
         Ok(())
+    }
+
+    /// Takes out what the agent does not see in the current data, unless it was deleted, by itself
+    /// or with all that it was below.
+    ///
+    /// Boxed, because the same functions gather the current data and that of a snapshot.
+    fn hide<'a>(
+        &'a self,
+        mut found: Vec<Task>,
+        present: &'a Self,
+    ) -> Pin<Box<dyn Future<Output = Said<Vec<Task>>> + Send + 'a>> {
+        Box::pin(async move {
+            let ids: Vec<TaskId> = found.iter().map(|task| task.id).collect();
+            let seen = present.some(&ids).await?;
+            let hidden: Vec<TaskId> = ids.into_iter().filter(|id| !seen.contains_key(id)).collect();
+            let places = Places::new(&self.data, &present.data, &present.catalog);
+            let places = places.of(&hidden).await?;
+            found.retain(|task| {
+                seen.contains_key(&task.id)
+                    || matches!(places.get(&task.id), Some(Place::Deleted(_)))
+            });
+            Ok(found)
+        })
     }
 
     /// Takes out where a task also is, if that is hidden. Otherwise sorting, grouping and filtering
@@ -198,7 +260,7 @@ impl Sight {
     }
 
     fn looks_elsewhere(&self) -> bool {
-        self.access().only_mine && self.access().folders.is_none()
+        self.access().only_mine && self.access().folders.is_none() && self.present.is_none()
     }
 
     /// Remembers a task that [`elsewhere`](Self::elsewhere) is about.
@@ -212,6 +274,9 @@ impl Sight {
         let mut found = self.gather_with_links().await?.tasks;
         if self.access().only_mine {
             found.retain(|task| self.is_mine(task));
+        }
+        if let Some(present) = &self.present {
+            found = self.hide(found, present).await?;
         }
         Ok(found)
     }
@@ -334,6 +399,12 @@ impl Sight {
         Ok(detail)
     }
 
+    /// Those of the tasks whose description is not known here, so that an empty one means nothing.
+    pub async fn unread(&self, ids: &[TaskId]) -> Said<HashSet<TaskId>> {
+        let unread = self.data.unread(ids.to_vec()).await.map_err(|error| sorry(&error))?;
+        Ok(unread.into_iter().collect())
+    }
+
     /// The tasks that this agent may change, of those that it sees.
     pub async fn within_reach(&self, ids: &[TaskId]) -> Said<HashSet<TaskId>> {
         let mut seen = self.some(ids).await?;
@@ -388,6 +459,23 @@ fn sorted<'a>(all: impl Iterator<Item = Named<'a>>) -> Vec<Named<'a>> {
     let mut all: Vec<Named<'a>> = all.collect();
     all.sort_by_key(|named| named.id);
     all
+}
+
+/// See [`Sight::is_left_out`].
+pub(super) fn is_left_out(catalog: &Catalog, folder: FolderId) -> bool {
+    let mut seen = HashSet::new();
+    let mut open = vec![folder];
+    let mut is_in_a_space = false;
+    while let Some(id) = open.pop() {
+        if catalog.synced.contains(&id) {
+            return false;
+        }
+        is_in_a_space |= catalog.spaces.contains(&id);
+        if let Some(folder) = catalog.folders.get(&id).filter(|_| seen.insert(id)) {
+            open.extend(&folder.parents);
+        }
+    }
+    is_in_a_space
 }
 
 fn below(catalog: &Catalog, roots: &[FolderId]) -> HashSet<FolderId> {

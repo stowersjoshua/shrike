@@ -15,7 +15,7 @@ jiff.workspace = true
 model.workspace = true
 # Its default keeps the crypto in Rust, so nothing but D-Bus is needed on the computer.
 oo7.workspace = true
-rustix = { version = "1.1", features = ["process", "time"] }
+rustix = { version = "1.1", features = ["fs", "process", "time"] }
 serde.workspace = true
 serde_json.workspace = true
 spelling.workspace = true
@@ -30,6 +30,7 @@ zbus = { version = "6.8", default-features = false, features = ["tokio"] }
 zeroize = "1.9"
 
 [dev-dependencies]
+mcp.workspace = true
 model = { workspace = true, features = ["conformance"] }
 proptest.workspace = true
 sim = { workspace = true, features = ["http"] }

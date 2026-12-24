@@ -10,9 +10,9 @@ use std::time::Duration;
 use async_channel::Receiver;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Dictionaries, DownloadProgress,
-    EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, NewVersion, News, Receipt, Reply,
-    Resolution, Scope, SearchHit, SearchQuery, SyncStatus, TaskDetail, TaskId, TaskPatch, TaskSet,
-    UndoToken,
+    EditBatch, EditId, Event, FileUse, FolderCounts, FolderId, InBin, NewVersion, News, Receipt,
+    Reply, Resolution, Scope, SearchHit, SearchQuery, Snapshot, SnapshotId, SyncStatus, TakenBy,
+    TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 use spelling::Speller;
 use store::{ChangeSet, Store, StoreError};
@@ -30,6 +30,7 @@ use crate::releases::Releases;
 use crate::secrets::Prompt;
 use crate::settings::Settings;
 use crate::shared::Shared;
+use crate::snapshots::Snapshots;
 use crate::working::Working;
 use crate::writer::{Command, Done, Notes, Writer, write};
 use crate::{AccountError, answer, clock, disk, signals};
@@ -78,6 +79,7 @@ struct Inner {
     pictures: Arc<Pictures>,
     kept: Kept,
     speller: Arc<Speller>,
+    snapshots: Arc<Snapshots>,
     /// What uses the directories of the account outside of the threads.
     working: Arc<Working>,
     /// `None` if nobody is to be asked for new versions.
@@ -149,6 +151,8 @@ impl LocalBackend {
         let listening = tokio.spawn(signals::listen(bus, tell, tell_metered));
 
         let working = Arc::new(Working::default());
+        let copies = place.data.join("snapshots");
+        let snapshots = Arc::new(Snapshots::new(copies, readers.clone(), working.clone()));
         let notes = Notes(queue.clone());
         let chosen = notes.load(FILE_LIMIT).await.ok().flatten().and_then(|text| text.parse().ok());
         let limit = chosen.unwrap_or(settings.cache_limit);
@@ -167,6 +171,7 @@ impl LocalBackend {
             pictures,
             kept,
             speller: Arc::new(Speller::new(settings.spelling.clone())),
+            snapshots,
             working,
             releases: Releases::new(settings),
             tokio,
@@ -508,6 +513,37 @@ impl Backend for LocalBackend {
 
     fn dictionaries(&self) -> Reply<Dictionaries> {
         self.spell(|speller| Ok(speller.dictionaries()))
+    }
+
+    fn snapshots(&self) -> Reply<Vec<Snapshot>> {
+        self.0.snapshots.list()
+    }
+
+    fn take_snapshot(&self, label: String, by: TakenBy) -> Reply<Snapshot> {
+        let snapshots = self.0.snapshots.clone();
+        self.spawn(async move { snapshots.take(label, by).await })
+    }
+
+    fn delete_snapshot(&self, id: SnapshotId) -> Reply<()> {
+        let snapshots = self.0.snapshots.clone();
+        self.spawn(async move { snapshots.delete(id).await })
+    }
+
+    fn open_snapshot(&self, id: SnapshotId) -> Reply<Arc<dyn Backend>> {
+        let snapshots = self.0.snapshots.clone();
+        self.spawn(async move { snapshots.open(id).await })
+    }
+
+    fn unread(&self, tasks: Vec<TaskId>) -> Reply<Vec<TaskId>> {
+        self.0.readers.ask(move |reader| reader.unread(&tasks))
+    }
+
+    fn in_bin(&self, tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin> {
+        self.0.readers.ask(move |reader| reader.in_bin(&tasks, &folders))
+    }
+
+    fn was_synced(&self) -> Reply<bool> {
+        self.0.readers.ask(|reader| reader.was_synced())
     }
 
     fn load_local(&self, key: String) -> Reply<Option<String>> {

@@ -182,7 +182,13 @@ async fn a_task_that_nobody_opened_says_what_may_be_missing() {
     let answer = agent.get("get_tasks", ask).await;
     let task = &answer["tasks"][0];
     assert_eq!(task["description_version"], json!(null));
-    assert!(task["incomplete"].as_str().unwrap().contains("a description"), "{task}");
+    let missing = task["description_is_missing"].as_str().unwrap();
+    assert!(missing.contains("has not read the description"), "{task}");
+    // Whoever has read it knows that there is none.
+    let known = agent.get("get_tasks", json!({ "ids": [tasks::BARE.0], "format": "html" })).await;
+    let task = &known["tasks"][0];
+    assert!(task["description_version"].is_string(), "{task}");
+    assert_eq!(task.get("description_is_missing"), None);
 }
 
 #[tokio::test]

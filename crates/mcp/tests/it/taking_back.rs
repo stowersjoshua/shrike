@@ -251,3 +251,16 @@ async fn cap_agents__undo_asks_for_nothing_that_does_not_move() {
     agent.get("undo_change", change).await;
     assert_eq!(app.detail(first).await.task.title, "First");
 }
+
+#[tokio::test]
+async fn cap_agents__undo_of_a_deletion_that_the_user_has_made_again_is_refused() {
+    let app = App::open().await;
+    let mut agent = app.agent(free()).await;
+    let id = tasks::PILOT_REVIEW;
+    let change = agent.get("delete_tasks", json!({ "ids": [id.0] })).await["change"].clone();
+    agent.get("restore_tasks", json!({ "ids": [id.0] })).await;
+    app.backend.submit(EditBatch::one("By hand", Edit::DeleteTask(id))).await.unwrap();
+    let why = agent.fail("undo_change", json!({ "change": change })).await;
+    assert!(why.contains("only the user can restore it"), "{why}");
+    assert!(app.backend.detail(id).await.is_err());
+}

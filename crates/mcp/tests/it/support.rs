@@ -39,7 +39,13 @@ impl App {
     }
 
     pub async fn with(backend: DemoBackend) -> Self {
-        let host = host(&backend);
+        let shown = Arc::new(backend.clone());
+        Self::showing(shown, backend).await
+    }
+
+    /// Agents see `shown`, whose data is that of the demo.
+    pub async fn showing(shown: Arc<dyn Backend>, backend: DemoBackend) -> Self {
+        let host = Host::new(shown, around(&backend));
         host.load().await.unwrap();
         let dir = tempfile::tempdir().unwrap();
         let app = Self { backend, host, dir };

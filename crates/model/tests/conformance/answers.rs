@@ -1,17 +1,19 @@
 //! What the small backend answers.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use model::query::Context;
 use model::{
     AttachmentId, AttentionItem, Backend, BackendError, Catalog, Edit, EditBatch, EditId, Event,
-    FolderCounts, FolderId, News, NewsKind, Receipt, Reply, Resolution, Scope, SearchHit,
-    SearchQuery, SearchTarget, SyncPhase, SyncStatus, Task, TaskDetail, TaskId, TaskPatch, TaskSet,
-    UndoToken,
+    FolderCounts, FolderId, InBin, Look, News, NewsKind, Past, Receipt, Reply, Resolution, Scope,
+    SearchHit, SearchQuery, SearchTarget, Snapshot, SnapshotId, SyncPhase, SyncStatus, TakenBy,
+    Task, TaskDetail, TaskId, TaskPatch, TaskSet, UndoToken,
 };
 
-use super::{Fault, Item, MemoryBackend, State, attachment, common, put_back, reply};
+use super::{
+    Fault, Folder, Inner, Item, MemoryBackend, State, attachment, common, put_back, reply,
+};
 
 impl Backend for MemoryBackend {
     fn catalog(&self) -> Arc<Catalog> {
@@ -270,6 +272,67 @@ impl Backend for MemoryBackend {
         reply(written.map(|()| path).map_err(|error| BackendError::Storage(error.to_string())))
     }
 
+    fn snapshots(&self) -> Reply<Vec<Snapshot>> {
+        reply(Ok(self.lock().snapshots.iter().rev().map(|(about, _)| about.clone()).collect()))
+    }
+
+    fn take_snapshot(&self, label: String, by: TakenBy) -> Reply<Snapshot> {
+        let mut inner = self.lock();
+        inner.kept += 1;
+        let id = SnapshotId(i64::try_from(inner.kept).unwrap_or_default());
+        let about = Snapshot { id, taken: jiff::Timestamp::UNIX_EPOCH, by, label, bytes: 0 };
+        let state = inner.state.clone();
+        inner.snapshots.push((about.clone(), state));
+        let mut all: Vec<Snapshot> =
+            inner.snapshots.iter().map(|(about, _)| about.clone()).collect();
+        if self.fault == Fault::ForgetsTheUsersSnapshots {
+            all.iter_mut().for_each(|one| one.by = TakenBy::Itself);
+        }
+        let gone = model::superfluous_snapshots(&all, &inner.opened);
+        inner.snapshots.retain(|(about, _)| !gone.contains(&about.id));
+        reply(Ok(about))
+    }
+
+    fn delete_snapshot(&self, id: SnapshotId) -> Reply<()> {
+        self.lock().snapshots.retain(|(about, _)| about.id != id);
+        reply(Ok(()))
+    }
+
+    fn open_snapshot(&self, id: SnapshotId) -> Reply<Arc<dyn Backend>> {
+        let mut inner = self.lock();
+        model::note_opened(&mut inner.opened, id);
+        let Some((about, state)) = inner.snapshots.iter().find(|(about, _)| about.id == id) else {
+            return reply(Err(BackendError::NotFound));
+        };
+        let state = match self.fault {
+            Fault::ShowsNowInsteadOfThen => inner.state.clone(),
+            _ => state.clone(),
+        };
+        let inner = Inner { state, ..Inner::default() };
+        let past = Self { fault: self.fault, dir: Folder::new(), inner: Mutex::new(inner) };
+        if self.fault == Fault::WritesIntoThePast {
+            return reply(Ok(Arc::new(past)));
+        }
+        reply(Ok(Arc::new(Past::new(past, about.taken))))
+    }
+
+    fn in_bin(&self, tasks: Vec<TaskId>, folders: Vec<FolderId>) -> Reply<InBin> {
+        let State { items, bin, catalog, .. } = &self.lock().state;
+        if self.fault == Fault::EmptiesTheBin {
+            return reply(Ok(InBin::default()));
+        }
+        let is_deleted = |id: &TaskId| items.get(id).is_some_and(|item| item.deleted);
+        let is_there = |id: &FolderId| catalog.folders.contains_key(id);
+        let missing = |id: FolderId| {
+            let parents = &bin.get(&id)?.parents;
+            Some((id, if parents.iter().any(is_there) { Vec::new() } else { parents.clone() }))
+        };
+        reply(Ok(InBin {
+            tasks: tasks.into_iter().filter(is_deleted).collect(),
+            folders: folders.into_iter().filter_map(missing).collect(),
+        }))
+    }
+
     fn load_local(&self, key: String) -> Reply<Option<String>> {
         reply(Ok(self.lock().local.get(&key).cloned()))
     }
@@ -287,5 +350,36 @@ impl Backend for MemoryBackend {
         let (sender, receiver) = async_channel::unbounded();
         self.lock().subscribers.push(sender);
         receiver
+    }
+}
+
+/// The backend itself, with the state of then.
+impl Look for MemoryBackend {
+    fn catalog(&self) -> Arc<Catalog> {
+        Backend::catalog(self)
+    }
+
+    fn tasks(&self, scope: Scope) -> Reply<TaskSet> {
+        Backend::tasks(self, scope)
+    }
+
+    fn patch(&self, scope: Scope, ids: Vec<TaskId>) -> Reply<TaskPatch> {
+        Backend::patch(self, scope, ids)
+    }
+
+    fn folder_counts(&self) -> Reply<FolderCounts> {
+        Backend::folder_counts(self)
+    }
+
+    fn detail(&self, id: TaskId) -> Reply<TaskDetail> {
+        Backend::detail(self, id)
+    }
+
+    fn search(&self, query: SearchQuery) -> Reply<Vec<SearchHit>> {
+        Backend::search(self, query)
+    }
+
+    fn unread(&self, tasks: Vec<TaskId>) -> Reply<Vec<TaskId>> {
+        Backend::unread(self, tasks)
     }
 }

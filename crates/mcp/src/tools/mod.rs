@@ -5,16 +5,21 @@
 
 mod act;
 mod args;
+mod both;
 mod catalog;
+mod deleted;
 mod draft;
 mod gate;
 mod history;
 mod others;
+mod places;
+mod put_back;
 mod query;
 mod read;
 mod schemas;
 mod show;
 mod sight;
+mod snapshots;
 mod tasks;
 mod text;
 mod words;
@@ -74,7 +79,16 @@ pub(crate) async fn call(
     }
 }
 
-async fn look(sight: &Sight, tool: &str, args: Args) -> Said<String> {
+async fn look(sight: &Sight, tool: &str, mut args: Args) -> Said<String> {
+    let past;
+    let sight = match catalog::LOOK_BACK.contains(&tool).then(|| args.id("snapshot")) {
+        Some(Ok(Some(id))) => {
+            past = sight.past(id).await?;
+            &past
+        }
+        Some(Err(why)) => return Err(why),
+        _ => sight,
+    };
     let value = match tool {
         "get_status" => read::get_status(sight, args).await,
         "list_folders" => read::list_folders(sight, args).await,
@@ -85,6 +99,9 @@ async fn look(sight: &Sight, tool: &str, args: Args) -> Said<String> {
         "get_tasks" => read::get_tasks(sight, args).await,
         "search" => read::search(sight, args).await,
         "get_file" => read::get_file(sight, args).await,
+        "list_snapshots" => snapshots::list_snapshots(sight, args).await,
+        "take_snapshot" => snapshots::take_snapshot(sight, args).await,
+        "compare_snapshot" => snapshots::compare_snapshot(sight, args).await,
         "list_changes" => history::list_changes(sight, args),
         "get_request" => return history::get_request(sight, args).await,
         "sync_now" => {
@@ -120,6 +137,7 @@ async fn plan(sight: &Sight, tool: &str, mut args: Args) -> Said<Plan> {
         "rename_folder" => others::rename_folder(it, args),
         "delete_folder" => others::delete_folder(it, args),
         "restore_folder" => others::restore_folder(it, args),
+        "put_back" => put_back::put_back(it, args).await,
         _ => Err("Shrike does not know this tool.".to_owned()),
     }?;
     Ok(Plan::from(draft))

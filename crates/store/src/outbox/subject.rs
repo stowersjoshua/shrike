@@ -177,16 +177,10 @@ impl Tx<'_> {
         if !exists(self.conn, known, [folder.0])? && create.is_none() {
             return Err(StoreError::NotFound);
         }
-        let mut parents: Vec<i64> =
-            column(self.conn, "SELECT parent FROM folder_edge WHERE child = ?1", [folder.0])?;
-        if let (true, Some(Edit::CreateFolder(new))) =
-            (parents.is_empty(), create.map(|create| create.edit))
-        {
-            parents.push(new.parent.0);
-        }
+        let parents = self.last_places(folder)?;
         let mut places = Vec::new();
         let is_somewhere = !parents.is_empty();
-        for parent in parents.into_iter().map(FolderId) {
+        for parent in parents {
             if !self.is_folder_deleted(parent)? {
                 places.push(parent);
             }
@@ -195,6 +189,30 @@ impl Tx<'_> {
             return Err(nowhere(&self.folder_title(folder)?));
         }
         Ok(places)
+    }
+
+    /// The deleted folders that a deleted folder was in, unless it was also in one that is there.
+    pub(crate) fn missing_places(&self, folder: FolderId) -> Result<Vec<FolderId>> {
+        let places = self.last_places(folder)?;
+        for place in &places {
+            if !self.is_folder_deleted(*place)? {
+                return Ok(Vec::new());
+            }
+        }
+        Ok(places)
+    }
+
+    /// The folders that a folder is in, or was in when it was deleted.
+    fn last_places(&self, folder: FolderId) -> Result<Vec<FolderId>> {
+        let mut parents: Vec<i64> =
+            column(self.conn, "SELECT parent FROM folder_edge WHERE child = ?1", [folder.0])?;
+        let create = self.own_create(Entity::Folder(folder))?;
+        if let (true, Some(Edit::CreateFolder(new))) =
+            (parents.is_empty(), create.map(|create| create.edit))
+        {
+            parents.push(new.parent.0);
+        }
+        Ok(parents.into_iter().map(FolderId).collect())
     }
 
     pub(super) fn need_task(&self, task: TaskId) -> Result<Record> {

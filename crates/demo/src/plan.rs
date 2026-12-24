@@ -6,8 +6,8 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use model::{
     Attachment, AttachmentId, BackendError, Catalog, Comment, CommentId, ContactId, Edit, FieldId,
-    Folder, FolderCounts, FolderId, Link, LinkId, NewFolder, NewTask, Scope, Side, StatusGroup,
-    SyncState, Task, TaskId,
+    Folder, FolderCounts, FolderId, InBin, Link, LinkId, NewFolder, NewTask, Scope, Side,
+    StatusGroup, SyncState, Task, TaskId,
 };
 
 use model::replay::{self, Context, Effect, Inverse};
@@ -272,6 +272,27 @@ impl Plan {
     pub(crate) fn reachable(&self) -> BTreeSet<TaskId> {
         let roots = self.records.values().filter(|record| !record.task.folders.is_empty());
         self.below(roots.map(|record| record.task.id))
+    }
+
+    /// See [`model::Backend::unread`]. Here, these are the empty ones that nobody has opened.
+    pub(crate) fn unread(&self, mut tasks: Vec<TaskId>) -> Vec<TaskId> {
+        tasks.retain(|id| {
+            self.records.get(id).is_some_and(|one| !one.loaded && one.description.is_empty())
+        });
+        tasks
+    }
+
+    /// See [`model::Backend::in_bin`].
+    pub(crate) fn in_bin(&self, mut tasks: Vec<TaskId>, folders: Vec<FolderId>) -> InBin {
+        // Subtasks go with the last task above them.
+        let reachable = self.reachable();
+        tasks.retain(|id| self.records.contains_key(id) && !reachable.contains(id));
+        let missing = |id: FolderId| {
+            let folder = self.bin.get(&id)?;
+            let can_come_back = self.check_place(folder).is_ok();
+            Some((id, if can_come_back { Vec::new() } else { folder.parents.clone() }))
+        };
+        InBin { tasks, folders: folders.into_iter().filter_map(missing).collect() }
     }
 
     pub(crate) fn has_folder(&self, folder: FolderId) -> bool {

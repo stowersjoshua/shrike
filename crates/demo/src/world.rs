@@ -131,6 +131,22 @@ impl World {
         world
     }
 
+    /// What the user sees now, for a snapshot. Its own edits are over.
+    pub(crate) fn as_seen(&self) -> Self {
+        Self {
+            base: Plan::default(),
+            view: self.view.clone(),
+            journal: BTreeMap::new(),
+            history: HashMap::new(),
+            batch: 0,
+            generation: self.generation,
+            next_id: self.next_id,
+            refuse_next: VecDeque::new(),
+            rule: None,
+            news: Vec::new(),
+        }
+    }
+
     fn id(&mut self) -> i64 {
         self.next_id += 1;
         self.next_id
