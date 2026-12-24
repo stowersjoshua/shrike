@@ -1238,6 +1238,42 @@ fn cap_undo__links_come_back_if_a_question_restores_the_task_after_a_redo() {
     world.check();
 }
 
+/// There is a question about the first deletion while the user deletes the task again and undoes that.
+/// Then they still want the first one, so it is the one that has cut the links.
+#[test]
+fn cap_undo__links_come_back_if_an_answer_deleted_the_task_later_than_a_newer_edit() {
+    let mut world = chain();
+    world.rename("T2", "Another title");
+    let renaming = world.only().id;
+    let refused = Trouble::Rejected("no".into());
+    world.store.write(|tx| tx.set_aside(&[renaming], &refused)).unwrap();
+    delete(&mut world, &["T2"]);
+    let first = world.sendable()[0].id;
+    world.store.write(|tx| tx.set_aside(&[first], &Trouble::Conflict)).unwrap();
+    let second = delete(&mut world, &["T2"]);
+    sync_tasks(&mut world);
+    world.undo(&second);
+    sync_tasks(&mut world);
+    for (edit, told) in new_links(&world).iter().zip([start_to_start(), link("", "T2", "T3")]) {
+        world.send(edit.id);
+        let told = wire::Dependency { id: format!("NEW{}", edit.id.0).into(), ..told };
+        world.confirm(edit.id, Confirmed::Link(&told));
+    }
+    assert_eq!(shown(&world), [FIRST, SECOND]);
+
+    world.store.write(|tx| tx.resolve(first, model::Resolution::UseMine)).unwrap();
+    sync_tasks(&mut world);
+    assert_eq!(shown(&world), []);
+    world.store.write(|tx| tx.resolve(renaming, model::Resolution::UseMine)).unwrap();
+    world.store.write(|tx| tx.set_aside(&[renaming], &Trouble::TaskGone)).unwrap();
+    world.store.write(|tx| tx.resolve(renaming, model::Resolution::UseMine)).unwrap();
+    assert_eq!(shown(&world), [FIRST, SECOND]);
+    sync_tasks(&mut world);
+    // The newer deletion looks like one that came after it, so it is not certain what has cut them.
+    assert_eq!(comebacks(&world), [Comeback::Ask; 2]);
+    world.check();
+}
+
 /// The user has brought back one task of a link, which waits for the other one since. Undoing the
 /// deletion of that one and making it again changes nothing about it.
 #[test]

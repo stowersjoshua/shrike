@@ -150,8 +150,9 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// The user brings a task back, and so the links that went with it the last time. If that was a
-    /// redo, the ones that did not come back in between count as well. Also those to it that went with
+    /// The user brings a task back, and so the links that went with it the last time. An answer to a
+    /// question about a deletion counts as a deletion made at that time. If the last time was a redo,
+    /// the ones that did not come back in between count as well. Also those to it that went with
     /// another task, if that one is still away: they come back when it does.
     pub(super) fn want_links_back(&mut self, restore: &Entry) -> Result<()> {
         let Edit::RestoreTask(task) = restore.edit else { return Ok(()) };
@@ -159,7 +160,7 @@ impl Tx<'_> {
             "WITH RECURSIVE chain(id) AS (
                SELECT * FROM (SELECT batch FROM outbox
                  WHERE {IS_DELETION} AND entity = ?1 AND state IN (1, 2, 5)
-                 ORDER BY seq DESC LIMIT 1)
+                 ORDER BY max(batch, ifnull(insisted, 0)) DESC, insisted_no DESC, seq DESC LIMIT 1)
                UNION ALL SELECT b.id FROM batch b JOIN chain ON b.undone_by = chain.id)
              UPDATE cut_link SET undo = ?2 WHERE deletion IN (
                SELECT seq FROM outbox
