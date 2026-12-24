@@ -124,7 +124,7 @@ impl Push {
         })
     }
 
-    fn makes_folder(&self, edit: EditId) -> bool {
+    pub fn makes_folder(&self, edit: EditId) -> bool {
         self.line.get(edit).is_some_and(|edit| matches!(edit.entity, Entity::Folder(_)))
     }
 

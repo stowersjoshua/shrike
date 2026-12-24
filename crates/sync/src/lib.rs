@@ -364,6 +364,7 @@ impl Engine {
                 self.sign_ins += 1;
                 self.push.is_stirred = true;
                 self.troubles.clear();
+                self.folders.failures.clear();
                 self.reads.bad.clear();
                 self.forget_done(&[What::Changes, What::Bin, What::Reference]);
             }
@@ -525,6 +526,9 @@ impl Engine {
 
     /// Waits before the same request is tried again.
     fn set_back(&mut self, job: &Job, message: Option<String>) {
+        if *job == Job::CreatedFolders {
+            self.search_failed();
+        }
         let setback = self.troubles.entry(job.key()).or_default();
         let wait = backoff(&mut self.rng, setback.count + 1, 2 * SECOND, 5 * MINUTE);
         setback.again(self.now, self.network.well_at, wait, message);

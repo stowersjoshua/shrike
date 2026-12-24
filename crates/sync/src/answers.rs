@@ -170,6 +170,9 @@ impl Engine {
             self.network.unclear += 1;
         } else {
             self.troubles.remove(&flight.job.key());
+            if flight.job == Job::CreatedFolders {
+                self.search_went_well();
+            }
         }
         let odd = || Failure::Unclear(Some("an answer of another kind".into()));
         match &flight.job {
@@ -313,8 +316,8 @@ impl Engine {
             | Job::Approvals(_) => self.part_refused(flight),
             job => {
                 // Usually its page token is too old, so it starts again.
-                self.restart_walk(job);
                 self.set_back(job, Some(message));
+                self.restart_walk(job);
             }
         }
         Ok(())

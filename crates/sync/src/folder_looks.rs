@@ -50,10 +50,29 @@ pub(crate) struct Search {
     is_second: bool,
     /// Folders without any marks, each with the edits that could have made it.
     alike: Vec<(Id, BTreeSet<EditId>)>,
+    /// The one of them that is being read.
+    asked: Option<Id>,
     /// The list was read to its end, and those are read by id now.
     is_reading: bool,
-    /// Even alone, Wrike does not tell the marks of a folder that could be from these.
+    /// These could have made a folder whose marks Wrike does not tell even alone, or that it lists
+    /// but does not show.
     unclear: BTreeSet<EditId>,
+}
+
+impl Search {
+    /// The edits that could have made the folder that was just read by id. It is done with.
+    fn makers_of_asked(&mut self) -> BTreeSet<EditId> {
+        let asked = self.asked.take();
+        let at = self.alike.iter().position(|(id, _)| Some(id) == asked.as_ref());
+        at.map(|at| self.alike.remove(at).1).unwrap_or_default()
+    }
+
+    /// Leaves out edits that do not wait for this any more, and the folders that only they could
+    /// have made.
+    fn keep(&mut self, waits: impl Fn(EditId) -> bool) {
+        self.edits.retain(|edit| waits(*edit));
+        self.alike.retain(|(_, makers)| !makers.is_disjoint(&self.edits));
+    }
 }
 
 impl Folders {
@@ -68,18 +87,22 @@ impl Folders {
     }
 
     pub fn forget_settled(&mut self, line: &Line) {
+        // Also those that are up to the user now. If one cannot be found, others must not wait.
+        let waits = |edit| line.get(edit).is_some_and(|edit| edit.state.is_live());
         if let Some(search) = &mut self.search {
-            search.edits.retain(|edit| line.contains(*edit));
+            search.keep(waits);
         }
         self.search.take_if(|search| search.edits.is_empty());
+        self.failures.retain(|edit, _| waits(*edit));
     }
 
-    /// Goes on with the next folder if the one that was read by id is gone. Returns false if the
-    /// search was not that far.
+    /// Goes on with the next folder if Wrike does not show the one that was read by id, although it
+    /// was in the list. Returns false if the search was not that far.
     pub fn skip_unreadable(&mut self) -> bool {
         match &mut self.search {
             Some(search) if search.is_reading => {
-                search.alike.pop();
+                let makers = search.makers_of_asked();
+                search.unclear.extend(makers);
                 true
             }
             _ => false,
@@ -123,6 +146,7 @@ impl Engine {
             Search { began: self.now, edits, ..Search::default() }
         });
         if let Some((id, _)) = search.alike.last().filter(|_| search.is_reading) {
+            search.asked = Some(id.clone());
             return Request::GetFolders { ids: vec![id.clone()], fields: Vec::new() };
         }
         let query = folder_query(long_ago(), search.token.clone(), self.options.page_size);
@@ -139,19 +163,18 @@ impl Engine {
         // The store recognizes the marks and settles the edits.
         let rows: Vec<_> = page.items.iter().map(|folder| (folder, no)).collect();
         self.take_folders(store, &rows, None)?;
-        if search.is_reading
-            && let Some((_, makers)) = search.alike.pop()
-            && page.items.iter().any(|folder| folder.metadata.is_none())
-        {
-            search.unclear.extend(makers);
+        if search.is_reading {
+            let makers = search.makers_of_asked();
+            if page.items.iter().any(|folder| folder.metadata.is_none()) {
+                search.unclear.extend(makers);
+            }
         }
         let mut intents = Vec::new();
         for edit in &search.edits {
             intents.push(store.view().intent(*edit)?);
         }
         intents.retain(|intent| intent.state.is_live());
-        search.edits = intents.iter().map(|intent| intent.id).collect();
-        search.alike.retain(|(_, makers)| !makers.is_disjoint(&search.edits));
+        search.keep(|edit| intents.iter().any(|intent| intent.id == edit));
         if search.edits.is_empty() {
             return Ok(());
         }
@@ -189,6 +212,21 @@ impl Engine {
             self.saw(Subject::Created(edit), search.began.min(asked), found);
         }
         Ok(())
+    }
+
+    /// Counts it for each edit that waits for the search. How long one of them has waited says
+    /// nothing about the others.
+    pub(crate) fn search_failed(&mut self) {
+        for edit in self.folders.search.iter().flat_map(|search| &search.edits) {
+            let failures = self.folders.failures.entry(*edit).or_default();
+            failures.again(self.now, self.network.well_at, 0, None);
+        }
+    }
+
+    pub(crate) fn search_went_well(&mut self) {
+        for edit in self.folders.search.iter().flat_map(|search| &search.edits) {
+            self.folders.failures.remove(edit);
+        }
     }
 
     /// Whether a folder whose marks we do not know can be the one that an edit has made. Somebody

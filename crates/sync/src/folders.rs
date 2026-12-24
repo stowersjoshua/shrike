@@ -6,13 +6,13 @@ use api::request::FolderScope;
 use api::wire;
 use api::{Id, Page, Request};
 use jiff::{SignedDuration, Timestamp};
-use model::{FolderId, Scope};
+use model::{EditId, FolderId, Scope};
 use store::{Entity, RequestNo, Store};
 
 use crate::folder_looks::Search;
 use crate::job::What;
 use crate::walk::{earlier, folder_query, long_ago};
-use crate::{Engine, MINUTE, Ms, Result, SECOND};
+use crate::{Engine, MINUTE, Ms, Result, SECOND, Setback};
 
 const OVERLAP: SignedDuration = SignedDuration::from_secs(120);
 /// How long after a change a list can still lack it.
@@ -28,6 +28,8 @@ pub(crate) struct Folders {
     pub search: Option<Search>,
     /// When the last one began.
     pub searched_at: Option<Ms>,
+    /// How often the search failed for each edit.
+    pub failures: BTreeMap<EditId, Setback>,
     /// When Wrike last confirmed an edit of a folder. The clock on the wall has no say in this.
     pub written: BTreeMap<FolderId, Ms>,
     /// Folders that Wrike did not show when asked for them, and when that was first.

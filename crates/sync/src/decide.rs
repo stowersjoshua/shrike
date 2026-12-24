@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use api::{Id, wire};
-use model::{CommentId, Edit, FolderId, LinkId, TaskId};
+use model::{CommentId, Edit, EditId, FolderId, LinkId, TaskId};
 use store::{Entity, Intent, Slot, Trouble, Value, View};
 
 use crate::job::{Found, Job, Subject};
@@ -89,6 +89,8 @@ pub(crate) struct Judge<'a> {
     pub troubles: &'a BTreeMap<Job, Setback>,
     /// How often in a row Wrike did not say which tasks are in a folder.
     pub refusals: &'a BTreeMap<FolderId, u32>,
+    /// How often the search for a new folder failed.
+    pub failed_searches: &'a BTreeMap<EditId, Setback>,
     /// The user's own id.
     pub me: Option<Id>,
     /// Until when the verdicts so far hold if nothing happens. After that a read is too old.
@@ -378,6 +380,9 @@ impl Judge<'_> {
         let entity = match subject {
             Subject::Task(task) => Entity::Task(task),
             Subject::Link(link) => Entity::Link(link),
+            Subject::Created(edit) if self.push.makes_folder(edit) => {
+                return Ok(self.failed_searches.get(&edit));
+            }
             _ => return Ok(self.push.job_for(subject, 0).and_then(|job| self.troubles.get(&job))),
         };
         let id = self.push.line.remote(self.view, entity)?;
