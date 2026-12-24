@@ -189,6 +189,9 @@ impl Shelf {
 
     /// Deletes what is too much: first what nobody opened, then what was not used for longest.
     pub fn trim(&self, limit: u64) -> io::Result<()> {
+        // From the first look on. What somebody else deletes or uses in the meantime would count as
+        // still there, and something that was opened would have to go for it.
+        let _choice = lock(&self.choice);
         let mut copies = self.copies()?;
         let mut total: u64 = copies.iter().map(|copy| copy.size).sum();
         copies.sort_unstable_by_key(|copy| (copy.place == Place::Files, copy.used));
@@ -196,7 +199,7 @@ impl Shelf {
             if total <= limit {
                 break;
             }
-            if self.remove(&copy)? {
+            if remove(&copy)? {
                 total -= copy.size;
             }
         }
@@ -205,39 +208,40 @@ impl Shelf {
 
     /// Deletes everything that no program may be about to open.
     pub fn clear(&self) -> io::Result<()> {
-        self.copies()?.iter().try_for_each(|copy| self.remove(copy).map(drop))
+        let _choice = lock(&self.choice);
+        self.copies()?.iter().try_for_each(|copy| remove(copy).map(drop))
     }
 
     /// Deletes what was not used for so long that its time is over. `last` is when this was done
     /// before, by the clock of that time; without it, there is nothing to compare the clock with.
     pub fn expire(&self, now: SystemTime, last: Option<SystemTime>) -> io::Result<()> {
         for mut copy in self.copies()? {
+            let _choice = lock(&self.choice);
             let used = believable(copy.used, now, last);
             if used != copy.used {
-                let _choice = lock(&self.choice);
                 set_time(&copy.path, used);
                 copy.used = used;
             }
             if now.duration_since(used).is_ok_and(|age| age > copy.stays()) {
-                self.remove(&copy)?;
+                remove(&copy)?;
             }
         }
         Ok(())
     }
+}
 
-    /// Unless somebody used it since it was looked at, or may be about to open it.
-    fn remove(&self, copy: &Found) -> io::Result<bool> {
-        let _choice = lock(&self.choice);
-        let used = fs::metadata(&copy.path).and_then(|about| about.modified());
-        let is_as_before = used.is_ok_and(|used| used == copy.used);
-        // Nobody has the path of a file that was only fetched ahead.
-        if !is_as_before || (copy.place != Place::Ahead && is_just_now(copy.used)) {
-            return Ok(false);
-        }
-        disk::remove_file(&copy.path)?;
-        let _ = copy.path.parent().map(fs::remove_dir);
-        Ok(true)
+/// Unless somebody used it since it was looked at, or may be about to open it. Only while the choice
+/// of files is locked.
+fn remove(copy: &Found) -> io::Result<bool> {
+    let used = fs::metadata(&copy.path).and_then(|about| about.modified());
+    let is_as_before = used.is_ok_and(|used| used == copy.used);
+    // Nobody has the path of a file that was only fetched ahead.
+    if !is_as_before || (copy.place != Place::Ahead && is_just_now(copy.used)) {
+        return Ok(false);
     }
+    disk::remove_file(&copy.path)?;
+    let _ = copy.path.parent().map(fs::remove_dir);
+    Ok(true)
 }
 
 /// When a file was last used, by the clock of now. See [`MOST_AT_ONCE`].
@@ -335,6 +339,25 @@ mod tests {
         shelf.trim(50).unwrap();
         assert_eq!(left(dir.path()), ["opened-2"]);
         assert!(!dir.path().join("files/opened-1").exists(), "its directory goes as well");
+    }
+
+    /// Every download ends with this, and the user can change the limit at the same time.
+    #[test]
+    fn two_at_once_do_not_take_more_than_one_would() {
+        for _ in 0..50 {
+            let dir = tempfile::tempdir().unwrap();
+            let shelf = Shelf::new(dir.path().to_owned());
+            put(dir.path(), "files", "opened", 40, DAY * 9);
+            for id in 0..20 {
+                put(dir.path(), "ahead", &format!("ahead-{id}"), 40, DAY);
+            }
+            std::thread::scope(|scope| {
+                for _ in 0..4 {
+                    scope.spawn(|| shelf.trim(40).unwrap());
+                }
+            });
+            assert_eq!(left(dir.path()), ["opened"]);
+        }
     }
 
     #[test]
