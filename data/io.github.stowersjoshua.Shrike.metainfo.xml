@@ -38,6 +38,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.5.0" date="2026-12-30">
+      <url type="details">https://github.com/stowersjoshua/shrike/releases/tag/v0.5.0</url>
+      <description>
+        <p>Let an AI agent work with your tasks, within the limits you set, and repair mistakes from snapshots.</p>
+      </description>
+    </release>
     <release version="0.4.1" date="2026-12-24">
       <url type="details">https://github.com/stowersjoshua/shrike/releases/tag/v0.4.1</url>
       <description>
